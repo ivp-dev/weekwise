@@ -1,0 +1,331 @@
+import { useEffect, useMemo, useRef } from "react";
+import type { DetailedHTMLProps, HTMLAttributes, Ref } from "react";
+
+import { useDateUtils } from "../../date-localization";
+import { useMergedRefs, useMove } from "../../hooks";
+import useDragAndDrop from "../../hooks/useDragAndDrop";
+import type { TextDropItem } from "../../hooks/useDragAndDrop.types";
+
+import type { EventData } from "../../Calendar.types";
+import { useCalendarContext } from "../../contexts/CalendarContext";
+import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
+import useMoveTransform from "../../hooks/useMoveTransform";
+import useTimeOffset from "../../hooks/useTimeOffset";
+import Portal from "../../portal";
+import {
+  boundingResizableContainerModifier,
+  cx,
+  getTimeStepEqualizerModifier,
+} from "../../utils";
+
+import PointerPopover from "../pointer-popover";
+import type { DayWeekViewDropTargetData } from "../day-week-view";
+import type { CSSVarStyle } from "../../utils/css";
+
+import styles from "./DayWeekDrawer.module.css";
+
+export type DayWeekDrawerProps = DetailedHTMLProps<
+  HTMLAttributes<HTMLDivElement>,
+  HTMLDivElement
+> & {
+  /**
+   * Associated to the drawer date
+   */
+  targetDate: Date;
+};
+
+export default function DayWeekDrawer(props: DayWeekDrawerProps) {
+  const { ref: forwardedRef, targetDate, children, ...rootProps } = props;
+
+  const { onEventChange, onEventCreate, getIsDayDisabled, pointerPreviewRenderer, ...options } =
+    useCalendarContext();
+  const { viewportRef, getTimeFrame } = useDayWeekViewContext();
+  const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, disabled } = options;
+  const { isBefore, isToday } = useDateUtils();
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const { register, getTransform } = useDragAndDrop(({ registerDropTarget, getTransform }) => ({
+    register: registerDropTarget,
+    getTransform: getTransform,
+  }));
+
+  const todayOrPast = useMemo(() => {
+    const isTodayFlag = isToday(targetDate);
+
+    return {
+      isToday: isTodayFlag,
+      isPast: isBefore(targetDate) && !isTodayFlag,
+    };
+  }, [isBefore, isToday, targetDate]);
+
+  const [{ isActive, transform }, actions, { scrollAdjustmentActiveNodeRect: resizingActiveNodeRect }] =
+    useMoveTransform({
+      activeNode: rootRef.current,
+      containerNode: rootRef.current?.parentElement,
+      modifiers: [
+        // here activeNodeRect is used as containerRect
+        function resizeSpotlightModifier({ activeNodeRect, initialTranslate, translate, transform }) {
+          if (!activeNodeRect) {
+            return transform;
+          }
+
+          const offsetY = initialTranslate.y - activeNodeRect.top;
+          transform.x = transform.left + initialTranslate.x;
+          transform.y = transform.top + initialTranslate.y;
+          transform.top = Math.floor(offsetY / timeStep) * timeStep;
+          transform.height = timeStep;
+          transform.left = 0;
+          transform.width = activeNodeRect.width;
+
+          let compensation: number;
+          if (translate.y > 0) {
+            compensation = timeStep - (offsetY % timeStep);
+            transform.height =
+              Math.ceil((transform.height + translate.y - compensation) / timeStep) * timeStep;
+          } else {
+            compensation = offsetY % timeStep;
+            transform.height =
+              Math.ceil((transform.height - translate.y - compensation) / timeStep) * timeStep;
+            transform.top -= transform.height - timeStep;
+          }
+
+          transform.height = Math.max(transform.height, timeStep);
+
+          return transform;
+        },
+        function resizeContainerModifier({ transform }) {
+          if (!preventOutBoundsChanges) {
+            return transform;
+          }
+
+          const [bottomEdge, topEdge] = getTimeFrame(targetDate).map(
+            (x) => Math.ceil(x / timeStep) * timeStep
+          );
+
+          // restrict top
+          if (transform.top < bottomEdge) {
+            transform.height = Math.max(transform.height - (bottomEdge - transform.top), timeStep);
+            transform.top = bottomEdge;
+          }
+
+          // restrict bottom
+          if (transform.height + transform.top >= topEdge) {
+            transform.height = Math.max(topEdge - transform.top, timeStep);
+          }
+
+          return transform;
+        },
+        boundingResizableContainerModifier,
+        getTimeStepEqualizerModifier(timeStep),
+      ],
+    });
+
+  const [timeOffset, offLimits] = useTimeOffset(todayOrPast.isToday);
+
+  useEffect(() => {
+    const dropTargetElement = rootRef.current;
+
+    if (!dropTargetElement) {
+      return;
+    }
+
+    const dropTargetData: DayWeekViewDropTargetData = { date: targetDate };
+    return register(dropTargetElement, {
+      data: dropTargetData,
+      onDrop: async (e) => {
+        const [eventData] = await Promise.all(
+          e.items
+            .filter(
+              (item): item is TextDropItem =>
+                item.kind === "text" && item.types.has("event") && "getText" in item
+            )
+            .map(async (item) => {
+              const data = await item.getText("event");
+              return JSON.parse(data) as EventData<unknown>;
+            })
+        );
+
+        const transform = getTransform();
+        if (hideMinMaxTime) {
+          onEventChange(eventData.key, targetDate, {
+            from: transform.top + hourMin * 60,
+            duration: transform.height,
+          });
+        } else {
+          onEventChange(eventData.key, targetDate, {
+            from: transform.top,
+            duration: transform.height,
+          });
+        }
+
+        actions.stop({ x: e.x, y: e.y });
+      },
+      getDropOperationForPoint: (types, allowedOperations) => {
+        if (disabled || !types.has("event")) return "cancel";
+
+        if (getIsDayDisabled && getIsDayDisabled(targetDate)) {
+          return "cancel";
+        }
+
+        const { isPast, isToday } = todayOrPast;
+
+        if (preventOutBoundsChanges) {
+          if (!isToday && isPast) {
+            return "cancel";
+          }
+
+          const [top, bottom] = getTimeFrame(targetDate);
+
+          const transform = getTransform();
+          if (
+            transform.y < top ||
+            transform.y > bottom ||
+            (isToday && transform.height > bottom - top)
+          ) {
+            return "cancel";
+          }
+        }
+
+        return allowedOperations[0];
+      },
+    });
+  }, [
+    actions,
+    disabled,
+    getIsDayDisabled,
+    getTimeFrame,
+    getTransform,
+    hideMinMaxTime,
+    hourMin,
+    onEventChange,
+    preventOutBoundsChanges,
+    register,
+    targetDate,
+    todayOrPast,
+  ]);
+
+  const { listeners: moveListeners } = useMove({
+    distance: Math.max(Math.min(5, timeStep), 1),
+    onMoveStart: (e) => {
+      if (disabled) {
+        return;
+      }
+
+      if (preventOutBoundsChanges) {
+        const { isToday, isPast } = todayOrPast;
+
+        if (isPast && !isToday) {
+          return false;
+        }
+      }
+
+      actions.start({ x: e.clientX, y: e.clientY });
+    },
+    onMove: (e) => {
+      if (isActive) {
+        actions.move({ x: e.clientX, y: e.clientY });
+        return;
+      }
+
+      if (!resizingActiveNodeRect) {
+        return;
+      }
+
+      if (preventOutBoundsChanges) {
+        const [bottomEdge, topEdge] = getTimeFrame(targetDate);
+        const currentTop = e.clientY - resizingActiveNodeRect.top;
+
+        if (currentTop < bottomEdge || currentTop > topEdge) {
+          actions.stop({ x: e.clientX, y: e.clientY });
+          return;
+        }
+      }
+
+      if (!isActive) {
+        actions.move({ x: e.clientX, y: e.clientY });
+      }
+    },
+    onMoveEnd: (e) => {
+      actions.stop({ x: e.clientX, y: e.clientY });
+
+      if (!isActive) {
+        return;
+      }
+
+      if (hideMinMaxTime) {
+        onEventCreate(targetDate, {
+          from: transform.top + hourMin * 60,
+          duration: transform.height,
+        });
+      } else {
+        onEventCreate(targetDate, {
+          from: transform.top,
+          duration: transform.height,
+        });
+      }
+    },
+  });
+
+  const handleRootRef = useMergedRefs(
+    rootRef,
+    forwardedRef as Ref<HTMLDivElement> | undefined
+  );
+
+  const getTimeOffsetTitle = () => {
+    let hours = Math.floor(timeOffset / 60);
+    if (hideMinMaxTime) {
+      hours = Math.floor((timeOffset + hourMin * 60) / 60);
+    }
+
+    const minutes = Math.floor(timeOffset % 60);
+    return `${hours}:${minutes < 10 ? "0" : ""}${minutes}`;
+  };
+
+  const timeOffsetTitle = getTimeOffsetTitle();
+
+  const renderPreview = () => {
+    return pointerPreviewRenderer.current?.(targetDate, transform.top, transform.height);
+  };
+
+  return (
+    <div
+      {...rootProps}
+      {...moveListeners}
+      ref={handleRootRef}
+      className={cx(rootProps.className, styles.root, {
+        [styles.root_timeLimit]: preventOutBoundsChanges,
+        [styles.root_isToday]: todayOrPast.isToday,
+        [styles.root_isPast]: todayOrPast.isPast,
+        [styles.root_offLimits]: offLimits,
+      })}
+      style={{
+        ...rootProps.style,
+        ["--offset"]: timeOffset,
+      } as CSSVarStyle}
+    >
+      {todayOrPast.isToday && (
+        <Portal container={viewportRef.current}>
+          <span
+            tabIndex={-1}
+            className={styles.root__timeLine}
+            data-now={timeOffsetTitle}
+            style={{ ["--offset"]: timeOffset } as CSSVarStyle}
+          />
+        </Portal>
+      )}
+      <div ref={containerRef} className={styles.root__container}>
+        {children}
+      </div>
+      {isActive && (
+        <>
+          <div className={styles.root__spotlight} style={transform ? { ...transform } : undefined} />
+          <PointerPopover coordinates={{ x: transform.x, y: transform.y }}>
+            {renderPreview()}
+          </PointerPopover>
+        </>
+      )}
+    </div>
+  );
+}

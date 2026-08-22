@@ -1,0 +1,121 @@
+.root {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.root_timeLimit.root_isToday::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: calc(var(--offset, 0) * 1px);
+  width: 100%;
+  background-color: #fcfcfd;
+  pointer-events: none;
+}
+
+.root_timeLimit.root_isPast {
+  background-color: #fcfcfd;
+}
+
+.root_isToday::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  transform: translate(0%, calc(var(--offset, 0) * 1px));
+  right: 0;
+  left: 0;
+  height: 1px;
+  z-index: 2;
+  background-color: red;
+}
+
+.root_isToday .root__container::before,
+.root_isToday .root__container::after {
+  content: "";
+  z-index: 4;
+  border-radius: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.root_isToday .root__container::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: white;
+  transform: translate(0, calc(var(--offset, 0) * 1px - 5px));
+}
+
+.root_isToday .root__container::after {
+  background: red;
+  width: 8px;
+  height: 8px;
+  transform: translate(1px, calc(var(--offset, 0) * 1px - 4px));
+}
+
+.root__container {
+  width: calc(100% - 0.75rem);
+  height: 100%;
+  position: relative;
+}
+
+.root__spotlight {
+  z-index: 5;
+  background-color: #a2d2ff67;
+  will-change: height, top;
+  width: 100%;
+  position: absolute;
+  border-radius: 0.375rem;
+}
+
+.root__timeLine {
+  top: 0;
+  left: 0;
+  right: 0;
+  position: absolute;
+  transform: translate(0%, calc(var(--offset, 0) * 1px));
+  height: 1px;
+  z-index: 1;
+  display: inline-block;
+  pointer-events: none;
+}
+
+.root__timeLine::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.5px);
+  left: 0;
+  right: 0;
+  z-index: -1;
+  height: 1px;
+  background-image: linear-gradient(
+    to right,
+    rgba(255, 0, 0, 0.3) 50%,
+    rgba(255, 255, 255, 0) 0%
+  );
+  background-position: bottom;
+  background-size: 10px 1px;
+  background-repeat: repeat-x;
+  pointer-events: none;
+}
+
+.root__timeLine::before {
+  content: attr(data-now);
+  border-radius: 8px;
+  position: absolute;
+  top: calc(50% - 0.5px);
+  left: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+  background: red;
+  text-align: center;
+  color: white;
+  font-size: 10px;
+  line-height: 10px;
+  width: 3rem;
+  padding: 4px;
+}

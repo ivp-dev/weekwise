@@ -1,0 +1,32 @@
+.root {
+  background-color: #fff;
+  border-radius: 0.25rem;
+  color: #6b7280;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  padding: 0.5rem 1rem;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.root:hover {
+  background-color: #f3f4f6;
+  color: #111827;
+}
+
+.root:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px #e5e7eb;
+}
+
+.root__icon {
+  color: #4b5563;
+  display: block;
+}
+
+.root__icon_forward {
+  transform: rotate(-90deg);
+}
+
+.root__icon_backward {
+  transform: rotate(90deg);
+}

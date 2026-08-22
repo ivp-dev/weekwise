@@ -1,0 +1,22 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.root__head {
+  padding-inline: 2px;
+  padding-block: 4px;
+  flex-grow: 0;
+}
+
+.root__body {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.root__body_readonly {
+  pointer-events: none;
+}

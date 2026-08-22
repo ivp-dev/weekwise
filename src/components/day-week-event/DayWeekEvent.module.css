@@ -1,0 +1,97 @@
+.root {
+  position: absolute;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.root:hover:not(.root_isDragging) .root__resizeTop::before,
+.root:hover:not(.root_isDragging) .root__resizeTop::after,
+.root:hover:not(.root_isDragging) .root__resizeBottom::before,
+.root:hover:not(.root_isDragging) .root__resizeBottom::after,
+.root_isResizing .root__resizeTop::before,
+.root_isResizing .root__resizeTop::after,
+.root_isResizing .root__resizeBottom::before,
+.root_isResizing .root__resizeBottom::after {
+  opacity: 1;
+}
+
+.root:hover:not(.root_isDragging) .root__resizeTop::before,
+.root_isResizing .root__resizeTop::before {
+  transform: translate(-50%, calc(-50% + 1px));
+}
+
+.root:hover:not(.root_isDragging) .root__resizeTop::after,
+.root_isResizing .root__resizeTop::after {
+  transform: translate(-50%, calc(-50% - 1px));
+}
+
+.root:hover:not(.root_isDragging) .root__resizeBottom::before,
+.root_isResizing .root__resizeBottom::before {
+  transform: translate(-50%, calc(-50% - 1px));
+}
+
+.root:hover:not(.root_isDragging) .root__resizeBottom::after,
+.root_isResizing .root__resizeBottom::after {
+  transform: translate(-50%, calc(-50% + 1px));
+}
+
+.root_isDisabled {
+  pointer-events: none;
+}
+
+.root_isDragging {
+  opacity: 0.5;
+}
+
+.root_isResizing {
+  z-index: 3;
+  outline-color: rgba(0, 0, 0, 0.7);
+  transition-duration: 0s;
+  outline-width: 1px;
+  outline-style: dashed;
+  outline-offset: 1px;
+}
+
+.root__container {
+  overflow: hidden;
+  height: 100%;
+  width: 100%;
+}
+
+.root__resizeTop,
+.root__resizeBottom {
+  position: absolute;
+  height: 0.5rem;
+  cursor: ns-resize;
+  width: 100%;
+}
+
+.root__resizeTop::before,
+.root__resizeTop::after,
+.root__resizeBottom::before,
+.root__resizeBottom::after {
+  content: "";
+  opacity: 0;
+  width: 0.75rem;
+  height: 0.25px;
+  background-color: rgba(255, 255, 255, 0.5);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition: all 0.1s;
+}
+
+.root__resizeTop {
+  top: 0;
+}
+
+.root__resizeBottom {
+  bottom: 0;
+}
+
+.root__dragPreview {
+  background-color: rgb(141, 198, 252);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}

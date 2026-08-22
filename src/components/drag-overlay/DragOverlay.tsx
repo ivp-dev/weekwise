@@ -1,0 +1,79 @@
+import { useMemo } from "react";
+import type { HTMLAttributes } from "react";
+
+import { useDragAndDrop } from "../../hooks";
+import { cx } from "../../utils";
+
+import type { EventData } from "../../Calendar.types";
+import { useCalendarContext } from "../../contexts/CalendarContext";
+import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
+import Portal from "../../portal";
+
+import PointerPopover from "../pointer-popover";
+
+import styles from "./DragOverlay.module.css";
+
+export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
+  /**
+   * Whether to render the pointer time preview popover while dragging.
+   * Disabled in views where the overlay transform does not map to minutes.
+   */
+  showPreview?: boolean;
+};
+
+export default function DragOverlay({ showPreview = true, ...props }: DragOverlayProps) {
+  const { eventMap, eventRenderer, pointerPreviewRenderer, view } = useCalendarContext();
+  const { viewportRef } = useCalendarViewportContext();
+
+  const { isDragging, canDrop, dropData, eventItem, x, y, ...transform } = useDragAndDrop(
+    ({ draggable, overlay, droppable, canDrop }) => {
+      const dropData = [...droppable.dropTargets.values()].shift();
+      const items = [...draggable.dragTargets.values()].shift();
+
+      return {
+        ...overlay.transform,
+        canDrop: canDrop(),
+        dropData,
+        eventItem: items ? items.filter((item) => item.event)[0] : null,
+        isDragging: draggable.isDragging,
+        x: draggable.x,
+        y: draggable.y,
+      };
+    }
+  );
+
+  const eventValue = useMemo(() => {
+    if (!eventItem) {
+      return null;
+    }
+
+    // the drag payload is serialized, so render the original value instead of the parsed one
+    const { key } = JSON.parse(eventItem.event) as EventData;
+    return eventMap.get(key)?.value ?? null;
+  }, [eventItem, eventMap]);
+
+  if (!isDragging || !canDrop) {
+    return null;
+  }
+
+  return (
+    <Portal container={viewportRef.current}>
+      <div
+        {...props}
+        className={cx(props.className, styles.root, {
+          [styles.root_isDragging]: isDragging,
+        })}
+        style={{ ...transform }}
+      >
+        {eventValue != null ? eventRenderer.current?.(eventValue, view) : null}
+      </div>
+      {showPreview && (
+        <PointerPopover coordinates={{ x, y }}>
+          {dropData
+            ? pointerPreviewRenderer.current?.(dropData.date, transform.top, transform.height)
+            : null}
+        </PointerPopover>
+      )}
+    </Portal>
+  );
+}

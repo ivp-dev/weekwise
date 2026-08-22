@@ -1,0 +1,17 @@
+.root {
+  width: 0;
+  height: 0;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  user-select: none;
+  z-index: 3;
+}
+
+.root_isDragging {
+  outline-color: rgba(0, 0, 0, 0.7);
+  transition-duration: 0s;
+  outline-width: 1px;
+  outline-style: dashed;
+  outline-offset: 1px;
+}

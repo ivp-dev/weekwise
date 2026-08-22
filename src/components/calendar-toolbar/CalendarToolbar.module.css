@@ -1,0 +1,90 @@
+.root {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+}
+
+.root__navigationPane {
+  display: flex;
+  gap: 0.5rem;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.root__today {
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  border-radius: 0.25rem;
+  transition: background-color 0.15s;
+}
+
+.root__today:hover {
+  background-color: #f3f4f6;
+}
+
+.root__today:active {
+  background-color: #e5e7eb;
+}
+
+.root__today:disabled {
+  background-color: #f3f4f6;
+  color: #d1d5db;
+}
+
+.root__today:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px #e5e7eb;
+}
+
+.root__viewList {
+  display: flex;
+}
+
+.root__viewTab {
+  padding: 0.5rem 1rem;
+  background-color: #fff;
+  border-radius: 0;
+  border-color: #2563eb;
+  color: #2563eb;
+  transition: color 0.075s, background-color 0.075s;
+}
+
+.root__viewTab:first-child {
+  border-left-width: 1px;
+  border-left-style: solid;
+  border-top-left-radius: 0.25rem;
+  border-bottom-left-radius: 0.25rem;
+}
+
+.root__viewTab:last-child {
+  border-right-width: 1px;
+  border-right-style: solid;
+  border-top-right-radius: 0.25rem;
+  border-bottom-right-radius: 0.25rem;
+}
+
+.root__viewTab:not(:first-child),
+.root__viewTab:not(:last-child) {
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-right-width: 1px;
+  border-right-style: solid;
+}
+
+.root__viewTab_isActive,
+.root__viewTab[aria-selected="true"] {
+  background-color: #2563eb;
+  color: #fff;
+}
+
+.root__viewTab_disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+  border-color: #d1d5db;
+}
+
+.root__viewTab_disabled:hover {
+  background-color: #f9fafb;
+}
