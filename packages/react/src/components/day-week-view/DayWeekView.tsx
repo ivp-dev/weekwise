@@ -5,7 +5,7 @@ import { useDateUtils, useMessages } from "../../date-localization";
 import { useMergedRefs, useScrollBarSize, useToday } from "../../hooks";
 import useEventResize from "../../hooks/useEventResize";
 
-import type { EventData, EventMap } from "../../Calendar.types";
+import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 import DayWeekViewContext from "../../contexts/DayWeekViewContext";
