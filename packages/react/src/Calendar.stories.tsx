@@ -72,9 +72,16 @@ const ellipsisStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+/** Events across midnight: their parts are flat where they continue into another day. */
+const CONTINUED_PARTS_CSS = `
+[data-continues-before] > div > div { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; border-top-style: dashed !important; }
+[data-continues-after] > div > div { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; border-bottom-style: dashed !important; }
+`;
+
 function Demo({ children }: { children: ReactNode }) {
   return (
     <DateLocalizationProvider adapter={DateFnsAdapter}>
+      <style>{CONTINUED_PARTS_CSS}</style>
       <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>{children}</div>
     </DateLocalizationProvider>
   );
@@ -441,6 +448,25 @@ export const DisabledDays = () => (
 export const ReadOnly = () => (
   <Demo>
     <EditableCalendar defaultViewValue={MAY_15} initialEvents={events} disabled />
+  </Demo>
+);
+
+/**
+ * Events across midnight show in every day they cover. Drag the bottom edge of an event
+ * into a later day (or the top edge into an earlier one) to stretch it there, like in
+ * macOS Calendar; drag any of its days to move it whole.
+ */
+export const MultiDayEvents = () => (
+  <Demo>
+    <EditableCalendar
+      defaultViewValue={MAY_15}
+      initialEvents={[
+        event("1", "Night shift", at(0, 20), at(1, 6), "violet"),
+        event("2", "Conference", at(2, 9), at(4, 17), "blue"),
+        event("3", "Standup", at(1, 9), at(1, 9, 30), "green"),
+        event("4", "Retro", at(4, 10), at(4, 11), "amber"),
+      ]}
+    />
   </Demo>
 );
 

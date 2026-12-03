@@ -3,8 +3,9 @@ import type { HTMLAttributes } from "react";
 
 import { useDateUtils, useMessages } from "../../date-localization";
 import { useMergedRefs, useScrollBarSize, useToday } from "../../hooks";
+import useEventResize from "../../hooks/useEventResize";
 
-import type { EventData } from "../../Calendar.types";
+import type { EventData, EventMap } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 import DayWeekViewContext from "../../contexts/DayWeekViewContext";
@@ -14,6 +15,7 @@ import {
   cx,
   getTimeFrame as getDayTimeFrame,
   getVisibleDays,
+  splitIntoDays,
   type MeasuredEventData,
   type TimeRowData,
 } from "@weekwise/core";
@@ -21,6 +23,8 @@ import {
 import DayWeekDrawer from "../day-week-drawer";
 import DayWeekEvent from "../day-week-event";
 import DragOverlay from "../drag-overlay";
+import PointerPopover from "../pointer-popover";
+import { DayWeekEventPreview } from "../day-week-event";
 import type { CSSVarStyle } from "../../utils/css";
 
 import styles from "./DayWeekView.module.css";
@@ -67,11 +71,15 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     timeStep,
     scrollable,
     hideMinMaxTime,
+    disabled,
+    getIsDayDisabled,
+    onEventChange,
+    pointerPreviewRenderer,
   } = useCalendarContext();
 
   const dateUtils = useDateUtils();
   const messages = useMessages();
-  const { getMonthDay, getWeekDay, isToday, weekDayShortName, isSameDate } = dateUtils;
+  const { getMonthDay, getWeekDay, isToday, weekDayShortName } = dateUtils;
   const today = useToday();
 
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -81,10 +89,34 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     [dateUtils, timeStep, hourMin, hourMax, hideMinMaxTime, preventOutBoundsChanges]
   );
 
+  const days = useMemo(() => getVisibleDays(dateUtils, view, viewValue), [dateUtils, view, viewValue]);
+  const bounds = useMemo(() => ({ hourMin, hourMax, hideMinMaxTime }), [hourMin, hourMax, hideMinMaxTime]);
+
+  // Laid out in minutes (rects are percentages of the timeline).
   const eventGroups = useMemo<EventArrangedGroup[]>(
-    () => arrangeEventsByDay(eventMap, dateUtils, rowHeight * timeRows.length),
-    [eventMap, dateUtils, rowHeight, timeRows.length]
+    () => arrangeEventsByDay(eventMap, dateUtils, timeRows.length * 60, days, bounds),
+    [eventMap, dateUtils, timeRows.length, days, bounds]
   );
+
+  const { state: resizing, actions: resize, previewOf } = useEventResize({
+    days,
+    viewportRef,
+    dateUtils,
+    bounds,
+    timeStep,
+    preventOutBoundsChanges,
+    disabled,
+    getIsDayDisabled,
+    eventMap: eventMap,
+    onEventChange,
+  });
+
+  // The resized event, one part per day its new range covers.
+  const resizeParts = useMemo(
+    () => (resizing ? splitIntoDays(resizing.range[0], resizing.range[1], days.length, bounds) : []),
+    [resizing, days.length, bounds]
+  );
+  const resizingValue = resizing ? eventMap.get(resizing.key)?.value : undefined;
 
   const getTimeFrame = useCallback<(date: Date) => [number, number]>(
     (targetDate: Date) => getDayTimeFrame(dateUtils, targetDate, { hourMin, hourMax, hideMinMaxTime }),
@@ -93,10 +125,10 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
 
   const weekDays = useMemo(
     () =>
-      getVisibleDays(dateUtils, view, viewValue).map<DayWeekHeaderCellData>((date) => {
+      days.map<DayWeekHeaderCellData>((date, idx) => {
         const weekDayNumber = getWeekDay(date);
         const today = isToday(date);
-        const eventsByDay = eventGroups.find((group) => isSameDate(group.date, date))?.events ?? [];
+        const eventsByDay = eventGroups[idx]?.events ?? [];
         return {
           attributes: today ? { ["data-is-today"]: true } : undefined,
           events: eventsByDay,
@@ -110,13 +142,11 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     [
       today,
       dateUtils,
+      days,
       eventGroups,
       getMonthDay,
       getWeekDay,
-      isSameDate,
       isToday,
-      view,
-      viewValue,
       weekDayShortName,
     ]
   );
@@ -138,8 +168,8 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   const handleViewportRef = useMergedRefs(viewportRef);
 
   const contextValue = useMemo(
-    () => ({ viewportRef, getTimeFrame }),
-    [viewportRef, getTimeFrame]
+    () => ({ viewportRef, getTimeFrame, resize, resizing }),
+    [viewportRef, getTimeFrame, resize, resizing]
   );
 
   const viewportContextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
@@ -209,10 +239,22 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
                     </div>
                   ))}
                 </div>
-                {weekDays.map((weekDay) => (
-                  <div key={weekDay.weekDayNumber} className={columnClassName} {...weekDay.attributes}>
+                {weekDays.map((weekDay, dayIndex) => (
+                  <div
+                    key={weekDay.weekDayNumber}
+                    className={columnClassName}
+                    data-day-index={dayIndex}
+                    {...weekDay.attributes}
+                  >
                     <DayWeekDrawer id={`${weekDay.weekDayNumber}`} targetDate={weekDay.targetDate}>
                       {weekDay.events.map((eventData, idx) => renderEvent(eventData, idx))}
+                      {resizeParts
+                        .filter((part) => part.dayIndex === dayIndex)
+                        .map((part) => (
+                          <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
+                            {resizingValue !== undefined ? eventRenderer.current?.(resizingValue, view) : null}
+                          </DayWeekEventPreview>
+                        ))}
                     </DayWeekDrawer>
                   </div>
                 ))}
@@ -221,6 +263,14 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
           </div>
 
           <DragOverlay />
+          {resizing && !resizing.blocked && (
+            <PointerPopover coordinates={{ x: resizing.x, y: resizing.y }}>
+              {(() => {
+                const { date, top, duration } = previewOf(resizing.range);
+                return pointerPreviewRenderer.current?.(date, top, duration);
+              })()}
+            </PointerPopover>
+          )}
         </>
       </CalendarViewportContext.Provider>
     </DayWeekViewContext.Provider>

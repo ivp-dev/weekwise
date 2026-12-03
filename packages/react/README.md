@@ -6,7 +6,9 @@ Day, week and month calendar for React with drag-and-drop event management.
 
 - **Day / Week / Month views** with a toolbar for navigation and view switching
 - **Drag and drop** events between days with auto-scroll
-- **Resize events** to change their duration
+- **Resize events** to change their duration, into other days too: dragging the bottom edge
+  into a later day makes the event run until then, like in macOS Calendar
+- **Events across midnight** are drawn in every day they cover
 - **Click and drag on the timeline** to create new events
 - **Date navigator popover** for jumping to a specific day/week (built with floating-ui)
 - **Pluggable date library**: the calendar talks to dates only through an adapter
@@ -126,6 +128,8 @@ Change single strings, or translate into a language without a built-in translati
 The hour column is 64px wide, enough for 12-hour locales (`en-US`, `zh-CN`); change it with `--ww-time-column`.
 Colors, the surface around the card and the "now" line use the same `--ww-*` theme variables as
 `@weekwise/dom` (listed in its README). Event content is yours: style it in the render function.
+The part of an event that continues from or into another day has `data-continues-before` /
+`data-continues-after` on its element, e.g. to square its corners there.
 
 ## Props
 

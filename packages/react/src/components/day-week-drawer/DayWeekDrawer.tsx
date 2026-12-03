@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, Ref } from "react";
+import type { DetailedHTMLProps, HTMLAttributes } from "react";
 
 import { useDateUtils } from "../../date-localization";
 import { useMergedRefs, useMove, useToday } from "../../hooks";
 import useDragAndDrop from "../../hooks/useDragAndDrop";
 import type { TextDropItem } from "../../hooks/useDragAndDrop.types";
 
-import type { EventData } from "../../Calendar.types";
+import type { MeasuredEventData } from "@weekwise/core";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
 import useMoveTransform from "../../hooks/useMoveTransform";
@@ -17,6 +17,7 @@ import {
   cx,
   formatNowOffset,
   getTimeStepEqualizerModifier,
+  toDayMinutes,
 } from "@weekwise/core";
 
 import PointerPopover from "../pointer-popover";
@@ -38,10 +39,10 @@ export type DayWeekDrawerProps = DetailedHTMLProps<
 export default function DayWeekDrawer(props: DayWeekDrawerProps) {
   const { ref: forwardedRef, targetDate, children, ...rootProps } = props;
 
-  const { onEventChange, onEventCreate, getIsDayDisabled, pointerPreviewRenderer, ...options } =
+  const { onEventChange, onEventCreate, getIsDayDisabled, pointerPreviewRenderer, eventMap, ...options } =
     useCalendarContext();
   const { viewportRef, getTimeFrame } = useDayWeekViewContext();
-  const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, disabled } = options;
+  const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, hourMax, disabled } = options;
   const dateUtils = useDateUtils();
   const { isBefore, isToday } = dateUtils;
 
@@ -148,12 +149,33 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             )
             .map(async (item) => {
               const data = await item.getText("event");
-              return JSON.parse(data) as EventData;
+              return JSON.parse(data) as MeasuredEventData;
             })
         );
 
         const transform = getTransform();
-        if (hideMinMaxTime) {
+        const offset = hideMinMaxTime ? hourMin * 60 : 0;
+        const event = eventMap.get(eventData.key);
+
+        // An event across midnight was dragged by one of its days: it keeps its length,
+        // and its start lands where the grabbed part's start was dropped.
+        const startOfEvent = event ? toDayMinutes(dateUtils, event.date, event.date) : 0;
+        if (event && startOfEvent + event.duration > 24 * 60) {
+          // It passes hours a time frame leaves out: only a frame of the whole day allows it.
+          if (preventOutBoundsChanges && (hourMin > 0 || hourMax < 24)) {
+            actions.stop({ x: e.x, y: e.y });
+            return;
+          }
+          const partDay = dateUtils.getStartOfDay(new Date(eventData.date));
+          const grabbedStart = toDayMinutes(dateUtils, event.date, partDay) + offset + eventData.start;
+          const fromStart = grabbedStart - startOfEvent;
+          const start = offset + transform.top - fromStart;
+          const dayShift = Math.floor(start / (24 * 60));
+          onEventChange(eventData.key, dateUtils.addDays(targetDate, dayShift), {
+            from: start - dayShift * 24 * 60,
+            duration: event.duration,
+          });
+        } else if (hideMinMaxTime) {
           onEventChange(eventData.key, targetDate, {
             from: transform.top + hourMin * 60,
             duration: transform.height,
@@ -198,11 +220,14 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     });
   }, [
     actions,
+    dateUtils,
     disabled,
+    eventMap,
     getIsDayDisabled,
     getTimeFrame,
     getTransform,
     hideMinMaxTime,
+    hourMax,
     hourMin,
     onEventChange,
     preventOutBoundsChanges,

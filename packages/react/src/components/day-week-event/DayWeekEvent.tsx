@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, ReactNode } from "react";
+import type { DetailedHTMLProps, HTMLAttributes } from "react";
 
 import { useDragAndDrop, useEventCallback, useMergedRefs, useMove } from "../../hooks";
 import type { MoveEndEvent } from "../../hooks/useMove.types";
@@ -17,11 +17,9 @@ import useRect from "../../hooks/useRect";
 import {
   applyMoveTransformModifiers,
   boundingDraggableContainerModifier,
-  boundingResizableContainerModifier,
   getTimeStepEqualizerModifier,
 } from "@weekwise/core";
 
-import PointerPopover from "../pointer-popover";
 import type { MeasuredEventData } from "../day-week-view";
 
 import styles from "./DayWeekEvent.module.css";
@@ -38,14 +36,15 @@ export type DayWeekEventTransformContext = "bottom" | "top" | "overlay";
 export default function DayWeekEvent(props: DayWeekEventProps) {
   const { ref: forwardedRef, eventData, children, ...rootProps } = props;
 
-  const { onEventChange, pointerPreviewRenderer, ...options } = useCalendarContext();
-  const { timeStep, hourMin, preventOutBoundsChanges, hideMinMaxTime, disabled } = options;
+  const { eventMap, ...options } = useCalendarContext();
+  const { timeStep, preventOutBoundsChanges, disabled } = options;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
   const bottomBarRef = useRef<HTMLDivElement | null>(null);
-  const { viewportRef, getTimeFrame } = useDayWeekViewContext();
+  const { viewportRef, getTimeFrame, resize, resizing } = useDayWeekViewContext();
   const absEventRect = useAbsEventRect(rootRef, eventData.rect);
-  const canResize = useCanResizeEvent(eventData.date, absEventRect);
+  // The whole event's start: a part shown today may belong to an event from yesterday.
+  const canResize = useCanResizeEvent(eventMap.get(eventData.key)?.date ?? eventData.date, absEventRect);
 
   const { attributes, isDragging, overElement, overData, register, setOverlayTransform } =
     useDragAndDrop(({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
@@ -89,65 +88,6 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
       activeNode: activeNodeResolver,
       containerNode: containerNodeResolver,
       modifiers: [
-        function resizeEventModifier({
-          activeNodeRect,
-          containerNodeRect,
-          context,
-          transform,
-          translate,
-          initialTranslate,
-        }) {
-          if (
-            (context !== "bottom" && context !== "top") ||
-            !absEventRect ||
-            !activeNodeRect ||
-            !containerNodeRect
-          ) {
-            return transform;
-          }
-
-          transform.x = transform.left + initialTranslate.x;
-          transform.y = transform.top + initialTranslate.y;
-
-          transform.left = 0;
-          transform.top = absEventRect.y;
-          transform.height = absEventRect.height;
-          transform.width = containerNodeRect.width;
-
-          let compensation: number, translateY: number;
-          if (context === "top") {
-            compensation = initialTranslate.y - activeNodeRect.top;
-            translateY = Math.floor((translate.y + compensation) / timeStep) * timeStep;
-          } else {
-            compensation = activeNodeRect.bottom - initialTranslate.y;
-            translateY = Math.ceil((translate.y - compensation) / timeStep) * timeStep;
-          }
-
-          if (context === "top") {
-            if (transform.top + translateY + timeStep >= absEventRect.y + absEventRect.height) {
-              transform.top = absEventRect.y + absEventRect.height - timeStep;
-              transform.height = Math.max(
-                translateY + timeStep * 2 - absEventRect.height,
-                timeStep
-              );
-            } else {
-              transform.top += translateY;
-              transform.height -= translateY;
-            }
-          } else {
-            if (transform.height + translateY <= timeStep) {
-              transform.top += transform.height - timeStep + translateY;
-              transform.height = Math.max(
-                Math.abs(translateY + transform.height - timeStep * 2),
-                timeStep
-              );
-            } else {
-              transform.height += translateY;
-            }
-          }
-
-          return transform;
-        },
         function overlayTransformModifier({
           activeNodeRect,
           containerNodeRect,
@@ -184,36 +124,6 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
           return transform;
         },
-        function boundingResizeTimeFrameModifier({ transform, context }) {
-          if (!preventOutBoundsChanges) {
-            return transform;
-          }
-
-          if ((context !== "bottom" && context !== "top") || !absEventRect) {
-            return transform;
-          }
-
-          const [top, bottom] = getTimeFrame(eventData.date).map(
-            (x) => Math.ceil(x / timeStep) * timeStep
-          );
-
-          // bottom boundary
-          if (absEventRect.y >= top && transform.top < top) {
-            transform.height -= top - transform.top;
-            transform.top = top;
-          }
-
-          // top boundary
-          if (
-            absEventRect.y + absEventRect.height <= bottom &&
-            transform.top + transform.height > bottom
-          ) {
-            transform.height -= transform.top - (bottom - transform.height);
-            transform.top = bottom - transform.height;
-          }
-
-          return transform;
-        },
         function boundingDragTimeFrameModifier({ transform, context }) {
           if (!preventOutBoundsChanges) {
             return transform;
@@ -242,47 +152,38 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
       ],
     });
 
+  // Resizing is computed by the view (it may reach into other days); the move transform
+  // only keeps auto-scroll running while the pointer is near an edge.
   const moveEndHandler = mergeCallbacks<[MoveEndEvent]>(
-    () => {
-      if (hideMinMaxTime) {
-        onEventChange(eventData.key, eventData.date, {
-          from: transform.top + hourMin * 60,
-          duration: transform.height,
-        });
-      } else {
-        onEventChange(eventData.key, eventData.date, {
-          from: transform.top,
-          duration: transform.height,
-        });
-      }
-    },
+    () => resize.end(),
     (e) => {
       actions.stop({ x: e.clientX, y: e.clientY });
     }
   );
 
-  const { listeners: resizeBottomListeners } = useMove({
-    onMoveStart: (e) => (actions.start({ x: e.clientX, y: e.clientY }, "bottom"), true),
-    onMove: (e) => {
+  const resizeListeners = (edge: "top" | "bottom") => ({
+    onMoveStart: (e: { clientX: number; clientY: number }) => {
+      actions.start({ x: e.clientX, y: e.clientY }, edge);
+      resize.start(eventData.key, edge, e.clientX, e.clientY);
+      return true;
+    },
+    onMove: (e: { clientX: number; clientY: number }) => {
       actions.move({ x: e.clientX, y: e.clientY });
+      resize.move(e.clientX, e.clientY);
     },
     onMoveEnd: moveEndHandler,
   });
 
-  const { listeners: resizeTopListeners } = useMove({
-    onMoveStart: (e) => (actions.start({ x: e.clientX, y: e.clientY }, "top"), true),
-    onMove: (e) => {
-      actions.move({ x: e.clientX, y: e.clientY });
-    },
-    onMoveEnd: moveEndHandler,
-  });
+  const { listeners: resizeBottomListeners } = useMove(resizeListeners("bottom"));
+  const { listeners: resizeTopListeners } = useMove(resizeListeners("top"));
 
   const handleRootRef = useMergedRefs(
     rootRef,
     forwardedRef
   );
   const isDragginOverlay = isActive && isDragging && context === "overlay";
-  const isResizingEvent = isActive && !isDragging && (context === "top" || context === "bottom");
+  // While resized, the view draws the event's new range; its own parts step aside.
+  const isResizeSource = resizing?.key === eventData.key;
 
   const syncTransform = useEventCallback((transform: MoveTransform) => {
     if (context === "overlay") {
@@ -321,13 +222,9 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
     });
   }, [actions, eventData, register]);
 
-  const renderPreview = (): ReactNode => {
-    return pointerPreviewRenderer.current?.(eventData.date, transform.top, transform.height);
-  };
-
   const rootClassName = cx(rootProps.className, styles.root, {
     [styles.root_isDragging]: isDragginOverlay,
-    [styles.root_isResizing]: isResizingEvent,
+    [styles.root_isResizeSource]: isResizeSource,
     [styles.root_isDisabled]: disabled,
   });
 
@@ -337,9 +234,6 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
     left: `${eventData.rect.x}%`,
     width: `${eventData.rect.width}%`,
     height: `${eventData.rect.height}%`,
-    // While resizing, span the day's event area like @weekwise/dom does; the transform's
-    // width is the whole drawer, which would overflow into the column gap and the next day.
-    ...(isResizingEvent ? { ...transform, left: 0, width: "100%" } : null),
   };
 
   const handlePointerDown = useEventCallback(
@@ -355,20 +249,20 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         className={rootClassName}
         style={rootStyle}
         onPointerDown={handlePointerDown}
+        data-continues-before={eventData.isStart ? undefined : ""}
+        data-continues-after={eventData.isEnd ? undefined : ""}
       >
-        {canResize && (
+        {/* Edges only where the event starts and ends, not at midnight between its days. */}
+        {canResize && eventData.isStart && (
           <div {...resizeTopListeners} ref={topBarRef} className={styles.root__resizeTop} />
         )}
         <div role="button" tabIndex={0} className={styles.root__container}>
           {children}
         </div>
-        {canResize && (
+        {canResize && eventData.isEnd && (
           <div {...resizeBottomListeners} ref={bottomBarRef} className={styles.root__resizeBottom} />
         )}
       </div>
-      {isResizingEvent && (
-        <PointerPopover coordinates={transform}>{renderPreview()}</PointerPopover>
-      )}
     </>
   );
 }
@@ -381,9 +275,7 @@ function getEventTransformModifiers(
       getTimeStepEqualizerModifier(timeStep),
     ];
 
-    if (args.context === "bottom" || args.context === "top") {
-      modifiers.push(boundingResizableContainerModifier);
-    } else if (args.context === "overlay") {
+    if (args.context === "overlay") {
       modifiers.push(boundingDraggableContainerModifier);
     }
 

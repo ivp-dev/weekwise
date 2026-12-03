@@ -585,6 +585,24 @@
   box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5), 0 6px 16px rgba(24, 24, 27, 0.12);
 }
 
+/* a part of an event that continues from / into another day: flat at midnight */
+.ww-event--continued-before {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-style: dashed;
+}
+
+.ww-event--continued-after {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-style: dashed;
+}
+
+/* the event's own parts while its stand-ins are resized */
+.ww-event--hidden {
+  visibility: hidden;
+}
+
 .ww-event__content {
   height: 100%;
   padding: 4px 8px;

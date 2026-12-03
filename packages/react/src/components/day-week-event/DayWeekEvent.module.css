@@ -100,3 +100,11 @@
   padding: 4px 8px;
   border-radius: 8px;
 }
+.root_isPreview {
+  pointer-events: none;
+}
+
+/* the event's own parts while its preview is resized */
+.root_isResizeSource {
+  visibility: hidden;
+}

@@ -14,6 +14,8 @@ import type {
   WeekDay,
 } from "@weekwise/core";
 
+import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
+
 export type { CalendarView, EventChangeInfo, EventData, EventKey, EventMap } from "@weekwise/core";
 
 export type EventRenderer<TValue> = (data: TValue, view: CalendarView) => ReactNode;
@@ -85,6 +87,10 @@ export type DayWeekViewContextValue = {
    * in minutes.
    */
   getTimeFrame: (date: Date) => [number, number];
+  /** Resizes events by their edges, into other days too. */
+  resize: EventResizeActions;
+  /** The event being resized, if any. */
+  resizing: ResizeState | null;
 };
 
 export type CalendarContextValue<TValue = unknown> = Pick<

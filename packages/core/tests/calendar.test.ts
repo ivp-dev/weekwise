@@ -11,6 +11,11 @@ import {
   buildEventMap,
   buildTimeRows,
   formatNowOffset,
+  formatTimelineRange,
+  fromDayMinutes,
+  resizeEventRange,
+  splitIntoDays,
+  toDayMinutes,
   getEventTimeFrameFromInfo,
   getMonthGrid,
   getNavigationTarget,
@@ -103,9 +108,10 @@ describe("events", () => {
 
   it("lays out overlapping events side by side", () => {
     const map = buildEventMap(items, resolvers, dateUtils, bounds);
-    const groups = arrangeEventsByDay(map, dateUtils, 24 * 60);
-    expect(groups).toHaveLength(2);
-    const [a, b] = groups[0].events;
+    const days = getVisibleDays(dateUtils, "week", new Date(2024, 4, 13));
+    const groups = arrangeEventsByDay(map, dateUtils, 24 * 60, days, bounds);
+    expect(groups).toHaveLength(7);
+    const [a, b] = groups[2].events;
     expect(a.rect.width + b.rect.width).toBeCloseTo(100);
     expect(a.rect.x).not.toBe(b.rect.x);
   });
@@ -254,5 +260,119 @@ describe("grids and labels", () => {
 
     expect(heading(new DateFnsAdapter({ locale: enUS }), "week", new Date(2024, 4, 13))).toBe("May 13 – 19, 2024");
     expect(heading(new DateFnsAdapter({ locale: zhCN }), "month", WED)).toBe("2024年5月");
+  });
+});
+
+describe("events across midnight", () => {
+  type Item = { id: string; start: Date; end: Date };
+  const resolvers = {
+    eventKeyResolver: (item: Item) => item.id,
+    eventTimeFrameResolver: (item: Item) => ({ start: item.start, end: item.end }),
+  };
+  const MON = new Date(2024, 4, 13);
+  const DAY = 24 * 60;
+  const resize = (overrides: Partial<Parameters<typeof resizeEventRange>[4]> = {}) => ({
+    dayCount: 7,
+    bounds,
+    timeStep: 15,
+    crossDays: true,
+    getFrame: (): [number, number] => [0, DAY],
+    canEditDay: () => true,
+    ...overrides,
+  });
+
+  it("converts dates to wall-clock minutes from a day and back", () => {
+    expect(toDayMinutes(dateUtils, MON, new Date(2024, 4, 14, 1, 30))).toBe(DAY + 90);
+    expect(toDayMinutes(dateUtils, MON, new Date(2024, 4, 12, 23))).toBe(-60);
+    expect(fromDayMinutes(dateUtils, MON, DAY + 90)).toEqual(new Date(2024, 4, 14, 1, 30));
+    expect(fromDayMinutes(dateUtils, MON, -60)).toEqual(new Date(2024, 4, 12, 23));
+  });
+
+  it("keeps a one-day event in one part", () => {
+    expect(splitIntoDays(DAY + 600, DAY + 660, 7, bounds)).toEqual([
+      { dayIndex: 1, start: 600, duration: 60, isStart: true, isEnd: true },
+    ]);
+    // an end at midnight still belongs to the start's day
+    expect(splitIntoDays(22 * 60, DAY, 7, bounds)).toHaveLength(1);
+  });
+
+  it("splits an event into one part per day", () => {
+    expect(splitIntoDays(22 * 60, 2 * DAY + 60, 7, bounds)).toEqual([
+      { dayIndex: 0, start: 22 * 60, duration: 120, isStart: true, isEnd: false },
+      { dayIndex: 1, start: 0, duration: DAY, isStart: false, isEnd: false },
+      { dayIndex: 2, start: 0, duration: 60, isStart: false, isEnd: true },
+    ]);
+  });
+
+  it("cuts parts to the visible days and hours", () => {
+    const hidden = { hourMin: 8, hourMax: 20, hideMinMaxTime: true };
+    expect(splitIntoDays(-60, 9 * 60, 7, hidden)).toEqual([
+      { dayIndex: 0, start: 0, duration: 60, isStart: false, isEnd: true },
+    ]);
+    expect(splitIntoDays(6 * DAY + 600, 8 * DAY, 7, bounds)).toEqual([
+      { dayIndex: 6, start: 600, duration: DAY - 600, isStart: true, isEnd: false },
+    ]);
+  });
+
+  it("lays out every day of an event", () => {
+    const map = buildEventMap(
+      [{ id: "x", start: new Date(2024, 4, 13, 22), end: new Date(2024, 4, 14, 2) }],
+      resolvers,
+      dateUtils,
+      bounds
+    );
+    const groups = arrangeEventsByDay(map, dateUtils, DAY, getVisibleDays(dateUtils, "week", MON), bounds);
+    expect(groups[0].events[0]).toMatchObject({ key: "x", start: 22 * 60, duration: 120, isStart: true, isEnd: false });
+    expect(groups[1].events[0]).toMatchObject({ key: "x", start: 0, duration: 120, isStart: false, isEnd: true });
+    expect(groups[1].events[0].date).toEqual(new Date(2024, 4, 14));
+  });
+
+  it("drags the bottom edge into a later day", () => {
+    // Mon 10:00–11:00, bottom edge to Wed 09:00
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 540, resize())).toEqual([600, 2 * DAY + 540]);
+    // back before the start: the event keeps one time step
+    expect(resizeEventRange({ start: DAY + 600, end: DAY + 660 }, "bottom", 0, 540, resize())).toEqual([
+      DAY + 600,
+      DAY + 615,
+    ]);
+  });
+
+  it("drags the top edge into an earlier day", () => {
+    expect(resizeEventRange({ start: DAY + 600, end: DAY + 660 }, "top", 0, 22 * 60, resize())).toEqual([
+      22 * 60,
+      DAY + 660,
+    ]);
+  });
+
+  it("stays in the event's day when days cannot be crossed", () => {
+    // the pointer's column is ignored, its height is used
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 720, resize({ crossDays: false }))).toEqual([
+      600, 720,
+    ]);
+  });
+
+  it("refuses days that cannot be edited", () => {
+    const options = resize({ canEditDay: (day) => day !== 1 });
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 540, options)).toBeNull();
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 0, 720, options)).toEqual([600, 720]);
+  });
+
+  it("keeps the edge in the day's time frame", () => {
+    const options = resize({ getFrame: () => [8 * 60, DAY] });
+    expect(resizeEventRange({ start: DAY + 600, end: DAY + 660 }, "top", 1, 6 * 60, options)).toEqual([
+      DAY + 8 * 60,
+      DAY + 660,
+    ]);
+  });
+
+  it("shows the end's date in the preview label when it is another day", () => {
+    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 9), new Date(2024, 4, 13, 10))).not.toContain(
+      "14"
+    );
+    // an end at midnight belongs to the start's day
+    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 22), new Date(2024, 4, 14))).not.toContain("14");
+    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 22), new Date(2024, 4, 14, 1))).toMatch(
+      /13.*22:00 - .*14.*01:00/
+    );
   });
 });

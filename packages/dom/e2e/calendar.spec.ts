@@ -102,6 +102,46 @@ test("resizes an event from its bottom edge", async ({ page }) => {
   expect([localTime(change.start!), localTime(change.end!)]).toEqual(["9:00", "10:00"]);
 });
 
+test("resizes an event into a later day and moves it with all its days", async ({ page }) => {
+  // Wednesday 15 May 2024: "Focus time" is on Tuesday, 14:00–16:00
+  await page.clock.setFixedTime(new Date(2024, 4, 15, 8));
+  await page.goto("/");
+  const viewport = await timeline(page, 14);
+  const parts = page.locator(".ww-event:not(.ww-event--ghost)", { hasText: "Focus time" });
+  await parts.hover();
+  const box = (await parts.locator(".ww-event__resize--bottom").boundingBox())!;
+  const thursday = (await page.locator(".ww-dayweek__drawer").nth(3).boundingBox())!;
+
+  // bottom edge from Tuesday into Thursday 15:00
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 30, { steps: 4 });
+  await page.mouse.move(thursday.x + 40, viewport.y + 15 * 60, { steps: 10 });
+  // while resizing, the event shows in every day it reaches
+  await expect(page.locator(".ww-event--ghost")).toHaveCount(3);
+  await page.mouse.up();
+
+  let [change] = (await log(page)).filter((e) => e.type === "change");
+  expect(new Date(change.start!)).toEqual(new Date(2024, 4, 14, 14));
+  expect(new Date(change.end!)).toEqual(new Date(2024, 4, 16, 15));
+  await expect(parts).toHaveCount(3);
+  await expect(parts.nth(0)).toHaveClass(/ww-event--continued-after/);
+  await expect(parts.nth(1)).toHaveClass(/ww-event--continued-before/);
+
+  // dragged by its Wednesday part one day right, it keeps its length
+  const wednesday = (await parts.nth(1).boundingBox())!;
+  const y = viewport.y + 16 * 60;
+  await page.mouse.move(wednesday.x + 20, y);
+  await page.mouse.down();
+  await page.mouse.move(wednesday.x + 30, y + 5, { steps: 4 });
+  await page.mouse.move(thursday.x + 20, y, { steps: 10 });
+  await page.mouse.up();
+
+  [, change] = (await log(page)).filter((e) => e.type === "change");
+  expect(new Date(change.start!)).toEqual(new Date(2024, 4, 15, 14));
+  expect(new Date(change.end!)).toEqual(new Date(2024, 4, 17, 15));
+});
+
 test("moves an event to another day in the month view", async ({ page }) => {
   await page.goto("/?view=month");
   const source = page.locator(".ww-month__event", { hasText: "Standup" });

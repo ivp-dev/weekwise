@@ -163,7 +163,9 @@ createCalendar(el, { /* … */ eventClassName: (event) => `event--${event.catego
 
 **3. Overriding rules.** Every element has a stable `ww-` class (for example
 `.ww-event`, `.ww-month__day`, `.ww-toolbar__view--active`) and state attributes
-(`[data-today]`, `[data-outside]`, `[data-disabled]`, `[data-past]`). The built-in
+(`[data-today]`, `[data-outside]`, `[data-disabled]`, `[data-past]`). An event that
+crosses midnight is drawn in every day it covers; its parts that continue from or into
+another day get `.ww-event--continued-before` / `.ww-event--continued-after`. The built-in
 styles live in the `weekwise` [cascade layer](https://developer.mozilla.org/docs/Web/CSS/@layer),
 so any of your own CSS overrides them regardless of specificity:
 
