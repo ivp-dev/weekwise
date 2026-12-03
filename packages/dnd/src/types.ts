@@ -1,27 +1,20 @@
-import type { HTMLAttributes } from "react";
-
-import type { Coordinates, Position, Size } from "@weekwise/core";
-
-import type { DROP_OPERATION } from "./useDragAndDrop.const";
+export type Coordinates = { x: number; y: number };
+export type Position = { left: number; top: number };
+export type Size = { width: number; height: number };
 
 export type DropOperation = "copy" | "link" | "move" | "cancel";
 
-interface DropEnterEvent extends DragDropEvent {
+export interface DropEnterEvent extends DragDropEvent {
   /** The event type. */
   type: "dropenter";
 }
 
-interface DropMoveEvent extends DragDropEvent {
+export interface DropMoveEvent extends DragDropEvent {
   /** The event type. */
   type: "dropmove";
 }
 
-interface DropActivateEvent extends DragDropEvent {
-  /** The event type. */
-  type: "dropactivate";
-}
-
-interface DropExitEvent extends DragDropEvent {
+export interface DropExitEvent extends DragDropEvent {
   /** The event type. */
   type: "dropexit";
 }
@@ -62,7 +55,7 @@ export interface DirectoryDropItem {
 
 export type DropItem = TextDropItem | FileDropItem | DirectoryDropItem;
 
-interface DropEvent extends DragDropEvent {
+export interface DropEvent extends DragDropEvent {
   /** The event type. */
   type: "drop";
   /** The drop operation that should occur. */
@@ -76,21 +69,21 @@ export interface IDragTypes {
   has(type: string | symbol): boolean;
 }
 
-interface DragDropEvent {
-  /** The x coordinate of the event, relative to the target element. */
+export interface DragDropEvent {
+  /** The x coordinate of the pointer, in viewport pixels (`clientX`). */
   x: number;
-  /** The y coordinate of the event, relative to the target element. */
+  /** The y coordinate of the pointer, in viewport pixels (`clientY`). */
   y: number;
 }
 
 export type DragItem = Record<string, string>;
 
-interface DragStartEvent extends DragDropEvent {
+export interface DragStartEvent extends DragDropEvent {
   /** The event type. */
   type: "dragstart";
 }
 
-interface DragMoveEvent extends DragDropEvent {
+export interface DragMoveEvent extends DragDropEvent {
   /** The event type. */
   type: "dragmove";
 }
@@ -117,7 +110,7 @@ export type RegisterDragSourceOptions = {
 
 export type Transform = Position & Size & Coordinates;
 
-type DropListenersOptions = {
+export type DropListenersOptions = {
   /**
    * A function returning the drop operation to be performed when items matching the given types are dropped
    * on the drop target.
@@ -136,44 +129,43 @@ type DropListenersOptions = {
   onDropEnter?: (e: DropEnterEvent) => void;
   /** Handler that is called when a valid drag is moved within the drop target. */
   onDropMove?: (e: DropMoveEvent) => void;
-  /**
-   * Handler that is called after a valid drag is held over the drop target for a period of time.
-   * This typically opens the item so that the user can drop within it.
-   * @private
-   */
-  onDropActivate?: (e: DropActivateEvent) => void;
   /** Handler that is called when a valid drag exits the drop target. */
   onDropExit?: (e: DropExitEvent) => void;
   /** Handler that is called when a valid drag is dropped on the drop target. */
   onDrop?: (e: DropEvent) => void;
 };
 
-type RegisterDropTargetOptions = DropListenersOptions & {
+export type RegisterDropTargetOptions = DropListenersOptions & {
   data: DropTargetData;
 };
 
-type DroppableState = {
-  allowedOperations: DROP_OPERATION;
+export type DroppableState = {
+  /** Bit set of the allowed operations, see `DROP_OPERATION`. */
+  allowedOperations: number;
   dropOperation: DropOperation;
   dropTargets: Map<HTMLElement, DropTargetData>;
   x: number;
   y: number;
 };
 
-type DraggableState = {
+export type DraggableState = {
   dragTargets: Map<HTMLElement, DragItem[]>;
-  attributes: Pick<HTMLAttributes<HTMLElement>, "draggable">;
+  attributes: { draggable: boolean };
   isDragging: boolean;
   x: number;
   y: number;
 };
 
-type OverlayState = {
+export type OverlayState = {
   transform: Transform;
 };
 
 export type DragAndDropState = {
-  registerRouteElement: (element: HTMLElement) => () => void;
+  /**
+   * Registers the element that contains every drag source and drop target of this store.
+   * A store has one root element at a time.
+   */
+  registerRootElement: (element: HTMLElement) => () => void;
   registerDropTarget: (element: HTMLElement, options: RegisterDropTargetOptions) => () => void;
   registerDragSource: (element: HTMLElement, options: RegisterDragSourceOptions) => () => void;
   getTransform(): Transform;

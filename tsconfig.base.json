@@ -19,7 +19,9 @@
     "declaration": false,
     "paths": {
       "@weekwise/core": ["./packages/core/src/index.ts"],
-      "@weekwise/adapter-date-fns": ["./packages/adapters/date-fns/src/index.ts"]
+      "@weekwise/adapter-date-fns": ["./packages/adapters/date-fns/src/index.ts"],
+      "@weekwise/dnd": ["./packages/dnd/src/index.ts"],
+      "@weekwise/dnd/react": ["./packages/dnd/src/react/index.ts"]
     }
   }
 }

@@ -17,6 +17,8 @@
     ],
     "no-console": ["warn", { "allow": ["warn", "error"] }],
     "no-shadow": "off",
+    // private class members are written as `private _name`, not `#name`
+    "no-underscore-dangle": ["warn", { "allowAfterThis": true }],
 
     "import/no-cycle": "error",
     "import/no-unassigned-import": "off",

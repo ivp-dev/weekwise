@@ -15,9 +15,9 @@ import {
 } from "./hooks";
 
 import CalendarContext from "./contexts/CalendarContext";
-import DragAndDropContext from "./contexts/DragAndDropContext";
 import ThemeSourceContext from "./contexts/ThemeSourceContext";
-import { createDragAndDropApi } from "./hooks/useDragAndDrop";
+import { createDragAndDropApi } from "@weekwise/dnd";
+import { DragAndDropContext } from "@weekwise/dnd/react";
 import useRefWithInit from "./hooks/useRefWithInit";
 import useCalendarValue from "./hooks/useCalendarValue";
 import useNavigation from "./hooks/useNavigation";
@@ -144,7 +144,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
 
   useEffect(() => {
     if (rootRef.current) {
-      return dragAndDropApi.getState().registerRouteElement(rootRef.current);
+      return dragAndDropApi.getState().registerRootElement(rootRef.current);
     }
   }, [dragAndDropApi]);
 

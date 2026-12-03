@@ -1,24 +1,21 @@
-import type { SyntheticEvent } from "react";
-
-import { isNotNull } from "@weekwise/core";
-
 import {
   CUSTOM_DRAG_TYPE,
   DROP_OPERATION,
-  DROP_OPERATION_ALLOWED,
+  DROP_OPERATION_BITS,
+  EFFECT_ALLOWED_TO_BITS,
   GENERIC_TYPE,
   NATIVE_DRAG_TYPES,
-} from "./useDragAndDrop.const";
+} from "./const";
 import type {
   DirectoryDropItem,
   DragItem,
   DropItem,
   DropOperation,
   FileDropItem,
-} from "./useDragAndDrop.types";
+} from "./types";
 
 export function writeToDataTransfer(dataTransfer: DataTransfer | null, items: DragItem[]) {
-  if (!isNotNull(dataTransfer)) return;
+  if (!dataTransfer) return;
 
   const groupedByType = new Map<string, string[]>();
   const customData: Record<string, string>[] = [];
@@ -67,11 +64,11 @@ export function writeToDataTransfer(dataTransfer: DataTransfer | null, items: Dr
 }
 
 export function getAllowedOperations(e: DragEvent) {
-  if (!isNotNull(e.dataTransfer)) return DROP_OPERATION.none;
+  if (!e.dataTransfer) return DROP_OPERATION.none;
 
-  const allowedOperations = DROP_OPERATION_ALLOWED[e.dataTransfer.effectAllowed];
+  const allowedOperations = EFFECT_ALLOWED_TO_BITS[e.dataTransfer.effectAllowed] ?? DROP_OPERATION.none;
 
-  let allowedModifiers = DROP_OPERATION.none;
+  let allowedModifiers: number = DROP_OPERATION.none;
   if (isMac()) {
     if (e.altKey) {
       allowedModifiers |= DROP_OPERATION.copy;
@@ -148,7 +145,7 @@ export function readFromDataTransfer(dataTransfer: DataTransfer) {
         if (item && typeof item.webkitGetAsEntry === "function") {
           const entry: FileSystemEntry | null = item.webkitGetAsEntry();
 
-          if (!isNotNull(entry)) {
+          if (!entry) {
             // For some reason, Firefox includes an item with type image/png when copy
             // and pasting any file or directory (no matter the type), but returns `null` for both
             // item.getAsFile() and item.webkitGetAsEntry(). Safari works as expected. Ignore this
@@ -194,33 +191,16 @@ function createFileItem(file: File): FileDropItem {
     kind: "file",
     type: file.type || GENERIC_TYPE,
     name: file.name,
-    getText: () => blobToString(file),
+    getText: () => file.text(),
     getFile: () => Promise.resolve(file),
   };
 }
 
-function blobToString(blob: Blob): Promise<string> {
-  if (typeof blob.text === "function") {
-    return blob.text();
-  }
-
-  // Safari doesn't have the Blob#text() method yet...
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      resolve(reader.result as string);
-    };
-
-    reader.onerror = reject;
-    reader.readAsText(blob);
-  });
-}
-
-function createDirectoryItem(entry: any): DirectoryDropItem {
+function createDirectoryItem(entry: FileSystemEntry): DirectoryDropItem {
   return {
     kind: "directory",
     name: entry.name,
-    getEntries: () => getEntries(entry),
+    getEntries: () => getEntries(entry as FileSystemDirectoryEntry),
   };
 }
 
@@ -233,12 +213,16 @@ async function* getEntries(
   // number of entries that are returned at once.
   let entries: FileSystemEntry[];
   do {
+    // each readEntries call continues where the previous one stopped, so they cannot run in parallel
+    // oxlint-disable-next-line no-await-in-loop
     entries = await new Promise((resolve, reject) => {
       reader.readEntries(resolve, reject);
     });
 
     for (const entry of entries) {
       if (entry.isFile) {
+        // entries are yielded one by one as the consumer asks for them
+        // oxlint-disable-next-line no-await-in-loop
         const file = await getEntryFile(entry as FileSystemFileEntry);
         yield createFileItem(file);
       } else if (entry.isDirectory) {
@@ -252,11 +236,15 @@ function getEntryFile(entry: FileSystemFileEntry): Promise<File> {
   return new Promise((resolve, reject) => entry.file(resolve, reject));
 }
 
+type NavigatorWithUserAgentData = Navigator & { userAgentData?: { platform: string } };
+
 function testPlatform(re: RegExp) {
-  return typeof window !== "undefined" && window.navigator
-    ? //@ts-ignore
-      re.test(window.navigator["userAgentData"]?.platform || window.navigator.platform)
-    : false;
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+
+  const { userAgentData, platform } = navigator as NavigatorWithUserAgentData;
+  return re.test(userAgentData?.platform || platform);
 }
 
 function isMac() {
@@ -271,12 +259,17 @@ function isIPad() {
   );
 }
 
-export function stopEvent(e: SyntheticEvent | Event) {
+/** The pointer position of a drag event, as the `x`/`y` of the events passed to handlers. */
+export function pointOf(e: MouseEvent) {
+  return { x: e.clientX, y: e.clientY };
+}
+
+export function stopEvent(e: Event) {
   e.preventDefault();
   e.stopPropagation();
 }
 
-export function allowedOperationsToArray(allowedOperationsBits: DROP_OPERATION): DropOperation[] {
+export function allowedOperationsToArray(allowedOperationsBits: number): DropOperation[] {
   const allowedOperations: DropOperation[] = [];
   if (allowedOperationsBits & DROP_OPERATION.move) {
     allowedOperations.push("move");
@@ -293,12 +286,18 @@ export function allowedOperationsToArray(allowedOperationsBits: DROP_OPERATION):
   return allowedOperations;
 }
 
-export function getDropOperation(
-  allowedOperations: DROP_OPERATION,
-  operation: DropOperation
-): DropOperation {
-  const op = DROP_OPERATION[operation];
-  return allowedOperations & op ? operation : "cancel";
+/** Returns the operation if it is one of the allowed ones, otherwise `cancel`. */
+export function getDropOperation(allowedOperations: number, operation: DropOperation): DropOperation {
+  return allowedOperations & DROP_OPERATION_BITS[operation] ? operation : "cancel";
+}
+
+/** Bit set of the operations, or every operation when no list is given. */
+export function operationsToBits(operations: DropOperation[] | undefined): number {
+  if (!operations) {
+    return DROP_OPERATION.all;
+  }
+
+  return operations.reduce<number>((bits, operation) => bits | DROP_OPERATION_BITS[operation], DROP_OPERATION.none);
 }
 
 let fallbackImage: HTMLImageElement | null = null;
@@ -315,7 +314,7 @@ export function getFallbackImage() {
   return fallbackImage;
 }
 
+/** Whether the node is still attached to a document (including shadow trees and iframes). */
 export function isNodeInDocument(node: Node | null | undefined): boolean {
-  // Check the node either in the main document or in the current context
-  return Boolean(node && document && document.body && document.body.contains(node));
+  return Boolean(node?.isConnected);
 }

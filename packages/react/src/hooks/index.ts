@@ -1,7 +1,6 @@
 export { default as useComputed } from "./useComputed";
 export { default as useControlled } from "./useControlled";
 export { default as useCurrentRef } from "./useCurrentRef";
-export { default as useDragAndDrop } from "./useDragAndDrop";
 export { default as useEventCallback } from "./useEventCallback";
 export { default as useGlobalListeners } from "./useGlobalListeners";
 export { default as useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";

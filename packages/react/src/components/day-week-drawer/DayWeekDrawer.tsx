@@ -3,8 +3,8 @@ import type { DetailedHTMLProps, HTMLAttributes } from "react";
 
 import { useDateUtils } from "../../date-localization";
 import { useMergedRefs, useMove, useToday } from "../../hooks";
-import useDragAndDrop from "../../hooks/useDragAndDrop";
-import type { TextDropItem } from "../../hooks/useDragAndDrop.types";
+import type { TextDropItem } from "@weekwise/dnd";
+import { useDragAndDrop } from "@weekwise/dnd/react";
 
 import type { MeasuredEventData } from "@weekwise/core";
 import { useCalendarContext } from "../../contexts/CalendarContext";

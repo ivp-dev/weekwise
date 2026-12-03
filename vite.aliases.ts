@@ -6,4 +6,7 @@ const pkg = (path: string) => fileURLToPath(new URL(`./packages/${path}`, import
 export const workspaceAliases = {
   "@weekwise/core": pkg("core/src/index.ts"),
   "@weekwise/adapter-date-fns": pkg("adapters/date-fns/src/index.ts"),
+  // the subpath goes first: a bare "@weekwise/dnd" alias would also match "@weekwise/dnd/react"
+  "@weekwise/dnd/react": pkg("dnd/src/react/index.ts"),
+  "@weekwise/dnd": pkg("dnd/src/index.ts"),
 };
