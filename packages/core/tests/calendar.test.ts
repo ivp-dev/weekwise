@@ -10,6 +10,7 @@ import {
   getEventTimeFrameFromInfo,
   getMonthGrid,
   getNavigationTarget,
+  getViewChangeTarget,
   getNowOffset,
   getTimeFrame,
   getTimelineRange,
@@ -39,6 +40,34 @@ describe("view value and navigation", () => {
     expect(getNavigationTarget(dateUtils, "week", WED, -1, 1)).toEqual(new Date(2024, 4, 6));
     expect(getNavigationTarget(dateUtils, "month", WED, 1, 1)).toEqual(new Date(2024, 5, 1));
     expect(getNavigationTarget(dateUtils, "week", WED, 0, 1)).toEqual(new Date(2024, 4, 13));
+  });
+});
+
+describe("switching views", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 10)); // Thursday 3 Dec 2026
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const weekOfToday = new Date(2026, 10, 30); // Mon 30 Nov – Sun 6 Dec
+
+  it("anchors on today when it is visible", () => {
+    expect(getViewChangeTarget(dateUtils, "week", "month", weekOfToday, 1)).toEqual(new Date(2026, 11, 1));
+    expect(getViewChangeTarget(dateUtils, "week", "day", weekOfToday, 1)).toEqual(new Date(2026, 11, 3));
+    expect(getViewChangeTarget(dateUtils, "month", "week", new Date(2026, 11, 1), 1)).toEqual(weekOfToday);
+  });
+
+  it("anchors on the middle of a week that spans two months", () => {
+    // 27 Apr – 3 May 2026: Thursday is 30 Apr → April
+    expect(getViewChangeTarget(dateUtils, "week", "month", new Date(2026, 3, 27), 1)).toEqual(new Date(2026, 3, 1));
+    // 28 Sep – 4 Oct 2026: Thursday is 1 Oct → October
+    expect(getViewChangeTarget(dateUtils, "week", "month", new Date(2026, 8, 28), 1)).toEqual(new Date(2026, 9, 1));
+  });
+
+  it("keeps the shown day or month otherwise", () => {
+    expect(getViewChangeTarget(dateUtils, "day", "week", new Date(2026, 4, 15), 1)).toEqual(new Date(2026, 4, 11));
+    expect(getViewChangeTarget(dateUtils, "month", "week", new Date(2026, 4, 1), 1)).toEqual(new Date(2026, 3, 27));
   });
 });
 
@@ -131,9 +160,53 @@ describe("timeline", () => {
 
   it("computes and labels the now line", () => {
     expect(getNowOffset(dateUtils, bounds)).toEqual([545, false]);
-    expect(getNowOffset(dateUtils, { hourMin: 0, hourMax: 9, hideMinMaxTime: false })).toEqual([540, true]);
+    expect(getNowOffset(dateUtils, { hourMin: 0, hourMax: 9, hideMinMaxTime: true })).toEqual([540, true]);
     expect(formatNowOffset(545, bounds)).toBe("9:05");
     expect(formatNowOffset(65, { hourMin: 8, hideMinMaxTime: true })).toBe("9:05");
+  });
+});
+
+describe("now line edge cases", () => {
+  afterEach(() => vi.useRealTimers());
+  const at = (date: Date) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(date);
+  };
+
+  it("uses the full day when hours outside the time frame are rendered", () => {
+    at(new Date(2024, 4, 15, 15, 0));
+    expect(getNowOffset(dateUtils, { hourMin: 8, hourMax: 20, hideMinMaxTime: false })).toEqual([900, false]);
+  });
+
+  it("clamps to the top and reports off-limits before a hidden hourMin", () => {
+    at(new Date(2024, 4, 15, 7, 0));
+    expect(getNowOffset(dateUtils, { hourMin: 8, hourMax: 20, hideMinMaxTime: true })).toEqual([0, true]);
+  });
+
+  it("clamps to the bottom and reports off-limits after a hidden hourMax", () => {
+    at(new Date(2024, 4, 15, 21, 0));
+    expect(getNowOffset(dateUtils, { hourMin: 8, hourMax: 20, hideMinMaxTime: true })).toEqual([720, true]);
+  });
+
+  it("does not let today's editable range start before the time frame", () => {
+    at(new Date(2024, 4, 15, 7, 0));
+    expect(getTimeFrame(dateUtils, new Date(2024, 4, 15), { hourMin: 8, hourMax: 20, hideMinMaxTime: false })).toEqual([
+      480,
+      1200,
+    ]);
+  });
+
+  it("follows the wall clock on daylight saving days", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "Europe/Berlin";
+    try {
+      // 31 March 2024: clocks jump from 02:00 to 03:00 in Berlin
+      at(new Date(2024, 2, 31, 12, 0));
+      expect(getNowOffset(dateUtils, bounds)).toEqual([720, false]);
+    } finally {
+      process.env.TZ = tz;
+      if (tz === undefined) delete process.env.TZ;
+    }
   });
 });
 
@@ -160,6 +233,8 @@ describe("grids and labels", () => {
   it("formats the view heading", () => {
     expect(getViewHeading(dateUtils, "day", WED, 1)).toBe("15 May 2024");
     expect(getViewHeading(dateUtils, "week", new Date(2024, 4, 13), 1)).toBe("13 - 19 May, 2024");
+    expect(getViewHeading(dateUtils, "week", new Date(2024, 3, 29), 1)).toBe("29 Apr - 05 May, 2024");
+    expect(getViewHeading(dateUtils, "week", new Date(2024, 11, 30), 1)).toBe("30 Dec 2024 - 05 Jan, 2025");
     expect(getViewHeading(dateUtils, "month", WED, 1)).toBe("May 2024");
   });
 });

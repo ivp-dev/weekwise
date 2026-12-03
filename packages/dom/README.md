@@ -1,0 +1,154 @@
+# @weekwise/dom
+
+Day, week and month calendar with drag-and-drop events, rendered with plain DOM.
+No framework, and no date library of its own: you plug one in through an adapter.
+
+## Installation
+
+```bash
+npm install @weekwise/dom @weekwise/adapter-date-fns date-fns
+```
+
+## Usage
+
+```ts
+import { createCalendar } from "@weekwise/dom";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import "@weekwise/dom/styles.css";
+
+type Event = { id: string; title: string; start: Date; end: Date };
+
+let events: Event[] = [
+  { id: "1", title: "Standup", start: new Date(2024, 4, 13, 9), end: new Date(2024, 4, 13, 9, 30) },
+];
+
+const calendar = createCalendar<Event>(document.getElementById("calendar")!, {
+  adapter: new DateFnsAdapter(),
+  items: events,
+  eventKeyResolver: (event) => event.id,
+  eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
+  renderEvent: (event) => event.title,
+  onEventChange(event, start, end) {
+    events = events.map((e) => (e.id === event.id ? { ...e, start, end } : e));
+    calendar.update({ items: events });
+  },
+  onEventCreate(start, end) {
+    events = [...events, { id: crypto.randomUUID(), title: "New event", start, end }];
+    calendar.update({ items: events });
+  },
+});
+```
+
+The calendar fills its container, so give the container a height (or set
+`scrollable: true` to scroll the timeline inside it).
+
+The calendar never changes your data itself: callbacks tell you what the user did,
+and you pass the new `items` back with `update()`. If you ignore a change, the
+event snaps back.
+
+### Interactions
+
+| Gesture | Result |
+| --- | --- |
+| Drag on an empty part of a day | `onEventCreate` |
+| Drag an event | `onEventChange` (new day and/or time) |
+| Drag the top or bottom edge of an event | `onEventChange` (new start or end) |
+| Double-click an empty month day | `onEventCreate` (one hour, starting now) |
+| Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit` |
+| <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete` |
+| <kbd>Esc</kbd> during a drag | cancels it |
+
+## Options
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `adapter` | `DateAdapter` | **Required.** Date adapter, e.g. `new DateFnsAdapter()`. |
+| `items` | `TValue[]` | Event data. |
+| `eventTimeFrameResolver` | `(item) => { start: Date; end: Date }` | Resolves an item to its time span. |
+| `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
+| `renderEvent` | `(item, view) => string \| Node` | Event content. Strings are inserted as text, never as HTML. |
+| `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
+| `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`). |
+| `viewValue` | `Date` | Visible date (defaults to today). |
+| `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to `1`, Monday). |
+| `timeStep` | `number` | Minutes per timeline step (defaults to `15`). |
+| `timeFrame` | `{ hourMin?: number; hourMax?: number }` | Visible hour range. When set, edits stay inside it and cannot go into the past. |
+| `hideMinMaxTime` | `boolean` | Hides hours outside `timeFrame`. |
+| `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`). |
+| `scrollable` | `boolean` | Scrolls the timeline inside the calendar. |
+| `disabled` | `boolean` | Disables all interactions. |
+| `getIsDayDisabled` | `(date) => boolean` | Disables creating and dropping events on a day. |
+| `pointerPreviewFormat` | `(from, to) => string` | Label shown next to the pointer while dragging. |
+| `onEventChange` | `(item, start, end) => void` | An event was moved or resized. |
+| `onEventCreate` | `(start, end) => void` | A new event was drawn. |
+| `onEventEdit` | `(item) => void` | An event was double-clicked or Enter was pressed on it. |
+| `onEventDelete` | `(item) => void` | Delete was pressed on an event. |
+| `onChangeView` | `(view) => void` | The user switched the view. |
+| `onChangeViewValue` | `(date, view) => void` | The user navigated to another date. |
+
+## Instance
+
+| Member | Description |
+| --- | --- |
+| `update(options)` | Merges new options and re-renders. Setting `view` or `viewValue` here does not fire change callbacks. |
+| `setView(view)`, `setViewValue(date)` | Change the view or date, like the user would (callbacks fire). |
+| `next()`, `prev()`, `today()` | Navigate. |
+| `view`, `viewValue` | Current state. |
+| `element` | The calendar's root element. |
+| `destroy()` | Removes the calendar, its listeners, timers and popovers. |
+
+## Styling
+
+Styles are opt-in: import `@weekwise/dom/styles.css`, or skip it and write your own.
+There are three levels of customization.
+
+**1. Theme variables.** Set them on the container (or `:root`):
+
+```css
+#calendar {
+  --ww-accent: #7c3aed;      /* buttons, today, event border */
+  --ww-event-bg: #ede9fe;
+  --ww-event-text: #4c1d95;
+  --ww-now: #f97316;         /* "now" line */
+  --ww-time-column: 56px;
+}
+```
+
+All variables: `--ww-accent`, `--ww-accent-soft`, `--ww-now`, `--ww-border`,
+`--ww-border-soft`, `--ww-muted`, `--ww-text`, `--ww-bg`, `--ww-bg-muted`,
+`--ww-bg-blocked`, `--ww-event-bg`, `--ww-event-text`, `--ww-spotlight`,
+`--ww-preview-bg`, `--ww-time-column`. The date picker popover and drag previews,
+which render in `document.body`, pick them up from the calendar automatically.
+
+**2. Per-event styling.** `eventClassName` adds classes to an event, and since
+theme variables cascade, a class can recolor a single event:
+
+```ts
+createCalendar(el, { /* … */ eventClassName: (event) => `event--${event.category}` });
+```
+
+```css
+.event--meeting {
+  --ww-accent: #16a34a;
+  --ww-event-bg: #dcfce7;
+}
+```
+
+`renderEvent` can also return any DOM node for full control of the content.
+
+**3. Overriding rules.** Every element has a stable `ww-` class (for example
+`.ww-event`, `.ww-month__day`, `.ww-toolbar__view--active`) and state attributes
+(`[data-today]`, `[data-outside]`, `[data-disabled]`, `[data-past]`). The built-in
+styles live in the `weekwise` [cascade layer](https://developer.mozilla.org/docs/Web/CSS/@layer),
+so any of your own CSS overrides them regardless of specificity:
+
+```css
+.ww-event {
+  border-radius: 8px;
+  font-weight: 600;
+}
+```
+
+## License
+
+MIT

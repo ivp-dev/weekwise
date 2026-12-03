@@ -200,6 +200,22 @@ importers:
 
   packages/core: {}
 
+  packages/dom:
+    dependencies:
+      '@weekwise/core':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.62.1
+        version: 1.62.1
+      '@weekwise/adapter-date-fns':
+        specifier: workspace:^
+        version: link:../adapters/date-fns
+      date-fns:
+        specifier: ^3.0.0
+        version: 3.6.0
+
   packages/react:
     dependencies:
       '@floating-ui/react-dom':

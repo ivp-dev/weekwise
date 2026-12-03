@@ -12,17 +12,28 @@ is split into a framework-agnostic core, pluggable date adapters and UI packages
 | [`@weekwise/core`](packages/core) | Framework-agnostic core: `DateAdapter` contract, types, layout utilities. No dependencies. |
 | [`@weekwise/adapter-date-fns`](packages/adapters/date-fns) | `DateAdapter` implementation backed by date-fns. |
 | [`@weekwise/react`](packages/react) | React calendar component. |
+| [`@weekwise/dom`](packages/dom) | Framework-free calendar rendered with plain DOM. |
 
 The UI packages never depend on a date library: you pick an adapter, or write
 your own against `DateAdapter`.
 
-## Quick start (React)
+## Quick start
+
+React:
 
 ```bash
 npm install @weekwise/react @weekwise/adapter-date-fns date-fns
 ```
 
 See [`packages/react`](packages/react/README.md) for usage and props.
+
+Without a framework:
+
+```bash
+npm install @weekwise/dom @weekwise/adapter-date-fns date-fns
+```
+
+See [`packages/dom`](packages/dom/README.md) for usage, options and theming.
 
 ## Development
 
@@ -31,6 +42,7 @@ This is a [pnpm](https://pnpm.io) workspace.
 ```bash
 pnpm install
 pnpm dev          # React component playground (Ladle)
+pnpm dev:dom      # DOM demo page
 pnpm test         # unit tests in every package (Vitest)
 pnpm test:e2e     # end-to-end tests (Playwright)
 pnpm build        # build every package

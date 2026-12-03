@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
 import { useDateUtils } from "../../date-localization";
+import { useToday } from "../../hooks";
 import {
   cx,
   getDayKey,
@@ -30,6 +31,8 @@ export default function MonthView(props: MonthViewProps) {
   const { viewValue, eventMap, eventRenderer, view, startWeek } = useCalendarContext();
   const dateUtils = useDateUtils();
   const { getMonthDay, isSameMonth, isToday } = dateUtils;
+  // re-render at midnight so the highlighted day follows the date
+  useToday();
 
   const viewportRef = useRef<HTMLDivElement>(null);
 

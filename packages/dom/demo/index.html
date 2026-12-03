@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>weekwise · DOM demo</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, sans-serif;
+      }
+      #calendar {
+        height: calc(100vh - 32px);
+      }
+      #calendar > .ww-calendar {
+        height: 100%;
+      }
+      /* example of per-event styling through eventClassName */
+      .event--meeting {
+        --ww-accent: #16a34a;
+        --ww-event-bg: #dcfce7;
+        --ww-event-text: #166534;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="calendar"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

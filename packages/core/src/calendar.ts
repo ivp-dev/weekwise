@@ -81,6 +81,43 @@ export function normalizeViewValue(
   }
 }
 
+/** Whether `date` falls inside the period shown by `view` at `viewValue`. */
+export function isInViewPeriod(
+  dateUtils: DateAdapter,
+  view: CalendarView,
+  viewValue: Date,
+  date: Date
+): boolean {
+  if (view === "day") return dateUtils.isSameDay(date, viewValue);
+  if (view === "month") return dateUtils.isSameMonth(date, viewValue);
+  const start = dateUtils.getStartOfDay(viewValue);
+  return !dateUtils.isBefore(date, start) && dateUtils.isBefore(date, dateUtils.addDays(start, 7));
+}
+
+/**
+ * View value after switching from `fromView` to `toView`.
+ *
+ * Aligning the old value directly would drift: a week starting on 30 Nov would
+ * open November in the month view. Instead the switch is anchored on today when
+ * it is visible, otherwise on the middle of the week or the shown month/day.
+ */
+export function getViewChangeTarget(
+  dateUtils: DateAdapter,
+  fromView: CalendarView,
+  toView: CalendarView,
+  viewValue: Date,
+  startWeek: WeekDay
+): Date {
+  const today = dateUtils.getToday();
+  let anchor = viewValue;
+  if (isInViewPeriod(dateUtils, fromView, viewValue, today)) {
+    anchor = today;
+  } else if (fromView === "week") {
+    anchor = dateUtils.addDays(dateUtils.getStartOfDay(viewValue), 3);
+  }
+  return normalizeViewValue(dateUtils, toView, anchor, startWeek);
+}
+
 /**
  * Date to show after navigating from `from` by one view step.
  * `direction` 0 keeps the period (used with today's date for "Today").
@@ -195,12 +232,20 @@ export function formatTimelineRange(dateUtils: DateAdapter, from: Date, to: Date
   return `${format(from, "date")}, ${format(from, "timeShort")} - ${format(to, "timeShort")}`;
 }
 
-/** Minutes elapsed since the top of the visible timeline. */
+/**
+ * Current wall-clock time in minutes from the top of the visible timeline.
+ * Wall-clock (not elapsed time) so that it matches how events are placed,
+ * including on daylight saving days. Negative before a hidden `hourMin`.
+ */
 function minutesSinceTimelineStart(dateUtils: DateAdapter, bounds: TimeBounds) {
   const now = dateUtils.getNow();
-  const startFrom = dateUtils.getNow();
-  startFrom.setHours(bounds.hideMinMaxTime ? bounds.hourMin : 0, 0, 0, 0);
-  return Math.floor((now.getTime() - startFrom.getTime()) / (1000 * 60));
+  const minuteOfDay = dateUtils.getHours(now) * 60 + dateUtils.getMinutes(now);
+  return minuteOfDay - (bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0);
+}
+
+/** Length of the rendered timeline in minutes. */
+function timelineLength(bounds: TimeBounds) {
+  return bounds.hideMinMaxTime ? (bounds.hourMax - bounds.hourMin) * 60 : 24 * 60;
 }
 
 /**
@@ -217,17 +262,22 @@ export function getTimeFrame(
   const bottom = hideMinMaxTime ? (hourMax - hourMin) * 60 : hourMax * 60;
 
   if (dateUtils.isToday(date)) {
-    top = minutesSinceTimelineStart(dateUtils, bounds);
+    // Today is editable from now on, but never before the frame starts.
+    top = Math.max(top, minutesSinceTimelineStart(dateUtils, bounds));
   }
 
   return [top, bottom];
 }
 
-/** Position of the "now" line in timeline minutes, and whether it is past the visible range. */
+/**
+ * Position of the "now" line in timeline minutes, clamped to the rendered
+ * timeline, and whether the current time is outside it (before or after).
+ */
 export function getNowOffset(dateUtils: DateAdapter, bounds: TimeBounds): [number, boolean] {
-  const range = (bounds.hourMax - bounds.hourMin) * 60;
-  const offset = Math.min(minutesSinceTimelineStart(dateUtils, bounds), range);
-  return [offset, offset >= range];
+  const length = timelineLength(bounds);
+  const minutes = minutesSinceTimelineStart(dateUtils, bounds);
+  const offset = Math.min(Math.max(minutes, 0), length);
+  return [offset, minutes < 0 || minutes >= length];
 }
 
 /** "9:05" label of the "now" line. */
@@ -341,12 +391,24 @@ export function getViewHeading(
   }
 
   if (view === "week") {
-    const startOfWeek = getStartOfWeek(viewValue, startWeek);
-    const endOfWeek = getEndOfWeek(viewValue, startWeek);
-    return `${format(startOfWeek, "dayNum")} - ${format(endOfWeek, "dayNum")} ${format(
-      viewValue,
-      "monthLong"
-    )}, ${getYears(startOfWeek)}`;
+    const start = getStartOfWeek(viewValue, startWeek);
+    const end = getEndOfWeek(viewValue, startWeek);
+    // 13 - 19 May, 2024
+    if (dateUtils.isSameMonth(start, end)) {
+      return `${format(start, "dayNum")} - ${format(end, "dayNum")} ${format(start, "monthLong")}, ${getYears(start)}`;
+    }
+    // 29 Apr - 05 May, 2024
+    if (dateUtils.isSameYear(start, end)) {
+      return `${format(start, "dayNum")} ${format(start, "month")} - ${format(end, "dayNum")} ${format(
+        end,
+        "month"
+      )}, ${getYears(end)}`;
+    }
+    // 30 Dec 2024 - 05 Jan, 2025
+    return `${format(start, "dayNum")} ${format(start, "month")} ${getYears(start)} - ${format(
+      end,
+      "dayNum"
+    )} ${format(end, "month")}, ${getYears(end)}`;
   }
 
   return `${format(viewValue, "monthLong")} ${getYears(viewValue)}`;

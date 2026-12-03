@@ -111,13 +111,47 @@ Any other props are spread onto the root `div`.
 
 ## Next.js
 
-The calendar renders entirely on the client and ships with a `"use client"`
-directive, so it works out of the box with the Next.js App Router. Import it as
-usual, with no need to wrap it in your own client component.
+Works with the App Router (tested with Next.js 16 and React 19, including static
+prerendering). The package ships with a `"use client"` directive.
 
-The component is SSR-safe: it renders on the server and only mounts
-browser-only features (drag and drop, popovers, the "now" timeline) on the
-client after hydration.
+Render the calendar from a **Client Component**: its `children` is a render
+function and the `adapter` is a class, and neither can be passed from a Server
+Component.
+
+```tsx
+// app/schedule/Schedule.tsx
+"use client";
+
+import Calendar, { DateLocalizationProvider } from "@weekwise/react";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+
+export default function Schedule() {
+  return (
+    <DateLocalizationProvider adapter={DateFnsAdapter}>
+      <Calendar>{(event) => <div>{event.title}</div>}</Calendar>
+    </DateLocalizationProvider>
+  );
+}
+```
+
+```tsx
+// app/schedule/page.tsx (a Server Component)
+import Schedule from "./Schedule";
+import "@weekwise/react/styles.css";
+
+export default function Page() {
+  return <Schedule />;
+}
+```
+
+The calendar renders on the server and hydrates without mismatches: browser-only
+parts (drag and drop, popovers, the "now" line) appear after hydration.
+
+Note that a statically prerendered page is rendered at build time, when "today"
+may be a different day than when it is viewed. If you show the current week
+without a fixed `viewValue`, render the page dynamically
+(`export const dynamic = "force-dynamic"`) so the server and the browser agree
+on the date.
 
 ## Custom date library
 

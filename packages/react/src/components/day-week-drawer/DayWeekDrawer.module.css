@@ -119,3 +119,9 @@
   width: 3rem;
   padding: 4px;
 }
+/* current time is outside the rendered hours: hide the marker instead of pinning it to an edge */
+.root_offLimits::after,
+.root_offLimits .root__container::before,
+.root_offLimits .root__container::after {
+  display: none;
+}

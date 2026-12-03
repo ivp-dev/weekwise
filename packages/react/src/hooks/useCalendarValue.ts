@@ -1,7 +1,7 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { useControlled, useCurrentRef, useEventCallback } from "../hooks";
-import { mergeCallbacks, normalizeViewValue } from "@weekwise/core";
+import { getViewChangeTarget, mergeCallbacks, normalizeViewValue } from "@weekwise/core";
 
 import type { CalendarView, UseCalendarValueParams } from "../Calendar.types";
 
@@ -47,10 +47,19 @@ export default function useCalendarValue(params: UseCalendarValueParams) {
   );
 
   const currentViewValueRef = useCurrentRef(controlledViewValue);
+  const previousViewRef = useRef(controlledView);
   useEffect(() => {
     const { current: viewValue } = currentViewValueRef;
-    changeViewValue(calculateViewValue(controlledView, viewValue), controlledView);
-  }, [calculateViewValue, changeViewValue, controlledView, currentViewValueRef]);
+    const fromView = previousViewRef.current;
+    previousViewRef.current = controlledView;
+    // On a view switch, anchor on today / the middle of the week instead of the
+    // first visible day, so week → month does not jump to the previous month.
+    const nextValue =
+      fromView === controlledView
+        ? calculateViewValue(controlledView, viewValue)
+        : getViewChangeTarget(dateUtils, fromView, controlledView, viewValue, startWeek);
+    changeViewValue(nextValue, controlledView);
+  }, [calculateViewValue, changeViewValue, controlledView, currentViewValueRef, dateUtils, startWeek]);
 
   return {
     view: controlledView,

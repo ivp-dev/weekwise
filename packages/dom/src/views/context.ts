@@ -1,0 +1,86 @@
+import type {
+  CalendarView,
+  DateAdapter,
+  EventChangeInfo,
+  EventData,
+  EventKey,
+  EventMap,
+  TimeBounds,
+  WeekDay,
+} from "@weekwise/core";
+
+/** Everything a view needs to render and to report user actions. */
+export interface ViewContext {
+  dateUtils: DateAdapter;
+  view: CalendarView;
+  viewValue: Date;
+  startWeek: WeekDay;
+  timeStep: number;
+  rowHeight: number;
+  bounds: TimeBounds;
+  /** True when a `timeFrame` is set: edits must stay inside it and not go into the past. */
+  preventOutBoundsChanges: boolean;
+  scrollable: boolean;
+  disabled: boolean;
+  eventMap: EventMap<unknown>;
+  isDayDisabled(date: Date): boolean;
+  /** Content of an event, as returned by the user's `renderEvent`. */
+  renderEventContent(event: EventData<unknown>): Node;
+  /** Classes for an event element: `base` plus the user's `eventClassName`. */
+  eventClass(base: string, event: EventData<unknown>): string;
+  /** Label for the pointer preview of a timeline range. */
+  previewText(date: Date, top: number, height: number): string;
+  changeEvent(key: EventKey, date: Date, info: EventChangeInfo): void;
+  createEvent(date: Date, info: EventChangeInfo): void;
+  editEvent(key: EventKey): void;
+  deleteEvent(key: EventKey): void;
+  setView(view: CalendarView): void;
+  setViewValue(date: Date): void;
+  next(): void;
+  prev(): void;
+  today(): void;
+  /** Re-renders the calendar (e.g. to drop an un-applied drag result). */
+  refresh(): void;
+  /** Registers teardown for the current render (timers, document listeners). */
+  onCleanup(fn: () => void): void;
+}
+
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
+
+/** Shared keyboard and double-click handling of event elements. */
+export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: ViewContext) {
+  const keyOf = (target: EventTarget | null) => {
+    const element = (target as Element | null)?.closest<HTMLElement>(selector);
+    return element ? ctx.eventMap.get(parseKey(element, ctx))?.key : undefined;
+  };
+
+  root.addEventListener("dblclick", (e) => {
+    const key = keyOf(e.target);
+    if (key !== undefined) {
+      e.stopPropagation();
+      if (!ctx.disabled) ctx.editEvent(key);
+    }
+  });
+
+  root.addEventListener("keydown", (e) => {
+    if (ctx.disabled || e.target !== (e.target as Element).closest(selector)) return;
+    const key = keyOf(e.target);
+    if (key === undefined) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      ctx.editEvent(key);
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      ctx.deleteEvent(key);
+    }
+  });
+}
+
+/** Event keys are stored as strings in `data-key`; map them back to the real key type. */
+export function parseKey(element: HTMLElement, ctx: ViewContext): EventKey {
+  const raw = element.dataset.key ?? "";
+  if (ctx.eventMap.has(raw)) return raw;
+  const numeric = Number(raw);
+  return ctx.eventMap.has(numeric) ? numeric : raw;
+}

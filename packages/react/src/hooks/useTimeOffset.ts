@@ -14,12 +14,10 @@ export default function useTimeOffset(isActive = true, interval = 1000 * 60): [n
   const calculateOffset = (): [number, boolean] =>
     getNowOffset(dateUtils, { hourMin, hourMax, hideMinMaxTime });
 
-  const [offset, updateOffset] = useState<[number, boolean]>(() => {
-    if (isActive) {
-      return calculateOffset();
-    }
-    return [-0, true];
-  });
+  // Starts hidden and is computed after mount: the server (or a static
+  // prerender) ran at a different time, so computing it during render would
+  // make the hydrating render differ from the server HTML.
+  const [offset, updateOffset] = useState<[number, boolean]>([0, true]);
 
   useTimeInterval(() => updateOffset(calculateOffset()), interval, isActive);
 

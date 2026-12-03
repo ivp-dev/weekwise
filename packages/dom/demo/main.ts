@@ -1,0 +1,62 @@
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+
+import { createCalendar, type CalendarView } from "../src";
+
+type DemoEvent = { id: string; title: string; start: Date; end: Date; kind?: "meeting" };
+
+// Query parameters configure the demo for e2e tests: ?view=month&timeFrame&static&disabled&empty
+const params = new URLSearchParams(location.search);
+
+const at = (dayOffset: number, hour: number, minute = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() + dayOffset);
+  date.setHours(hour, minute, 0, 0);
+  return date;
+};
+
+let events: DemoEvent[] = params.has("empty")
+  ? []
+  : [
+      { id: "1", title: "Standup", start: at(0, 9), end: at(0, 9, 30), kind: "meeting" },
+      { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
+      { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
+      { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
+    ];
+
+/** Callback log, read by e2e tests. */
+const log: unknown[] = [];
+Object.assign(window, { __weekwiseLog: log });
+
+const calendar = createCalendar<DemoEvent>(document.getElementById("calendar")!, {
+  adapter: new DateFnsAdapter(),
+  items: events,
+  view: (params.get("view") as CalendarView | null) ?? "week",
+  scrollable: !params.has("static"),
+  disabled: params.has("disabled"),
+  timeFrame: params.has("timeFrame") ? { hourMin: 8, hourMax: 20 } : undefined,
+  eventKeyResolver: (event) => event.id,
+  eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
+  eventClassName: (event) => (event.kind === "meeting" ? "event--meeting" : undefined),
+  renderEvent: (event) => event.title,
+  onEventChange(event, start, end) {
+    log.push({ type: "change", id: event.id, start: start.toISOString(), end: end.toISOString() });
+    events = events.map((item) => (item.id === event.id ? { ...item, start, end } : item));
+    calendar.update({ items: events });
+  },
+  onEventCreate(start, end) {
+    log.push({ type: "create", start: start.toISOString(), end: end.toISOString() });
+    events = [...events, { id: String(Date.now()), title: "New event", start, end }];
+    calendar.update({ items: events });
+  },
+  onEventEdit(event) {
+    log.push({ type: "edit", id: event.id });
+  },
+  onEventDelete(event) {
+    log.push({ type: "delete", id: event.id });
+    events = events.filter((item) => item.id !== event.id);
+    calendar.update({ items: events });
+  },
+  onChangeView: (view) => log.push({ type: "view", view }),
+});
+
+Object.assign(window, { calendar });

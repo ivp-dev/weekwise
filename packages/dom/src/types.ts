@@ -1,0 +1,69 @@
+import type { CalendarView, DateAdapter, EventKey, WeekDay } from "@weekwise/core";
+
+/** What an event renderer may return: text or a DOM node. */
+export type EventContent = string | Node;
+
+export interface CalendarOptions<TValue> {
+  /** Date adapter, e.g. `new DateFnsAdapter()` from `@weekwise/adapter-date-fns`. */
+  adapter: DateAdapter;
+  /** Event data. */
+  items?: TValue[];
+  /** Resolves an item to its time span. */
+  eventTimeFrameResolver?: (item: TValue) => { start: Date; end: Date };
+  /** Resolves an item to a unique key. Defaults to the item's position. */
+  eventKeyResolver?: (item: TValue) => EventKey;
+  /** Renders an event's content. Defaults to the event key. */
+  renderEvent?: (item: TValue, view: CalendarView) => EventContent;
+  /** Extra CSS class(es) for an event element, e.g. to color events by category. */
+  eventClassName?: (item: TValue) => string | undefined;
+  /** Current view (defaults to `"week"`). */
+  view?: CalendarView;
+  /** Visible date (defaults to today). */
+  viewValue?: Date;
+  /** First day of the week (defaults to `1`, Monday). */
+  startWeek?: WeekDay;
+  /** Minutes per timeline step (defaults to `15`). */
+  timeStep?: number;
+  /** Visible hour range. When set, changes are constrained to the range. */
+  timeFrame?: { hourMin?: number; hourMax?: number };
+  /** Hides time outside the `timeFrame`. */
+  hideMinMaxTime?: boolean;
+  /** Disables interactions. */
+  disabled?: boolean;
+  /** Makes the timeline scroll inside the calendar instead of growing. */
+  scrollable?: boolean;
+  /** Height of one hour row in pixels (defaults to `60`). */
+  rowHeight?: number;
+  /** Disables a day for event creation and drop. */
+  getIsDayDisabled?: (date: Date) => boolean;
+  /** Customizes the drag/resize/create preview label. */
+  pointerPreviewFormat?: (from: Date, to: Date) => string;
+  /** An event was moved or resized. */
+  onEventChange?: (item: TValue, start: Date, end: Date) => void;
+  /** A new event was drawn on the timeline (or a month day was double-clicked). */
+  onEventCreate?: (start: Date, end: Date) => void;
+  /** An event was double-clicked, or Enter was pressed on it. */
+  onEventEdit?: (item: TValue) => void;
+  /** Delete or Backspace was pressed on a focused event. */
+  onEventDelete?: (item: TValue) => void;
+  /** The user switched the view. */
+  onChangeView?: (view: CalendarView) => void;
+  /** The user navigated to another date. */
+  onChangeViewValue?: (viewValue: Date, view: CalendarView) => void;
+}
+
+export interface CalendarInstance<TValue> {
+  /** Root element the calendar renders into. */
+  readonly element: HTMLElement;
+  readonly view: CalendarView;
+  readonly viewValue: Date;
+  /** Merges new options and re-renders. Passing `view`/`viewValue` does not fire change callbacks. */
+  update(options: Partial<CalendarOptions<TValue>>): void;
+  setView(view: CalendarView): void;
+  setViewValue(date: Date): void;
+  next(): void;
+  prev(): void;
+  today(): void;
+  /** Removes the calendar, its listeners and timers. */
+  destroy(): void;
+}

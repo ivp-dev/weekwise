@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
 import { useDateUtils } from "../../date-localization";
-import { useMergedRefs, useScrollBarSize } from "../../hooks";
+import { useMergedRefs, useScrollBarSize, useToday } from "../../hooks";
 
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -71,6 +71,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
 
   const dateUtils = useDateUtils();
   const { getMonthDay, getWeekDay, isToday, weekDayShortName, isSameDate } = dateUtils;
+  const today = useToday();
 
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -106,6 +107,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
         };
       }),
     [
+      today,
       dateUtils,
       eventGroups,
       getMonthDay,

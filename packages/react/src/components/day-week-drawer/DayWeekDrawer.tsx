@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { DetailedHTMLProps, HTMLAttributes, Ref } from "react";
 
 import { useDateUtils } from "../../date-localization";
-import { useMergedRefs, useMove } from "../../hooks";
+import { useMergedRefs, useMove, useToday } from "../../hooks";
 import useDragAndDrop from "../../hooks/useDragAndDrop";
 import type { TextDropItem } from "../../hooks/useDragAndDrop.types";
 
@@ -52,6 +52,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     getTransform: getTransform,
   }));
 
+  const today = useToday();
   const todayOrPast = useMemo(() => {
     const isTodayFlag = isToday(targetDate);
 
@@ -59,7 +60,9 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       isToday: isTodayFlag,
       isPast: isBefore(targetDate) && !isTodayFlag,
     };
-  }, [isBefore, isToday, targetDate]);
+    // `today` re-evaluates the flags when the date rolls over at midnight
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isBefore, isToday, targetDate, today]);
 
   const [{ isActive, transform }, actions, { scrollAdjustmentActiveNodeRect: resizingActiveNodeRect }] =
     useMoveTransform({
@@ -296,7 +299,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         ["--offset"]: timeOffset,
       } as CSSVarStyle}
     >
-      {todayOrPast.isToday && (
+      {todayOrPast.isToday && !offLimits && (
         <Portal container={viewportRef.current}>
           <span
             tabIndex={-1}

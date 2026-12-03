@@ -1,0 +1,201 @@
+import {
+  buildEventMap,
+  formatTimelineRange,
+  getEventTimeFrameFromInfo,
+  getNavigationTarget,
+  getTimelineRange,
+  getViewChangeTarget,
+  normalizeViewValue,
+  type CalendarView,
+  type EventChangeInfo,
+  type EventData,
+  type EventKey,
+  type EventMap,
+} from "@weekwise/core";
+
+import { h } from "./dom";
+import type { CalendarInstance, CalendarOptions } from "./types";
+import type { ViewContext } from "./views/context";
+import { renderDayWeekView } from "./views/dayWeek";
+import { renderMonthView } from "./views/month";
+import { renderToolbar } from "./views/toolbar";
+
+/**
+ * Renders a day/week/month calendar into `container`.
+ *
+ * ```ts
+ * const calendar = createCalendar(document.getElementById("calendar")!, {
+ *   adapter: new DateFnsAdapter(),
+ *   items: events,
+ *   eventTimeFrameResolver: (e) => ({ start: e.start, end: e.end }),
+ *   eventKeyResolver: (e) => e.id,
+ *   renderEvent: (e) => e.title,
+ *   onEventChange: (e, start, end) => calendar.update({ items: move(e, start, end) }),
+ * });
+ * ```
+ */
+export function createCalendar<TValue>(
+  container: HTMLElement,
+  initialOptions: CalendarOptions<TValue>
+): CalendarInstance<TValue> {
+  let options = initialOptions;
+  let view: CalendarView = options.view ?? "week";
+  let viewValue = normalize(view, options.viewValue);
+  let eventMap: EventMap<TValue> = new Map();
+  let cleanups: (() => void)[] = [];
+  let destroyed = false;
+
+  const root = h("div", { class: "ww-calendar" });
+  container.append(root);
+
+  function normalize(targetView: CalendarView, date?: Date) {
+    return normalizeViewValue(options.adapter, targetView, date, options.startWeek ?? 1);
+  }
+
+  function itemOf(key: EventKey) {
+    return eventMap.get(key)?.value;
+  }
+
+  function changeEvent(key: EventKey, date: Date, info: EventChangeInfo) {
+    const item = eventMap.get(key);
+    if (item) options.onEventChange?.(item.value, ...getEventTimeFrameFromInfo(options.adapter, date, info));
+  }
+
+  function setView(nextView: CalendarView) {
+    if (destroyed || nextView === view) return;
+    viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, options.startWeek ?? 1);
+    view = nextView;
+    options.onChangeView?.(view);
+    options.onChangeViewValue?.(viewValue, view);
+    render();
+  }
+
+  function setViewValue(date: Date) {
+    if (destroyed) return;
+    viewValue = normalize(view, date);
+    options.onChangeViewValue?.(viewValue, view);
+    render();
+  }
+
+  function navigate(from: Date, direction: -1 | 0 | 1) {
+    setViewValue(getNavigationTarget(options.adapter, view, from, direction, options.startWeek ?? 1));
+  }
+
+  function render() {
+    if (destroyed) return;
+    for (const cleanup of cleanups.splice(0)) cleanup();
+
+    const dateUtils = options.adapter;
+    const hourMin = options.timeFrame?.hourMin ?? 0;
+    const hourMax = options.timeFrame?.hourMax ?? 24;
+    const hideMinMaxTime = options.hideMinMaxTime ?? false;
+    const bounds = { hourMin, hourMax, hideMinMaxTime };
+
+    eventMap = buildEventMap(options.items, options, dateUtils, bounds);
+
+    const ctx: ViewContext = {
+      dateUtils,
+      view,
+      viewValue,
+      startWeek: options.startWeek ?? 1,
+      timeStep: options.timeStep ?? 15,
+      rowHeight: options.rowHeight ?? 60,
+      bounds,
+      preventOutBoundsChanges: Boolean(options.timeFrame),
+      scrollable: options.scrollable ?? false,
+      disabled: options.disabled ?? false,
+      eventMap: eventMap as EventMap<unknown>,
+      isDayDisabled: (date) => options.getIsDayDisabled?.(date) ?? false,
+      renderEventContent: (event: EventData<unknown>) => {
+        const content = options.renderEvent
+          ? options.renderEvent(event.value as TValue, view)
+          : String(event.key);
+        return typeof content === "string" ? document.createTextNode(content) : content;
+      },
+      eventClass: (base, event) => {
+        const extra = options.eventClassName?.(event.value as TValue)?.trim();
+        return extra ? `${base} ${extra}` : base;
+      },
+      previewText: (date, top, height) => {
+        const [from, to] = getTimelineRange(dateUtils, date, top, height, bounds);
+        return options.pointerPreviewFormat
+          ? options.pointerPreviewFormat(from, to)
+          : formatTimelineRange(dateUtils, from, to);
+      },
+      changeEvent,
+      createEvent: (date, info) =>
+        options.onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info)),
+      editEvent: (key) => {
+        const item = itemOf(key);
+        if (item !== undefined) options.onEventEdit?.(item);
+      },
+      deleteEvent: (key) => {
+        const item = itemOf(key);
+        if (item !== undefined) options.onEventDelete?.(item);
+      },
+      setView,
+      setViewValue,
+      next: () => navigate(viewValue, 1),
+      prev: () => navigate(viewValue, -1),
+      today: () => navigate(dateUtils.getToday(), 0),
+      refresh: () => queueMicrotask(render),
+      onCleanup: (fn) => void cleanups.push(fn),
+    };
+
+    // Keep the timeline scroll position across re-renders.
+    const scrollTop = root.querySelector("[data-ww-scroll]")?.scrollTop ?? 0;
+    const active = document.activeElement;
+    const focusedKey =
+      active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
+
+    root.classList.toggle("ww-calendar--disabled", ctx.disabled);
+    root.replaceChildren(
+      h("div", { class: "ww-calendar__head" }, renderToolbar(ctx)),
+      h(
+        "div",
+        { class: "ww-calendar__body" },
+        view === "month" ? renderMonthView(ctx) : renderDayWeekView(ctx)
+      )
+    );
+
+    const scroller = root.querySelector("[data-ww-scroll]");
+    if (scroller) scroller.scrollTop = scrollTop;
+    if (focusedKey !== undefined) {
+      [...root.querySelectorAll<HTMLElement>("[data-key]")].find((el) => el.dataset.key === focusedKey)?.focus();
+    }
+  }
+
+  render();
+
+  return {
+    element: root,
+    get view() {
+      return view;
+    },
+    get viewValue() {
+      return viewValue;
+    },
+    update(partial) {
+      if (destroyed) return;
+      options = { ...options, ...partial };
+      if (partial.viewValue !== undefined || partial.startWeek !== undefined) {
+        viewValue = normalize(partial.view ?? view, partial.viewValue ?? viewValue);
+      } else if (partial.view !== undefined && partial.view !== view) {
+        viewValue = getViewChangeTarget(options.adapter, view, partial.view, viewValue, options.startWeek ?? 1);
+      }
+      if (partial.view !== undefined) view = partial.view;
+      render();
+    },
+    setView,
+    setViewValue,
+    next: () => navigate(viewValue, 1),
+    prev: () => navigate(viewValue, -1),
+    today: () => navigate(options.adapter.getToday(), 0),
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      for (const cleanup of cleanups.splice(0)) cleanup();
+      root.remove();
+    },
+  };
+}
