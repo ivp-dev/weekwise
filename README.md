@@ -13,6 +13,7 @@ is split into a framework-agnostic core, pluggable date adapters and UI packages
 | [`@weekwise/adapter-date-fns`](packages/adapters/date-fns) | `DateAdapter` implementation backed by date-fns. |
 | [`@weekwise/react`](packages/react) | React calendar component. |
 | [`@weekwise/dom`](packages/dom) | Framework-free calendar rendered with plain DOM. |
+| [`@weekwise/dnd`](packages/dnd) | Store over native HTML drag and drop, with optional React bindings. Does not depend on the calendar, so it works in any project. |
 
 The UI packages never depend on a date library: you pick an adapter, or write
 your own against `DateAdapter`.

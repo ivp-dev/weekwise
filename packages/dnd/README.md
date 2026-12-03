@@ -1,7 +1,24 @@
 # @weekwise/dnd
 
-A small store over native HTML drag and drop. It has no runtime dependencies besides
-`use-sync-external-store` for the optional React bindings, and does not depend on the calendar.
+A small store over native HTML drag and drop. It handles the awkward parts of the browser
+API (enter/leave counting across child elements, drop operations and modifier keys,
+`DataTransfer` reading and writing, files and directories, a source removed mid-drag) and
+exposes the drag session as state you can subscribe to.
+
+It does not depend on the weekwise calendar or on any framework. React bindings are in the
+`@weekwise/dnd/react` subpath.
+
+```bash
+npm install @weekwise/dnd
+```
+
+## How it works
+
+A store has one **root element** that contains every **drag source** and **drop target**
+registered with it. The root tracks the drag session; sources and targets only need to be
+somewhere inside it. Several stores can live on one page, each with its own root.
+
+Every `register*` function returns a function that removes its listeners.
 
 ## Vanilla
 
@@ -11,14 +28,13 @@ import { createDragAndDropApi } from "@weekwise/dnd";
 const dnd = createDragAndDropApi();
 const { registerRootElement, registerDragSource, registerDropTarget } = dnd.getState();
 
-// one root element per store: it tracks the drag session
 const unregisterRoot = registerRootElement(root);
 
 source.draggable = true;
 registerDragSource(source, {
   getItems: () => [{ "text/plain": "hello" }],
   getAllowedDropOperations: () => ["move"],
-  onDragEnd: (e) => console.log(e.dropOperation),
+  onDragEnd: (e) => console.log(e.dropOperation), // "cancel" if nothing accepted the drop
 });
 
 registerDropTarget(target, {
@@ -30,24 +46,27 @@ registerDropTarget(target, {
   },
 });
 
-dnd.subscribe((state) => {
+dnd.subscribe((state, prevState) => {
   console.log(state.draggable.isDragging, [...state.droppable.dropTargets.values()]);
 });
 ```
 
-Every `register*` call returns a function that removes the listeners.
-
 ## React
 
 ```tsx
+import { useEffect, useRef, useState } from "react";
 import { createDragAndDropApi } from "@weekwise/dnd";
 import { DragAndDropContext, useDragAndDrop } from "@weekwise/dnd/react";
 
-function Root({ children }) {
+function Root({ children }: { children: React.ReactNode }) {
   const [dnd] = useState(createDragAndDropApi);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => dnd.getState().registerRootElement(ref.current), [dnd]);
+  useEffect(() => {
+    if (ref.current) {
+      return dnd.getState().registerRootElement(ref.current);
+    }
+  }, [dnd]);
 
   return (
     <DragAndDropContext.Provider value={dnd}>
@@ -57,14 +76,79 @@ function Root({ children }) {
 }
 
 function Target() {
-  // re-renders only when the selected slice changes (shallow comparison)
+  const ref = useRef<HTMLDivElement>(null);
+  // re-renders only when the selected slice changes (shallow comparison by default)
   const { register, isOver } = useDragAndDrop(({ registerDropTarget, isOver }) => ({
     register: registerDropTarget,
-    isOver,
+    isOver: isOver(ref.current),
   }));
-  // ...
+
+  useEffect(() => {
+    if (ref.current) {
+      return register(ref.current, { data: {}, onDrop: (e) => console.log(e.items) });
+    }
+  }, [register]);
+
+  return <div ref={ref} data-over={isOver} />;
 }
 ```
 
-The store also keeps an overlay `transform` (`setTransform` / `getTransform`) for drawing
-your own drag preview: the native drag image is replaced by a transparent pixel.
+`useDragAndDrop(selector, equalityFn?)` reads the store from the nearest
+`DragAndDropContext` (`useDragAndDropContext()` returns the store itself) and throws when
+there is none. React is an optional peer dependency: the root entry point does not import it.
+
+## API
+
+### `registerDragSource(element, options)`
+
+| Option | Description |
+| --- | --- |
+| `getItems()` | Items being dragged. Each item maps types (usually mime types) to string data. |
+| `getAllowedDropOperations()` | `("move" \| "copy" \| "link")[]`. All of them when omitted. |
+| `onDragStart(e)`, `onDragMove(e)` | Pointer position in `e.x`, `e.y` (viewport pixels). |
+| `onDragEnd(e)` | Called once per drag, with the operation the drop used in `e.dropOperation`, or `"cancel"`. |
+
+The element itself must be `draggable` (the store also offers `draggable.attributes`,
+`{ draggable: true }`, to spread on it).
+
+### `registerDropTarget(element, options)`
+
+| Option | Description |
+| --- | --- |
+| `data` | Any object; published in `droppable.dropTargets` while the drag is over the target. |
+| `getDropOperation(types, allowed)` | The operation to accept, or `"cancel"` to refuse. Called when the drag enters and when the allowed operations change (modifier keys). |
+| `getDropOperationForPoint(types, allowed, { x, y })` | The same, on every pointer move; takes precedence. |
+| `onDropEnter(e)`, `onDropMove(e)`, `onDropExit(e)` | Moving between children of a target is not an exit. |
+| `onDrop(e)` | `e.items`: text, file and directory items; `e.dropOperation`: the accepted operation. |
+
+`types.has(type)` tells whether the drag carries the type; pass `DIRECTORY_DRAG_TYPE` to
+check for a directory. An operation the source does not allow becomes `"cancel"`.
+
+### State
+
+`getState()` returns the current state; `subscribe(listener)` calls the listener with the
+new and the previous state on every change.
+
+| Field | Description |
+| --- | --- |
+| `draggable.isDragging` | A drag that started inside the root element is in progress. |
+| `draggable.dragTargets` | `Map<element, items>` of the dragged sources, outermost first. |
+| `draggable.x`, `draggable.y` | Pointer position during the drag. |
+| `droppable.dropTargets` | `Map<element, data>` of the targets under the pointer, outermost first. |
+| `droppable.dropOperation` | The operation a drop would perform now, or `"cancel"`. |
+| `droppable.allowedOperations` | Bit set of `DROP_OPERATION` flags, after modifier keys. |
+| `isDragging()`, `canDrop()`, `isOver(element)`, `isActive(element)` | Shortcuts over the fields above. |
+| `overlay.transform`, `setTransform()`, `getTransform()` | A free-form box (`x`, `y`, `left`, `top`, `width`, `height`) for drawing your own drag preview. |
+
+## Notes
+
+- **No native drag image.** The browser's drag ghost is replaced with a transparent pixel;
+  draw a preview yourself, for example from `overlay.transform` and the pointer position.
+- **Drops outside the targets are swallowed** for the duration of a drag, so dropping a link
+  or a file elsewhere on the page does not navigate away.
+- **A removed source still ends the drag.** Browsers do not fire `dragend` when the source
+  element leaves the document mid-drag; the store then ends the drag on drop or on the
+  next mouse move, with `dropOperation: "cancel"` if nothing was dropped.
+- **Errors:** registering a second root element in one store, or starting a drag from a
+  source while the store has no root element, throws. A source outside the root element
+  does not start a drag session of the store.
