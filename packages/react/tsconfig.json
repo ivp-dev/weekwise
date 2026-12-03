@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vitest/globals", "@testing-library/jest-dom", "node"]
+  },
+  "include": ["src", "tests", "e2e", "vitest.setup.ts", "playwright.config.ts", "vite.config.ts", "vite.lib.config.ts"]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@weekwise/core",
+  "version": "0.1.0",
+  "description": "Framework-agnostic core of the weekwise calendar: date adapter contract, types and layout utilities.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "keywords": ["calendar", "scheduler", "date-adapter", "vanilla"],
+  "license": "MIT"
+}

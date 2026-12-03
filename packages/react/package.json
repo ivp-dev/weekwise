@@ -1,0 +1,56 @@
+{
+  "name": "@weekwise/react",
+  "version": "0.1.0",
+  "description": "Day, week and month calendar with drag-and-drop event management for React.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./styles.css": "./dist/style.css"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": ["**/*.css"],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --config vite.lib.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "ladle:serve": "ladle serve",
+    "ladle:build": "ladle build"
+  },
+  "keywords": ["react", "calendar", "scheduler", "week", "month", "day", "drag-and-drop", "events"],
+  "license": "MIT",
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "dependencies": {
+    "@floating-ui/react-dom": "^2.1.0",
+    "@weekwise/core": "workspace:^",
+    "use-sync-external-store": "^1.2.0"
+  },
+  "devDependencies": {
+    "@weekwise/date-fns": "workspace:^",
+    "@ladle/react": "^5.1.1",
+    "@playwright/test": "^1.62.1",
+    "@testing-library/jest-dom": "^6.4.0",
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.5.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/use-sync-external-store": "^0.0.6",
+    "date-fns": "^3.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

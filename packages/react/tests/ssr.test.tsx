@@ -1,0 +1,63 @@
+// @vitest-environment node
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import Calendar from "../src/Calendar";
+import { DateFnsAdapter } from "@weekwise/date-fns";
+
+import { DateLocalizationProvider } from "../src/date-localization";
+
+const FIXED_DATE = new Date(2024, 4, 15); // Wednesday, May 15 2024
+
+function renderCalendar(ui: React.ReactElement) {
+  return renderToString(
+    <DateLocalizationProvider adapter={DateFnsAdapter}>{ui}</DateLocalizationProvider>
+  );
+}
+
+describe("server-side rendering", () => {
+  it("renders the week view without throwing", () => {
+    const html = renderCalendar(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
+    expect(html.length).toBeGreaterThan(0);
+  });
+
+  it("renders the day view without throwing", () => {
+    const html = renderCalendar(
+      <Calendar view="day" defaultViewValue={FIXED_DATE}>
+        {() => null}
+      </Calendar>
+    );
+    expect(html.length).toBeGreaterThan(0);
+  });
+
+  it("renders the month view without throwing", () => {
+    const html = renderCalendar(
+      <Calendar view="month" defaultViewValue={FIXED_DATE}>
+        {() => null}
+      </Calendar>
+    );
+    expect(html.length).toBeGreaterThan(0);
+  });
+
+  it("renders with events without throwing", () => {
+    const items = [
+      { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 9, 30) },
+    ];
+    const html = renderCalendar(
+      <Calendar
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+      >
+        {(item) => <span>{item.title}</span>}
+      </Calendar>
+    );
+    expect(html).toContain("Standup");
+  });
+
+  it("renders the today timeline without throwing", () => {
+    const html = renderCalendar(<Calendar defaultViewValue={new Date()}>{() => null}</Calendar>);
+    expect(html.length).toBeGreaterThan(0);
+  });
+});
