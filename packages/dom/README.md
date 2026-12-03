@@ -90,8 +90,12 @@ event snaps back.
 ## Localization
 
 The adapter's locale localizes the whole calendar: month and weekday names, date/time
-formats, first day of the week and interface text. Built-in translations: English, Russian,
-German, French, Spanish, Italian, Dutch, Chinese; other languages through `messages`.
+formats, first day of the week and interface text.
+The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data,
+so every locale gets them. The screen-reader labels of the navigation buttons and the "+3 more"
+label have built-in translations for English, Russian, German, French, Spanish, Italian, Dutch
+and Chinese; other languages get `Intl` wording for the month arrows and "+3", and English for
+the rest. Change any string with `messages`.
 
 ```ts
 import { ru } from "date-fns/locale/ru";

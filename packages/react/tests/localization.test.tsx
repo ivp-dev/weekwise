@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { enUS } from "date-fns/locale/en-US";
+import { uk } from "date-fns/locale/uk";
 import { ru } from "date-fns/locale/ru";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -29,6 +30,19 @@ it("renders the interface and dates in the adapter's language", () => {
   expect(screen.getByRole("button", { name: "Назад" })).toBeTruthy();
   expect(normalize(screen.getByRole("button", { name: "Выбрать дату" }).textContent)).toContain("декабрь 2026 г.");
   expect(screen.getByText("пнд")).toBeTruthy();
+});
+
+it("generates the interface words from Intl for a language without a built-in translation", () => {
+  render(
+    <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: uk })}>
+      <Calendar defaultView="month">{() => null}</Calendar>
+    </DateLocalizationProvider>
+  );
+
+  expect(screen.getByRole("button", { name: "Сьогодні" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "День" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Тиждень" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Місяць" })).toBeTruthy();
 });
 
 it("switches the language at runtime together with the dates", () => {
