@@ -103,7 +103,7 @@ export default class DateFnsAdapter implements DateAdapter {
 
   public format(
     date: Date | number | string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ) {
     let resolvedFormat = formatOrPatternKey;
     if (this.#isBuildInFormat(formatOrPatternKey)) {
@@ -119,7 +119,7 @@ export default class DateFnsAdapter implements DateAdapter {
 
   public tryFormat(
     date: Date | number | string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ) {
     if (!this.isValid(date)) return null;
     return this.format(date, formatOrPatternKey);
@@ -127,7 +127,7 @@ export default class DateFnsAdapter implements DateAdapter {
 
   public parse(
     dateString: string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ): Date {
     let resolvedFormat = formatOrPatternKey;
     if (this.#isBuildInFormat(formatOrPatternKey)) {
@@ -138,7 +138,7 @@ export default class DateFnsAdapter implements DateAdapter {
 
   public tryParse(
     dateString: string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ) {
     if (!this.isValid(dateString)) return null;
     return this.parse(dateString, formatOrPatternKey);
@@ -311,7 +311,7 @@ export default class DateFnsAdapter implements DateAdapter {
 
   public isMatch(
     date: string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ): boolean {
     let resolvedFormat = formatOrPatternKey;
     if (this.#isBuildInFormat(formatOrPatternKey)) {

@@ -1,4 +1,4 @@
-import { isNotNull } from "../utils";
+import isNotNull from "./isNotNull";
 
 function createAdjustmentFn(modifier: number | ((value: number) => number)) {
   return <

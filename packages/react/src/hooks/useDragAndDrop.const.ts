@@ -1,5 +1,13 @@
 import type { DropOperation } from "./useDragAndDrop.types";
-import { invert } from "./useDragAndDrop.utils";
+
+function invert(object: Record<string, any>) {
+  const res: Record<string, any> = {};
+  for (const key in object) {
+    res[object[key]] = key;
+  }
+
+  return res;
+}
 
 export const NATIVE_DRAG_TYPES = new Set(["text/plain", "text/uri-list", "text/html"]);
 export const CUSTOM_DRAG_TYPE = "application/vnd.custom.items+json";

@@ -241,7 +241,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     let end = anchor + timeStep;
 
     session = trackPointer(down, Math.max(Math.min(5, timeStep), 1), {
-      onStart: () => void drawers[dayIndex].append(spotlight),
+      onStart: () => {
+        drawers[dayIndex].append(spotlight);
+      },
       onMove: (e) => {
         const minute = minuteAt(e.clientY);
         if (minute >= anchor) {
@@ -286,7 +288,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     let end = originalEnd;
 
     session = trackPointer(down, 1, {
-      onStart: () => void element.classList.add("ww-event--resizing"),
+      onStart: () => {
+        element.classList.add("ww-event--resizing");
+      },
       onMove: (e) => {
         const minute = snap(minuteAt(e.clientY));
         if (edge === "top") {

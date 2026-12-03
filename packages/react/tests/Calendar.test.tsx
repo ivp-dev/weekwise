@@ -311,7 +311,7 @@ describe("Calendar", () => {
     const dataTransfer = {
       types: ["event"],
       items: [{ kind: "string", type: "event" }],
-      getData: (type: string) =>
+      getData: (_type: string) =>
         JSON.stringify({
           key: "evt-1",
           date: items[0].start,

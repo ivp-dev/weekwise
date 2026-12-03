@@ -47,7 +47,13 @@ pnpm test         # unit tests in every package (Vitest)
 pnpm test:e2e     # end-to-end tests (Playwright)
 pnpm build        # build every package
 pnpm typecheck    # TypeScript check in every package
+pnpm lint         # oxlint, type-aware (pnpm lint:fix to autofix)
 ```
+
+`pnpm install` sets up a pre-commit hook that lints the staged files
+(`lint-staged` + `oxlint --fix`) and blocks the commit on errors.
+Dependency versions live in the `catalog` of `pnpm-workspace.yaml`: packages
+refer to them as `catalog:`, so every package uses the same version.
 
 In development and tests, packages import each other straight from source, so
 there is no need to build `@weekwise/core` first.

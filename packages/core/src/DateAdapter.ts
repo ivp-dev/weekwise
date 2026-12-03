@@ -21,12 +21,12 @@ export type DateFormatPattern = keyof DateFormatPatterns;
 
 type FormatFunction<Result = string> = (
   date: Date | number | string,
-  formatPattern?: DateFormatPattern | string
+  formatPattern?: DateFormatPattern | (string & {})
 ) => Result;
 
 type IsMatchFunction = (
   dateString: string,
-  formatPattern?: DateFormatPattern | string,
+  formatPattern?: DateFormatPattern | (string & {}),
   date?: Date
 ) => boolean;
 
@@ -39,8 +39,8 @@ export interface DateUtils {
   format: FormatFunction;
   formatDistanceToNow: (date: Date | number | string) => string;
   tryFormat: FormatFunction<string | null>;
-  tryParse: (dateString: string, formatPattern?: DateFormatPattern | string) => Date | null;
-  parse: (dateString: string, formatPattern?: DateFormatPattern | string) => Date;
+  tryParse: (dateString: string, formatPattern?: DateFormatPattern | (string & {})) => Date | null;
+  parse: (dateString: string, formatPattern?: DateFormatPattern | (string & {})) => Date;
   parseISO: (dateString: string) => Date;
   weekDayShortName: (value: number) => string;
   monthShortName: (value: Date | number | string) => string;

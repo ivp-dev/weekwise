@@ -16,9 +16,8 @@ export default function useGlobalListeners(): GlobalListeners {
         typeof options !== "boolean" && options?.once
           ? (event: Event) => {
               globalListeners.current.delete(listener);
-              target instanceof Document
-                ? listener.call(target, event)
-                : (listener as EventListener)(event);
+              if (target instanceof Document) listener.call(target, event);
+              else (listener as EventListener)(event);
             }
           : listener;
 

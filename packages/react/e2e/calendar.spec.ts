@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-async function openStory(page: import("@playwright/test").Page, story: string) {
+async function openStory(page: Page, story: string) {
   await page.goto(`/?story=${story}`);
   await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
 }

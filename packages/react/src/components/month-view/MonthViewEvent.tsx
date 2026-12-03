@@ -17,7 +17,7 @@ export type MonthViewEventProps = DetailedHTMLProps<
   HTMLAttributes<HTMLDivElement>,
   HTMLDivElement
 > & {
-  eventData: EventData<unknown>;
+  eventData: EventData;
 };
 
 export default function MonthViewEvent(props: MonthViewEventProps) {
@@ -47,7 +47,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   const overDayRect = useRect(isDragging ? overElement : null);
 
-  const [{ isActive, transform, context }, actions] = useMoveTransform({
+  const [{ transform, context }, actions] = useMoveTransform({
     autoScrollEnabled: false,
     activeNode: () => rootRef.current,
     containerNode: () => viewportRef.current,
@@ -115,7 +115,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   const handleRootRef = useMergedRefs(
     rootRef,
-    forwardedRef as Ref<HTMLDivElement> | undefined
+    forwardedRef
   );
 
   return (

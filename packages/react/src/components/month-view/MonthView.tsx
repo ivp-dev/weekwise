@@ -23,8 +23,6 @@ import styles from "./MonthView.module.css";
 
 export type MonthViewProps = HTMLAttributes<HTMLDivElement>;
 
-const GRID_DAYS = 42;
-
 export default function MonthView(props: MonthViewProps) {
   const { className, ...rootProps } = props;
 

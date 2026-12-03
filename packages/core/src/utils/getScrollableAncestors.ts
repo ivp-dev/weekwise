@@ -1,4 +1,4 @@
-import { isNotNull } from "../utils";
+import isNotNull from "./isNotNull";
 
 import getWindow from "./getWindow";
 import { isScrollable } from "./isScrollable";

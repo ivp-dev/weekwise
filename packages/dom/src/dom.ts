@@ -17,7 +17,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(
         if (propValue != null) element.style.setProperty(prop, String(propValue));
       }
     } else if (name.startsWith("on") && typeof value === "function") {
-      element.addEventListener(name.slice(2), value as EventListener);
+      element.addEventListener(name.slice(2), value);
+    } else if (typeof value === "object" || typeof value === "function") {
+      // objects are only meaningful as `style`, functions only as `on*` listeners
+      continue;
     } else {
       element.setAttribute(name, value === true ? "" : String(value));
     }

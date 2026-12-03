@@ -256,24 +256,30 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         });
       }
     },
-    (e) => void actions.stop({ x: e.clientX, y: e.clientY })
+    (e) => {
+      actions.stop({ x: e.clientX, y: e.clientY });
+    }
   );
 
   const { listeners: resizeBottomListeners } = useMove({
     onMoveStart: (e) => (actions.start({ x: e.clientX, y: e.clientY }, "bottom"), true),
-    onMove: (e) => void actions.move({ x: e.clientX, y: e.clientY }),
+    onMove: (e) => {
+      actions.move({ x: e.clientX, y: e.clientY });
+    },
     onMoveEnd: moveEndHandler,
   });
 
   const { listeners: resizeTopListeners } = useMove({
     onMoveStart: (e) => (actions.start({ x: e.clientX, y: e.clientY }, "top"), true),
-    onMove: (e) => void actions.move({ x: e.clientX, y: e.clientY }),
+    onMove: (e) => {
+      actions.move({ x: e.clientX, y: e.clientY });
+    },
     onMoveEnd: moveEndHandler,
   });
 
   const handleRootRef = useMergedRefs(
     rootRef,
-    forwardedRef as Ref<HTMLDivElement> | undefined
+    forwardedRef
   );
   const isDragginOverlay = isActive && isDragging && context === "overlay";
   const isResizingEvent = isActive && !isDragging && (context === "top" || context === "bottom");

@@ -8,6 +8,10 @@ packages:
 catalogMode: strict
 
 catalog:
+  oxlint: ^1.96.0
+  oxlint-tsgolint: ^7.0.2009
+  lint-staged: ^17.6.3
+  simple-git-hooks: ^2.14.0
   # runtime
   "@floating-ui/react-dom": ^2.1.9
   use-sync-external-store: ^1.7.0
@@ -36,4 +40,6 @@ allowBuilds:
   '@parcel/watcher': false
   '@swc/core': true
   esbuild: true
+  # hooks are installed by the root "prepare" script instead
+  simple-git-hooks: false
   msw: true

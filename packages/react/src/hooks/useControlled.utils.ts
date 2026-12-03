@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-import useControlled from "./useControlled";
 
 /**
  * Helper hook to handle previous comparison of controlled/uncontrolled
@@ -30,7 +29,7 @@ export function useAssert<T>(
       const undefinedWarning = isControlled ? "defined to an undefined" : "undefined to a defined";
 
       throw new Error(`
-        [${useControlled.name}]:
+        [useControlled]:
         A component is changing ${controlWarning}. This is likely caused by the value changing from ${undefinedWarning} value, which should not happen.
         Decide between using a controlled or uncontrolled input element for the lifetime of the component.
         More info: https://reactjs.org/link/controlled-components
@@ -42,7 +41,7 @@ export function useAssert<T>(
   useEffect(() => {
     if (!isControlled && defaultValue !== defaultValueProp) {
       throw new Error(`
-        [${useControlled.name}]:
+        [useControlled]:
         A component is changing the default state of an uncontrolled value after being initialized.
         To suppress this warning opt to use a controlled value.
         More info: https://reactjs.org/link/controlled-components

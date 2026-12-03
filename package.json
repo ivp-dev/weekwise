@@ -10,14 +10,27 @@
     "test:e2e": "pnpm -r test:e2e",
     "dev": "pnpm --filter @weekwise/react ladle:serve",
     "dev:dom": "pnpm --filter @weekwise/dom dev",
-    "release": "pnpm build && pnpm typecheck && pnpm test && pnpm -r publish --access public"
+    "release": "pnpm build && pnpm typecheck && pnpm test && pnpm -r publish --access public",
+    "lint": "oxlint --type-aware",
+    "lint:fix": "oxlint --type-aware --fix",
+    "prepare": "simple-git-hooks"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "jsdom": "catalog:",
+    "lint-staged": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "simple-git-hooks": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": "oxlint --type-aware --fix"
   }
 }
