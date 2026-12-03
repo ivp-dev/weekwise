@@ -1,9 +1,27 @@
-import { getDayKey, getMonthGrid, getWeekdayNames, groupEventsByDay } from "@weekwise/core";
+import {
+  type DayEventData,
+  getDayKey,
+  getMonthGrid,
+  getWeekdayNames,
+  groupEventsByDay,
+  toDayMinutes,
+} from "@weekwise/core";
 
 import { h, inheritTheme, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
 
 const MAX_VISIBLE_EVENTS = 3;
+
+/** `base` plus the classes of a part of an event that continues from / into another day. */
+function partClass(base: string, event: DayEventData): string {
+  return [
+    base,
+    !event.isStart && "ww-month__event--continued-before",
+    !event.isEnd && "ww-month__event--continued-after",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** Month grid: 6 weeks of day cells with up to three events each. */
 export function renderMonthView(ctx: ViewContext): HTMLElement {
@@ -27,7 +45,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         h(
           "div",
           {
-            class: ctx.eventClass("ww-month__event", event),
+            class: ctx.eventClass(partClass("ww-month__event", event), event),
             role: "button",
             tabindex: 0,
             "data-key": String(event.key),
@@ -73,6 +91,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     const element = (down.target as Element).closest<HTMLElement>(".ww-month__event");
     const event = element && ctx.eventMap.get(parseKey(element, ctx));
     if (!element || !event) return;
+    // the day the event was grabbed by: a multi-day event moves by the days it is dragged
+    const sourceIndex = Number(element.closest<HTMLElement>(".ww-month__day")?.dataset.index);
 
     let ghost: HTMLElement | null = null;
     let over: HTMLElement | null = null;
@@ -117,9 +137,11 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       },
       onEnd: () => {
         cleanup();
-        const date = days[targetIndex];
-        if (date && !dateUtils.isSameDay(date, event.date)) {
-          ctx.changeEvent(event.key, date, {
+        const target = days[targetIndex];
+        const source = days[sourceIndex];
+        const shift = target && source ? toDayMinutes(dateUtils, source, target) / (24 * 60) : 0;
+        if (shift !== 0) {
+          ctx.changeEvent(event.key, dateUtils.addDays(dateUtils.getStartOfDay(event.date), shift), {
             from: dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date),
             duration: event.duration,
           });

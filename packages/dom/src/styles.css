@@ -830,6 +830,17 @@
   box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
+/* a part of an event that continues from / into another day: flat on that side */
+.ww-month__event--continued-before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.ww-month__event--continued-after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .ww-month__event--dragging {
   opacity: 0.5;
 }

@@ -125,6 +125,17 @@
   box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
+/* a part of an event that continues from / into another day: flat on that side */
+.root__event_continuesBefore {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.root__event_continuesAfter {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .root__event_isDragging {
   opacity: 0.5;
 }

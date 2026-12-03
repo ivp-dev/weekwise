@@ -147,6 +147,22 @@ describe("rendering", () => {
     expect($$(".ww-month__event")).toHaveLength(3);
     expect($(".ww-month__more").textContent).toBe("+2 more");
   });
+
+  it("shows a multi-day event in every day it covers", () => {
+    const conf = { id: "c", title: "Conference", start: new Date(2024, 4, 14, 18), end: new Date(2024, 4, 16, 12) };
+    mount({ view: "month", items: [conf] });
+    const parts = $$(".ww-month__event");
+    expect(parts.map((el) => el.closest<HTMLElement>(".ww-month__day")!.textContent)).toEqual([
+      "14Conference",
+      "15Conference",
+      "16Conference",
+    ]);
+    expect(parts.map((el) => el.className)).toEqual([
+      "ww-month__event ww-month__event--continued-after",
+      "ww-month__event ww-month__event--continued-before ww-month__event--continued-after",
+      "ww-month__event ww-month__event--continued-before",
+    ]);
+  });
 });
 
 describe("now line", () => {

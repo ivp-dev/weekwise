@@ -6,8 +6,9 @@ import { useDragAndDrop, useEventCallback, useMergedRefs } from "../../hooks";
 import { cx } from "@weekwise/core";
 import type { TextDropItem } from "../../hooks/useDragAndDrop.types";
 
-import type { EventData } from "../../Calendar.types";
+import { toDayMinutes } from "@weekwise/core";
 import { useCalendarContext } from "../../contexts/CalendarContext";
+import type { MonthViewDragItem } from "./MonthViewEvent";
 
 import styles from "./MonthView.module.css";
 
@@ -25,8 +26,9 @@ export interface MonthViewDropTargetData {
 export default function MonthViewDay(props: MonthViewDayProps) {
   const { ref: forwardedRef, targetDate, children, onDoubleClick, ...rootProps } = props;
 
-  const { onEventChange, onEventCreate, getIsDayDisabled, disabled } = useCalendarContext();
-  const { getHours, getMinutes, getNow } = useDateUtils();
+  const { onEventChange, onEventCreate, getIsDayDisabled, disabled, eventMap } = useCalendarContext();
+  const dateUtils = useDateUtils();
+  const { getHours, getMinutes, getNow } = dateUtils;
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -46,7 +48,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     return register(dropTargetElement, {
       data: dropTargetData,
       onDrop: async (e) => {
-        const [eventData] = await Promise.all(
+        const [dragItem] = await Promise.all(
           e.items
             .filter(
               (item): item is TextDropItem =>
@@ -54,16 +56,23 @@ export default function MonthViewDay(props: MonthViewDayProps) {
             )
             .map(async (item) => {
               const data = await item.getText("event");
-              return JSON.parse(data) as EventData<unknown>;
+              return JSON.parse(data) as MonthViewDragItem;
             })
         );
 
+        const eventData = dragItem && eventMap.get(dragItem.key);
         if (!eventData) {
           return;
         }
 
-        // keep the original time of the day when moving between days
-        onEventChange(eventData.key, targetDate, {
+        // move by as many days as the event was dragged: a multi-day event can be
+        // grabbed by any of its days. The time of the day stays.
+        const sourceDay = new Date(dragItem.day ?? dragItem.date);
+        const shift = toDayMinutes(dateUtils, sourceDay, targetDate) / (24 * 60);
+        if (shift === 0) {
+          return;
+        }
+        onEventChange(eventData.key, dateUtils.addDays(dateUtils.getStartOfDay(eventData.date), shift), {
           from: getHours(eventData.date) * 60 + getMinutes(eventData.date),
           duration: eventData.duration,
         });
@@ -79,7 +88,9 @@ export default function MonthViewDay(props: MonthViewDayProps) {
       },
     });
   }, [
+    dateUtils,
     disabled,
+    eventMap,
     getHours,
     getIsDayDisabled,
     getMinutes,
@@ -111,7 +122,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
 
   const handleRootRef = useMergedRefs(
     rootRef,
-    forwardedRef as Ref<HTMLDivElement> | undefined
+    forwardedRef
   );
 
   return (

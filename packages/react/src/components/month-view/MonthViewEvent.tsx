@@ -18,10 +18,18 @@ export type MonthViewEventProps = DetailedHTMLProps<
   HTMLDivElement
 > & {
   eventData: EventData;
+  /** The day cell the event is shown in; a multi-day event is shown in each of its days. */
+  day: Date;
 };
 
+/** What a month event carries while dragged: the event and the day it was grabbed by. */
+export interface MonthViewDragItem extends EventData {
+  /** Time stamp of the day cell the event was grabbed in. */
+  day?: number;
+}
+
 export default function MonthViewEvent(props: MonthViewEventProps) {
-  const { ref: forwardedRef, eventData, children, ...rootProps } = props;
+  const { ref: forwardedRef, eventData, day, children, ...rootProps } = props;
 
   const { disabled } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
@@ -92,7 +100,8 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
       return;
     }
 
-    const items = [{ ["event"]: JSON.stringify(eventData) }];
+    const item: MonthViewDragItem = { ...eventData, day: day.getTime() };
+    const items = [{ ["event"]: JSON.stringify(item) }];
 
     return register(rootRef.current, {
       getItems() {
@@ -111,7 +120,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         return ["move"];
       },
     });
-  }, [actions, disabled, eventData, register]);
+  }, [actions, day, disabled, eventData, register]);
 
   const handleRootRef = useMergedRefs(
     rootRef,
@@ -127,6 +136,8 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
       onDoubleClick={(e) => e.stopPropagation()}
       className={cx(rootProps.className, styles.root__event, {
         [styles.root__event_isDragging]: isDragging,
+        [styles.root__event_continuesBefore]: "data-continues-before" in rootProps,
+        [styles.root__event_continuesAfter]: "data-continues-after" in rootProps,
       })}
     >
       {children}

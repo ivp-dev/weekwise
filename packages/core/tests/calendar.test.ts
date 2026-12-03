@@ -124,6 +124,28 @@ describe("events", () => {
     expect(wed?.map((event) => event.key)).toEqual(["a", "b"]);
   });
 
+  it("lists a multi-day event in every day it covers, first", () => {
+    const map = buildEventMap(
+      [
+        { id: "short", start: new Date(2024, 4, 16, 9), end: new Date(2024, 4, 16, 10) },
+        // Wed 22:00 → Fri 00:00: ends at midnight, so not in Friday
+        { id: "long", start: new Date(2024, 4, 15, 22), end: new Date(2024, 4, 17) },
+      ],
+      { eventTimeFrameResolver: ({ start, end }) => ({ start, end }), eventKeyResolver: ({ id }) => id },
+      dateUtils,
+      bounds
+    );
+    const byDay = groupEventsByDay(map, dateUtils);
+    const day = (date: number) => byDay.get(new Date(2024, 4, date).getTime().toString());
+    expect(day(15)?.map(({ key, isStart, isEnd }) => [key, isStart, isEnd])).toEqual([["long", true, false]]);
+    expect(day(16)?.map(({ key, isStart, isEnd }) => [key, isStart, isEnd])).toEqual([
+      ["long", false, true],
+      ["short", true, true],
+    ]);
+    expect(day(17)).toBeUndefined();
+    expect(day(16)?.[0].date).toEqual(new Date(2024, 4, 15, 22));
+  });
+
   it("converts minutes back to dates", () => {
     const [start, end] = getEventTimeFrameFromInfo(dateUtils, WED, { from: 90, duration: 45 });
     expect(start).toEqual(new Date(2024, 4, 15, 1, 30));

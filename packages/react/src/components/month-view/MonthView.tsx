@@ -88,7 +88,14 @@ export default function MonthView(props: MonthViewProps) {
                     <MonthViewDay key={day.getTime()} targetDate={day} {...attributes}>
                       <span className={styles.root__dayNumber}>{getMonthDay(day)}</span>
                       {events.slice(0, MAX_VISIBLE_EVENTS).map((eventData, index) => (
-                        <MonthViewEvent key={eventData.key} data-idx={index} eventData={eventData}>
+                        <MonthViewEvent
+                          key={eventData.key}
+                          data-idx={index}
+                          data-continues-before={eventData.isStart ? undefined : ""}
+                          data-continues-after={eventData.isEnd ? undefined : ""}
+                          eventData={eventData}
+                          day={day}
+                        >
                           {eventRenderer.current?.(eventData.value, view)}
                         </MonthViewEvent>
                       ))}

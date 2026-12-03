@@ -541,19 +541,43 @@ export function getDayKey(dateUtils: DateAdapter, date: Date): string {
 }
 
 /** Events grouped by {@link getDayKey}, sorted by start time. */
+/** An event in one day of the month grid; one that crosses midnight is in every day it covers. */
+export interface DayEventData<TValue = unknown> extends EventData<TValue> {
+  /** Whether the event starts / ends in this day. */
+  isStart: boolean;
+  isEnd: boolean;
+}
+
+/**
+ * Groups events by the days they cover, keyed by {@link getDayKey}. An event that crosses
+ * midnight is listed in each of its days (an end at midnight does not reach the next day).
+ * Each day lists events that span several days first, then the rest by start.
+ */
 export function groupEventsByDay<TValue>(
   eventMap: EventMap<TValue>,
   dateUtils: DateAdapter
-): Map<string, EventData<TValue>[]> {
-  const map = new Map<string, EventData<TValue>[]>();
+): Map<string, DayEventData<TValue>[]> {
+  const map = new Map<string, DayEventData<TValue>[]>();
   for (const eventData of eventMap.values()) {
-    const key = getDayKey(dateUtils, eventData.date);
-    const events = map.get(key) ?? [];
-    events.push(eventData);
-    map.set(key, events);
+    const start = dateUtils.getHours(eventData.date) * 60 + dateUtils.getMinutes(eventData.date);
+    const end = start + eventData.duration;
+    const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
+    const firstDate = dateUtils.getStartOfDay(eventData.date);
+    for (let day = 0; day <= lastDay; day++) {
+      const key = getDayKey(dateUtils, day === 0 ? firstDate : dateUtils.addDays(firstDate, day));
+      const events = map.get(key) ?? [];
+      events.push({ ...eventData, isStart: day === 0, isEnd: day === lastDay });
+      map.set(key, events);
+    }
   }
+  const spansDays = (event: DayEventData) => !(event.isStart && event.isEnd);
   for (const events of map.values()) {
-    events.sort((left, right) => left.start - right.start);
+    events.sort(
+      (left, right) =>
+        Number(spansDays(right)) - Number(spansDays(left)) ||
+        left.date.getTime() - right.date.getTime() ||
+        right.duration - left.duration
+    );
   }
   return map;
 }
