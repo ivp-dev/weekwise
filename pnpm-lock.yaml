@@ -282,7 +282,11 @@ importers:
         specifier: 'catalog:'
         version: 4.4.0
 
-  packages/core: {}
+  packages/core:
+    devDependencies:
+      date-fns:
+        specifier: 'catalog:'
+        version: 4.4.0
 
   packages/dom:
     dependencies:

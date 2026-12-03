@@ -280,22 +280,33 @@ export function getNowOffset(dateUtils: DateAdapter, bounds: TimeBounds): [numbe
   return [offset, minutes < 0 || minutes >= length];
 }
 
-/** "9:05" label of the "now" line. */
-export function formatNowOffset(offset: number, bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">) {
-  const hours = Math.floor((bounds.hideMinMaxTime ? offset + bounds.hourMin * 60 : offset) / 60);
-  const minutes = Math.floor(offset % 60);
-  return `${hours}:${minutes < 10 ? "0" : ""}${minutes}`;
+/** Label of the "now" line in the locale's short time format: "09:05", "9:05 AM". */
+export function formatNowOffset(
+  dateUtils: DateAdapter,
+  offset: number,
+  bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">
+) {
+  return formatTimeOfDay(dateUtils, (bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0) + Math.floor(offset));
+}
+
+/**
+ * Formats a minute of the day with the adapter's `timeShort` pattern.
+ * A fixed date is used so that DST transitions never shift the label.
+ */
+export function formatTimeOfDay(dateUtils: DateAdapter, minuteOfDay: number): string {
+  return dateUtils.format(new Date(2000, 0, 1, Math.floor(minuteOfDay / 60), minuteOfDay % 60), "timeShort");
 }
 
 /** Hour rows of the day/week timeline. */
 export function buildTimeRows(
+  dateUtils: DateAdapter,
   timeStep: number,
   bounds: TimeBounds,
   preventOutBoundsChanges: boolean
 ): TimeRowData[] {
   const { hourMin, hourMax, hideMinMaxTime } = bounds;
   const rows: TimeRowData[] = Array.from({ length: 24 }, (_, hour) => ({
-    time: hour > 9 ? `${hour}:00` : `0${hour}:00`,
+    time: formatTimeOfDay(dateUtils, hour * 60),
     value: hour,
     steps: Array.from({ length: 60 / timeStep }, (_, idx) => {
       const minutes = hour * 60 + idx * timeStep;
@@ -377,41 +388,55 @@ export function groupEventsByDay<TValue>(
   return map;
 }
 
-/** Toolbar heading: "13 May 2024", "13 - 19 May, 2024" or "May 2024". */
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** Cached `Intl.DateTimeFormat` for the adapter's locale (English if the runtime does not know it). */
+function intlFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let formatter = dateTimeFormats.get(key);
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat(locale, options);
+    } catch {
+      formatter = new Intl.DateTimeFormat("en", options);
+    }
+    dateTimeFormats.set(key, formatter);
+  }
+  return formatter;
+}
+
+/** "December 2026", "декабрь 2026 г.", "2026年12月". */
+export function formatMonthYear(dateUtils: DateAdapter, date: Date): string {
+  return intlFormat(dateUtils.locale, { month: "long", year: "numeric" }).format(date);
+}
+
+/**
+ * Toolbar heading in the adapter's locale. Headings are whole phrases whose word order
+ * and grammatical case differ between languages, so they come from `Intl` rather than
+ * from concatenated adapter patterns:
+ * - day: "13 May 2024", "13 мая 2024 г."
+ * - week: "13–19 May 2024", "29 Apr – 5 May 2024", "30 Dec 2024 – 5 Jan 2025"
+ * - month: "May 2024", "май 2024 г."
+ */
 export function getViewHeading(
   dateUtils: DateAdapter,
   view: CalendarView,
   viewValue: Date,
   startWeek: WeekDay
 ): string {
-  const { format, getStartOfWeek, getEndOfWeek, getYears } = dateUtils;
+  const { locale } = dateUtils;
 
   if (view === "day") {
-    return format(viewValue, "dateLong");
+    return intlFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(viewValue);
   }
 
   if (view === "week") {
-    const start = getStartOfWeek(viewValue, startWeek);
-    const end = getEndOfWeek(viewValue, startWeek);
-    // 13 - 19 May, 2024
-    if (dateUtils.isSameMonth(start, end)) {
-      return `${format(start, "dayNum")} - ${format(end, "dayNum")} ${format(start, "monthLong")}, ${getYears(start)}`;
-    }
-    // 29 Apr - 05 May, 2024
-    if (dateUtils.isSameYear(start, end)) {
-      return `${format(start, "dayNum")} ${format(start, "month")} - ${format(end, "dayNum")} ${format(
-        end,
-        "month"
-      )}, ${getYears(end)}`;
-    }
-    // 30 Dec 2024 - 05 Jan, 2025
-    return `${format(start, "dayNum")} ${format(start, "month")} ${getYears(start)} - ${format(
-      end,
-      "dayNum"
-    )} ${format(end, "month")}, ${getYears(end)}`;
+    const start = dateUtils.getStartOfWeek(viewValue, startWeek);
+    const end = dateUtils.getEndOfWeek(viewValue, startWeek);
+    return intlFormat(locale, { day: "numeric", month: "short", year: "numeric" }).formatRange(start, end);
   }
 
-  return `${format(viewValue, "monthLong")} ${getYears(viewValue)}`;
+  return formatMonthYear(dateUtils, viewValue);
 }
 
 /** Whether a day is in the past (before today). */

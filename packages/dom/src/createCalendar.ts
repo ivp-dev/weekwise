@@ -1,6 +1,7 @@
 import {
   buildEventMap,
   formatTimelineRange,
+  resolveMessages,
   getEventTimeFrameFromInfo,
   getNavigationTarget,
   getTimelineRange,
@@ -48,8 +49,13 @@ export function createCalendar<TValue>(
   const root = h("div", { class: "ww-calendar" });
   container.append(root);
 
+  /** `startWeek` option, else the first day of the week of the adapter's locale. */
+  function startWeek() {
+    return options.startWeek ?? options.adapter.weekStartsOn;
+  }
+
   function normalize(targetView: CalendarView, date?: Date) {
-    return normalizeViewValue(options.adapter, targetView, date, options.startWeek ?? 1);
+    return normalizeViewValue(options.adapter, targetView, date, startWeek());
   }
 
   function itemOf(key: EventKey) {
@@ -63,7 +69,7 @@ export function createCalendar<TValue>(
 
   function setView(nextView: CalendarView) {
     if (destroyed || nextView === view) return;
-    viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, options.startWeek ?? 1);
+    viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek());
     view = nextView;
     options.onChangeView?.(view);
     options.onChangeViewValue?.(viewValue, view);
@@ -78,7 +84,7 @@ export function createCalendar<TValue>(
   }
 
   function navigate(from: Date, direction: -1 | 0 | 1) {
-    setViewValue(getNavigationTarget(options.adapter, view, from, direction, options.startWeek ?? 1));
+    setViewValue(getNavigationTarget(options.adapter, view, from, direction, startWeek()));
   }
 
   function render() {
@@ -97,16 +103,17 @@ export function createCalendar<TValue>(
       dateUtils,
       view,
       viewValue,
-      startWeek: options.startWeek ?? 1,
+      startWeek: startWeek(),
+      messages: resolveMessages(dateUtils.locale, options.messages),
       timeStep: options.timeStep ?? 15,
       rowHeight: options.rowHeight ?? 60,
       bounds,
       preventOutBoundsChanges: Boolean(options.timeFrame),
       scrollable: options.scrollable ?? false,
       disabled: options.disabled ?? false,
-      eventMap: eventMap as EventMap<unknown>,
+      eventMap: eventMap,
       isDayDisabled: (date) => options.getIsDayDisabled?.(date) ?? false,
-      renderEventContent: (event: EventData<unknown>) => {
+      renderEventContent: (event: EventData) => {
         const content = options.renderEvent
           ? options.renderEvent(event.value as TValue, view)
           : String(event.key);
@@ -177,11 +184,15 @@ export function createCalendar<TValue>(
     },
     update(partial) {
       if (destroyed) return;
+      const previousStartWeek = startWeek();
       options = { ...options, ...partial };
-      if (partial.viewValue !== undefined || partial.startWeek !== undefined) {
-        viewValue = normalize(partial.view ?? view, partial.viewValue ?? viewValue);
-      } else if (partial.view !== undefined && partial.view !== view) {
-        viewValue = getViewChangeTarget(options.adapter, view, partial.view, viewValue, options.startWeek ?? 1);
+      const nextView = partial.view ?? view;
+      if (partial.viewValue !== undefined) {
+        viewValue = normalize(nextView, partial.viewValue);
+      } else if (nextView !== view || startWeek() !== previousStartWeek) {
+        // anchor on today / mid-week: under a new first day of the week (e.g. another
+        // locale) the old first visible day may belong to the previous week
+        viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek());
       }
       if (partial.view !== undefined) view = partial.view;
       render();

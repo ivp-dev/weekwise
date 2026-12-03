@@ -40,5 +40,8 @@
   },
   "bugs": {
     "url": "https://github.com/ivp-dev/weekwise/issues"
+  },
+  "devDependencies": {
+    "date-fns": "catalog:"
   }
 }

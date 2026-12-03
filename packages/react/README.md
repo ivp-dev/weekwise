@@ -77,8 +77,53 @@ function App() {
 ```
 
 `adapter` accepts either a class (`DateFnsAdapter`) or a ready instance
-(`new DateFnsAdapter("fr")`). Create the instance outside the component, or memoize it,
+(`new DateFnsAdapter({ locale: fr })`). Create the instance outside the component, or memoize it,
 so the context value stays stable.
+
+## Localization
+
+One setting localizes everything: the adapter's locale. It drives month and weekday names,
+date/time formats, the first day of the week and the interface text (buttons, labels).
+Built-in translations: English, Russian, German, French, Spanish, Italian, Dutch, Chinese.
+
+```tsx
+import { de } from "date-fns/locale/de";
+import { enUS } from "date-fns/locale/en-US";
+import { ru } from "date-fns/locale/ru";
+
+const adapters = {
+  en: new DateFnsAdapter({ locale: enUS }),
+  ru: new DateFnsAdapter({ locale: ru }),
+  de: new DateFnsAdapter({ locale: de }),
+};
+
+function App() {
+  const [language, setLanguage] = useState<keyof typeof adapters>("ru");
+  return (
+    <DateLocalizationProvider adapter={adapters[language]}>
+      <Calendar>{…}</Calendar>
+    </DateLocalizationProvider>
+  );
+}
+```
+
+Switching the adapter re-renders the calendar in the new language and keeps the visible
+period (the week is re-aligned if the new locale starts it on another day).
+
+Change single strings, or translate into a language without a built-in translation, with
+`messages`:
+
+```tsx
+<DateLocalizationProvider adapter={ptAdapter} messages={{
+  today: "Hoje", day: "Dia", week: "Semana", month: "Mês",
+  previous: "Anterior", next: "Próximo", chooseDate: "Escolher data",
+  previousMonth: "Mês anterior", nextMonth: "Próximo mês",
+  more: (count) => `+${count} mais`,
+}}>
+```
+
+`useMessages()` returns the resolved strings for your own components, e.g. an event editor.
+For 12-hour locales (`en-US`, `zh-CN`) widen the hour column: `--ww-time-column: 64px`.
 
 ## Props
 
@@ -88,7 +133,7 @@ so the context value stays stable.
 | `defaultView`               | `"day" \| "week" \| "month"`                  | Initial view (defaults to `"week"`).                                |
 | `viewValue`                 | `Date`                                        | Controlled visible date.                                            |
 | `defaultViewValue`          | `Date`                                        | Initial visible date (defaults to today).                           |
-| `startWeek`                 | `0 \| 1 \| ... \| 6`                          | First day of the week (defaults to `1`, Monday).                    |
+| `startWeek`                 | `0 \| 1 \| ... \| 6`                          | First day of the week (defaults to the adapter's locale).           |
 | `timeStep`                  | `number`                                      | Minutes per timeline step (defaults to `15`).                       |
 | `timeFrame`                 | `{ hourMin?: number; hourMax?: number }`      | Visible hour range. When set, changes are constrained to the range. |
 | `hideMinMaxTime`            | `boolean`                                     | Hides time outside the `timeFrame`.                                 |

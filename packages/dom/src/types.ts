@@ -1,11 +1,19 @@
-import type { CalendarView, DateAdapter, EventKey, WeekDay } from "@weekwise/core";
+import type { CalendarMessages, CalendarView, DateAdapter, EventKey, WeekDay } from "@weekwise/core";
 
 /** What an event renderer may return: text or a DOM node. */
 export type EventContent = string | Node;
 
 export interface CalendarOptions<TValue> {
-  /** Date adapter, e.g. `new DateFnsAdapter()` from `@weekwise/adapter-date-fns`. */
+  /**
+   * Date adapter, e.g. `new DateFnsAdapter({ locale: ru })` from `@weekwise/adapter-date-fns`.
+   * Its locale also selects the interface language: `update({ adapter })` switches both.
+   */
   adapter: DateAdapter;
+  /**
+   * Interface strings on top of the built-in translation for the adapter's locale:
+   * a few words to change, or every string for a language without a translation.
+   */
+  messages?: Partial<CalendarMessages>;
   /** Event data. */
   items?: TValue[];
   /** Resolves an item to its time span. */
@@ -20,7 +28,7 @@ export interface CalendarOptions<TValue> {
   view?: CalendarView;
   /** Visible date (defaults to today). */
   viewValue?: Date;
-  /** First day of the week (defaults to `1`, Monday). */
+  /** First day of the week. Defaults to the adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
   /** Minutes per timeline step (defaults to `15`). */
   timeStep?: number;

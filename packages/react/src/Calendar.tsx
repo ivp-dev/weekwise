@@ -40,7 +40,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
     children: eventRenderer,
     hideMinMaxTime = false,
     timeFrame,
-    startWeek = 1,
+    startWeek: startWeekProp,
     timeStep = 15,
     items,
     onEventCreate,
@@ -67,10 +67,11 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
     eventKeyResolver,
   });
   const dateUtils = useDateUtils();
+  const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const handleRootRef = useMergedRefs(
     rootRef,
-    forwardedRef as Ref<HTMLDivElement> | undefined,
+    forwardedRef,
   );
   const { viewValue, changeViewValue, view, changeView } = useCalendarValue({
     view: viewProp,

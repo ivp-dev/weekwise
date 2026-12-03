@@ -1,13 +1,9 @@
-import { getMonthGrid, getViewHeading, type CalendarView } from "@weekwise/core";
+import { formatMonthYear, getMonthGrid, getViewHeading, type CalendarView } from "@weekwise/core";
 
 import { chevron, h, inheritTheme } from "../dom";
 import type { ViewContext } from "./context";
 
-const VIEWS: [CalendarView, string][] = [
-  ["day", "Day"],
-  ["week", "Week"],
-  ["month", "Month"],
-];
+const VIEWS: CalendarView[] = ["day", "week", "month"];
 
 /** Navigation buttons, date picker and view switcher. */
 export function renderToolbar(ctx: ViewContext): HTMLElement {
@@ -17,7 +13,7 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
       {
         type: "button",
         class: "ww-nav-btn",
-        "aria-label": direction === "forward" ? "Next" : "Previous",
+        "aria-label": direction === "forward" ? ctx.messages.next : ctx.messages.previous,
         onclick: () => (direction === "forward" ? ctx.next() : ctx.prev()),
       },
       chevron(`ww-icon ww-icon--${direction}`)
@@ -31,13 +27,13 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
       { class: "ww-toolbar__nav" },
       navButton("backward"),
       navButton("forward"),
-      h("button", { type: "button", class: "ww-toolbar__today", onclick: () => ctx.today() }, "Today")
+      h("button", { type: "button", class: "ww-toolbar__today", onclick: () => ctx.today() }, ctx.messages.today)
     ),
     renderDateNavigator(ctx),
     h(
       "div",
       { class: "ww-toolbar__views", role: "tablist" },
-      VIEWS.map(([view, label]) =>
+      VIEWS.map((view) =>
         h(
           "button",
           {
@@ -47,7 +43,7 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
             "aria-selected": String(view === ctx.view),
             onclick: () => ctx.setView(view),
           },
-          label
+          ctx.messages[view]
         )
       )
     )
@@ -65,7 +61,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
     {
       type: "button",
       class: "ww-navigator__toggle",
-      "aria-label": "Choose date",
+      "aria-label": ctx.messages.chooseDate,
       "aria-expanded": "false",
       "aria-haspopup": "dialog",
       onclick: () => (popover ? close() : open()),
@@ -92,7 +88,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
           "button",
           {
             type: "button",
-            "aria-label": "Previous month",
+            "aria-label": ctx.messages.previousMonth,
             onclick: () => {
               pickerMonth = dateUtils.addMonths(pickerMonth, -1);
               renderPicker();
@@ -103,13 +99,13 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
         h(
           "div",
           { class: "ww-popover__title" },
-          `${dateUtils.format(pickerMonth, "monthLong")} ${dateUtils.getYears(pickerMonth)}`
+          formatMonthYear(dateUtils, pickerMonth)
         ),
         h(
           "button",
           {
             type: "button",
-            "aria-label": "Next month",
+            "aria-label": ctx.messages.nextMonth,
             onclick: () => {
               pickerMonth = dateUtils.addMonths(pickerMonth, 1);
               renderPicker();
@@ -162,7 +158,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
 
   function open() {
     pickerMonth = dateUtils.getStartOfMonth(ctx.viewValue);
-    popover = h("div", { class: "ww-popover", role: "dialog", "aria-label": "Choose date" });
+    popover = h("div", { class: "ww-popover", role: "dialog", "aria-label": ctx.messages.chooseDate });
     inheritTheme(toggle, popover);
     document.body.append(popover);
     renderPicker();

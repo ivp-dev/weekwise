@@ -4,6 +4,7 @@ import { useEventCallback } from "../../hooks";
 import { cx, mergeCallbacks } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
+import { useMessages } from "../../date-localization";
 import type { CalendarView } from "../../Calendar.types";
 
 import DateNavigator from "../date-navigator";
@@ -15,6 +16,7 @@ export type CalendarToolbarProps = HTMLAttributes<HTMLDivElement>;
 
 export default function CalendarToolbar(props: CalendarToolbarProps) {
   const { goToday, changeView, view } = useCalendarContext();
+  const messages = useMessages();
 
   const rootProps = props;
 
@@ -24,14 +26,14 @@ export default function CalendarToolbar(props: CalendarToolbarProps) {
       ["aria-selected"]: view === "day",
       onClick: mergeCallbacks(undefined, () => changeView("day")),
       className: cx(styles.root__viewTab, { [styles.root__viewTab_isActive]: view === "day" }),
-      children: "Day",
+      children: messages.day,
     },
     week: {
       type: "button",
       ["aria-selected"]: view === "week",
       onClick: mergeCallbacks(undefined, () => changeView("week")),
       className: cx(styles.root__viewTab, { [styles.root__viewTab_isActive]: view === "week" }),
-      children: "Week",
+      children: messages.week,
     },
     month: {
       type: "button",
@@ -40,7 +42,7 @@ export default function CalendarToolbar(props: CalendarToolbarProps) {
       className: cx(styles.root__viewTab, {
         [styles.root__viewTab_isActive]: view === "month",
       }),
-      children: "Month",
+      children: messages.month,
     },
   };
 
@@ -48,7 +50,7 @@ export default function CalendarToolbar(props: CalendarToolbarProps) {
     type: "button",
     onClick: useEventCallback(goToday),
     className: styles.root__today,
-    children: "Today",
+    children: messages.today,
   };
 
   return (

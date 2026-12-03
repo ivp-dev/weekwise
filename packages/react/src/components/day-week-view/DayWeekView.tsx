@@ -43,7 +43,7 @@ export type { MeasuredEventData, TimeRowData };
 
 export interface EventGroup {
   date: Date;
-  events: EventData<unknown>[];
+  events: EventData[];
 }
 
 export interface EventArrangedGroup {
@@ -76,8 +76,8 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const timeRows = useMemo(
-    () => buildTimeRows(timeStep, { hourMin, hourMax, hideMinMaxTime }, preventOutBoundsChanges),
-    [timeStep, hourMin, hourMax, hideMinMaxTime, preventOutBoundsChanges]
+    () => buildTimeRows(dateUtils, timeStep, { hourMin, hourMax, hideMinMaxTime }, preventOutBoundsChanges),
+    [dateUtils, timeStep, hourMin, hourMax, hideMinMaxTime, preventOutBoundsChanges]
   );
 
   const eventGroups = useMemo<EventArrangedGroup[]>(

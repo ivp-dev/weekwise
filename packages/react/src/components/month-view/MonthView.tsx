@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
-import { useDateUtils } from "../../date-localization";
+import { useDateUtils, useMessages } from "../../date-localization";
 import { useToday } from "../../hooks";
 import {
   cx,
@@ -28,6 +28,7 @@ export default function MonthView(props: MonthViewProps) {
 
   const { viewValue, eventMap, eventRenderer, view, startWeek } = useCalendarContext();
   const dateUtils = useDateUtils();
+  const messages = useMessages();
   const { getMonthDay, isSameMonth, isToday } = dateUtils;
   // re-render at midnight so the highlighted day follows the date
   useToday();
@@ -93,7 +94,7 @@ export default function MonthView(props: MonthViewProps) {
                       ))}
                       {events.length > MAX_VISIBLE_EVENTS && (
                         <span className={styles.root__more}>
-                          {`+${events.length - MAX_VISIBLE_EVENTS} more`}
+                          {messages.more(events.length - MAX_VISIBLE_EVENTS)}
                         </span>
                       )}
                     </MonthViewDay>

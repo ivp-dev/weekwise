@@ -36,7 +36,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         )
       ),
       events.length > MAX_VISIBLE_EVENTS &&
-        h("span", { class: "ww-month__more" }, `+${events.length - MAX_VISIBLE_EVENTS} more`)
+        h("span", { class: "ww-month__more" }, ctx.messages.more(events.length - MAX_VISIBLE_EVENTS))
     );
   });
 

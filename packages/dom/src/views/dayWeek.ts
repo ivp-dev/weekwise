@@ -16,7 +16,7 @@ import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context
 /** Day (1 column) and week (7 columns) timeline view. */
 export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const { dateUtils, timeStep, rowHeight, bounds, preventOutBoundsChanges } = ctx;
-  const rows = buildTimeRows(timeStep, bounds, preventOutBoundsChanges);
+  const rows = buildTimeRows(dateUtils, timeStep, bounds, preventOutBoundsChanges);
   const totalMinutes = rows.length * 60;
   const pxPerMinute = rowHeight / 60;
   const days = getVisibleDays(dateUtils, ctx.view, ctx.viewValue);
@@ -159,7 +159,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       drawer.toggleAttribute("data-off-limits", offLimits);
       nowLine.toggleAttribute("data-off-limits", offLimits);
       nowLine.style.setProperty("--ww-now-offset", px);
-      nowLine.dataset.now = formatNowOffset(offset, bounds);
+      nowLine.dataset.now = formatNowOffset(dateUtils, offset, bounds);
       marker.style.setProperty("--ww-now-offset", px);
       if (elapsed) elapsed.style.height = px;
     };

@@ -17,6 +17,11 @@ is split into a framework-agnostic core, pluggable date adapters and UI packages
 The UI packages never depend on a date library: you pick an adapter, or write
 your own against `DateAdapter`.
 
+**Localization** is set in one place, the adapter's locale
+(`new DateFnsAdapter({ locale: ru })`). It sets date formats, month and weekday
+names, the first day of the week and the interface language together. Built-in interface
+translations: en, ru, de, fr, es, it, nl, zh; any other language via `messages`.
+
 ## Quick start
 
 React:

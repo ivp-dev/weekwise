@@ -1,4 +1,5 @@
 import type {
+  CalendarMessages,
   CalendarView,
   DateAdapter,
   EventChangeInfo,
@@ -15,6 +16,8 @@ export interface ViewContext {
   view: CalendarView;
   viewValue: Date;
   startWeek: WeekDay;
+  /** Interface strings in the adapter's language. */
+  messages: CalendarMessages;
   timeStep: number;
   rowHeight: number;
   bounds: TimeBounds;
@@ -25,9 +28,9 @@ export interface ViewContext {
   eventMap: EventMap<unknown>;
   isDayDisabled(date: Date): boolean;
   /** Content of an event, as returned by the user's `renderEvent`. */
-  renderEventContent(event: EventData<unknown>): Node;
+  renderEventContent(event: EventData): Node;
   /** Classes for an event element: `base` plus the user's `eventClassName`. */
-  eventClass(base: string, event: EventData<unknown>): string;
+  eventClass(base: string, event: EventData): string;
   /** Label for the pointer preview of a timeline range. */
   previewText(date: Date, top: number, height: number): string;
   changeEvent(key: EventKey, date: Date, info: EventChangeInfo): void;

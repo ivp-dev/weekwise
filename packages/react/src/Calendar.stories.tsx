@@ -1,6 +1,12 @@
 import { useRef, useState } from "react";
 import type { ComponentProps, CSSProperties } from "react";
 
+import { de } from "date-fns/locale/de";
+import { enUS } from "date-fns/locale/en-US";
+import { fr } from "date-fns/locale/fr";
+import { ru } from "date-fns/locale/ru";
+import { zhCN } from "date-fns/locale/zh-CN";
+
 import Calendar from "./Calendar";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
@@ -216,3 +222,37 @@ export const EmptyWeek = () => (
     <EditableCalendar defaultViewValue={new Date(2024, 4, 15)} />
   </Demo>
 );
+
+/** One adapter per language: the adapter's locale drives dates and interface text. */
+const ADAPTERS = {
+  "English (UK)": new DateFnsAdapter(),
+  "English (US)": new DateFnsAdapter({ locale: enUS }),
+  Русский: new DateFnsAdapter({ locale: ru }),
+  Deutsch: new DateFnsAdapter({ locale: de }),
+  Français: new DateFnsAdapter({ locale: fr }),
+  中文: new DateFnsAdapter({ locale: zhCN }),
+};
+
+type LanguageName = keyof typeof ADAPTERS;
+
+export const Localization = () => {
+  const [language, setLanguage] = useState<LanguageName>("Русский");
+
+  return (
+    <div style={{ fontFamily: "system-ui, -apple-system, sans-serif" }}>
+      <label style={{ display: "inline-flex", gap: 8, marginBottom: 12 }}>
+        Language
+        <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageName)}>
+          {Object.keys(ADAPTERS).map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <DateLocalizationProvider adapter={ADAPTERS[language]}>
+        <div style={{ height: 600 }}>
+          <EditableCalendar defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
+        </div>
+      </DateLocalizationProvider>
+    </div>
+  );
+};

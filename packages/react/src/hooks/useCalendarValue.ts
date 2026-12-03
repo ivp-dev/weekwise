@@ -48,14 +48,19 @@ export default function useCalendarValue(params: UseCalendarValueParams) {
 
   const currentViewValueRef = useCurrentRef(controlledViewValue);
   const previousViewRef = useRef(controlledView);
+  const previousStartWeekRef = useRef(startWeek);
   useEffect(() => {
     const { current: viewValue } = currentViewValueRef;
     const fromView = previousViewRef.current;
+    const startWeekChanged = previousStartWeekRef.current !== startWeek;
     previousViewRef.current = controlledView;
+    previousStartWeekRef.current = startWeek;
     // On a view switch, anchor on today / the middle of the week instead of the
     // first visible day, so week → month does not jump to the previous month.
+    // A new first day of the week (e.g. another locale) re-anchors the same way:
+    // the old first day may belong to the previous week under the new one.
     const nextValue =
-      fromView === controlledView
+      fromView === controlledView && !startWeekChanged
         ? calculateViewValue(controlledView, viewValue)
         : getViewChangeTarget(dateUtils, fromView, controlledView, viewValue, startWeek);
     changeViewValue(nextValue, controlledView);

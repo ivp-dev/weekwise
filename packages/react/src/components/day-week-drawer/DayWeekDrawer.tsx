@@ -42,7 +42,8 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     useCalendarContext();
   const { viewportRef, getTimeFrame } = useDayWeekViewContext();
   const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, disabled } = options;
-  const { isBefore, isToday } = useDateUtils();
+  const dateUtils = useDateUtils();
+  const { isBefore, isToday } = dateUtils;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -147,7 +148,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             )
             .map(async (item) => {
               const data = await item.getText("event");
-              return JSON.parse(data) as EventData<unknown>;
+              return JSON.parse(data) as EventData;
             })
         );
 
@@ -274,10 +275,10 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
 
   const handleRootRef = useMergedRefs(
     rootRef,
-    forwardedRef as Ref<HTMLDivElement> | undefined
+    forwardedRef
   );
 
-  const timeOffsetTitle = formatNowOffset(timeOffset, { hourMin, hideMinMaxTime });
+  const timeOffsetTitle = formatNowOffset(dateUtils, timeOffset, { hourMin, hideMinMaxTime });
 
   const renderPreview = () => {
     return pointerPreviewRenderer.current?.(targetDate, transform.top, transform.height);

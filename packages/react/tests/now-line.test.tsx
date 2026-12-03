@@ -39,6 +39,6 @@ describe("now line", () => {
       vi.advanceTimersByTime(2 * 60_000);
     });
     expect(todayHeader()).toBe("16");
-    expect(nowLine()?.dataset.now).toBe("0:01");
+    expect(nowLine()?.dataset.now).toBe("00:01");
   });
 });

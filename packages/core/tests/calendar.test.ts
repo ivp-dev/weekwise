@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The reference adapter, imported from source: core itself has no date library.
+import { enUS } from "date-fns/locale/en-US";
+import { ru } from "date-fns/locale/ru";
+import { zhCN } from "date-fns/locale/zh-CN";
+
 import { DateFnsAdapter } from "../../adapters/date-fns/src";
 import {
   arrangeEventsByDay,
@@ -140,13 +144,14 @@ describe("timeline", () => {
   afterEach(() => vi.useRealTimers());
 
   it("builds hour rows and marks out-of-bounds steps", () => {
-    const rows = buildTimeRows(30, { hourMin: 8, hourMax: 18, hideMinMaxTime: false }, true);
+    const rows = buildTimeRows(dateUtils, 30, { hourMin: 8, hourMax: 18, hideMinMaxTime: false }, true);
     expect(rows).toHaveLength(24);
     expect(rows[9].time).toBe("09:00");
+    expect(buildTimeRows(new DateFnsAdapter({ locale: enUS }), 60, bounds, false)[13].time).toBe("1:00 PM");
     expect(rows[7].steps[0][2]).toBe(true);
     expect(rows[8].steps[0][2]).toBe(false);
 
-    const hidden = buildTimeRows(30, { hourMin: 8, hourMax: 18, hideMinMaxTime: true }, true);
+    const hidden = buildTimeRows(dateUtils, 30, { hourMin: 8, hourMax: 18, hideMinMaxTime: true }, true);
     expect(hidden.map((row) => row.value)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
   });
 
@@ -161,8 +166,9 @@ describe("timeline", () => {
   it("computes and labels the now line", () => {
     expect(getNowOffset(dateUtils, bounds)).toEqual([545, false]);
     expect(getNowOffset(dateUtils, { hourMin: 0, hourMax: 9, hideMinMaxTime: true })).toEqual([540, true]);
-    expect(formatNowOffset(545, bounds)).toBe("9:05");
-    expect(formatNowOffset(65, { hourMin: 8, hideMinMaxTime: true })).toBe("9:05");
+    expect(formatNowOffset(dateUtils, 545, bounds)).toBe("09:05");
+    expect(formatNowOffset(dateUtils, 65, { hourMin: 8, hideMinMaxTime: true })).toBe("09:05");
+    expect(formatNowOffset(new DateFnsAdapter({ locale: enUS }), 545, bounds)).toBe("9:05 AM");
   });
 });
 
@@ -230,11 +236,23 @@ describe("grids and labels", () => {
     expect(getWeekdayNames(dateUtils, 1)[6]).toBe(dateUtils.weekDayShortName(0));
   });
 
-  it("formats the view heading", () => {
-    expect(getViewHeading(dateUtils, "day", WED, 1)).toBe("15 May 2024");
-    expect(getViewHeading(dateUtils, "week", new Date(2024, 4, 13), 1)).toBe("13 - 19 May, 2024");
-    expect(getViewHeading(dateUtils, "week", new Date(2024, 3, 29), 1)).toBe("29 Apr - 05 May, 2024");
-    expect(getViewHeading(dateUtils, "week", new Date(2024, 11, 30), 1)).toBe("30 Dec 2024 - 05 Jan, 2025");
-    expect(getViewHeading(dateUtils, "month", WED, 1)).toBe("May 2024");
+  it("formats the view heading in the adapter's locale", () => {
+    // ICU puts thin/no-break spaces around range dashes; compare the words
+    const heading = (adapter: DateFnsAdapter, view: "day" | "week" | "month", date: Date) =>
+      getViewHeading(adapter, view, date, 1).replace(/\s+/g, " ");
+
+    expect(heading(dateUtils, "day", WED)).toBe("15 May 2024");
+    expect(heading(dateUtils, "week", new Date(2024, 4, 13))).toBe("13 – 19 May 2024");
+    expect(heading(dateUtils, "week", new Date(2024, 3, 29))).toBe("29 Apr – 5 May 2024");
+    expect(heading(dateUtils, "week", new Date(2024, 11, 30))).toBe("30 Dec 2024 – 5 Jan 2025");
+    expect(heading(dateUtils, "month", WED)).toBe("May 2024");
+
+    const ruAdapter = new DateFnsAdapter({ locale: ru });
+    expect(heading(ruAdapter, "day", WED)).toBe("15 мая 2024 г.");
+    expect(heading(ruAdapter, "week", new Date(2024, 4, 13))).toBe("13–19 мая 2024 г.");
+    expect(heading(ruAdapter, "month", WED)).toBe("май 2024 г.");
+
+    expect(heading(new DateFnsAdapter({ locale: enUS }), "week", new Date(2024, 4, 13))).toBe("May 13 – 19, 2024");
+    expect(heading(new DateFnsAdapter({ locale: zhCN }), "month", WED)).toBe("2024年5月");
   });
 });

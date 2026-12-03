@@ -70,7 +70,8 @@ event snaps back.
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`). |
 | `viewValue` | `Date` | Visible date (defaults to today). |
-| `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to `1`, Monday). |
+| `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
+| `messages` | `Partial<CalendarMessages>` | Interface strings over the built-in translation (see Localization). |
 | `timeStep` | `number` | Minutes per timeline step (defaults to `15`). |
 | `timeFrame` | `{ hourMin?: number; hourMax?: number }` | Visible hour range. When set, edits stay inside it and cannot go into the past. |
 | `hideMinMaxTime` | `boolean` | Hides hours outside `timeFrame`. |
@@ -85,6 +86,27 @@ event snaps back.
 | `onEventDelete` | `(item) => void` | Delete was pressed on an event. |
 | `onChangeView` | `(view) => void` | The user switched the view. |
 | `onChangeViewValue` | `(date, view) => void` | The user navigated to another date. |
+
+## Localization
+
+The adapter's locale localizes the whole calendar: month and weekday names, date/time
+formats, first day of the week and interface text. Built-in translations: English, Russian,
+German, French, Spanish, Italian, Dutch, Chinese; other languages through `messages`.
+
+```ts
+import { ru } from "date-fns/locale/ru";
+import { enUS } from "date-fns/locale/en-US";
+
+const calendar = createCalendar(element, { adapter: new DateFnsAdapter({ locale: ru }) });
+
+// switch the language at runtime
+calendar.update({ adapter: new DateFnsAdapter({ locale: enUS }) });
+
+// change single strings
+calendar.update({ messages: { today: "Now" } });
+```
+
+For 12-hour locales (`en-US`, `zh-CN`) widen the hour column: `--ww-time-column: 64px`.
 
 ## Instance
 

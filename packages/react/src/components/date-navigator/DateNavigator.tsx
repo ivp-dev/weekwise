@@ -2,12 +2,12 @@ import { autoUpdate, flip, offset, shift, useFloating } from "@floating-ui/react
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-import { useDateUtils } from "../../date-localization";
+import { useDateUtils, useMessages } from "../../date-localization";
 import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
 import Portal from "../../portal";
-import { cx, getMonthGrid, getViewHeading } from "@weekwise/core";
+import { cx, formatMonthYear, getMonthGrid, getViewHeading } from "@weekwise/core";
 
 import styles from "./DateNavigator.module.css";
 
@@ -25,7 +25,8 @@ export default function DateNavigator({
 }: DateNavigatorProps) {
   const { view, viewValue, changeViewValue, startWeek } = useCalendarContext();
   const dateUtils = useDateUtils();
-  const { format, getStartOfWeek, getYears, getStartOfMonth, addMonths } = dateUtils;
+  const messages = useMessages();
+  const { getStartOfWeek, getStartOfMonth, addMonths } = dateUtils;
 
   const [open, setOpen] = useState(false);
   const [pickerMonth, setPickerMonth] = useState(() => getStartOfMonth(viewValue));
@@ -98,7 +99,7 @@ export default function DateNavigator({
     <div ref={rootRef} className={styles.root}>
       <button
         type={type}
-        aria-label="Choose date"
+        aria-label={messages.chooseDate}
         aria-expanded={open}
         aria-haspopup="dialog"
         {...buttonProps}
@@ -119,23 +120,23 @@ export default function DateNavigator({
             ref={refs.setFloating}
             style={floatingStyles}
             role="dialog"
-            aria-label="Choose date"
+            aria-label={messages.chooseDate}
             className={styles.popover}
           >
             <div className={styles.popover__header}>
               <button
                 type="button"
-                aria-label="Previous month"
+                aria-label={messages.previousMonth}
                 onClick={() => setPickerMonth((prev) => addMonths(prev, -1))}
               >
                 <ChevronIcon className={styles.popover__navBackward} />
               </button>
               <div className={styles.popover__title}>
-                {format(pickerMonth, "monthLong")} {getYears(pickerMonth)}
+                {formatMonthYear(dateUtils, pickerMonth)}
               </div>
               <button
                 type="button"
-                aria-label="Next month"
+                aria-label={messages.nextMonth}
                 onClick={() => setPickerMonth((prev) => addMonths(prev, 1))}
               >
                 <ChevronIcon className={styles.popover__navForward} />

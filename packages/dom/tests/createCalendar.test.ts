@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { enUS } from "date-fns/locale/en-US";
+import { ru } from "date-fns/locale/ru";
+
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { createCalendar, type CalendarInstance, type CalendarOptions } from "../src";
@@ -36,6 +39,9 @@ const button = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (el) => el.getAttribute("aria-label") === name || el.textContent === name
   )!;
+
+/** Toolbar heading; ICU puts thin/no-break spaces around range dashes. */
+const heading = () => $(".ww-navigator__toggle").textContent.replace(/\s+/g, " ");
 
 // ---------------------------------------------------------------- layout mocks
 // jsdom has no layout: 1px = 1 minute vertically (rowHeight 60), day columns are 100px wide.
@@ -98,7 +104,7 @@ describe("rendering", () => {
   it("renders the week view with toolbar and events", () => {
     mount();
     expect($$(".ww-dayweek__day-header")).toHaveLength(7);
-    expect(button("Choose date").textContent).toContain("13 - 19 May, 2024");
+    expect(heading()).toContain("13 – 19 May 2024");
     expect($$(".ww-event").map((el) => el.textContent)).toEqual(["Standup", "Review"]);
     expect($$(".ww-dayweek__time")).toHaveLength(24);
     expect($(".ww-dayweek__day-header[data-today]").textContent).toContain("15");
@@ -197,7 +203,7 @@ describe("navigation", () => {
     button("Next").click();
     expect(instance.viewValue).toEqual(new Date(2024, 4, 20));
     expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 20), "week");
-    expect(button("Choose date").textContent).toContain("20 - 26 May, 2024");
+    expect(heading()).toContain("20 – 26 May 2024");
 
     button("Previous").click();
     button("Previous").click();
@@ -391,5 +397,51 @@ describe("pointer interactions", () => {
       new Date(2024, 4, 22, 9, 0),
       new Date(2024, 4, 22, 9, 30)
     );
+  });
+});
+
+describe("localization", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+
+  it("renders the interface and dates in the adapter's language", () => {
+    mount({ adapter: new DateFnsAdapter({ locale: ru }) });
+
+    expect(button("Сегодня")).toBeTruthy();
+    expect(button("Месяц")).toBeTruthy();
+    expect(button("Вперёд")).toBeTruthy();
+    expect(heading()).toContain("13–19 мая 2024 г.");
+    expect($$(".ww-dayweek__time")[9].textContent).toBe("9:00");
+  });
+
+  it("switches language, dates and first day of the week with update()", () => {
+    const instance = mount({ adapter: new DateFnsAdapter({ locale: enUS }), view: "week" });
+    // en-US: weeks start on Sunday, 12-hour clock
+    expect(heading()).toContain("May 12 – 18, 2024");
+    expect($$(".ww-dayweek__time")[13].textContent).toBe("1:00 PM");
+
+    instance.update({ adapter: new DateFnsAdapter({ locale: ru }) });
+    expect(button("Сегодня")).toBeTruthy();
+    expect(button("Today")).toBeUndefined();
+    // still the week that contains today, now from Monday
+    expect(heading()).toContain("13–19 мая 2024 г.");
+    expect($$(".ww-dayweek__time")[13].textContent).toBe("13:00");
+  });
+
+  it("overrides single strings and keeps an explicit startWeek", () => {
+    mount({ adapter: new DateFnsAdapter({ locale: enUS }), startWeek: 1, messages: { today: "Now" } });
+
+    expect(button("Now")).toBeTruthy();
+    expect(button("Week")).toBeTruthy();
+    expect(heading()).toContain("May 13 – 19, 2024");
+  });
+
+  it("translates the hidden-events label of the month view", () => {
+    const at = (h: number) => ({ id: `e${h}`, title: `E${h}`, start: THU(h), end: THU(h, 30) });
+    mount({ adapter: new DateFnsAdapter({ locale: ru }), view: "month", items: [8, 9, 10, 11, 12].map(at) });
+
+    expect($(".ww-month__more").textContent).toBe("ещё 2");
   });
 });

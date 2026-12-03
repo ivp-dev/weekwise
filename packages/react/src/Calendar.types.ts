@@ -28,6 +28,7 @@ export type CalendarProps<TValue> = Omit<HTMLAttributes<HTMLDivElement>, "childr
   view?: CalendarView;
   viewValue?: Date;
   defaultViewValue?: Date;
+  /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
   timeStep?: number;
   items?: TValue[];

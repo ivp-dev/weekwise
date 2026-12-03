@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, ReactNode, Ref } from "react";
+import type { DetailedHTMLProps, HTMLAttributes, ReactNode } from "react";
 
 import { useDragAndDrop, useEventCallback, useMergedRefs, useMove } from "../../hooks";
 import type { MoveEndEvent } from "../../hooks/useMove.types";
