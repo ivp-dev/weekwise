@@ -1,5 +1,5 @@
 {
-  "name": "react-schedule-calendar",
+  "name": "weekwise",
   "version": "0.1.0",
   "description": "Day, week and month calendar with drag-and-drop event management for React.",
   "type": "module",

@@ -1,4 +1,4 @@
-# react-schedule-calendar
+# weekwise
 
 A day, week and month calendar component for React with drag-and-drop event management.
 
@@ -15,13 +15,13 @@ A day, week and month calendar component for React with drag-and-drop event mana
 ## Installation
 
 ```bash
-npm install react-schedule-calendar
+npm install weekwise
 ```
 
 Import the stylesheet in your app:
 
 ```tsx
-import "react-schedule-calendar/styles.css";
+import "weekwise/styles.css";
 ```
 
 ## Usage
@@ -33,7 +33,7 @@ import { useState } from "react";
 import Calendar, {
   DateLocalizationAdapter,
   DateLocalizationProvider,
-} from "react-schedule-calendar";
+} from "weekwise";
 
 type Event = {
   id: string;
@@ -114,8 +114,8 @@ usual — no need to wrap it in your own client component:
 import Calendar, {
   DateLocalizationAdapter,
   DateLocalizationProvider,
-} from "react-schedule-calendar";
-import "react-schedule-calendar/styles.css";
+} from "weekwise";
+import "weekwise/styles.css";
 ```
 
 The component is SSR-safe: it renders on the server and only mounts
