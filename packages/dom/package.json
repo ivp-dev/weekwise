@@ -14,16 +14,32 @@
     },
     "./styles.css": "./dist/style.css"
   },
-  "files": ["dist", "README.md", "LICENSE"],
-  "sideEffects": ["**/*.css"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "vite demo --config vite.config.ts",
-    "build": "vite build",
+    "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
-  "keywords": ["calendar", "scheduler", "vanilla", "dom", "week", "month", "day", "drag-and-drop", "events"],
+  "keywords": [
+    "calendar",
+    "scheduler",
+    "vanilla",
+    "dom",
+    "week",
+    "month",
+    "day",
+    "drag-and-drop",
+    "events"
+  ],
   "license": "MIT",
   "author": "ivp-dev",
   "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/dom#readme",
@@ -39,8 +55,8 @@
     "@weekwise/core": "workspace:^"
   },
   "devDependencies": {
-    "@playwright/test": "^1.62.1",
+    "@playwright/test": "catalog:",
     "@weekwise/adapter-date-fns": "workspace:^",
-    "date-fns": "^3.0.0"
+    "date-fns": "catalog:"
   }
 }

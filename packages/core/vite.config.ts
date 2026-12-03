@@ -1,21 +1,19 @@
-import { resolve } from "path";
-import dts from "vite-plugin-dts";
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
-import { workspaceAliases } from "../../vite.aliases";
+import { workspaceAliases } from "../../vite.aliases.ts";
 
 export default defineConfig(({ command }) => ({
   resolve: { alias: command === "serve" ? workspaceAliases : {} },
   build: {
     lib: {
-      entry: resolve(__dirname, "src/index.ts"),
+      entry: resolve(import.meta.dirname, "src/index.ts"),
       formats: ["es", "cjs"],
       fileName: (format) => (format === "es" ? "index.js" : "index.cjs"),
     },
-    rollupOptions: { external: [] },
+    rollupOptions: { external: [], output: { exports: "named" } },
     sourcemap: true,
   },
-  plugins: [dts({ rollupTypes: true, tsconfigPath: "./tsconfig.build.json" })],
   test: {
     globals: true,
     include: ["tests/**/*.test.ts"],
