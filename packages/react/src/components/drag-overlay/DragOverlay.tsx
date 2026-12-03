@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { HTMLAttributes } from "react";
 
-import { useDragAndDrop } from "../../hooks";
+import { useDragAndDrop } from "@weekwise/dnd/react";
 import { cx } from "@weekwise/core";
 
 import type { EventData } from "../../Calendar.types";

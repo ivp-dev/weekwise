@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createDragAndDropApi } from "../src/hooks/useDragAndDrop";
-import type { DragAndDropApi } from "../src/hooks/useDragAndDrop.types";
+import { createDragAndDropApi, type DragAndDropApi } from "../src";
 
 type FakeDataTransfer = {
   items: { kind: string; type: string }[] & { add(value: string, type: string): void };
@@ -51,7 +50,7 @@ function el(parent: HTMLElement) {
   return element;
 }
 
-describe("useDragAndDrop store", () => {
+describe("createDragAndDropApi", () => {
   let api: DragAndDropApi;
   let root: HTMLElement;
   let source: HTMLElement;
@@ -67,7 +66,7 @@ describe("useDragAndDrop store", () => {
     targetA = el(root);
     targetB = el(root);
     dt = createDataTransfer();
-    unregisterRoot = api.getState().registerRouteElement(root);
+    unregisterRoot = api.getState().registerRootElement(root);
   });
 
   afterEach(() => {
@@ -206,7 +205,7 @@ describe("useDragAndDrop store", () => {
   it("keeps stores isolated between calendars", () => {
     const otherApi = createDragAndDropApi();
     const otherRoot = el(document.body);
-    otherApi.getState().registerRouteElement(otherRoot)();
+    otherApi.getState().registerRootElement(otherRoot)();
     otherRoot.remove();
 
     registerSource();
@@ -214,5 +213,53 @@ describe("useDragAndDrop store", () => {
     expect(() => fire(source, "dragstart", dt)).not.toThrow();
     expect(api.getState().isDragging()).toBe(true);
     expect(otherApi.getState().isDragging()).toBe(false);
+  });
+
+  it("cancels the drop when the source allows no operations", () => {
+    registerSource({ getAllowedDropOperations: () => [] });
+    registerTarget(targetA);
+
+    fire(source, "dragstart", dt);
+    fire(targetA, "dragenter", dt);
+
+    expect(api.getState().droppable.dropOperation).toBe("cancel");
+    expect(api.getState().canDrop()).toBe(false);
+  });
+
+  it("refuses a second root element while the first is registered", () => {
+    expect(() => api.getState().registerRootElement(el(document.body))).toThrow(/root element/);
+
+    unregisterRoot();
+    unregisterRoot = api.getState().registerRootElement(root);
+    registerSource();
+    fire(source, "dragstart", dt);
+
+    expect(api.getState().isDragging()).toBe(true);
+  });
+
+  it("removes every listener when a drop target is unregistered", () => {
+    registerSource();
+    const onDropEnter = vi.fn();
+    const unregister = api.getState().registerDropTarget(targetA, { data: {}, onDropEnter });
+    unregister();
+
+    fire(source, "dragstart", dt);
+    fire(targetA, "dragenter", dt);
+
+    expect(onDropEnter).not.toHaveBeenCalled();
+    expect(api.getState().droppable.dropTargets.size).toBe(0);
+  });
+
+  it("publishes the drop target data while the drag is over it", () => {
+    registerSource();
+    api.getState().registerDropTarget(targetA, { data: { day: 1 } });
+
+    fire(source, "dragstart", dt);
+    fire(targetA, "dragenter", dt);
+    fire(targetA, "dragover", dt, { clientX: 1, clientY: 1 });
+
+    expect([...api.getState().droppable.dropTargets.values()]).toEqual([{ day: 1 }]);
+    expect(api.getState().isOver(targetA)).toBe(true);
+    expect(dt.dropEffect).toBe("move");
   });
 });

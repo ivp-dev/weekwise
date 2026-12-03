@@ -288,6 +288,22 @@ importers:
         specifier: 'catalog:'
         version: 4.4.0
 
+  packages/dnd:
+    dependencies:
+      use-sync-external-store:
+        specifier: 'catalog:'
+        version: 1.7.0(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      '@types/use-sync-external-store':
+        specifier: 'catalog:'
+        version: 1.7.0
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+
   packages/dom:
     dependencies:
       '@weekwise/core':
@@ -312,6 +328,9 @@ importers:
       '@weekwise/core':
         specifier: workspace:^
         version: link:../core
+      '@weekwise/dnd':
+        specifier: workspace:^
+        version: link:../dnd
       use-sync-external-store:
         specifier: 'catalog:'
         version: 1.7.0(react@19.3.1)

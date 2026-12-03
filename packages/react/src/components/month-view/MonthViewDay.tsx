@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 import type { DetailedHTMLProps, HTMLAttributes, MouseEvent } from "react";
 
 import { useDateUtils } from "../../date-localization";
-import { useDragAndDrop, useEventCallback, useMergedRefs } from "../../hooks";
+import type { TextDropItem } from "@weekwise/dnd";
+import { useDragAndDrop } from "@weekwise/dnd/react";
+import { useEventCallback, useMergedRefs } from "../../hooks";
 import { cx } from "@weekwise/core";
-import type { TextDropItem } from "../../hooks/useDragAndDrop.types";
 
 import { toDayMinutes } from "@weekwise/core";
 import { useCalendarContext } from "../../contexts/CalendarContext";

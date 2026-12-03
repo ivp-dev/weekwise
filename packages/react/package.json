@@ -62,6 +62,7 @@
   "dependencies": {
     "@floating-ui/react-dom": "catalog:",
     "@weekwise/core": "workspace:^",
+    "@weekwise/dnd": "workspace:^",
     "use-sync-external-store": "catalog:"
   },
   "devDependencies": {

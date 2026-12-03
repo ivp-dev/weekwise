@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { DetailedHTMLProps, HTMLAttributes, PointerEvent } from "react";
 
-import { useDragAndDrop, useEventCallback, useMergedRefs, useMove } from "../../hooks";
+import { useDragAndDrop } from "@weekwise/dnd/react";
+import { useEventCallback, useMergedRefs, useMove } from "../../hooks";
 import type { MoveTransform } from "../../hooks/useMoveTransform";
 import useMoveTransform from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
