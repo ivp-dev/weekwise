@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, MouseEvent, Ref } from "react";
+import type { DetailedHTMLProps, HTMLAttributes, MouseEvent } from "react";
 
 import { useDateUtils } from "../../date-localization";
 import { useDragAndDrop, useEventCallback, useMergedRefs } from "../../hooks";

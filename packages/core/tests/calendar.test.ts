@@ -27,6 +27,8 @@ import {
   getVisibleDays,
   getWeekdayNames,
   groupEventsByDay,
+  arrangeMonthWeek,
+  resizeEventDays,
   normalizeViewValue,
   timelineToChangeInfo,
 } from "../src";
@@ -396,5 +398,119 @@ describe("events across midnight", () => {
     expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 22), new Date(2024, 4, 14, 1))).toMatch(
       /13.*22:00 - .*14.*01:00/
     );
+  });
+});
+
+describe("month week layout", () => {
+  type Item = { id: string; start: Date; end: Date };
+  const resolvers = {
+    eventTimeFrameResolver: ({ start, end }: Item) => ({ start, end }),
+    eventKeyResolver: ({ id }: Item) => id,
+  };
+  // Mon 13 – Sun 19 May 2024
+  const week = Array.from({ length: 7 }, (_, idx) => new Date(2024, 4, 13 + idx));
+  const at = (date: number, hours = 0) => new Date(2024, 4, date, hours);
+  const layout = (items: Item[], maxLanes = 3) =>
+    arrangeMonthWeek(buildEventMap(items, resolvers, dateUtils, bounds), dateUtils, week, maxLanes);
+  const bars = (items: Item[], maxLanes?: number) =>
+    layout(items, maxLanes).bars.map(({ key, column, span, lane, isStart, isEnd }) => ({
+      key,
+      column,
+      span,
+      lane,
+      isStart,
+      isEnd,
+    }));
+
+  it("draws a multi-day event as one bar across its days", () => {
+    expect(bars([{ id: "conf", start: at(14, 18), end: at(16, 12) }])).toEqual([
+      { key: "conf", column: 1, span: 3, lane: 0, isStart: true, isEnd: true },
+    ]);
+  });
+
+  it("cuts a bar at the week's edges", () => {
+    expect(bars([{ id: "trip", start: at(10, 9), end: at(21, 9) }])).toEqual([
+      { key: "trip", column: 0, span: 7, lane: 0, isStart: false, isEnd: false },
+    ]);
+  });
+
+  it("does not reach the day after an end at midnight", () => {
+    expect(bars([{ id: "a", start: at(14, 22), end: at(16) }])[0]).toMatchObject({ column: 1, span: 2 });
+  });
+
+  it("puts multi-day bars first and packs the rest into free lanes", () => {
+    expect(
+      bars([
+        { id: "lunch", start: at(14, 12), end: at(14, 13) },
+        { id: "conf", start: at(14, 18), end: at(16, 12) },
+        { id: "call", start: at(17, 9), end: at(17, 10) },
+      ])
+    ).toEqual([
+      { key: "conf", column: 1, span: 3, lane: 0, isStart: true, isEnd: true },
+      { key: "lunch", column: 1, span: 1, lane: 1, isStart: true, isEnd: true },
+      { key: "call", column: 4, span: 1, lane: 0, isStart: true, isEnd: true },
+    ]);
+  });
+
+  it("counts the events that do not fit per day", () => {
+    const items = Array.from({ length: 4 }, (_, idx) => ({ id: `e${idx}`, start: at(15, 9 + idx), end: at(15, 10 + idx) }));
+    items.push({ id: "long", start: at(13, 9), end: at(16, 9) });
+    const { bars: visible, hidden } = layout(items, 3);
+    expect(visible.map(({ key }) => key)).toEqual(["long", "e0", "e1"]);
+    expect(hidden).toEqual([0, 0, 2, 0, 0, 0, 0]);
+  });
+});
+
+describe("resizing an event by days", () => {
+  const conf = { date: new Date(2024, 4, 14, 18), duration: (2 * 24 - 6) * 60 }; // → 16 May 12:00
+  const range = (result: ReturnType<typeof resizeEventDays>) => {
+    if (!result) return null;
+    const [start, end] = getEventTimeFrameFromInfo(dateUtils, result.date, result.info);
+    return [start, end];
+  };
+
+  it("moves the last day and keeps the end time", () => {
+    expect(range(resizeEventDays(dateUtils, conf, "end", new Date(2024, 4, 18)))).toEqual([
+      new Date(2024, 4, 14, 18),
+      new Date(2024, 4, 18, 12),
+    ]);
+  });
+
+  it("moves the first day and keeps the start time", () => {
+    expect(range(resizeEventDays(dateUtils, conf, "start", new Date(2024, 4, 12)))).toEqual([
+      new Date(2024, 4, 12, 18),
+      new Date(2024, 4, 16, 12),
+    ]);
+  });
+
+  it("stretches a one-day event into later days", () => {
+    const lunch = { date: new Date(2024, 4, 14, 12), duration: 60 };
+    expect(range(resizeEventDays(dateUtils, lunch, "end", new Date(2024, 4, 16)))).toEqual([
+      new Date(2024, 4, 14, 12),
+      new Date(2024, 4, 16, 13),
+    ]);
+  });
+
+  it("keeps an end at midnight at midnight", () => {
+    const allDay = { date: new Date(2024, 4, 14), duration: 24 * 60 };
+    expect(range(resizeEventDays(dateUtils, allDay, "end", new Date(2024, 4, 15)))).toEqual([
+      new Date(2024, 4, 14),
+      new Date(2024, 4, 16),
+    ]);
+  });
+
+  it("does not let an edge pass the other one", () => {
+    expect(range(resizeEventDays(dateUtils, conf, "start", new Date(2024, 4, 20)))).toEqual([
+      new Date(2024, 4, 16, 11),
+      new Date(2024, 4, 16, 12),
+    ]);
+    expect(range(resizeEventDays(dateUtils, conf, "end", new Date(2024, 4, 10)))).toEqual([
+      new Date(2024, 4, 14, 18),
+      new Date(2024, 4, 14, 19),
+    ]);
+  });
+
+  it("returns null when nothing changes", () => {
+    expect(resizeEventDays(dateUtils, conf, "end", new Date(2024, 4, 16))).toBeNull();
   });
 });

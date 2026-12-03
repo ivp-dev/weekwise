@@ -582,6 +582,126 @@ export function groupEventsByDay<TValue>(
   return map;
 }
 
+/** An event in one week row of the month grid: one bar across the days it covers there. */
+export interface MonthBar<TValue = unknown> extends DayEventData<TValue> {
+  /** First day of the bar in the week, 0–6. `isStart` / `isEnd` say whether the event starts / ends in this week. */
+  column: number;
+  /** Number of days the bar covers in the week. */
+  span: number;
+  /** Row of the bar under the day numbers, from 0. */
+  lane: number;
+}
+
+export interface MonthWeekLayout<TValue = unknown> {
+  /** Bars in lanes below `maxLanes`, the ones to draw. */
+  bars: MonthBar<TValue>[];
+  /** For each day of the week, the number of events that did not fit into `maxLanes`. */
+  hidden: number[];
+}
+
+/**
+ * Lays out one week row of the month grid: every event that touches the week becomes one
+ * bar across its days there, in the lowest lane free on all of them. Events that span
+ * several days come first, then the rest by start. An end at midnight does not reach the
+ * next day.
+ */
+export function arrangeMonthWeek<TValue>(
+  eventMap: EventMap<TValue>,
+  dateUtils: DateAdapter,
+  weekDays: Date[],
+  maxLanes: number
+): MonthWeekLayout<TValue> {
+  const dayCount = weekDays.length;
+  const hidden = weekDays.map(() => 0);
+  const origin = weekDays[0];
+  if (!origin) return { bars: [], hidden };
+
+  const items: { bar: Omit<MonthBar<TValue>, "lane">; days: number }[] = [];
+  for (const event of eventMap.values()) {
+    const start = toDayMinutes(dateUtils, origin, event.date);
+    const end = start + event.duration;
+    const firstDay = Math.floor(start / DAY_MINUTES);
+    const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : firstDay;
+    if (lastDay < 0 || firstDay >= dayCount) continue;
+    const column = Math.max(firstDay, 0);
+    items.push({
+      bar: {
+        ...event,
+        column,
+        span: Math.min(lastDay, dayCount - 1) - column + 1,
+        isStart: firstDay >= 0,
+        isEnd: lastDay < dayCount,
+      },
+      days: lastDay - firstDay + 1,
+    });
+  }
+
+  items.sort(
+    (left, right) =>
+      left.bar.column - right.bar.column ||
+      Number(right.days > 1) - Number(left.days > 1) ||
+      right.days - left.days ||
+      left.bar.date.getTime() - right.bar.date.getTime() ||
+      right.bar.duration - left.bar.duration
+  );
+
+  // lanes[lane][day]: whether the lane is taken on that day
+  const lanes: boolean[][] = [];
+  const bars: MonthBar<TValue>[] = [];
+  for (const { bar } of items) {
+    const days = Array.from({ length: bar.span }, (_, idx) => bar.column + idx);
+    let lane = lanes.findIndex((taken) => days.every((day) => !taken[day]));
+    if (lane < 0) {
+      lane = lanes.length;
+      lanes.push(weekDays.map(() => false));
+    }
+    for (const day of days) lanes[lane][day] = true;
+    if (lane < maxLanes) {
+      bars.push({ ...bar, lane });
+    } else {
+      for (const day of days) hidden[day]++;
+    }
+  }
+  return { bars, hidden };
+}
+
+/**
+ * Moves the first or the last day of an event to `target`, keeping its times of day (like
+ * dragging a month-view bar by its left or right edge). The edge does not pass the other
+ * one: when both end up in one day in the wrong order, the event keeps an hour there.
+ * Returns the new start day and range, or `null` when nothing changes.
+ */
+export function resizeEventDays(
+  dateUtils: DateAdapter,
+  event: Pick<EventData, "date" | "duration">,
+  edge: "start" | "end",
+  target: Date
+): { date: Date; info: EventChangeInfo } | null {
+  const origin = dateUtils.getStartOfDay(event.date);
+  const start = toDayMinutes(dateUtils, origin, event.date);
+  const end = start + event.duration;
+  const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
+  const targetDay = Math.round(toDayMinutes(dateUtils, origin, dateUtils.getStartOfDay(target)) / DAY_MINUTES);
+  const MIN = 60;
+
+  let [nextStart, nextEnd] = [start, end];
+  if (edge === "start") {
+    nextStart = Math.min(targetDay, lastDay) * DAY_MINUTES + start;
+    if (nextStart >= end) nextStart = end - Math.min(MIN, end - lastDay * DAY_MINUTES);
+  } else {
+    const endInDay = end - lastDay * DAY_MINUTES;
+    nextEnd = Math.max(targetDay, 0) * DAY_MINUTES + endInDay;
+    if (nextEnd <= start) nextEnd = start + Math.min(MIN, DAY_MINUTES - start);
+  }
+  if (nextStart === start && nextEnd === end) return null;
+
+  const dayIndex = Math.floor(nextStart / DAY_MINUTES);
+  return {
+    date: fromDayMinutes(dateUtils, origin, dayIndex * DAY_MINUTES),
+    info: { from: nextStart - dayIndex * DAY_MINUTES, duration: nextEnd - nextStart },
+  };
+}
+
 const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** Cached `Intl.DateTimeFormat` for the adapter's locale (English if the runtime does not know it). */

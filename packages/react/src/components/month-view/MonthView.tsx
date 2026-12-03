@@ -1,35 +1,35 @@
 import { useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
-import { useDateUtils, useMessages } from "../../date-localization";
-import { useToday } from "../../hooks";
-import {
-  cx,
-  getDayKey,
-  getMonthGrid,
-  getWeekdayNames,
-  groupEventsByDay,
-} from "@weekwise/core";
+import { arrangeMonthWeek, cx, getMonthGrid, getWeekdayNames, type MonthBar } from "@weekwise/core";
 
+import { useDateUtils } from "../../date-localization";
+import { useToday } from "../../hooks";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 
 import DragOverlay from "../drag-overlay";
 
-import MonthViewDay from "./MonthViewDay";
-import MonthViewEvent from "./MonthViewEvent";
+import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
+import MonthViewWeek from "./MonthViewWeek";
+import useMonthResize from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
 
 export type MonthViewProps = HTMLAttributes<HTMLDivElement>;
 
-export default function MonthView(props: MonthViewProps) {
-  const { className, ...rootProps } = props;
+const NO_BARS: MonthBar[] = [];
 
-  const { viewValue, eventMap, eventRenderer, view, startWeek } = useCalendarContext();
+/**
+ * Month grid: 6 weeks of day cells. An event is one bar across the days it covers in a
+ * week; the bar's edges stretch it into other days.
+ */
+export default function MonthView(props: MonthViewProps) {
+  const { className, style, ...rootProps } = props;
+
+  const { viewValue, eventMap, startWeek, disabled, getIsDayDisabled, onEventChange } =
+    useCalendarContext();
   const dateUtils = useDateUtils();
-  const messages = useMessages();
-  const { getMonthDay, isSameMonth, isToday } = dateUtils;
   // re-render at midnight so the highlighted day follows the date
   useToday();
 
@@ -39,33 +39,46 @@ export default function MonthView(props: MonthViewProps) {
     () => getMonthGrid(dateUtils, viewValue, startWeek),
     [dateUtils, startWeek, viewValue]
   );
+  const weeks = useMemo(() => splitIntoWeeks(days), [days]);
+  const weekdayNames = useMemo(() => getWeekdayNames(dateUtils, startWeek), [dateUtils, startWeek]);
 
-  const weeks = useMemo(() => {
-    const weeks: Date[][] = [];
-    for (let index = 0; index < days.length; index += 7) {
-      weeks.push(days.slice(index, index + 7));
-    }
-    return weeks;
-  }, [days]);
+  const resize = useMonthResize({
+    days,
+    viewportRef,
+    dateUtils,
+    eventMap,
+    disabled,
+    getIsDayDisabled,
+    onEventChange,
+  });
 
-  const weekdayNames = useMemo(
-    () => getWeekdayNames(dateUtils, startWeek),
-    [dateUtils, startWeek]
+  const layouts = useMemo(
+    () => weeks.map((week) => arrangeMonthWeek(eventMap, dateUtils, week, MAX_LANES)),
+    [dateUtils, eventMap, weeks]
+  );
+  // while an event is resized, the grid shows its new range
+  const shownLayouts = useMemo(
+    () =>
+      resize.eventMap === eventMap
+        ? layouts
+        : weeks.map((week) => arrangeMonthWeek(resize.eventMap, dateUtils, week, MAX_LANES)),
+    [dateUtils, eventMap, layouts, resize.eventMap, weeks]
   );
 
-  const eventsByDay = useMemo(
-    () => groupEventsByDay(eventMap, dateUtils),
-    [eventMap, dateUtils]
-  );
-
-  const contextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
+  const contextValue = useMemo(() => ({ viewportRef }), []);
 
   return (
     <CalendarViewportContext.Provider value={contextValue}>
-      <div {...rootProps} className={cx(className, styles.root)}>
+      <div
+        {...rootProps}
+        className={cx(className, styles.root, {
+          [styles.root_isResizing]: resize.resizingKey !== undefined,
+        })}
+        style={cssVariables({ "--ww-month-lanes": MAX_LANES }, style)}
+      >
         <div className={styles.root__head}>
-          {weekdayNames.map((weekdayName, index) => (
-            <div key={index} className={styles.root__weekday}>
+          {weekdayNames.map((weekdayName) => (
+            <div key={weekdayName} className={styles.root__weekday}>
               {weekdayName}
             </div>
           ))}
@@ -73,41 +86,19 @@ export default function MonthView(props: MonthViewProps) {
         <div className={styles.root__body}>
           <div ref={viewportRef} className={styles.root__viewport}>
             {weeks.map((week, weekIndex) => (
-              <div key={weekIndex} className={styles.root__week}>
-                {week.map((day) => {
-                  const key = getDayKey(dateUtils, day);
-                  const events = eventsByDay.get(key) ?? [];
-                  const isOutside = !isSameMonth(day, viewValue);
-                  const today = isToday(day);
-                  const attributes = {
-                    ...(isOutside ? { ["data-is-outside"]: true } : null),
-                    ...(today ? { ["data-is-today"]: true } : null),
-                  };
-
-                  return (
-                    <MonthViewDay key={day.getTime()} targetDate={day} {...attributes}>
-                      <span className={styles.root__dayNumber}>{getMonthDay(day)}</span>
-                      {events.slice(0, MAX_VISIBLE_EVENTS).map((eventData, index) => (
-                        <MonthViewEvent
-                          key={eventData.key}
-                          data-idx={index}
-                          data-continues-before={eventData.isStart ? undefined : ""}
-                          data-continues-after={eventData.isEnd ? undefined : ""}
-                          eventData={eventData}
-                          day={day}
-                        >
-                          {eventRenderer.current?.(eventData.value, view)}
-                        </MonthViewEvent>
-                      ))}
-                      {events.length > MAX_VISIBLE_EVENTS && (
-                        <span className={styles.root__more}>
-                          {messages.more(events.length - MAX_VISIBLE_EVENTS)}
-                        </span>
-                      )}
-                    </MonthViewDay>
-                  );
-                })}
-              </div>
+              <MonthViewWeek
+                key={week[0].getTime()}
+                days={week}
+                firstDayIndex={weekIndex * 7}
+                layout={shownLayouts[weekIndex]}
+                sourceBars={
+                  resize.resizingKey === undefined
+                    ? NO_BARS
+                    : layouts[weekIndex].bars.filter((bar) => bar.key === resize.resizingKey)
+                }
+                resizingKey={resize.resizingKey}
+                resize={resize.actions}
+              />
             ))}
           </div>
         </div>
@@ -116,5 +107,3 @@ export default function MonthView(props: MonthViewProps) {
     </CalendarViewportContext.Provider>
   );
 }
-
-const MAX_VISIBLE_EVENTS = 3;

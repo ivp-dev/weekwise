@@ -1,25 +1,38 @@
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes } from "react";
+import type { DetailedHTMLProps, HTMLAttributes, PointerEvent } from "react";
 
-import { useDragAndDrop, useEventCallback, useMergedRefs } from "../../hooks";
+import { useDragAndDrop, useEventCallback, useMergedRefs, useMove } from "../../hooks";
 import type { MoveTransform } from "../../hooks/useMoveTransform";
 import useMoveTransform from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
-import { cx } from "@weekwise/core";
+import { cx, type MonthBar } from "@weekwise/core";
 
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 
+import { cssVariables } from "./MonthView.utils";
+import type { MonthResizeActions, MonthResizeEdge } from "./useMonthResize";
+
 import styles from "./MonthView.module.css";
+
 
 export type MonthViewEventProps = DetailedHTMLProps<
   HTMLAttributes<HTMLDivElement>,
   HTMLDivElement
 > & {
-  eventData: EventData;
-  /** The day cell the event is shown in; a multi-day event is shown in each of its days. */
-  day: Date;
+  /** The event's bar in this week: its days and lane. */
+  eventData: MonthBar;
+  /** The days of the week row the bar is in. */
+  weekDays: Date[];
+  /** Whether the bar's edges stretch the event into other days. */
+  resizable?: boolean;
+  /** Resizing by the bar's edges, run by the view. */
+  resize?: MonthResizeActions;
+  /** The bar before the resize: hidden while the view shows the new range. */
+  isResizeSource?: boolean;
+  /** Some event is being resized: no bar is draggable meanwhile. */
+  isAnyResizing?: boolean;
 };
 
 /** What a month event carries while dragged: the event and the day it was grabbed by. */
@@ -29,12 +42,25 @@ export interface MonthViewDragItem extends EventData {
 }
 
 export default function MonthViewEvent(props: MonthViewEventProps) {
-  const { ref: forwardedRef, eventData, day, children, ...rootProps } = props;
+  const {
+    ref: forwardedRef,
+    eventData,
+    weekDays,
+    resizable = false,
+    resize,
+    isResizeSource = false,
+    isAnyResizing = false,
+    children,
+    ...rootProps
+  } = props;
 
   const { disabled } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // the day under the pointer when the bar was pressed: a multi-day event moves by the
+  // days it is dragged, by whichever of its days it was grabbed
+  const grabbedDayRef = useRef<Date | null>(null);
 
   const { attributes, isDragging, overElement, register, setOverlayTransform } = useDragAndDrop(
     ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
@@ -95,18 +121,19 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syncTransform, ...Object.values(transform)]);
 
+  const getDragItems = useEventCallback(() => {
+    const day = grabbedDayRef.current ?? weekDays[eventData.column];
+    const item: MonthViewDragItem = { ...eventData, day: day?.getTime() };
+    return [{ ["event"]: JSON.stringify(item) }];
+  });
+
   useEffect(() => {
     if (!rootRef.current || disabled) {
       return;
     }
 
-    const item: MonthViewDragItem = { ...eventData, day: day.getTime() };
-    const items = [{ ["event"]: JSON.stringify(item) }];
-
     return register(rootRef.current, {
-      getItems() {
-        return items;
-      },
+      getItems: getDragItems,
       onDragStart(e) {
         actions.start({ x: e.x, y: e.y }, "overlay");
       },
@@ -120,27 +147,71 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         return ["move"];
       },
     });
-  }, [actions, day, disabled, eventData, register]);
+  }, [actions, disabled, getDragItems, register]);
 
-  const handleRootRef = useMergedRefs(
-    rootRef,
-    forwardedRef
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const week = e.currentTarget.parentElement;
+    if (!week) return;
+    const rect = week.getBoundingClientRect();
+    const column = Math.floor(((e.clientX - rect.left) / rect.width) * weekDays.length);
+    const clamped = Math.min(Math.max(column, eventData.column), eventData.column + eventData.span - 1);
+    grabbedDayRef.current = weekDays[clamped] ?? null;
+  };
+
+  const resizeListeners = (edge: MonthResizeEdge) => ({
+    onMoveStart: () => {
+      resize?.start(eventData.key, edge);
+      return true;
+    },
+    onMove: (e: { clientX: number; clientY: number }) => resize?.move(e.clientX, e.clientY),
+    onMoveEnd: () => resize?.end(),
+  });
+  const { listeners: resizeStartListeners } = useMove(resizeListeners("start"));
+  const { listeners: resizeEndListeners } = useMove(resizeListeners("end"));
+
+  const handleRootRef = useMergedRefs(rootRef, forwardedRef);
+
+  const multiDay = eventData.span > 1 || !eventData.isStart || !eventData.isEnd;
+  const style = cssVariables(
+    { "--ww-column": eventData.column + 1, "--ww-span": eventData.span, "--ww-row": eventData.lane + 2 },
+    rootProps.style
   );
 
   return (
     <div
       {...rootProps}
-      {...attributes}
+      {...(isAnyResizing ? null : attributes)}
       ref={handleRootRef}
-      onPointerDown={(e) => e.stopPropagation()}
+      style={style}
+      data-key={String(eventData.key)}
+      data-continues-before={eventData.isStart ? undefined : ""}
+      data-continues-after={eventData.isEnd ? undefined : ""}
+      onPointerDown={handlePointerDown}
       onDoubleClick={(e) => e.stopPropagation()}
       className={cx(rootProps.className, styles.root__event, {
+        [styles.root__event_span]: multiDay,
+        [styles.root__event_continuesBefore]: !eventData.isStart,
+        [styles.root__event_continuesAfter]: !eventData.isEnd,
         [styles.root__event_isDragging]: isDragging,
-        [styles.root__event_continuesBefore]: "data-continues-before" in rootProps,
-        [styles.root__event_continuesAfter]: "data-continues-after" in rootProps,
+        [styles.root__event_isResizeSource]: isResizeSource,
       })}
     >
       {children}
+      {resizable && eventData.isStart && (
+        <div
+          {...resizeStartListeners}
+          data-edge="start"
+          className={cx(styles.root__resize, styles.root__resizeStart)}
+        />
+      )}
+      {resizable && eventData.isEnd && (
+        <div
+          {...resizeEndListeners}
+          data-edge="end"
+          className={cx(styles.root__resize, styles.root__resizeEnd)}
+        />
+      )}
     </div>
   );
 }

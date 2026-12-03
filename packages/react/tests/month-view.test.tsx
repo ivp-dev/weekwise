@@ -145,13 +145,13 @@ describe("MonthView", () => {
     expect(end.getTime() - start.getTime()).toBe(30 * 60 * 1000);
   });
 
-  it("shows a multi-day event in every day it covers", () => {
+  it("draws a multi-day event as one bar across its days", () => {
     const items = [
-      // starts in April, before the visible grid's first day
+      // starts in April, before the visible grid's first day (Mon 29 April)
       { id: "trip", title: "Trip", start: new Date(2024, 3, 20, 10), end: new Date(2024, 4, 2, 12) },
       { id: "conf", title: "Conference", start: new Date(2024, 4, 14, 18), end: new Date(2024, 4, 16, 12) },
     ];
-    renderWithLocalization(
+    const { container } = renderWithLocalization(
       <Calendar
         view="month"
         defaultViewValue={FIXED_DATE}
@@ -164,15 +164,87 @@ describe("MonthView", () => {
       </Calendar>
     );
 
-    // grid: Mon 29 April – Sun 9 June
-    expect(screen.getAllByText("Trip")).toHaveLength(4);
-    const parts = screen.getAllByText("Conference").map((element) => element.parentElement!);
-    expect(parts).toHaveLength(3);
-    expect(parts.map((part) => [part.hasAttribute("data-continues-before"), part.hasAttribute("data-continues-after")])).toEqual([
-      [false, true],
-      [true, true],
-      [true, false],
-    ]);
+    const bar = (key: string) => {
+      const element = container.querySelector<HTMLElement>(`[data-key="${key}"]`);
+      if (!element) throw new Error(`No bar for ${key}`);
+      return {
+        column: element.style.getPropertyValue("--ww-column"),
+        span: element.style.getPropertyValue("--ww-span"),
+        continuesBefore: element.hasAttribute("data-continues-before"),
+        continuesAfter: element.hasAttribute("data-continues-after"),
+        handles: [...element.querySelectorAll<HTMLElement>("[data-edge]")].map((handle) => handle.dataset.edge),
+      };
+    };
+
+    expect(screen.getAllByText("Trip")).toHaveLength(1);
+    expect(bar("trip")).toEqual({
+      column: "1",
+      span: "4",
+      continuesBefore: true,
+      continuesAfter: false,
+      handles: ["end"],
+    });
+    expect(screen.getAllByText("Conference")).toHaveLength(1);
+    expect(bar("conf")).toEqual({
+      column: "2",
+      span: "3",
+      continuesBefore: false,
+      continuesAfter: false,
+      handles: ["start", "end"],
+    });
+  });
+
+  it("stretches an event into later days by the right edge of its bar", () => {
+    // jsdom has no layout: each day cell is 100×100px, by its index in the grid
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const cell = this.closest<HTMLElement>("[data-day-index]");
+      const idx = Number(cell?.dataset.dayIndex ?? 0);
+      const [left, top] = cell ? [(idx % 7) * 100, Math.floor(idx / 7) * 100] : [0, 0];
+      const [width, height] = cell ? [100, 100] : [700, 600];
+      return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } as DOMRect;
+    });
+    const pointAt = (day: number) => {
+      const cell = getDayCell(container, day);
+      if (!cell) throw new Error(`No cell for day ${day}`);
+      const idx = Number(cell.dataset.dayIndex);
+      return { clientX: (idx % 7) * 100 + 50, clientY: Math.floor(idx / 7) * 100 + 50 };
+    };
+
+    const onEventChange = vi.fn();
+    const items = [
+      { id: "lunch", title: "Lunch", start: new Date(2024, 4, 14, 12), end: new Date(2024, 4, 14, 13) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        onEventChange={onEventChange}
+      >
+        {(item) => <span>{item.title}</span>}
+      </Calendar>
+    );
+
+    const handle = container.querySelector('[data-key="lunch"] [data-edge="end"]');
+    if (!handle) throw new Error("No resize handle");
+    // the edge's useMove listens to pointer events of its pointer on the window
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, ...pointAt(14) });
+    fireEvent.pointerMove(window, { pointerId: 1, ...pointAt(16) });
+
+    // the bar shows the new range while the edge is dragged; the original steps aside
+    const preview = container.querySelector<HTMLElement>('[aria-hidden="true"][data-key="lunch"]');
+    expect(preview?.style.getPropertyValue("--ww-span")).toBe("3");
+    expect(onEventChange).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(window, { pointerId: 1, ...pointAt(16) });
+    expect(onEventChange).toHaveBeenCalledTimes(1);
+    const [item, start, end] = onEventChange.mock.calls[0];
+    expect(item.id).toBe("lunch");
+    expect(start).toEqual(new Date(2024, 4, 14, 12));
+    expect(end).toEqual(new Date(2024, 4, 16, 13));
+    vi.restoreAllMocks();
   });
 
   it("moves a multi-day event by the days it is dragged, from any of its days", async () => {
@@ -201,7 +273,9 @@ describe("MonthView", () => {
     };
     const event = new Event("drop", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
-    getDayCell(container, 20)!.dispatchEvent(event);
+    const target = getDayCell(container, 20);
+    if (!target) throw new Error("No cell for day 20");
+    target.dispatchEvent(event);
 
     await waitFor(() => expect(onEventChange).toHaveBeenCalledTimes(1));
     const [, start, end] = onEventChange.mock.calls[0];

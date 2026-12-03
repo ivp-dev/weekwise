@@ -62,6 +62,16 @@ function mockLayout() {
   });
 }
 
+/** Middle of the month-grid cell of the day `dayNumber` of May, in the mocked layout. */
+function monthPoint(dayNumber: string): [number, number] {
+  const cell = [...container.querySelectorAll<HTMLElement>(".ww-month__day")].find(
+    (el) => el.textContent === dayNumber && !el.hasAttribute("data-outside")
+  );
+  if (!cell) throw new Error(`No month cell for day ${dayNumber}`);
+  const idx = Number(cell.dataset.index);
+  return [(idx % 7) * 100 + 50, Math.floor(idx / 7) * 100 + 50];
+}
+
 function pointer(type: string, target: EventTarget, x: number, y: number) {
   target.dispatchEvent(
     new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, button: 0 })
@@ -148,20 +158,28 @@ describe("rendering", () => {
     expect($(".ww-month__more").textContent).toBe("+2 more");
   });
 
-  it("shows a multi-day event in every day it covers", () => {
+  it("draws a multi-day event as one bar across its days", () => {
     const conf = { id: "c", title: "Conference", start: new Date(2024, 4, 14, 18), end: new Date(2024, 4, 16, 12) };
     mount({ view: "month", items: [conf] });
-    const parts = $$(".ww-month__event");
-    expect(parts.map((el) => el.closest<HTMLElement>(".ww-month__day")!.textContent)).toEqual([
-      "14Conference",
-      "15Conference",
-      "16Conference",
+    const bars = $$(".ww-month__event");
+    expect(bars).toHaveLength(1);
+    const style = (name: string) => bars[0].style.getPropertyValue(name);
+    // Mon 13 May starts a week row: the bar covers Tue–Thu
+    expect([style("--ww-column"), style("--ww-span"), style("--ww-row")]).toEqual(["2", "3", "2"]);
+    expect(bars[0].classList.contains("ww-month__event--span")).toBe(true);
+    expect(bars[0].querySelectorAll(".ww-month__resize")).toHaveLength(2);
+  });
+
+  it("splits a bar at the end of a week", () => {
+    const trip = { id: "t", title: "Trip", start: new Date(2024, 4, 18, 10), end: new Date(2024, 4, 21, 12) };
+    mount({ view: "month", items: [trip] });
+    const bars = $$(".ww-month__event");
+    expect(bars.map((bar) => bar.className)).toEqual([
+      "ww-month__event ww-month__event--span ww-month__event--continued-after",
+      "ww-month__event ww-month__event--span ww-month__event--continued-before",
     ]);
-    expect(parts.map((el) => el.className)).toEqual([
-      "ww-month__event ww-month__event--continued-after",
-      "ww-month__event ww-month__event--continued-before ww-month__event--continued-after",
-      "ww-month__event ww-month__event--continued-before",
-    ]);
+    expect(bars[0].querySelector(".ww-month__resize--end")).toBeNull();
+    expect(bars[1].querySelector(".ww-month__resize--start")).toBeNull();
   });
 });
 
@@ -404,15 +422,41 @@ describe("pointer interactions", () => {
   it("moves an event to another day in the month view, keeping its time", () => {
     const onEventChange = vi.fn();
     mount({ view: "month", onEventChange });
-    const source = $(".ww-month__event[data-key='a']");
-    const target = $$(".ww-month__day").find((el) => el.textContent?.startsWith("22"))!;
-    const idx = Number(target.dataset.index);
-    drag(source, [10, 10], [(idx % 7) * 100 + 50, Math.floor(idx / 7) * 100 + 50]);
+    drag($(".ww-month__event[data-key='a']"), monthPoint("16"), monthPoint("22"));
     expect(onEventChange).toHaveBeenCalledWith(
       ITEMS[0],
       new Date(2024, 4, 22, 9, 0),
       new Date(2024, 4, 22, 9, 30)
     );
+  });
+
+  it("moves a multi-day event by the days it is dragged, from any of its days", () => {
+    const onEventChange = vi.fn();
+    const conf = { id: "c", title: "Conference", start: new Date(2024, 4, 14, 18), end: new Date(2024, 4, 16, 12) };
+    mount({ view: "month", items: [conf], onEventChange });
+    drag($(".ww-month__event[data-key='c']"), monthPoint("16"), monthPoint("20"));
+    expect(onEventChange).toHaveBeenCalledWith(conf, new Date(2024, 4, 18, 18), new Date(2024, 4, 20, 12));
+  });
+
+  it("stretches an event into later days by the right edge of its bar", () => {
+    const onEventChange = vi.fn();
+    mount({ view: "month", onEventChange });
+    drag($(".ww-month__event[data-key='a'] .ww-month__resize--end"), monthPoint("16"), monthPoint("18"));
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], THU(9), new Date(2024, 4, 18, 9, 30));
+  });
+
+  it("moves the first day of an event by the left edge of its bar, showing the change meanwhile", () => {
+    const onEventChange = vi.fn();
+    mount({ view: "month", onEventChange });
+    const handle = $(".ww-month__event[data-key='a'] .ww-month__resize--start");
+    pointer("pointerdown", handle, ...monthPoint("16"));
+    pointer("pointermove", document, ...monthPoint("15"));
+    pointer("pointermove", document, ...monthPoint("14"));
+    const bar = $(".ww-month__event[data-key='a']");
+    expect(bar.classList.contains("ww-month__event--resizing")).toBe(true);
+    expect(bar.style.getPropertyValue("--ww-span")).toBe("3");
+    pointer("pointerup", document, ...monthPoint("14"));
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], new Date(2024, 4, 14, 9), THU(9, 30));
   });
 });
 
