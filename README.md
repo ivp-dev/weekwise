@@ -2,44 +2,188 @@
 
 [![CI](https://github.com/ivp-dev/weekwise/actions/workflows/ci.yml/badge.svg)](https://github.com/ivp-dev/weekwise/actions/workflows/ci.yml)
 
-Day, week and month calendar with drag-and-drop event management. The calendar
-is split into a framework-agnostic core, pluggable date adapters and UI packages.
+Day, week and month calendar with drag-and-drop event management, for React or plain DOM.
+
+- **Three views**: day and week on a timeline, month as a grid; a toolbar to navigate and
+  switch views, and a date picker popover.
+- **Direct manipulation**: drag events to another day or time, resize them by their edges
+  (into other days too), draw new events on the timeline, stretch multi-day events in the month view.
+- **Multi-day events**: an event across midnight is drawn in every day it covers; in the
+  month view it is one bar across its days.
+- **Your data stays yours**: the calendar never changes the events; it reports what the user did.
+- **Any date library**: the UI talks to dates only through an adapter. date-fns ships
+  ready; dayjs, luxon or Temporal take one small class.
+- **Localized by one setting**: the adapter's locale sets formats, names, the first day of the
+  week and the interface language. 8 built-in languages.
+- **Themeable** with CSS variables; styles live in a cascade layer, so your CSS always wins.
+- TypeScript, SSR and the Next.js App Router, React 18 and 19.
 
 ## Packages
 
 | Package | Description |
 | --- | --- |
-| [`@weekwise/core`](packages/core) | Framework-agnostic core: `DateAdapter` contract, types, layout utilities. No dependencies. |
-| [`@weekwise/adapter-date-fns`](packages/adapters/date-fns) | `DateAdapter` implementation backed by date-fns. |
 | [`@weekwise/react`](packages/react) | React calendar component. |
-| [`@weekwise/dom`](packages/dom) | Framework-free calendar rendered with plain DOM. |
-| [`@weekwise/dnd`](packages/dnd) | Store over native HTML drag and drop, with optional React bindings. Does not depend on the calendar, so it works in any project. |
+| [`@weekwise/dom`](packages/dom) | The same calendar without a framework, rendered with plain DOM. |
+| [`@weekwise/adapter-date-fns`](packages/adapters/date-fns) | `DateAdapter` backed by date-fns. |
+| [`@weekwise/core`](packages/core) | Framework-agnostic core: the `DateAdapter` contract, types, event layout. No dependencies. You rarely install it yourself. |
+| [`@weekwise/dnd`](packages/dnd) | Store over native HTML drag and drop, with optional React bindings. Independent of the calendar, usable in any project. |
 
-The UI packages never depend on a date library: you pick an adapter, or write
-your own against `DateAdapter`.
+```text
+@weekwise/react ─┬─> @weekwise/core <── @weekwise/adapter-date-fns ──> date-fns
+                 └─> @weekwise/dnd
+@weekwise/dom ───> @weekwise/core
+```
 
-**Localization** is set in one place, the adapter's locale
-(`new DateFnsAdapter({ locale: ru })`). It sets date formats, month and weekday
-names, the first day of the week and the interface language together. Built-in interface
-translations: en, ru, de, fr, es, it, nl, zh; any other language via `messages`.
+The UI packages never import a date library: you pass them an adapter.
 
 ## Quick start
 
-React:
+### React
 
 ```bash
 npm install @weekwise/react @weekwise/adapter-date-fns date-fns
 ```
 
-See [`packages/react`](packages/react/README.md) for usage and props.
+```tsx
+import { useState } from "react";
+import Calendar, { DateLocalizationProvider } from "@weekwise/react";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import "@weekwise/react/styles.css";
 
-Without a framework:
+type Event = { id: string; title: string; start: Date; end: Date };
+
+export function Schedule({ initial }: { initial: Event[] }) {
+  const [events, setEvents] = useState(initial);
+
+  return (
+    <DateLocalizationProvider adapter={DateFnsAdapter}>
+      <Calendar
+        items={events}
+        eventKeyResolver={(event) => event.id}
+        eventTimeFrameResolver={(event) => ({ start: event.start, end: event.end })}
+        onEventChange={(event, start, end) =>
+          setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, start, end } : e)))
+        }
+        onEventCreate={(start, end) =>
+          setEvents((prev) => [...prev, { id: crypto.randomUUID(), title: "New event", start, end }])
+        }
+      >
+        {(event) => <div>{event.title}</div>}
+      </Calendar>
+    </DateLocalizationProvider>
+  );
+}
+```
+
+Full props, localization and Next.js notes: [`packages/react`](packages/react/README.md).
+
+### Without a framework
 
 ```bash
 npm install @weekwise/dom @weekwise/adapter-date-fns date-fns
 ```
 
-See [`packages/dom`](packages/dom/README.md) for usage, options and theming.
+```ts
+import { createCalendar } from "@weekwise/dom";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import "@weekwise/dom/styles.css";
+
+let events: Event[] = [];
+
+const calendar = createCalendar<Event>(container, {
+  adapter: new DateFnsAdapter(),
+  items: events,
+  eventKeyResolver: (event) => event.id,
+  eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
+  renderEvent: (event) => event.title,
+  onEventChange(event, start, end) {
+    events = events.map((e) => (e.id === event.id ? { ...e, start, end } : e));
+    calendar.update({ items: events });
+  },
+});
+```
+
+Full options, the instance API and styling: [`packages/dom`](packages/dom/README.md).
+
+## Core concepts
+
+### Events are your own objects
+
+`items` is an array of anything. Two resolvers tell the calendar how to read it:
+
+- `eventKeyResolver(item)` returns a unique, stable key;
+- `eventTimeFrameResolver(item)` returns `{ start: Date; end: Date }`.
+
+You render the content of each event yourself (`children` in React, `renderEvent` in the DOM
+package); the calendar positions it.
+
+### The calendar is controlled
+
+Moving, resizing or creating an event does not change `items`. The calendar calls a callback
+and waits for new `items`; if you don't apply the change, the event snaps back. This is the
+place for validation, server calls and undo.
+
+| Callback | When |
+| --- | --- |
+| `onEventChange(item, start, end)` | An event was moved or resized. |
+| `onEventCreate(start, end)` | A new range was drawn on the timeline, or an empty month day was double-clicked. |
+| `onEventEdit(item)`, `onEventDelete(item)` | Double-click or <kbd>Enter</kbd> on an event, and <kbd>Delete</kbd> on a focused event. Currently in `@weekwise/dom` only. |
+| `onChangeView(view)`, `onChangeViewValue(date, view)` | The user switched the view or navigated. |
+
+The view (`"day" | "week" | "month"`) and the visible date can be controlled
+(`view`, `viewValue`) or, in React, left to the calendar (`defaultView`, `defaultViewValue`).
+
+### Interactions
+
+| Gesture | Result |
+| --- | --- |
+| Drag on an empty part of a day | creates an event |
+| Drag an event | moves it to another day and/or time; the timeline scrolls near its edges |
+| Drag the top or bottom edge (day/week) | changes the start or end, into other days too |
+| Drag the left or right edge (month) | stretches the event over more or fewer days |
+| <kbd>Esc</kbd> during a drag | cancels it |
+
+Edits snap to `timeStep` minutes (15 by default). `timeFrame: { hourMin, hourMax }` limits
+the visible hours and keeps edits inside them, `getIsDayDisabled(date)` blocks creating and
+dropping on a day, and `disabled` turns every interaction off.
+
+### Dates and localization
+
+The calendar works with `Date` objects but never formats or computes them itself: an adapter
+does. `@weekwise/adapter-date-fns` is ready to use; any other library works through the
+`DateAdapter` interface ([how to write one](packages/core/README.md)).
+
+The adapter's locale localizes everything at once: month and weekday names, date and time
+formats, the first day of the week (override it with `startWeek`) and the interface text.
+
+```ts
+import { ru } from "date-fns/locale/ru";
+
+new DateFnsAdapter({ locale: ru });
+```
+
+Built-in interface languages: English, Russian, German, French, Spanish, Italian, Dutch,
+Chinese. Change single strings, or add a language, with `messages`. Switching the adapter at
+runtime re-renders the calendar in the new language and keeps the visible period.
+Date formats can be overridden per adapter ([date-fns formats](packages/adapters/date-fns/README.md#formats)).
+
+### Styling
+
+Import the package stylesheet, then adjust it at the level you need:
+
+1. **Theme variables** on the container or `:root`: `--ww-accent`, `--ww-event-bg`,
+   `--ww-event-text`, `--ww-now`, `--ww-surface`, `--ww-radius` and more
+   ([full list](packages/dom/README.md#styling)). Both UI packages use the same variables.
+2. **Per event**: the content is yours to render; in the DOM package `eventClassName` adds
+   classes, and since variables cascade, a class can recolor one event.
+3. **Your own CSS rules**: the built-in styles are in the `weekwise` cascade layer, so any
+   unlayered CSS overrides them regardless of specificity.
+
+### SSR
+
+`@weekwise/react` renders on the server and hydrates without mismatches; browser-only parts
+(drag and drop, popovers, the "now" line) appear after hydration. It ships with
+`"use client"` for the Next.js App Router. See [Next.js](packages/react/README.md#nextjs).
 
 ## Development
 
@@ -56,17 +200,28 @@ pnpm typecheck    # TypeScript check in every package
 pnpm lint         # oxlint, type-aware (pnpm lint:fix to autofix)
 ```
 
-`pnpm install` sets up a pre-commit hook that lints the staged files
-(`lint-staged` + `oxlint --fix`) and blocks the commit on errors.
-Dependency versions live in the `catalog` of `pnpm-workspace.yaml`: packages
-refer to them as `catalog:`, so every package uses the same version.
+```text
+packages/
+  core/               @weekwise/core
+  adapters/date-fns/  @weekwise/adapter-date-fns
+  dnd/                @weekwise/dnd
+  react/              @weekwise/react
+  dom/                @weekwise/dom
+```
 
-In development and tests, packages import each other straight from source, so
-there is no need to build `@weekwise/core` first.
+- `pnpm install` sets up a pre-commit hook that lints the staged files
+  (`lint-staged` + `oxlint --fix`) and blocks the commit on errors.
+- Dependency versions live in the `catalog` of `pnpm-workspace.yaml`: packages refer to them
+  as `catalog:`, so every package uses the same version.
+- In development and tests, packages import each other straight from source
+  (paths in `tsconfig.base.json`, aliases in `vite.aliases.ts`), so nothing has to be built
+  first. A new workspace package needs an entry in both.
+- Logic shared by the UI packages goes into `@weekwise/core`, which stays free of
+  frameworks and date libraries.
 
 ## Publishing
 
-Publish with pnpm, which swaps `workspace:^` for real versions:
+Publish with pnpm, which swaps `workspace:^` and `catalog:` for real versions:
 
 ```bash
 pnpm release      # build, typecheck, test, then pnpm -r publish --access public
@@ -74,4 +229,4 @@ pnpm release      # build, typecheck, test, then pnpm -r publish --access public
 
 ## License
 
-MIT
+[MIT](LICENSE)
