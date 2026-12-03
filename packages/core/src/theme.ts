@@ -1,0 +1,29 @@
+/**
+ * Theme custom properties of the calendar. Elements rendered outside the calendar
+ * (date picker, drag ghost, pointer preview) copy them from the calendar's root,
+ * since they do not inherit them from `document.body`.
+ */
+export const THEME_PROPERTIES = [
+  "--ww-accent",
+  "--ww-accent-soft",
+  "--ww-now",
+  "--ww-border",
+  "--ww-border-soft",
+  "--ww-muted",
+  "--ww-text",
+  "--ww-bg",
+  "--ww-bg-muted",
+  "--ww-bg-blocked",
+  "--ww-surface",
+  "--ww-control-border",
+  "--ww-today-bg",
+  "--ww-event-bg",
+  "--ww-event-border",
+  "--ww-event-text",
+  "--ww-event-dot",
+  "--ww-spotlight",
+  "--ww-preview-bg",
+  "--ww-preview-text",
+  "--ww-radius",
+  "font-family",
+] as const;

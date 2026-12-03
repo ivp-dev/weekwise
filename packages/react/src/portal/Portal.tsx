@@ -1,6 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { useContext, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
+import { THEME_PROPERTIES } from "@weekwise/core";
+
+import ThemeSourceContext from "../contexts/ThemeSourceContext";
 
 export type PortalProps = {
   children?: ReactNode;
@@ -19,12 +23,39 @@ export function useIsHydrated() {
   return useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 }
 
+/** The theme variables and font of `source`, for content rendered outside it. */
+function readTheme(source: Element | null | undefined): CSSProperties {
+  const theme: Record<string, string> = { display: "contents" };
+  if (!source) {
+    return theme;
+  }
+
+  const computed = getComputedStyle(source);
+  for (const name of THEME_PROPERTIES) {
+    const value = computed.getPropertyValue(name).trim();
+    if (value) {
+      theme[name === "font-family" ? "fontFamily" : name] = value;
+    }
+  }
+  return theme;
+}
+
+/**
+ * Renders into `container`, or into `document.body`. Content in the body does not
+ * inherit the calendar's theme variables and font, so a `display: contents` wrapper
+ * carries copies of them.
+ */
 export default function Portal({ children, container }: PortalProps) {
   const hydrated = useIsHydrated();
+  const themeSource = useContext(ThemeSourceContext);
 
   if (!hydrated) {
     return null;
   }
 
-  return createPortal(children, container ?? document.body);
+  if (container) {
+    return createPortal(children, container);
+  }
+
+  return createPortal(<div style={readTheme(themeSource?.current)}>{children}</div>, document.body);
 }

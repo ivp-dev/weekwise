@@ -1,3 +1,6 @@
+import { THEME_PROPERTIES } from "@weekwise/core";
+
+
 type Child = Node | string | number | null | undefined | false;
 type AttrValue = string | number | boolean | null | undefined;
 type Attrs = Record<string, AttrValue | EventListener | Partial<Record<string, string | number>>>;
@@ -56,23 +59,6 @@ export function chevron(className: string): SVGSVGElement {
   return svg;
 }
 
-const THEME_PROPERTIES = [
-  "--ww-accent",
-  "--ww-accent-soft",
-  "--ww-now",
-  "--ww-border",
-  "--ww-border-soft",
-  "--ww-muted",
-  "--ww-text",
-  "--ww-bg",
-  "--ww-bg-muted",
-  "--ww-bg-blocked",
-  "--ww-event-bg",
-  "--ww-event-text",
-  "--ww-spotlight",
-  "--ww-preview-bg",
-];
-
 /**
  * Elements rendered into `document.body` (popover, drag ghost, pointer preview)
  * do not inherit theme variables set on the calendar's container: copy them.
@@ -83,6 +69,17 @@ export function inheritTheme(source: Element, target: HTMLElement) {
     const value = computed.getPropertyValue(name).trim();
     if (value) target.style.setProperty(name, value);
   }
+}
+
+/**
+ * Cursor for the whole page during a drag: `grabbing`, `not-allowed` over a place the
+ * event cannot be dropped, `null` when the drag ends. Set on the root element so it
+ * holds over the ghost, the toolbar and outside the calendar too.
+ */
+export function setDragCursor(cursor: "grabbing" | "not-allowed" | null) {
+  const root = document.documentElement;
+  root.classList.toggle("ww-cursor-grabbing", cursor === "grabbing");
+  root.classList.toggle("ww-cursor-not-allowed", cursor === "not-allowed");
 }
 
 /** Floating label that follows the pointer during drag, resize and create. */

@@ -337,7 +337,9 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
     left: `${eventData.rect.x}%`,
     width: `${eventData.rect.width}%`,
     height: `${eventData.rect.height}%`,
-    ...(isResizingEvent ? transform : null),
+    // While resizing, span the day's event area like @weekwise/dom does; the transform's
+    // width is the whole drawer, which would overflow into the column gap and the next day.
+    ...(isResizingEvent ? { ...transform, left: 0, width: "100%" } : null),
   };
 
   const handlePointerDown = useEventCallback(

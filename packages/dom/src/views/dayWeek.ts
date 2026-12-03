@@ -10,7 +10,7 @@ import {
   type MeasuredEventData,
 } from "@weekwise/core";
 
-import { createAutoScroller, createPointerPreview, h, trackPointer } from "../dom";
+import { createAutoScroller, createPointerPreview, h, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context";
 
 /** Day (1 column) and week (7 columns) timeline view. */
@@ -56,8 +56,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       h(
         "div",
         { class: "ww-dayweek__day-header", "data-today": idx === todayIndex },
-        dateUtils.weekDayShortName(dateUtils.getWeekDay(day)),
-        h("span", { class: "ww-dayweek__day-number" }, dateUtils.getMonthDay(day))
+        h("span", { class: "ww-dayweek__day-number" }, dateUtils.getMonthDay(day)),
+        h(
+          "span",
+          { class: "ww-dayweek__day-label" },
+          h("span", { class: "ww-dayweek__day-name" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day))),
+          idx === todayIndex && h("span", { class: "ww-dayweek__day-today" }, ctx.messages.today)
+        )
       )
     )
   );
@@ -222,6 +227,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   });
 
   const finish = () => {
+    setDragCursor(null);
     preview.hide();
     autoScroll?.stop();
     session = null;
@@ -340,6 +346,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         );
         viewport.append(ghost);
         element.classList.add("ww-event--dragging");
+        setDragCursor("grabbing");
       },
       onMove: (e) => {
         if (!ghost) return;
@@ -359,7 +366,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           top: `${top * pxPerMinute}px`,
           height: `${duration * pxPerMinute}px`,
         });
-        ghost.hidden = !valid;
+        // Over a day or time the event cannot move to, the ghost stays, marked as blocked.
+        ghost.classList.toggle("ww-event--blocked", !valid);
+        setDragCursor(valid ? "grabbing" : "not-allowed");
         if (valid) preview.show(e.clientX, e.clientY, ctx.previewText(date, top, duration));
         else preview.hide();
         autoScroll?.update(e.clientY);

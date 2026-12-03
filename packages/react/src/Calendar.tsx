@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { Ref } from "react";
 
 import { useDateUtils } from "./date-localization";
 import {
@@ -17,6 +16,7 @@ import {
 
 import CalendarContext from "./contexts/CalendarContext";
 import DragAndDropContext from "./contexts/DragAndDropContext";
+import ThemeSourceContext from "./contexts/ThemeSourceContext";
 import { createDragAndDropApi } from "./hooks/useDragAndDrop";
 import useRefWithInit from "./hooks/useRefWithInit";
 import useCalendarValue from "./hooks/useCalendarValue";
@@ -207,12 +207,14 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
     <div {...rootProps} className={cx(rootProps.className, styles.root)}>
       <CalendarContext.Provider value={contextValue as CalendarContextValue}>
         <DragAndDropContext.Provider value={dragAndDropApi}>
-          <div className={styles.root__head}>
-            <CalendarToolbar />
-          </div>
-          <div className={styles.root__body}>
-            {view === "month" ? <MonthView /> : <DayWeekView />}
-          </div>
+          <ThemeSourceContext.Provider value={rootRef}>
+            <div className={styles.root__head}>
+              <CalendarToolbar />
+            </div>
+            <div className={styles.root__body}>
+              {view === "month" ? <MonthView /> : <DayWeekView />}
+            </div>
+          </ThemeSourceContext.Provider>
         </DragAndDropContext.Provider>
       </CalendarContext.Provider>
     </div>

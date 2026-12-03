@@ -55,13 +55,13 @@ export default function CalendarToolbar(props: CalendarToolbarProps) {
 
   return (
     <div {...rootProps} className={cx(rootProps.className, styles.root)}>
-      <div className={styles.root__navigationPane}>
-        <NavBtn direction="backward" />
-        <NavBtn direction="forward" />
-        <button {...todayProps} />
-      </div>
-
       <DateNavigator />
+
+      <div className={styles.root__navigationPane} role="group">
+        <NavBtn direction="backward" />
+        <button {...todayProps} />
+        <NavBtn direction="forward" />
+      </div>
 
       <div className={styles.root__viewList}>
         <button {...viewTabProps.day} />

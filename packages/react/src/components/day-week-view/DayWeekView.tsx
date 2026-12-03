@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
-import { useDateUtils } from "../../date-localization";
+import { useDateUtils, useMessages } from "../../date-localization";
 import { useMergedRefs, useScrollBarSize, useToday } from "../../hooks";
 
 import type { EventData } from "../../Calendar.types";
@@ -70,6 +70,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   } = useCalendarContext();
 
   const dateUtils = useDateUtils();
+  const messages = useMessages();
   const { getMonthDay, getWeekDay, isToday, weekDayShortName, isSameDate } = dateUtils;
   const today = useToday();
 
@@ -171,9 +172,10 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
               <div className={headerCellClassName} />
               {weekDays.map((weekDay) => (
                 <div key={weekDay.weekDayNumber} className={headerCellClassName} {...weekDay.attributes}>
-                  {weekDay.weekDayName}
-                  <span className={headerCellDayClassName} {...weekDay.attributes}>
-                    {weekDay.day}
+                  <span className={headerCellDayClassName}>{weekDay.day}</span>
+                  <span className={styles.root__headerCellLabel}>
+                    <span className={styles.root__headerCellName}>{weekDay.weekDayName}</span>
+                    {weekDay.isToday && <span className={styles.root__headerCellToday}>{messages.today}</span>}
                   </span>
                 </div>
               ))}

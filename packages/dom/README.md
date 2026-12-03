@@ -106,7 +106,7 @@ calendar.update({ adapter: new DateFnsAdapter({ locale: enUS }) });
 calendar.update({ messages: { today: "Now" } });
 ```
 
-For 12-hour locales (`en-US`, `zh-CN`) widen the hour column: `--ww-time-column: 64px`.
+The hour column is 64px wide, enough for 12-hour locales (`en-US`, `zh-CN`); change it with `--ww-time-column`.
 
 ## Instance
 
@@ -128,19 +128,21 @@ There are three levels of customization.
 
 ```css
 #calendar {
-  --ww-accent: #7c3aed;      /* buttons, today, event border */
+  --ww-accent: #7c3aed;      /* today, focus rings, picker */
   --ww-event-bg: #ede9fe;
-  --ww-event-text: #4c1d95;
+  --ww-event-border: #ddd6fe;
+  --ww-event-text: #4c1d95;  /* also the dot of month-view events */
   --ww-now: #f97316;         /* "now" line */
-  --ww-time-column: 56px;
+  --ww-surface: #fff;        /* around the card; match your page */
 }
 ```
 
 All variables: `--ww-accent`, `--ww-accent-soft`, `--ww-now`, `--ww-border`,
-`--ww-border-soft`, `--ww-muted`, `--ww-text`, `--ww-bg`, `--ww-bg-muted`,
-`--ww-bg-blocked`, `--ww-event-bg`, `--ww-event-text`, `--ww-spotlight`,
-`--ww-preview-bg`, `--ww-time-column`. The date picker popover and drag previews,
-which render in `document.body`, pick them up from the calendar automatically.
+`--ww-border-soft`, `--ww-control-border`, `--ww-muted`, `--ww-text`, `--ww-bg`,
+`--ww-surface`, `--ww-bg-muted`, `--ww-bg-blocked`, `--ww-today-bg`, `--ww-event-bg`,
+`--ww-event-border`, `--ww-event-text`, `--ww-event-dot`, `--ww-spotlight`,
+`--ww-preview-bg`, `--ww-preview-text`, `--ww-time-column`, `--ww-radius`.
+The date picker popover and drag previews, which render in `document.body`, pick them up from the calendar automatically.
 
 **2. Per-event styling.** `eventClassName` adds classes to an event, and since
 theme variables cascade, a class can recolor a single event:
@@ -151,8 +153,9 @@ createCalendar(el, { /* … */ eventClassName: (event) => `event--${event.catego
 
 ```css
 .event--meeting {
-  --ww-accent: #16a34a;
-  --ww-event-bg: #dcfce7;
+  --ww-event-bg: #e3f5f1;
+  --ww-event-border: #c9eae2;
+  --ww-event-text: #115e59;
 }
 ```
 

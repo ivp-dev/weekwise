@@ -1,4 +1,4 @@
-import { formatMonthYear, getMonthGrid, getViewHeading, type CalendarView } from "@weekwise/core";
+import { formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod, type CalendarView } from "@weekwise/core";
 
 import { chevron, h, inheritTheme } from "../dom";
 import type { ViewContext } from "./context";
@@ -22,14 +22,14 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
   return h(
     "div",
     { class: "ww-toolbar" },
+    renderDateNavigator(ctx),
     h(
       "div",
-      { class: "ww-toolbar__nav" },
+      { class: "ww-toolbar__nav", role: "group" },
       navButton("backward"),
-      navButton("forward"),
-      h("button", { type: "button", class: "ww-toolbar__today", onclick: () => ctx.today() }, ctx.messages.today)
+      h("button", { type: "button", class: "ww-toolbar__today", onclick: () => ctx.today() }, ctx.messages.today),
+      navButton("forward")
     ),
-    renderDateNavigator(ctx),
     h(
       "div",
       { class: "ww-toolbar__views", role: "tablist" },
@@ -120,10 +120,16 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
         days.slice(0, 7).map((day) =>
           h("div", { class: "ww-popover__weekday" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day)))
         ),
-        days.map((day) => {
+        days.map((day, index) => {
           const classes = ["ww-popover__day"];
           if (dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth)) classes.push("ww-popover__day--outside");
           if (dateUtils.isToday(day)) classes.push("ww-popover__day--today");
+          // The open period as a band: a day in day view, a row in week view. Month view needs none.
+          if (ctx.view !== "month" && isInViewPeriod(dateUtils, ctx.view, ctx.viewValue, day)) {
+            classes.push("ww-popover__day--selected");
+            if (ctx.view === "day" || index % 7 === 0) classes.push("ww-popover__day--range-start");
+            if (ctx.view === "day" || index % 7 === 6) classes.push("ww-popover__day--range-end");
+          }
           return h(
             "button",
             {
@@ -147,7 +153,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
     const width = popover.offsetWidth;
     const height = popover.offsetHeight;
     const spaceBelow = window.innerHeight - anchor.bottom;
-    const top = spaceBelow < height + 8 && anchor.top > height + 8 ? anchor.top - height - 4 : anchor.bottom + 4;
+    const top = spaceBelow < height + 8 && anchor.top > height + 8 ? anchor.top - height - 6 : anchor.bottom + 6;
     const left = Math.min(
       Math.max(anchor.left + anchor.width / 2 - width / 2, 8),
       Math.max(window.innerWidth - width - 8, 8)

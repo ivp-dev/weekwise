@@ -52,9 +52,15 @@ export default function DragOverlay({ showPreview = true, ...props }: DragOverla
     return eventMap.get(key)?.value ?? null;
   }, [eventItem, eventMap]);
 
-  if (!isDragging || !canDrop) {
+  // Outside the calendar there is nowhere to draw the overlay.
+  if (!isDragging || !dropData) {
     return null;
   }
+
+  // Native drag and drop ignores CSS cursors, and macOS shows no "not allowed" cursor
+  // for `dropEffect = "none"`: over a day or time the event cannot be dropped on, the
+  // overlay stays, marked as blocked.
+  const isBlocked = !canDrop;
 
   return (
     <Portal container={viewportRef.current}>
@@ -62,12 +68,13 @@ export default function DragOverlay({ showPreview = true, ...props }: DragOverla
         {...props}
         className={cx(props.className, styles.root, {
           [styles.root_isDragging]: isDragging,
+          [styles.root_isBlocked]: isBlocked,
         })}
         style={{ ...transform }}
       >
         {eventValue != null ? eventRenderer.current?.(eventValue, view) : null}
       </div>
-      {showPreview && (
+      {showPreview && !isBlocked && (
         <PointerPopover coordinates={{ x, y }}>
           {dropData
             ? pointerPreviewRenderer.current?.(dropData.date, transform.top, transform.height)

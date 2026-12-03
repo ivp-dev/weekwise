@@ -123,7 +123,9 @@ Change single strings, or translate into a language without a built-in translati
 ```
 
 `useMessages()` returns the resolved strings for your own components, e.g. an event editor.
-For 12-hour locales (`en-US`, `zh-CN`) widen the hour column: `--ww-time-column: 64px`.
+The hour column is 64px wide, enough for 12-hour locales (`en-US`, `zh-CN`); change it with `--ww-time-column`.
+Colors, the surface around the card and the "now" line use the same `--ww-*` theme variables as
+`@weekwise/dom` (listed in its README). Event content is yours: style it in the render function.
 
 ## Props
 

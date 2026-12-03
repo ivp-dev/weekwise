@@ -7,7 +7,7 @@ import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
 import Portal from "../../portal";
-import { cx, formatMonthYear, getMonthGrid, getViewHeading } from "@weekwise/core";
+import { cx, formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod } from "@weekwise/core";
 
 import styles from "./DateNavigator.module.css";
 
@@ -34,7 +34,7 @@ export default function DateNavigator({
 
   const { refs, floatingStyles } = useFloating({
     placement: "bottom",
-    middleware: [offset(4), flip(), shift()],
+    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
 
@@ -149,9 +149,13 @@ export default function DateNavigator({
                   {dateUtils.weekDayShortName(dateUtils.getWeekDay(day))}
                 </div>
               ))}
-              {gridDays.map((day) => {
+              {gridDays.map((day, index) => {
                 const isOutsideMonth = dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth);
                 const isToday = dateUtils.isToday(day);
+                // Month view needs no band: the picker already shows that month.
+                const isSelected = view !== "month" && isInViewPeriod(dateUtils, view, viewValue, day);
+                const isRangeStart = isSelected && (view === "day" || index % 7 === 0);
+                const isRangeEnd = isSelected && (view === "day" || index % 7 === 6);
                 return (
                   <button
                     key={day.getTime()}
@@ -160,6 +164,9 @@ export default function DateNavigator({
                     className={cx(styles.popover__day, {
                       [styles.popover__day_outside]: isOutsideMonth,
                       [styles.popover__day_today]: isToday,
+                      [styles.popover__day_selected]: isSelected,
+                      [styles.popover__day_rangeStart]: isRangeStart,
+                      [styles.popover__day_rangeEnd]: isRangeEnd,
                     })}
                   >
                     {dateUtils.getMonthDay(day)}

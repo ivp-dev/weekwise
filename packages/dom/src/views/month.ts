@@ -1,6 +1,6 @@
 import { getDayKey, getMonthGrid, getWeekdayNames, groupEventsByDay } from "@weekwise/core";
 
-import { h, inheritTheme, trackPointer } from "../dom";
+import { h, inheritTheme, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
 
 const MAX_VISIBLE_EVENTS = 3;
@@ -86,6 +86,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       ghost?.remove();
       setOver(null);
       element.classList.remove("ww-month__event--dragging");
+      setDragCursor(null);
       session = null;
     };
 
@@ -101,6 +102,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         inheritTheme(element, ghost);
         document.body.append(ghost);
         element.classList.add("ww-month__event--dragging");
+        setDragCursor("grabbing");
       },
       onMove: (e) => {
         if (ghost) {
@@ -110,6 +112,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         const index = cellIndexAt(e.clientX, e.clientY);
         targetIndex = index >= 0 && canDropOn(days[index]) ? index : -1;
         setOver(targetIndex >= 0 ? cells[targetIndex] : null);
+        ghost?.classList.toggle("ww-month__event--blocked", targetIndex < 0);
+        setDragCursor(targetIndex >= 0 ? "grabbing" : "not-allowed");
       },
       onEnd: () => {
         cleanup();

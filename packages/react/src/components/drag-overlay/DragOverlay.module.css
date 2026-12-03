@@ -9,9 +9,13 @@
 }
 
 .root_isDragging {
-  outline-color: rgba(0, 0, 0, 0.7);
-  transition-duration: 0s;
-  outline-width: 1px;
-  outline-style: dashed;
+  outline: 1.5px dashed var(--ww-accent, #4f46e5);
   outline-offset: 1px;
+  border-radius: 8px;
+  transition-duration: 0s;
+}
+
+.root_isBlocked {
+  opacity: 0.55;
+  outline-color: var(--ww-now, #d93d42);
 }
