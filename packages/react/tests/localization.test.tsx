@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { enUS } from "date-fns/locale/en-US";
-import { uk } from "date-fns/locale/uk";
+import { fi } from "date-fns/locale/fi";
 import { ru } from "date-fns/locale/ru";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -34,15 +34,15 @@ it("renders the interface and dates in the adapter's language", () => {
 
 it("generates the interface words from Intl for a language without a built-in translation", () => {
   render(
-    <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: uk })}>
+    <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: fi })}>
       <Calendar defaultView="month">{() => null}</Calendar>
     </DateLocalizationProvider>
   );
 
-  expect(screen.getByRole("button", { name: "Сьогодні" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "День" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Тиждень" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Місяць" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Tänään" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Päivä" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Viikko" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Kuukausi" })).toBeTruthy();
 });
 
 it("switches the language at runtime together with the dates", () => {

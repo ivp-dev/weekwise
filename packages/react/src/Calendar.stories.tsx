@@ -4,8 +4,18 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import { de } from "date-fns/locale/de";
 import { enUS } from "date-fns/locale/en-US";
+import { es } from "date-fns/locale/es";
+import { fi } from "date-fns/locale/fi";
 import { fr } from "date-fns/locale/fr";
+import { it } from "date-fns/locale/it";
+import { ja } from "date-fns/locale/ja";
+import { ko } from "date-fns/locale/ko";
+import { nl } from "date-fns/locale/nl";
+import { pl } from "date-fns/locale/pl";
+import { ptBR } from "date-fns/locale/pt-BR";
 import { ru } from "date-fns/locale/ru";
+import { tr } from "date-fns/locale/tr";
+import { uk } from "date-fns/locale/uk";
 import { zhCN } from "date-fns/locale/zh-CN";
 
 import Calendar from "./Calendar";
@@ -259,15 +269,35 @@ export const EmptyWeek = () => (
   </Demo>
 );
 
-/** One adapter per language: the adapter's locale drives dates and interface text. */
-const ADAPTERS = {
+/** Languages with built-in labels (screen-reader names of the buttons, "+3 more"). */
+const BUILT_IN_ADAPTERS = {
   "English (UK)": new DateFnsAdapter(),
   "English (US)": new DateFnsAdapter({ locale: enUS }),
   Русский: new DateFnsAdapter({ locale: ru }),
   Deutsch: new DateFnsAdapter({ locale: de }),
   Français: new DateFnsAdapter({ locale: fr }),
+  Español: new DateFnsAdapter({ locale: es }),
+  Italiano: new DateFnsAdapter({ locale: it }),
+  Nederlands: new DateFnsAdapter({ locale: nl }),
   中文: new DateFnsAdapter({ locale: zhCN }),
+  Українська: new DateFnsAdapter({ locale: uk }),
+  "Português (Brasil)": new DateFnsAdapter({ locale: ptBR }),
+  Polski: new DateFnsAdapter({ locale: pl }),
+  Türkçe: new DateFnsAdapter({ locale: tr }),
+  日本語: new DateFnsAdapter({ locale: ja }),
+  한국어: new DateFnsAdapter({ locale: ko }),
 };
+
+/**
+ * A language without built-in labels: "Tänään", "Päivä", "Viikko", "Kuukausi" come from the
+ * browser's Intl data, the screen-reader labels stay in English (see `CustomMessages`).
+ */
+const INTL_ADAPTERS = {
+  Suomi: new DateFnsAdapter({ locale: fi }),
+};
+
+/** One adapter per language: the adapter's locale drives dates and interface text. */
+const ADAPTERS = { ...BUILT_IN_ADAPTERS, ...INTL_ADAPTERS };
 
 type LanguageName = keyof typeof ADAPTERS;
 
@@ -279,9 +309,16 @@ export const Localization = () => {
       <label style={{ display: "inline-flex", gap: 8, marginBottom: 12 }}>
         Language
         <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageName)}>
-          {Object.keys(ADAPTERS).map((name) => (
-            <option key={name}>{name}</option>
-          ))}
+          <optgroup label="Built-in labels">
+            {Object.keys(BUILT_IN_ADAPTERS).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </optgroup>
+          <optgroup label="Not in the list: from Intl">
+            {Object.keys(INTL_ADAPTERS).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </optgroup>
         </select>
       </label>
       <DateLocalizationProvider adapter={ADAPTERS[language]}>
@@ -594,22 +631,25 @@ export const CustomPreviewFormat = () => (
   </Demo>
 );
 
-const PT_MESSAGES = {
-  today: "Hoje",
-  day: "Dia",
-  week: "Semana",
-  month: "Mês",
-  previous: "Anterior",
-  next: "Próximo",
-  chooseDate: "Escolher data",
-  previousMonth: "Mês anterior",
-  nextMonth: "Próximo mês",
-  more: (count: number) => `+${count} mais`,
+/**
+ * Finnish gets "Tänään", "Päivä", "Viikko", "Kuukausi" from Intl; these are the labels Intl
+ * cannot phrase well: without them they stay in English, and the month arrows read
+ * "Viime kuussa" ("in last month").
+ */
+const FI_MESSAGES = {
+  previous: "Edellinen",
+  next: "Seuraava",
+  chooseDate: "Valitse päivämäärä",
+  previousMonth: "Edellinen kuukausi",
+  nextMonth: "Seuraava kuukausi",
+  more: (count: number) => `+${count} lisää`,
 };
 
-/** `messages` translates the interface into a language without a built-in translation. */
+const FI_ADAPTER = new DateFnsAdapter({ locale: fi });
+
+/** `messages` polishes a language without built-in labels on top of what Intl gives. */
 export const CustomMessages = () => (
-  <DateLocalizationProvider adapter={DateFnsAdapter} messages={PT_MESSAGES}>
+  <DateLocalizationProvider adapter={FI_ADAPTER} messages={FI_MESSAGES}>
     <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
       <EditableCalendar defaultViewValue={MAY_15} initialEvents={events} />
     </div>

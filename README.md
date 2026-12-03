@@ -164,8 +164,8 @@ new DateFnsAdapter({ locale: ru });
 
 The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data,
 so every locale gets them. The screen-reader labels of the navigation buttons and the "+3 more"
-label have built-in translations for English, Russian, German, French, Spanish, Italian, Dutch
-and Chinese; other languages get `Intl` wording for the month arrows and "+3", and English for
+label have built-in translations for English, Russian, Ukrainian, German, French, Spanish,
+Portuguese, Italian, Dutch, Polish, Turkish, Chinese, Japanese and Korean; other languages get `Intl` wording for the month arrows and "+3", and English for
 the rest. Change any string with `messages`. Switching the adapter at
 runtime re-renders the calendar in the new language and keeps the visible period.
 Date formats can be overridden per adapter ([date-fns formats](packages/adapters/date-fns/README.md#formats)).
