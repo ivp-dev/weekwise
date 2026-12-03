@@ -1,5 +1,7 @@
 # weekwise
 
+[![CI](https://github.com/ivp-dev/weekwise/actions/workflows/ci.yml/badge.svg)](https://github.com/ivp-dev/weekwise/actions/workflows/ci.yml)
+
 Day, week and month calendar with drag-and-drop event management. The calendar
 is split into a framework-agnostic core, pluggable date adapters and UI packages.
 
