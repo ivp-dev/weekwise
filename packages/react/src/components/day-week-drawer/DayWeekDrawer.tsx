@@ -15,6 +15,7 @@ import Portal from "../../portal";
 import {
   boundingResizableContainerModifier,
   cx,
+  formatNowOffset,
   getTimeStepEqualizerModifier,
 } from "@weekwise/core";
 
@@ -273,17 +274,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     forwardedRef as Ref<HTMLDivElement> | undefined
   );
 
-  const getTimeOffsetTitle = () => {
-    let hours = Math.floor(timeOffset / 60);
-    if (hideMinMaxTime) {
-      hours = Math.floor((timeOffset + hourMin * 60) / 60);
-    }
-
-    const minutes = Math.floor(timeOffset % 60);
-    return `${hours}:${minutes < 10 ? "0" : ""}${minutes}`;
-  };
-
-  const timeOffsetTitle = getTimeOffsetTitle();
+  const timeOffsetTitle = formatNowOffset(timeOffset, { hourMin, hideMinMaxTime });
 
   const renderPreview = () => {
     return pointerPreviewRenderer.current?.(targetDate, transform.top, transform.height);

@@ -188,17 +188,17 @@ importers:
         specifier: ^2.0.0
         version: 2.1.9(@types/node@26.2.0)(jsdom@24.1.3(supports-color@8.1.1))(msw@2.15.0(@types/node@26.2.0)(typescript@5.9.3))(sass@1.103.0)(supports-color@8.1.1)
 
-  packages/core: {}
-
-  packages/date-fns:
+  packages/adapters/date-fns:
     dependencies:
       '@weekwise/core':
         specifier: workspace:^
-        version: link:../core
+        version: link:../../core
     devDependencies:
       date-fns:
         specifier: ^3.0.0
         version: 3.6.0
+
+  packages/core: {}
 
   packages/react:
     dependencies:
@@ -236,9 +236,9 @@ importers:
       '@types/use-sync-external-store':
         specifier: ^0.0.6
         version: 0.0.6
-      '@weekwise/date-fns':
+      '@weekwise/adapter-date-fns':
         specifier: workspace:^
-        version: link:../date-fns
+        version: link:../adapters/date-fns
       date-fns:
         specifier: ^3.0.0
         version: 3.6.0

@@ -8,8 +8,15 @@ import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 import DayWeekViewContext from "../../contexts/DayWeekViewContext";
-import { arrangeRects, cx } from "@weekwise/core";
-import type { LayoutRect } from "@weekwise/core";
+import {
+  arrangeEventsByDay,
+  buildTimeRows,
+  cx,
+  getTimeFrame as getDayTimeFrame,
+  getVisibleDays,
+  type MeasuredEventData,
+  type TimeRowData,
+} from "@weekwise/core";
 
 import DayWeekDrawer from "../day-week-drawer";
 import DayWeekEvent from "../day-week-event";
@@ -32,12 +39,7 @@ export interface DayWeekHeaderCellData {
   targetDate: Date;
 }
 
-export interface TimeRowData {
-  time: string;
-  value: number;
-  steps: [number, string, boolean][];
-  attributes?: HTMLAttributes<HTMLDivElement>;
-}
+export type { MeasuredEventData, TimeRowData };
 
 export interface EventGroup {
   date: Date;
@@ -47,10 +49,6 @@ export interface EventGroup {
 export interface EventArrangedGroup {
   date: Date;
   events: MeasuredEventData[];
-}
-
-export interface MeasuredEventData extends EventData<unknown> {
-  rect: LayoutRect;
 }
 
 export interface DayWeekViewDropTargetData {
@@ -71,101 +69,29 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     hideMinMaxTime,
   } = useCalendarContext();
 
-  const { addDays, getMonthDay, getWeekDay, isToday, weekDayShortName, isSameDate, getNow } =
-    useDateUtils();
+  const dateUtils = useDateUtils();
+  const { getMonthDay, getWeekDay, isToday, weekDayShortName, isSameDate } = dateUtils;
 
   const viewportRef = useRef<HTMLDivElement>(null);
 
-  const timeRows = useMemo(() => {
-    let timeRows: TimeRowData[] = Array.from({ length: 24 }).map((_, hour) => ({
-      time: hour > 9 ? `${hour}:00` : `0${hour}:00`,
-      value: hour,
-      steps: Array.from({ length: 60 / timeStep }).map((_, idx) => {
-        const currentMinutes = hour * 60 + idx * timeStep;
-        return [
-          currentMinutes,
-          "",
-          preventOutBoundsChanges &&
-            (currentMinutes < hourMin * 60 || currentMinutes >= hourMax * 60),
-        ];
-      }),
-    }));
+  const timeRows = useMemo(
+    () => buildTimeRows(timeStep, { hourMin, hourMax, hideMinMaxTime }, preventOutBoundsChanges),
+    [timeStep, hourMin, hourMax, hideMinMaxTime, preventOutBoundsChanges]
+  );
 
-    if (hideMinMaxTime) {
-      timeRows = timeRows.slice(Math.max(Math.floor(hourMin), 0), Math.min(hourMax, 24));
-    }
-
-    return timeRows;
-  }, [timeStep, hourMin, hourMax, hideMinMaxTime, preventOutBoundsChanges]);
-
-  const eventGroups = useMemo<EventArrangedGroup[]>(() => {
-    const eventsByDay: EventGroup[] = [];
-    for (const value of eventMap.values()) {
-      const gdx = eventsByDay.findIndex((event) => isSameDate(value.date, event.date));
-      if (gdx >= 0) {
-        eventsByDay[gdx].events.push(value);
-      } else {
-        eventsByDay.push({ date: value.date, events: [value] });
-      }
-    }
-
-    const eventToRect = (event: EventData<unknown>) => ({
-      bag: event,
-      height: event.duration,
-      width: 100,
-      x: 0,
-      y: event.start,
-    });
-
-    return eventsByDay.map<EventArrangedGroup>((dayEvents) => {
-      const events = dayEvents.events;
-      const arrangedEvents: MeasuredEventData[] = arrangeRects(
-        events.map(eventToRect),
-        100,
-        rowHeight * timeRows.length
-      ).map(({ bag, ...rect }) => ({ ...bag, rect }));
-      return { date: dayEvents.date, events: arrangedEvents };
-    });
-  }, [eventMap, isSameDate, rowHeight, timeRows.length]);
+  const eventGroups = useMemo<EventArrangedGroup[]>(
+    () => arrangeEventsByDay(eventMap, dateUtils, rowHeight * timeRows.length),
+    [eventMap, dateUtils, rowHeight, timeRows.length]
+  );
 
   const getTimeFrame = useCallback<(date: Date) => [number, number]>(
-    (targetDate: Date) => {
-      // bottom edge by default starts from hourMin in minutes
-      let top = hourMin * 60;
-      // if hideMinMaxTime is true it means container will be cutted from hourMin to hourMax
-      // so we need to set bottom = 0 to compare transform.top correctly
-      if (hideMinMaxTime) {
-        top = 0;
-      }
-
-      let bottom = hourMax * 60;
-      if (hideMinMaxTime) {
-        bottom = (hourMax - hourMin) * 60;
-      }
-
-      // if date is today, set top to current time in minutes
-      if (isToday(targetDate)) {
-        // Get the current date and time
-        const startFrom = getNow();
-        // Set the time to min hour, midnight by default
-        if (hideMinMaxTime) {
-          startFrom.setHours(hourMin, 0, 0, 0);
-        } else {
-          startFrom.setHours(0, 0, 0, 0);
-        }
-
-        top = Math.floor((getNow().getTime() - startFrom.getTime()) / (1000 * 60));
-      }
-
-      return [top, bottom];
-    },
-    [getNow, hideMinMaxTime, hourMax, hourMin, isToday]
+    (targetDate: Date) => getDayTimeFrame(dateUtils, targetDate, { hourMin, hourMax, hideMinMaxTime }),
+    [dateUtils, hideMinMaxTime, hourMax, hourMin]
   );
 
   const weekDays = useMemo(
     () =>
-      Array.from({ length: view === "day" ? 1 : 7 }).map<DayWeekHeaderCellData>((_, increment) => {
-        const date = addDays(viewValue, increment);
+      getVisibleDays(dateUtils, view, viewValue).map<DayWeekHeaderCellData>((date) => {
         const weekDayNumber = getWeekDay(date);
         const today = isToday(date);
         const eventsByDay = eventGroups.find((group) => isSameDate(group.date, date))?.events ?? [];
@@ -180,7 +106,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
         };
       }),
     [
-      addDays,
+      dateUtils,
       eventGroups,
       getMonthDay,
       getWeekDay,

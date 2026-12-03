@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import Calendar from "../src/Calendar";
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { DateLocalizationProvider } from "../src/date-localization";
 

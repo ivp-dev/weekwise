@@ -2,9 +2,14 @@ import { useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
 import { useDateUtils } from "../../date-localization";
-import { cx } from "@weekwise/core";
+import {
+  cx,
+  getDayKey,
+  getMonthGrid,
+  getWeekdayNames,
+  groupEventsByDay,
+} from "@weekwise/core";
 
-import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 
@@ -23,24 +28,15 @@ export default function MonthView(props: MonthViewProps) {
   const { className, ...rootProps } = props;
 
   const { viewValue, eventMap, eventRenderer, view, startWeek } = useCalendarContext();
-  const {
-    addDays,
-    getMonthDay,
-    getStartOfDay,
-    getStartOfMonth,
-    getStartOfWeek,
-    isSameMonth,
-    isToday,
-    weekDayShortName,
-  } = useDateUtils();
+  const dateUtils = useDateUtils();
+  const { getMonthDay, isSameMonth, isToday } = dateUtils;
 
   const viewportRef = useRef<HTMLDivElement>(null);
 
-  const days = useMemo(() => {
-    const startOfMonth = getStartOfMonth(viewValue);
-    const gridStart = getStartOfWeek(startOfMonth, startWeek);
-    return Array.from({ length: GRID_DAYS }, (_, index) => addDays(gridStart, index));
-  }, [addDays, getStartOfMonth, getStartOfWeek, startWeek, viewValue]);
+  const days = useMemo(
+    () => getMonthGrid(dateUtils, viewValue, startWeek),
+    [dateUtils, startWeek, viewValue]
+  );
 
   const weeks = useMemo(() => {
     const weeks: Date[][] = [];
@@ -51,23 +47,14 @@ export default function MonthView(props: MonthViewProps) {
   }, [days]);
 
   const weekdayNames = useMemo(
-    () => Array.from({ length: 7 }, (_, index) => weekDayShortName((startWeek + index) % 7)),
-    [startWeek, weekDayShortName]
+    () => getWeekdayNames(dateUtils, startWeek),
+    [dateUtils, startWeek]
   );
 
-  const eventsByDay = useMemo(() => {
-    const map = new Map<string, EventData<unknown>[]>();
-    for (const eventData of eventMap.values()) {
-      const key = getStartOfDay(eventData.date).getTime().toString();
-      const events = map.get(key) ?? [];
-      events.push(eventData);
-      map.set(key, events);
-    }
-    for (const events of map.values()) {
-      events.sort((left, right) => left.start - right.start);
-    }
-    return map;
-  }, [eventMap, getStartOfDay]);
+  const eventsByDay = useMemo(
+    () => groupEventsByDay(eventMap, dateUtils),
+    [eventMap, dateUtils]
+  );
 
   const contextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
 
@@ -86,7 +73,7 @@ export default function MonthView(props: MonthViewProps) {
             {weeks.map((week, weekIndex) => (
               <div key={weekIndex} className={styles.root__week}>
                 {week.map((day) => {
-                  const key = getStartOfDay(day).getTime().toString();
+                  const key = getDayKey(dateUtils, day);
                   const events = eventsByDay.get(key) ?? [];
                   const isOutside = !isSameMonth(day, viewValue);
                   const today = isToday(day);

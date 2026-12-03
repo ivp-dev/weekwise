@@ -5,9 +5,16 @@ import type {
   RefObject,
 } from "react";
 
-import type { DateUtils, WeekDay } from "@weekwise/core";
+import type {
+  CalendarView,
+  DateUtils,
+  EventChangeInfo,
+  EventKey,
+  EventMap,
+  WeekDay,
+} from "@weekwise/core";
 
-export type CalendarView = "day" | "week" | "month";
+export type { CalendarView, EventChangeInfo, EventData, EventKey, EventMap } from "@weekwise/core";
 
 export type EventRenderer<TValue> = (data: TValue, view: CalendarView) => ReactNode;
 type PointerPreviewRenderer = (date: Date, start: number, duration: number) => ReactNode;
@@ -38,27 +45,6 @@ export type CalendarProps<TValue> = Omit<HTMLAttributes<HTMLDivElement>, "childr
   onChangeViewValue?: (viewValue: Date, currentView: CalendarView) => void;
 };
 
-export type EventKey = string | number;
-export interface EventData<TValue = unknown> {
-  key: EventKey;
-  date: Date;
-  start: number;
-  duration: number;
-  value: TValue;
-}
-
-export type EventMap<TValue> = Map<EventKey, EventData<TValue>>;
-
-export type EventChangeInfo = {
-  /**
-   * From in minutes
-   */
-  from: number;
-  /**
-   * Duration in minutes
-   */
-  duration: number;
-};
 
 export type CalendarState<TValue> = {
   rootProps: HTMLAttributes<HTMLDivElement>;

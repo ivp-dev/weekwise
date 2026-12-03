@@ -1,5 +1,5 @@
 {
-  "name": "@weekwise/date-fns",
+  "name": "@weekwise/adapter-date-fns",
   "version": "0.1.0",
   "description": "date-fns adapter for the weekwise calendar.",
   "type": "module",
@@ -32,11 +32,11 @@
   ],
   "license": "MIT",
   "author": "ivp-dev",
-  "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/date-fns#readme",
+  "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/adapters/date-fns#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ivp-dev/weekwise.git",
-    "directory": "packages/date-fns"
+    "directory": "packages/adapters/date-fns"
   },
   "bugs": {
     "url": "https://github.com/ivp-dev/weekwise/issues"

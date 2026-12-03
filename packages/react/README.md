@@ -17,7 +17,7 @@ Day, week and month calendar for React with drag-and-drop event management.
 The calendar needs a date adapter. The official one is built on date-fns:
 
 ```bash
-npm install @weekwise/react @weekwise/date-fns date-fns
+npm install @weekwise/react @weekwise/adapter-date-fns date-fns
 ```
 
 Import the stylesheet in your app:
@@ -33,7 +33,7 @@ Wrap your app (or the calendar) in a `DateLocalizationProvider` and give it an a
 ```tsx
 import { useState } from "react";
 import Calendar, { DateLocalizationProvider } from "@weekwise/react";
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 import "@weekwise/react/styles.css";
 
 type Event = {

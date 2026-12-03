@@ -2,7 +2,13 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Ref } from "react";
 
 import { useDateUtils } from "./date-localization";
-import { cx } from "@weekwise/core";
+import {
+  buildEventMap,
+  cx,
+  formatTimelineRange,
+  getEventTimeFrameFromInfo,
+  getTimelineRange,
+} from "@weekwise/core";
 import {
   useCurrentRef,
   useEventCallback,
@@ -61,7 +67,6 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
     eventKeyResolver,
   });
   const dateUtils = useDateUtils();
-  const { getDifferenceInMinutes, getMinutes, getHours } = dateUtils;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const handleRootRef = useMergedRefs(
     rootRef,
@@ -81,40 +86,8 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
   const dragAndDropApi = useRefWithInit(createDragAndDropApi).current;
 
   const eventMap = useMemo<EventMap<TValue>>(
-    () =>
-      new Map(
-        (items ?? []).map((item, idx) => {
-          const {
-            eventTimeFrameResolver = getDefaultEventTimeFrameResolver(),
-            eventKeyResolver = getDefaultEventKeyResolver(idx),
-          } = resolversRef.current;
-
-          const { start, end } = eventTimeFrameResolver(item);
-          const startMinutes = getMinutes(start);
-          const startHours = getHours(start);
-          const key = eventKeyResolver(item);
-          const duration = getDifferenceInMinutes(end, start);
-
-          let startEvent = startHours * 60 + startMinutes;
-          if (hideMinMaxTime) {
-            startEvent = (startHours - hourMin) * 60 + startMinutes;
-          }
-
-          return [
-            key,
-            { key, date: start, duration, value: item, start: startEvent },
-          ] as const;
-        }),
-      ),
-    [
-      getDifferenceInMinutes,
-      getHours,
-      getMinutes,
-      hideMinMaxTime,
-      hourMin,
-      items,
-      resolversRef,
-    ],
+    () => buildEventMap(items, resolversRef.current, dateUtils, { hourMin, hideMinMaxTime }),
+    [dateUtils, hideMinMaxTime, hourMin, items, resolversRef],
   );
 
   const { goBackward, goForward, goToday } = useNavigation({
@@ -125,44 +98,18 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
     viewValue,
   });
 
-  const getEventTimeFrameFromInfo = (date: Date, info: EventChangeInfo) => {
-    const { addHours, addMinutes, setSeconds, setMilliseconds, getStartOfDay } =
-      dateUtils;
-    const { from, duration } = info;
-    const getModifers = (minutes: number) => {
-      return [
-        [addHours, Math.floor(minutes / 60)],
-        [addMinutes, minutes % 60],
-        [setSeconds, 0],
-        [setMilliseconds, 0],
-      ] as const;
-    };
-
-    const start = getModifers(from).reduce((value, pair) => {
-      const [modifier, num] = pair;
-      return modifier(value, num);
-    }, getStartOfDay(date));
-
-    const end = getModifers(duration).reduce((value, pair) => {
-      const [modifier, num] = pair;
-      return modifier(value, num);
-    }, new Date(start));
-
-    return [start, end] as const;
-  };
-
   const handleOnEventChange = useEventCallback(
     (eventKey: EventKey, date: Date, info: EventChangeInfo) => {
       const item = eventMap.get(eventKey);
       if (item) {
-        onEventChange?.(item.value, ...getEventTimeFrameFromInfo(date, info));
+        onEventChange?.(item.value, ...getEventTimeFrameFromInfo(dateUtils, date, info));
       }
     },
   );
 
   const handleOnEventCreate = useEventCallback(
     (date: Date, info: EventChangeInfo) => {
-      onEventCreate?.(...getEventTimeFrameFromInfo(date, info));
+      onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info));
     },
   );
 
@@ -182,28 +129,13 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
 
   const pointerPreviewRendererRef = useCurrentRef(
     (date: Date, start: number, duration: number) => {
-      const { addHours, addMinutes, getStartOfDay, setHours, format } =
-        dateUtils;
-
-      const minHour = hideMinMaxTime ? hourMin : 0;
-      const from = addMinutes(
-        addHours(
-          setHours(getStartOfDay(date), minHour),
-          Math.floor(start / 60),
-        ),
-        start % 60,
-      );
-
-      const to = addMinutes(
-        addHours(from, Math.floor(duration / 60)),
-        duration % 60,
-      );
-
-      if (pointerPreviewFormat) {
-        return pointerPreviewFormat(from, to);
-      }
-
-      return `${format(from, "date")}, ${format(from, "timeShort")} - ${format(to, "timeShort")}`;
+      const [from, to] = getTimelineRange(dateUtils, date, start, duration, {
+        hourMin,
+        hideMinMaxTime,
+      });
+      return pointerPreviewFormat
+        ? pointerPreviewFormat(from, to)
+        : formatTimelineRange(dateUtils, from, to);
     },
   );
 
@@ -284,19 +216,4 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
       </CalendarContext.Provider>
     </div>
   );
-}
-
-function getDefaultEventTimeFrameResolver() {
-  return () => {
-    const start = new Date();
-
-    return {
-      start: new Date(start.setHours(1)),
-      end: new Date(start.setHours(start.getHours() + 1)),
-    };
-  };
-}
-
-function getDefaultEventKeyResolver(idx: number) {
-  return () => (idx + 1).toString();
 }

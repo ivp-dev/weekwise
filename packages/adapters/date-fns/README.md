@@ -1,10 +1,10 @@
-# @weekwise/date-fns
+# @weekwise/adapter-date-fns
 
 [date-fns](https://date-fns.org) adapter for the weekwise calendar. It implements
 the `DateAdapter` interface from `@weekwise/core`.
 
 ```bash
-npm install @weekwise/date-fns date-fns
+npm install @weekwise/adapter-date-fns date-fns
 ```
 
 `date-fns` is a peer dependency, so your app controls its version.
@@ -12,7 +12,7 @@ npm install @weekwise/date-fns date-fns
 ## Usage
 
 ```tsx
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 // React
 <DateLocalizationProvider adapter={DateFnsAdapter}>…</DateLocalizationProvider>

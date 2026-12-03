@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { ComponentProps, CSSProperties } from "react";
 
 import Calendar from "./Calendar";
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { DateLocalizationProvider } from "./date-localization";
 

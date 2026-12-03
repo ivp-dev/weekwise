@@ -7,7 +7,7 @@ import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
 import Portal from "../../portal";
-import { cx } from "@weekwise/core";
+import { cx, getMonthGrid, getViewHeading } from "@weekwise/core";
 
 import styles from "./DateNavigator.module.css";
 
@@ -25,8 +25,7 @@ export default function DateNavigator({
 }: DateNavigatorProps) {
   const { view, viewValue, changeViewValue, startWeek } = useCalendarContext();
   const dateUtils = useDateUtils();
-  const { format, getStartOfWeek, getEndOfWeek, getYears, getStartOfMonth, addMonths, addDays } =
-    dateUtils;
+  const { format, getStartOfWeek, getYears, getStartOfMonth, addMonths } = dateUtils;
 
   const [open, setOpen] = useState(false);
   const [pickerMonth, setPickerMonth] = useState(() => getStartOfMonth(viewValue));
@@ -61,31 +60,18 @@ export default function DateNavigator({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [open, refs.floating]);
 
-  const heading = useMemo(() => {
-    if (renderHeading) {
-      return renderHeading(viewValue, view);
-    }
+  const heading = useMemo(
+    () =>
+      renderHeading
+        ? renderHeading(viewValue, view)
+        : getViewHeading(dateUtils, view, viewValue, startWeek),
+    [dateUtils, renderHeading, startWeek, view, viewValue]
+  );
 
-    if (view === "day") {
-      return format(viewValue, "dateLong");
-    }
-
-    if (view === "week") {
-      const startOfWeek = getStartOfWeek(viewValue, startWeek);
-      const endOfWeek = getEndOfWeek(viewValue, startWeek);
-      return `${format(startOfWeek, "dayNum")} - ${format(endOfWeek, "dayNum")} ${format(
-        viewValue,
-        "monthLong"
-      )}, ${getYears(startOfWeek)}`;
-    }
-
-    return `${format(viewValue, "monthLong")} ${getYears(viewValue)}`;
-  }, [format, getEndOfWeek, getStartOfWeek, getYears, renderHeading, startWeek, view, viewValue]);
-
-  const gridDays = useMemo(() => {
-    const start = getStartOfWeek(pickerMonth, startWeek);
-    return Array.from({ length: 42 }, (_, index) => addDays(start, index));
-  }, [addDays, getStartOfWeek, pickerMonth, startWeek]);
+  const gridDays = useMemo(
+    () => getMonthGrid(dateUtils, pickerMonth, startWeek),
+    [dateUtils, pickerMonth, startWeek]
+  );
 
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClick?.(event);

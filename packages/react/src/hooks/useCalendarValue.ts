@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from "react";
 
 import { useControlled, useCurrentRef, useEventCallback } from "../hooks";
-import { mergeCallbacks } from "@weekwise/core";
+import { mergeCallbacks, normalizeViewValue } from "@weekwise/core";
 
 import type { CalendarView, UseCalendarValueParams } from "../Calendar.types";
 
@@ -16,7 +16,6 @@ export default function useCalendarValue(params: UseCalendarValueParams) {
     onChangeView,
     onChangeViewValue,
   } = params;
-  const { getStartOfWeek, getStartOfMonth, getToday } = dateUtils;
 
   const [controlledView, setControlledView] = useControlled<CalendarView>({
     controlled: view,
@@ -25,18 +24,9 @@ export default function useCalendarValue(params: UseCalendarValueParams) {
   });
 
   const calculateViewValue = useCallback(
-    (view: CalendarView, viewValue = getToday()) => {
-      switch (view) {
-        case "month":
-          return getStartOfMonth(viewValue);
-        case "week":
-          return getStartOfWeek(viewValue, startWeek);
-        case "day":
-        default:
-          return viewValue;
-      }
-    },
-    [getStartOfMonth, getStartOfWeek, getToday, startWeek]
+    (view: CalendarView, viewValue?: Date) =>
+      normalizeViewValue(dateUtils, view, viewValue, startWeek),
+    [dateUtils, startWeek]
   );
 
   const [controlledViewValue, setControlledViewValue] = useControlled({

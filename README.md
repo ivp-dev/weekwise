@@ -10,7 +10,7 @@ is split into a framework-agnostic core, pluggable date adapters and UI packages
 | Package | Description |
 | --- | --- |
 | [`@weekwise/core`](packages/core) | Framework-agnostic core: `DateAdapter` contract, types, layout utilities. No dependencies. |
-| [`@weekwise/date-fns`](packages/date-fns) | `DateAdapter` implementation backed by date-fns. |
+| [`@weekwise/adapter-date-fns`](packages/adapters/date-fns) | `DateAdapter` implementation backed by date-fns. |
 | [`@weekwise/react`](packages/react) | React calendar component. |
 
 The UI packages never depend on a date library: you pick an adapter, or write
@@ -19,7 +19,7 @@ your own against `DateAdapter`.
 ## Quick start (React)
 
 ```bash
-npm install @weekwise/react @weekwise/date-fns date-fns
+npm install @weekwise/react @weekwise/adapter-date-fns date-fns
 ```
 
 See [`packages/react`](packages/react/README.md) for usage and props.

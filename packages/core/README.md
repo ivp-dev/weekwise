@@ -11,7 +11,7 @@ It contains:
 - **Layout and DOM utilities**: event layout (`arrangeRects`), scroll and geometry helpers.
 
 You normally don't install it directly: UI packages such as `@weekwise/react` and
-adapters such as `@weekwise/date-fns` depend on it.
+adapters such as `@weekwise/adapter-date-fns` depend on it.
 
 ## Writing your own adapter
 
@@ -24,7 +24,7 @@ export class MyAdapter implements DateAdapter {
 ```
 
 Pass it to the UI package (for React: `<DateLocalizationProvider adapter={MyAdapter}>`).
-`@weekwise/date-fns` is a complete reference implementation.
+`@weekwise/adapter-date-fns` is a complete reference implementation.
 
 ## License
 

@@ -2,7 +2,7 @@ import { resolve } from "path";
 import dts from "vite-plugin-dts";
 import { defineConfig } from "vitest/config";
 
-import { workspaceAliases } from "../../vite.aliases";
+import { workspaceAliases } from "../../../vite.aliases";
 
 export default defineConfig(({ command }) => ({
   resolve: { alias: command === "serve" ? workspaceAliases : {} },
