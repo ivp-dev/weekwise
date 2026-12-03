@@ -46,80 +46,113 @@ import {
   startOfYear,
 } from "date-fns";
 
+import { enGB } from "date-fns/locale/en-GB";
+import type { Locale } from "date-fns";
+
 import {
   isString,
   type DateAdapter,
   type DateFormatPattern,
   type DateFormatPatterns,
-  type Language,
   type WeekDay,
 } from "@weekwise/core";
+
+export interface DateFnsAdapterOptions {
+  /**
+   * date-fns locale: month and weekday names, date/time formats, first day of the week.
+   * The calendar picks its interface language by it too. Defaults to `enGB`.
+   *
+   * @example
+   * import { ru } from "date-fns/locale/ru";
+   * new DateFnsAdapter({ locale: ru });
+   */
+  locale?: Locale;
+  /** Overrides of the built-in patterns, in date-fns tokens: `{ timeShort: "h:mm a" }`. */
+  formats?: Partial<DateFormatPatterns>;
+}
+
+/**
+ * Built-in patterns. `P`/`PPP` (date) and `p`/`pp` (time) are date-fns localized tokens,
+ * so every locale gets its own order, separators and 12/24-hour clock.
+ */
+const DEFAULT_FORMATS: DateFormatPatterns = {
+  dayNum: "dd",
+  weekdayLong: "cccc",
+  weekdayShort: "EEE",
+  monthLong: "LLLL",
+  month: "LLL",
+  dateTimeShort: "Pp",
+  dateTime: "Ppp",
+  dateTimeLong: "PPPp",
+  date: "P",
+  dateLong: "PPP",
+  dateShort: "d MMMM",
+  time: "pp",
+  timeShort: "p",
+  timeCompact: "p",
+};
 
 /**
  * {@link DateAdapter} implementation backed by date-fns.
  */
 export default class DateFnsAdapter implements DateAdapter {
-  constructor(private lang: Language = "en") {
-    this.format = this.format.bind(this);
-    this.tryFormat = this.tryFormat.bind(this);
-    this.parse = this.parse.bind(this);
-    this.tryParse = this.tryParse.bind(this);
-    this.isMatch = this.isMatch.bind(this);
-    this.isValid = this.isValid.bind(this);
-    this.isSameDate = this.isSameDate.bind(this);
-    this.isSameDateTime = this.isSameDateTime.bind(this);
+  readonly locale: string;
+  readonly weekStartsOn: WeekDay;
+  readonly formatPatterns: DateFormatPatterns;
+  readonly #locale: Locale;
+
+  constructor(options: DateFnsAdapterOptions = {}) {
+    this.#locale = options.locale ?? enGB;
+    this.locale = this.#locale.code;
+    this.weekStartsOn = this.#locale.options?.weekStartsOn ?? 1;
+    this.formatPatterns = { ...DEFAULT_FORMATS, ...options.formats };
+
+    // The calendar destructures adapter methods (`const { format } = adapter`)
+    for (let proto = Object.getPrototypeOf(this); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        const descriptor = Object.getOwnPropertyDescriptor(proto, name);
+        if (name !== "constructor" && typeof descriptor?.value === "function" && !Object.prototype.hasOwnProperty.call(this, name)) {
+          Object.defineProperty(this, name, { value: descriptor.value.bind(this), writable: true, configurable: true });
+        }
+      }
+    }
   }
 
-  get formatPatterns(): DateFormatPatterns {
-    switch (this.lang) {
-      case "fr":
-      case "es":
-      case "it":
-      case "de":
-      case "zh":
-      case "nl":
-      case "en":
-        return {
-          dayNum: "dd",
-          weekdayLong: "cccc",
-          monthLong: "MMMM",
-          month: "MMM",
-          dateTimeShort: "dd-MM-yyyy HH:mm",
-          dateTime: "dd-MM-yyyy HH:mm:ss",
-          dateTimeLong: "dd-MM-yyyy 'at' HH:mm",
-          date: "dd-MM-yyyy",
-          dateLong: "dd MMMM yyyy",
-          dateShort: "dd MMMM",
-          time: "HH:mm:ss",
-          timeShort: "HH:mm",
-          timeCompact: "HH'h'mm",
-        };
+  /** Same settings with another locale, e.g. when the user switches the interface language. */
+  public withLocale(locale: Locale): DateFnsAdapter {
+    return new DateFnsAdapter({ locale, formats: this.#formatOverrides() });
+  }
+
+  #formatOverrides(): Partial<DateFormatPatterns> {
+    const overrides: Partial<DateFormatPatterns> = {};
+    for (const key of Object.keys(DEFAULT_FORMATS) as DateFormatPattern[]) {
+      if (this.formatPatterns[key] !== DEFAULT_FORMATS[key]) overrides[key] = this.formatPatterns[key];
     }
+    return overrides;
   }
 
   #isBuildInFormat(format: string): format is DateFormatPattern {
     return format in this.formatPatterns;
   }
 
+  #resolve(formatOrPatternKey: string): string {
+    return this.#isBuildInFormat(formatOrPatternKey) ? this.formatPatterns[formatOrPatternKey] : formatOrPatternKey;
+  }
+
   public format(
     date: Date | number | string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ) {
-    let resolvedFormat = formatOrPatternKey;
-    if (this.#isBuildInFormat(formatOrPatternKey)) {
-      resolvedFormat = this.formatPatterns[formatOrPatternKey];
-    }
-
-    return format(date, resolvedFormat);
+    return format(date, this.#resolve(formatOrPatternKey), { locale: this.#locale });
   }
 
   public formatDistanceToNow(date: Date | number | string) {
-    return formatDistanceToNow(date);
+    return formatDistanceToNow(date, { locale: this.#locale });
   }
 
   public tryFormat(
     date: Date | number | string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ) {
     if (!this.isValid(date)) return null;
     return this.format(date, formatOrPatternKey);
@@ -127,18 +160,14 @@ export default class DateFnsAdapter implements DateAdapter {
 
   public parse(
     dateString: string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ): Date {
-    let resolvedFormat = formatOrPatternKey;
-    if (this.#isBuildInFormat(formatOrPatternKey)) {
-      resolvedFormat = this.formatPatterns[formatOrPatternKey];
-    }
-    return parse(dateString, resolvedFormat, new Date());
+    return parse(dateString, this.#resolve(formatOrPatternKey), new Date(), { locale: this.#locale });
   }
 
   public tryParse(
     dateString: string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ) {
     if (!this.isValid(dateString)) return null;
     return this.parse(dateString, formatOrPatternKey);
@@ -149,15 +178,16 @@ export default class DateFnsAdapter implements DateAdapter {
   }
 
   public weekDayShortName(value: number): string {
-    return format(new Date(0, 0, value), "E");
+    // 7 January 2024 is a Sunday
+    return this.format(new Date(2024, 0, 7 + value), "weekdayShort");
   }
 
   public monthShortName(value: string | number | Date): string {
-    return format(value, "MMM");
+    return format(value, "LLL", { locale: this.#locale });
   }
 
   public monthFullName(value: string | number | Date): string {
-    return format(value, "LLLL");
+    return format(value, "LLLL", { locale: this.#locale });
   }
 
   // Get
@@ -213,11 +243,11 @@ export default class DateFnsAdapter implements DateAdapter {
     return startOfMonth(date);
   }
 
-  public getStartOfWeek(date: Date | number | string = new Date(), weekStart: WeekDay = 1): Date {
+  public getStartOfWeek(date: Date | number | string = new Date(), weekStart: WeekDay = this.weekStartsOn): Date {
     return startOfWeek(date, { weekStartsOn: weekStart });
   }
 
-  public getEndOfWeek(date: Date | number | string = new Date(), weekStart: WeekDay = 1): Date {
+  public getEndOfWeek(date: Date | number | string = new Date(), weekStart: WeekDay = this.weekStartsOn): Date {
     return endOfWeek(date, { weekStartsOn: weekStart });
   }
 
@@ -311,14 +341,9 @@ export default class DateFnsAdapter implements DateAdapter {
 
   public isMatch(
     date: string,
-    formatOrPatternKey: DateFormatPattern | string = this.formatPatterns.dateTime
+    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ): boolean {
-    let resolvedFormat = formatOrPatternKey;
-    if (this.#isBuildInFormat(formatOrPatternKey)) {
-      resolvedFormat = this.formatPatterns[formatOrPatternKey];
-    }
-
-    return isMatch(date, resolvedFormat);
+    return isMatch(date, this.#resolve(formatOrPatternKey), { locale: this.#locale });
   }
 
   public isToday(date: Date | number | string): boolean {

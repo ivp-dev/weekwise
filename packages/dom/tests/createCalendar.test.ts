@@ -1,0 +1,447 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { enUS } from "date-fns/locale/en-US";
+import { ru } from "date-fns/locale/ru";
+
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+
+import { createCalendar, type CalendarInstance, type CalendarOptions } from "../src";
+
+type Item = { id: string; title: string; start: Date; end: Date; kind?: string };
+
+// Wednesday 15 May 2024, 10:00. Week (Mon start) = 13…19 May.
+const NOW = new Date(2024, 4, 15, 10, 0);
+const THU = (h: number, m = 0) => new Date(2024, 4, 16, h, m);
+
+const ITEMS: Item[] = [
+  { id: "a", title: "Standup", start: THU(9), end: THU(9, 30), kind: "meeting" },
+  { id: "b", title: "Review", start: THU(14), end: THU(15) },
+];
+
+let container: HTMLElement;
+let calendar: CalendarInstance<Item> | null = null;
+
+function mount(options: Partial<CalendarOptions<Item>> = {}) {
+  calendar = createCalendar<Item>(container, {
+    adapter: new DateFnsAdapter(),
+    items: ITEMS,
+    eventKeyResolver: (item) => item.id,
+    eventTimeFrameResolver: (item) => ({ start: item.start, end: item.end }),
+    renderEvent: (item) => item.title,
+    ...options,
+  });
+  return calendar;
+}
+
+const $ = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector)!;
+const $$ = <T extends Element = HTMLElement>(selector: string) => [...container.querySelectorAll<T>(selector)];
+const button = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (el) => el.getAttribute("aria-label") === name || el.textContent === name
+  )!;
+
+/** Toolbar heading; ICU puts thin/no-break spaces around range dashes. */
+const heading = () => $(".ww-navigator__toggle").textContent.replace(/\s+/g, " ");
+
+// ---------------------------------------------------------------- layout mocks
+// jsdom has no layout: 1px = 1 minute vertically (rowHeight 60), day columns are 100px wide.
+function mockLayout() {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const el = this as HTMLElement;
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+
+    const drawer = el.closest<HTMLElement>(".ww-dayweek__drawer");
+    if (drawer) return rect(Number(drawer.dataset.index) * 100, 0, 100, 1440);
+    const day = el.closest<HTMLElement>(".ww-month__day");
+    if (day) {
+      const idx = Number(day.dataset.index);
+      return rect((idx % 7) * 100, Math.floor(idx / 7) * 100, 100, 100);
+    }
+    return rect(0, 0, 700, 1440);
+  });
+}
+
+function pointer(type: string, target: EventTarget, x: number, y: number) {
+  target.dispatchEvent(
+    new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, button: 0 })
+  );
+}
+
+function drag(from: Element, [x1, y1]: [number, number], [x2, y2]: [number, number]) {
+  pointer("pointerdown", from, x1, y1);
+  pointer("pointermove", document, x1 + (x2 - x1) / 2, y1 + (y2 - y1) / 2);
+  pointer("pointermove", document, x2, y2);
+  pointer("pointerup", document, x2, y2);
+}
+
+beforeEach(() => {
+  if (!("PointerEvent" in window)) {
+    class PointerEventPolyfill extends MouseEvent {
+      pointerId: number;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+      }
+    }
+    Object.assign(window, { PointerEvent: PointerEventPolyfill });
+  }
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  container = document.createElement("div");
+  document.body.append(container);
+});
+
+afterEach(() => {
+  calendar?.destroy();
+  calendar = null;
+  container.remove();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("rendering", () => {
+  it("renders the week view with toolbar and events", () => {
+    mount();
+    expect($$(".ww-dayweek__day-header")).toHaveLength(7);
+    expect(heading()).toContain("13 – 19 May 2024");
+    expect($$(".ww-event").map((el) => el.textContent)).toEqual(["Standup", "Review"]);
+    expect($$(".ww-dayweek__time")).toHaveLength(24);
+    expect($(".ww-dayweek__day-header[data-today]").textContent).toContain("15");
+  });
+
+  it("applies eventClassName and accepts DOM nodes from renderEvent", () => {
+    mount({
+      eventClassName: (item) => (item.kind ? `event--${item.kind}` : undefined),
+      renderEvent: (item) => Object.assign(document.createElement("strong"), { textContent: item.title }),
+    });
+    expect($(".ww-event[data-key='a']").classList.contains("event--meeting")).toBe(true);
+    expect($(".ww-event[data-key='b']").className).toBe("ww-event");
+    expect($(".ww-event strong").textContent).toBe("Standup");
+  });
+
+  it("does not interpret event text as HTML", () => {
+    mount({ renderEvent: () => "<img src=x onerror=alert(1)>" });
+    expect($(".ww-event img")).toBeNull();
+  });
+
+  it("re-renders on update and cleans up on destroy", () => {
+    const instance = mount();
+    instance.update({ items: [ITEMS[0]] });
+    expect($$(".ww-event")).toHaveLength(1);
+    instance.destroy();
+    expect(container.children).toHaveLength(0);
+  });
+
+  it("renders the month grid", () => {
+    mount({ view: "month" });
+    expect($$(".ww-month__day")).toHaveLength(42);
+    expect($$(".ww-month__day[data-outside]").length).toBeGreaterThan(0);
+    expect($(".ww-month__day[data-today]").textContent).toBe("15");
+    expect($$(".ww-month__event").map((el) => el.textContent)).toEqual(["Standup", "Review"]);
+  });
+
+  it("collapses more than three events in a month day", () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ ...ITEMS[0], id: `m${i}` }));
+    mount({ view: "month", items: many });
+    expect($$(".ww-month__event")).toHaveLength(3);
+    expect($(".ww-month__more").textContent).toBe("+2 more");
+  });
+});
+
+describe("now line", () => {
+  const offsetOf = (selector: string) => $(selector).style.getPropertyValue("--ww-now-offset");
+
+  it("is placed at the current time in today's column", () => {
+    mount();
+    expect($(".ww-dayweek__drawer[data-today] .ww-now-marker")).not.toBeNull();
+    expect(offsetOf(".ww-now-line")).toBe("600px");
+    expect($(".ww-now-line").dataset.now).toBe("10:00");
+  });
+
+  it("scales with rowHeight and hidden hours", () => {
+    mount({ rowHeight: 120, timeFrame: { hourMin: 8, hourMax: 20 }, hideMinMaxTime: true });
+    // 2 hours after the hidden hourMin, 2px per minute
+    expect(offsetOf(".ww-now-line")).toBe("240px");
+    expect($(".ww-now-line").dataset.now).toBe("10:00");
+  });
+
+  it("is hidden when the current time is outside the rendered hours", () => {
+    mount({ timeFrame: { hourMin: 12, hourMax: 20 }, hideMinMaxTime: true });
+    expect($(".ww-now-line").hasAttribute("data-off-limits")).toBe(true);
+    expect($(".ww-dayweek__drawer[data-today]").hasAttribute("data-off-limits")).toBe(true);
+  });
+
+  it("is absent when today is not visible", () => {
+    mount({ viewValue: new Date(2024, 4, 22) });
+    expect($(".ww-now-line")).toBeNull();
+  });
+
+  it("moves forward every minute and to the next day at midnight", () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2024, 4, 15, 23, 58, 30));
+    mount();
+    expect(offsetOf(".ww-now-line")).toBe(`${23 * 60 + 58}px`);
+
+    vi.advanceTimersByTime(60_000);
+    expect(offsetOf(".ww-now-line")).toBe(`${23 * 60 + 59}px`);
+
+    vi.advanceTimersByTime(60_000);
+    return Promise.resolve().then(() => {
+      expect($(".ww-dayweek__day-header[data-today]").textContent).toContain("16");
+      expect(offsetOf(".ww-now-line")).toBe("0px");
+    });
+  });
+});
+
+describe("navigation", () => {
+  it("moves by one period and back to today", () => {
+    const onChangeViewValue = vi.fn();
+    const instance = mount({ onChangeViewValue });
+
+    button("Next").click();
+    expect(instance.viewValue).toEqual(new Date(2024, 4, 20));
+    expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 20), "week");
+    expect(heading()).toContain("20 – 26 May 2024");
+
+    button("Previous").click();
+    button("Previous").click();
+    expect(instance.viewValue).toEqual(new Date(2024, 4, 6));
+
+    button("Today").click();
+    expect(instance.viewValue).toEqual(new Date(2024, 4, 13));
+  });
+
+  it("switches views", () => {
+    const onChangeView = vi.fn();
+    const instance = mount({ onChangeView });
+
+    button("Day").click();
+    expect(onChangeView).toHaveBeenCalledWith("day");
+    expect($$(".ww-dayweek__day-header")).toHaveLength(1);
+
+    button("Month").click();
+    expect(instance.view).toBe("month");
+    expect(instance.viewValue).toEqual(new Date(2024, 4, 1));
+    expect(button("Month").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps today in view when switching week → month → week across months", () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 10)); // Thu 3 Dec 2026, week starts Mon 30 Nov
+    const instance = mount({ items: [] });
+    expect(instance.viewValue).toEqual(new Date(2026, 10, 30));
+
+    button("Month").click();
+    expect(instance.viewValue).toEqual(new Date(2026, 11, 1));
+    expect(button("Choose date").textContent).toContain("December 2026");
+
+    button("Week").click();
+    expect(instance.viewValue).toEqual(new Date(2026, 10, 30));
+  });
+
+  it("does not fire callbacks for programmatic view updates", () => {
+    const onChangeView = vi.fn();
+    const instance = mount({ onChangeView });
+    instance.update({ view: "month" });
+    expect(instance.view).toBe("month");
+    expect(onChangeView).not.toHaveBeenCalled();
+  });
+
+  it("picks a date in the navigator popover", () => {
+    const instance = mount();
+    button("Choose date").click();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("May 2024");
+
+    button("Next month").click();
+    expect(dialog.textContent).toContain("June 2024");
+
+    const day = [...dialog.querySelectorAll("button")].find((el) => el.textContent === "12")!;
+    day.click();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(instance.viewValue).toEqual(new Date(2024, 5, 10));
+  });
+
+  it("closes the popover on outside click and on destroy", () => {
+    const instance = mount();
+    button("Choose date").click();
+    pointer("pointerdown", document.body, 0, 0);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    button("Choose date").click();
+    instance.destroy();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe("keyboard and double click", () => {
+  it("edits and deletes events", () => {
+    const onEventEdit = vi.fn();
+    const onEventDelete = vi.fn();
+    mount({ onEventEdit, onEventDelete });
+    const event = $(".ww-event[data-key='b']");
+
+    event.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(onEventEdit).toHaveBeenCalledWith(ITEMS[1]);
+
+    event.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(onEventEdit).toHaveBeenCalledTimes(2);
+
+    event.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    expect(onEventDelete).toHaveBeenCalledWith(ITEMS[1]);
+  });
+
+  it("creates a one-hour event by double-clicking a month day", () => {
+    const onEventCreate = vi.fn();
+    mount({ view: "month", onEventCreate });
+    const day = $$(".ww-month__day").find((el) => el.textContent?.startsWith("20"))!;
+    day.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 10, 0), new Date(2024, 4, 20, 11, 0));
+  });
+
+  it("ignores input when disabled", () => {
+    const onEventEdit = vi.fn();
+    const onEventCreate = vi.fn();
+    mockLayout();
+    mount({ disabled: true, onEventEdit, onEventCreate });
+    $(".ww-event").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    drag($$(".ww-dayweek__drawer")[4], [450, 600], [450, 700]);
+    expect(onEventEdit).not.toHaveBeenCalled();
+    expect(onEventCreate).not.toHaveBeenCalled();
+    expect($(".ww-event__resize")).toBeNull();
+  });
+});
+
+describe("pointer interactions", () => {
+  beforeEach(mockLayout);
+
+  it("draws a new event on the timeline, snapped to the time step", () => {
+    const onEventCreate = vi.fn();
+    mount({ onEventCreate });
+    // Friday (index 4), from 10:07 down to 11:20 → 10:00–11:30 with 15 min steps
+    drag($$(".ww-dayweek__drawer")[4], [450, 607], [450, 680]);
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 11, 30));
+  });
+
+  it("does not create on a past day inside a time frame", () => {
+    const onEventCreate = vi.fn();
+    mount({ onEventCreate, timeFrame: { hourMin: 8, hourMax: 20 } });
+    drag($$(".ww-dayweek__drawer")[0], [50, 600], [50, 700]);
+    expect(onEventCreate).not.toHaveBeenCalled();
+  });
+
+  it("does not create on a disabled day", () => {
+    const onEventCreate = vi.fn();
+    mount({ onEventCreate, getIsDayDisabled: (date) => date.getDate() === 17 });
+    drag($$(".ww-dayweek__drawer")[4], [450, 600], [450, 700]);
+    expect(onEventCreate).not.toHaveBeenCalled();
+  });
+
+  it("resizes an event from its bottom edge", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange });
+    const handle = $(".ww-event[data-key='b'] .ww-event__resize--bottom");
+    drag(handle, [350, 900], [350, 960]);
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), THU(16));
+  });
+
+  it("resizes an event from its top edge", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange });
+    const handle = $(".ww-event[data-key='b'] .ww-event__resize--top");
+    drag(handle, [350, 840], [350, 810]);
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(13, 30), THU(15));
+  });
+
+  it("moves an event to another day and time", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange });
+    // grab Review (Thu 14:00) and drop it on Saturday one hour later
+    drag($(".ww-event[data-key='b'] .ww-event__content"), [350, 850], [550, 910]);
+    expect(onEventChange).toHaveBeenCalledWith(
+      ITEMS[1],
+      new Date(2024, 4, 18, 15, 0),
+      new Date(2024, 4, 18, 16, 0)
+    );
+  });
+
+  it("cancels a move with Escape", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange });
+    const content = $(".ww-event[data-key='b'] .ww-event__content");
+    pointer("pointerdown", content, 350, 850);
+    pointer("pointermove", document, 450, 900);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    pointer("pointerup", document, 450, 900);
+    expect(onEventChange).not.toHaveBeenCalled();
+    expect($(".ww-event--ghost")).toBeNull();
+  });
+
+  it("treats a short press as a click, not a move", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange });
+    drag($(".ww-event[data-key='b'] .ww-event__content"), [350, 850], [351, 851]);
+    expect(onEventChange).not.toHaveBeenCalled();
+  });
+
+  it("moves an event to another day in the month view, keeping its time", () => {
+    const onEventChange = vi.fn();
+    mount({ view: "month", onEventChange });
+    const source = $(".ww-month__event[data-key='a']");
+    const target = $$(".ww-month__day").find((el) => el.textContent?.startsWith("22"))!;
+    const idx = Number(target.dataset.index);
+    drag(source, [10, 10], [(idx % 7) * 100 + 50, Math.floor(idx / 7) * 100 + 50]);
+    expect(onEventChange).toHaveBeenCalledWith(
+      ITEMS[0],
+      new Date(2024, 4, 22, 9, 0),
+      new Date(2024, 4, 22, 9, 30)
+    );
+  });
+});
+
+describe("localization", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+
+  it("renders the interface and dates in the adapter's language", () => {
+    mount({ adapter: new DateFnsAdapter({ locale: ru }) });
+
+    expect(button("Сегодня")).toBeTruthy();
+    expect(button("Месяц")).toBeTruthy();
+    expect(button("Вперёд")).toBeTruthy();
+    expect(heading()).toContain("13–19 мая 2024 г.");
+    expect($$(".ww-dayweek__time")[9].textContent).toBe("9:00");
+  });
+
+  it("switches language, dates and first day of the week with update()", () => {
+    const instance = mount({ adapter: new DateFnsAdapter({ locale: enUS }), view: "week" });
+    // en-US: weeks start on Sunday, 12-hour clock
+    expect(heading()).toContain("May 12 – 18, 2024");
+    expect($$(".ww-dayweek__time")[13].textContent).toBe("1:00 PM");
+
+    instance.update({ adapter: new DateFnsAdapter({ locale: ru }) });
+    expect(button("Сегодня")).toBeTruthy();
+    expect(button("Today")).toBeUndefined();
+    // still the week that contains today, now from Monday
+    expect(heading()).toContain("13–19 мая 2024 г.");
+    expect($$(".ww-dayweek__time")[13].textContent).toBe("13:00");
+  });
+
+  it("overrides single strings and keeps an explicit startWeek", () => {
+    mount({ adapter: new DateFnsAdapter({ locale: enUS }), startWeek: 1, messages: { today: "Now" } });
+
+    expect(button("Now")).toBeTruthy();
+    expect(button("Week")).toBeTruthy();
+    expect(heading()).toContain("May 13 – 19, 2024");
+  });
+
+  it("translates the hidden-events label of the month view", () => {
+    const at = (h: number) => ({ id: `e${h}`, title: `E${h}`, start: THU(h), end: THU(h, 30) });
+    mount({ adapter: new DateFnsAdapter({ locale: ru }), view: "month", items: [8, 9, 10, 11, 12].map(at) });
+
+    expect($(".ww-month__more").textContent).toBe("ещё 2");
+  });
+});

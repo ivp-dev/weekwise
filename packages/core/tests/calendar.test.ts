@@ -1,0 +1,378 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The reference adapter, imported from source: core itself has no date library.
+import { enUS } from "date-fns/locale/en-US";
+import { ru } from "date-fns/locale/ru";
+import { zhCN } from "date-fns/locale/zh-CN";
+
+import { DateFnsAdapter } from "../../adapters/date-fns/src";
+import {
+  arrangeEventsByDay,
+  buildEventMap,
+  buildTimeRows,
+  formatNowOffset,
+  formatTimelineRange,
+  fromDayMinutes,
+  resizeEventRange,
+  splitIntoDays,
+  toDayMinutes,
+  getEventTimeFrameFromInfo,
+  getMonthGrid,
+  getNavigationTarget,
+  getViewChangeTarget,
+  getNowOffset,
+  getTimeFrame,
+  getTimelineRange,
+  getViewHeading,
+  getVisibleDays,
+  getWeekdayNames,
+  groupEventsByDay,
+  normalizeViewValue,
+  timelineToChangeInfo,
+} from "../src";
+
+const dateUtils = new DateFnsAdapter();
+// Wednesday, 15 May 2024
+const WED = new Date(2024, 4, 15, 10, 30);
+const bounds = { hourMin: 0, hourMax: 24, hideMinMaxTime: false };
+
+describe("view value and navigation", () => {
+  it("normalizes the view value to the first visible day", () => {
+    expect(normalizeViewValue(dateUtils, "day", WED, 1)).toEqual(WED);
+    expect(normalizeViewValue(dateUtils, "week", WED, 1)).toEqual(new Date(2024, 4, 13));
+    expect(normalizeViewValue(dateUtils, "week", WED, 0)).toEqual(new Date(2024, 4, 12));
+    expect(normalizeViewValue(dateUtils, "month", WED, 1)).toEqual(new Date(2024, 4, 1));
+  });
+
+  it("navigates by one view step", () => {
+    expect(getNavigationTarget(dateUtils, "day", WED, 1, 1)).toEqual(new Date(2024, 4, 16, 10, 30));
+    expect(getNavigationTarget(dateUtils, "week", WED, -1, 1)).toEqual(new Date(2024, 4, 6));
+    expect(getNavigationTarget(dateUtils, "month", WED, 1, 1)).toEqual(new Date(2024, 5, 1));
+    expect(getNavigationTarget(dateUtils, "week", WED, 0, 1)).toEqual(new Date(2024, 4, 13));
+  });
+});
+
+describe("switching views", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 10)); // Thursday 3 Dec 2026
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const weekOfToday = new Date(2026, 10, 30); // Mon 30 Nov – Sun 6 Dec
+
+  it("anchors on today when it is visible", () => {
+    expect(getViewChangeTarget(dateUtils, "week", "month", weekOfToday, 1)).toEqual(new Date(2026, 11, 1));
+    expect(getViewChangeTarget(dateUtils, "week", "day", weekOfToday, 1)).toEqual(new Date(2026, 11, 3));
+    expect(getViewChangeTarget(dateUtils, "month", "week", new Date(2026, 11, 1), 1)).toEqual(weekOfToday);
+  });
+
+  it("anchors on the middle of a week that spans two months", () => {
+    // 27 Apr – 3 May 2026: Thursday is 30 Apr → April
+    expect(getViewChangeTarget(dateUtils, "week", "month", new Date(2026, 3, 27), 1)).toEqual(new Date(2026, 3, 1));
+    // 28 Sep – 4 Oct 2026: Thursday is 1 Oct → October
+    expect(getViewChangeTarget(dateUtils, "week", "month", new Date(2026, 8, 28), 1)).toEqual(new Date(2026, 9, 1));
+  });
+
+  it("keeps the shown day or month otherwise", () => {
+    expect(getViewChangeTarget(dateUtils, "day", "week", new Date(2026, 4, 15), 1)).toEqual(new Date(2026, 4, 11));
+    expect(getViewChangeTarget(dateUtils, "month", "week", new Date(2026, 4, 1), 1)).toEqual(new Date(2026, 3, 27));
+  });
+});
+
+describe("events", () => {
+  type Item = { id: string; start: Date; end: Date };
+  const items: Item[] = [
+    { id: "a", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
+    { id: "b", start: new Date(2024, 4, 15, 9, 30), end: new Date(2024, 4, 15, 11, 0) },
+    { id: "c", start: new Date(2024, 4, 16, 8, 0), end: new Date(2024, 4, 16, 8, 15) },
+  ];
+  const resolvers = {
+    eventKeyResolver: (item: Item) => item.id,
+    eventTimeFrameResolver: (item: Item) => ({ start: item.start, end: item.end }),
+  };
+
+  it("builds the event map in timeline minutes", () => {
+    const map = buildEventMap(items, resolvers, dateUtils, bounds);
+    expect([...map.keys()]).toEqual(["a", "b", "c"]);
+    expect(map.get("b")).toMatchObject({ start: 9 * 60 + 30, duration: 90 });
+
+    const hidden = buildEventMap(items, resolvers, dateUtils, { hourMin: 8, hideMinMaxTime: true });
+    expect(hidden.get("a")?.start).toBe(60);
+  });
+
+  it("falls back to index-based keys", () => {
+    const map = buildEventMap(items, { eventTimeFrameResolver: resolvers.eventTimeFrameResolver }, dateUtils, bounds);
+    expect([...map.keys()]).toEqual(["1", "2", "3"]);
+  });
+
+  it("lays out overlapping events side by side", () => {
+    const map = buildEventMap(items, resolvers, dateUtils, bounds);
+    const days = getVisibleDays(dateUtils, "week", new Date(2024, 4, 13));
+    const groups = arrangeEventsByDay(map, dateUtils, 24 * 60, days, bounds);
+    expect(groups).toHaveLength(7);
+    const [a, b] = groups[2].events;
+    expect(a.rect.width + b.rect.width).toBeCloseTo(100);
+    expect(a.rect.x).not.toBe(b.rect.x);
+  });
+
+  it("groups events by day sorted by start", () => {
+    const map = buildEventMap([...items].reverse(), resolvers, dateUtils, bounds);
+    const byDay = groupEventsByDay(map, dateUtils);
+    expect(byDay.size).toBe(2);
+    const wed = byDay.get(new Date(2024, 4, 15).getTime().toString());
+    expect(wed?.map((event) => event.key)).toEqual(["a", "b"]);
+  });
+
+  it("converts minutes back to dates", () => {
+    const [start, end] = getEventTimeFrameFromInfo(dateUtils, WED, { from: 90, duration: 45 });
+    expect(start).toEqual(new Date(2024, 4, 15, 1, 30));
+    expect(end).toEqual(new Date(2024, 4, 15, 2, 15));
+  });
+
+  it("maps timeline positions to day minutes", () => {
+    expect(timelineToChangeInfo(60, 30, bounds)).toEqual({ from: 60, duration: 30 });
+    expect(timelineToChangeInfo(60, 30, { hourMin: 8, hideMinMaxTime: true })).toEqual({
+      from: 9 * 60,
+      duration: 30,
+    });
+    const [from, to] = getTimelineRange(dateUtils, WED, 60, 30, { hourMin: 8, hideMinMaxTime: true });
+    expect(from).toEqual(new Date(2024, 4, 15, 9, 0));
+    expect(to).toEqual(new Date(2024, 4, 15, 9, 30));
+  });
+});
+
+describe("timeline", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2024, 4, 15, 9, 5));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("builds hour rows and marks out-of-bounds steps", () => {
+    const rows = buildTimeRows(dateUtils, 30, { hourMin: 8, hourMax: 18, hideMinMaxTime: false }, true);
+    expect(rows).toHaveLength(24);
+    expect(rows[9].time).toBe("09:00");
+    expect(buildTimeRows(new DateFnsAdapter({ locale: enUS }), 60, bounds, false)[13].time).toBe("1:00 PM");
+    expect(rows[7].steps[0][2]).toBe(true);
+    expect(rows[8].steps[0][2]).toBe(false);
+
+    const hidden = buildTimeRows(dateUtils, 30, { hourMin: 8, hourMax: 18, hideMinMaxTime: true }, true);
+    expect(hidden.map((row) => row.value)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+  });
+
+  it("limits today's editable range to the current time", () => {
+    expect(getTimeFrame(dateUtils, new Date(2024, 4, 15), bounds)).toEqual([9 * 60 + 5, 24 * 60]);
+    expect(getTimeFrame(dateUtils, new Date(2024, 4, 16), { hourMin: 8, hourMax: 18, hideMinMaxTime: false })).toEqual([
+      8 * 60,
+      18 * 60,
+    ]);
+  });
+
+  it("computes and labels the now line", () => {
+    expect(getNowOffset(dateUtils, bounds)).toEqual([545, false]);
+    expect(getNowOffset(dateUtils, { hourMin: 0, hourMax: 9, hideMinMaxTime: true })).toEqual([540, true]);
+    expect(formatNowOffset(dateUtils, 545, bounds)).toBe("09:05");
+    expect(formatNowOffset(dateUtils, 65, { hourMin: 8, hideMinMaxTime: true })).toBe("09:05");
+    expect(formatNowOffset(new DateFnsAdapter({ locale: enUS }), 545, bounds)).toBe("9:05 AM");
+  });
+});
+
+describe("now line edge cases", () => {
+  afterEach(() => vi.useRealTimers());
+  const at = (date: Date) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(date);
+  };
+
+  it("uses the full day when hours outside the time frame are rendered", () => {
+    at(new Date(2024, 4, 15, 15, 0));
+    expect(getNowOffset(dateUtils, { hourMin: 8, hourMax: 20, hideMinMaxTime: false })).toEqual([900, false]);
+  });
+
+  it("clamps to the top and reports off-limits before a hidden hourMin", () => {
+    at(new Date(2024, 4, 15, 7, 0));
+    expect(getNowOffset(dateUtils, { hourMin: 8, hourMax: 20, hideMinMaxTime: true })).toEqual([0, true]);
+  });
+
+  it("clamps to the bottom and reports off-limits after a hidden hourMax", () => {
+    at(new Date(2024, 4, 15, 21, 0));
+    expect(getNowOffset(dateUtils, { hourMin: 8, hourMax: 20, hideMinMaxTime: true })).toEqual([720, true]);
+  });
+
+  it("does not let today's editable range start before the time frame", () => {
+    at(new Date(2024, 4, 15, 7, 0));
+    expect(getTimeFrame(dateUtils, new Date(2024, 4, 15), { hourMin: 8, hourMax: 20, hideMinMaxTime: false })).toEqual([
+      480,
+      1200,
+    ]);
+  });
+
+  it("follows the wall clock on daylight saving days", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "Europe/Berlin";
+    try {
+      // 31 March 2024: clocks jump from 02:00 to 03:00 in Berlin
+      at(new Date(2024, 2, 31, 12, 0));
+      expect(getNowOffset(dateUtils, bounds)).toEqual([720, false]);
+    } finally {
+      process.env.TZ = tz;
+      if (tz === undefined) delete process.env.TZ;
+    }
+  });
+});
+
+describe("grids and labels", () => {
+  it("returns the visible days of day and week views", () => {
+    expect(getVisibleDays(dateUtils, "day", WED)).toHaveLength(1);
+    const week = getVisibleDays(dateUtils, "week", new Date(2024, 4, 13));
+    expect(week).toHaveLength(7);
+    expect(week[6]).toEqual(new Date(2024, 4, 19));
+  });
+
+  it("builds a 6-week month grid starting on startWeek", () => {
+    const grid = getMonthGrid(dateUtils, WED, 1);
+    expect(grid).toHaveLength(42);
+    expect(grid[0]).toEqual(new Date(2024, 3, 29));
+    expect(getMonthGrid(dateUtils, WED, 0)[0]).toEqual(new Date(2024, 3, 28));
+  });
+
+  it("orders weekday names from startWeek", () => {
+    expect(getWeekdayNames(dateUtils, 1)[0]).toBe(dateUtils.weekDayShortName(1));
+    expect(getWeekdayNames(dateUtils, 1)[6]).toBe(dateUtils.weekDayShortName(0));
+  });
+
+  it("formats the view heading in the adapter's locale", () => {
+    // ICU puts thin/no-break spaces around range dashes; compare the words
+    const heading = (adapter: DateFnsAdapter, view: "day" | "week" | "month", date: Date) =>
+      getViewHeading(adapter, view, date, 1).replace(/\s+/g, " ");
+
+    expect(heading(dateUtils, "day", WED)).toBe("15 May 2024");
+    expect(heading(dateUtils, "week", new Date(2024, 4, 13))).toBe("13 – 19 May 2024");
+    expect(heading(dateUtils, "week", new Date(2024, 3, 29))).toBe("29 Apr – 5 May 2024");
+    expect(heading(dateUtils, "week", new Date(2024, 11, 30))).toBe("30 Dec 2024 – 5 Jan 2025");
+    expect(heading(dateUtils, "month", WED)).toBe("May 2024");
+
+    const ruAdapter = new DateFnsAdapter({ locale: ru });
+    expect(heading(ruAdapter, "day", WED)).toBe("15 мая 2024 г.");
+    expect(heading(ruAdapter, "week", new Date(2024, 4, 13))).toBe("13–19 мая 2024 г.");
+    expect(heading(ruAdapter, "month", WED)).toBe("май 2024 г.");
+
+    expect(heading(new DateFnsAdapter({ locale: enUS }), "week", new Date(2024, 4, 13))).toBe("May 13 – 19, 2024");
+    expect(heading(new DateFnsAdapter({ locale: zhCN }), "month", WED)).toBe("2024年5月");
+  });
+});
+
+describe("events across midnight", () => {
+  type Item = { id: string; start: Date; end: Date };
+  const resolvers = {
+    eventKeyResolver: (item: Item) => item.id,
+    eventTimeFrameResolver: (item: Item) => ({ start: item.start, end: item.end }),
+  };
+  const MON = new Date(2024, 4, 13);
+  const DAY = 24 * 60;
+  const resize = (overrides: Partial<Parameters<typeof resizeEventRange>[4]> = {}) => ({
+    dayCount: 7,
+    bounds,
+    timeStep: 15,
+    crossDays: true,
+    getFrame: (): [number, number] => [0, DAY],
+    canEditDay: () => true,
+    ...overrides,
+  });
+
+  it("converts dates to wall-clock minutes from a day and back", () => {
+    expect(toDayMinutes(dateUtils, MON, new Date(2024, 4, 14, 1, 30))).toBe(DAY + 90);
+    expect(toDayMinutes(dateUtils, MON, new Date(2024, 4, 12, 23))).toBe(-60);
+    expect(fromDayMinutes(dateUtils, MON, DAY + 90)).toEqual(new Date(2024, 4, 14, 1, 30));
+    expect(fromDayMinutes(dateUtils, MON, -60)).toEqual(new Date(2024, 4, 12, 23));
+  });
+
+  it("keeps a one-day event in one part", () => {
+    expect(splitIntoDays(DAY + 600, DAY + 660, 7, bounds)).toEqual([
+      { dayIndex: 1, start: 600, duration: 60, isStart: true, isEnd: true },
+    ]);
+    // an end at midnight still belongs to the start's day
+    expect(splitIntoDays(22 * 60, DAY, 7, bounds)).toHaveLength(1);
+  });
+
+  it("splits an event into one part per day", () => {
+    expect(splitIntoDays(22 * 60, 2 * DAY + 60, 7, bounds)).toEqual([
+      { dayIndex: 0, start: 22 * 60, duration: 120, isStart: true, isEnd: false },
+      { dayIndex: 1, start: 0, duration: DAY, isStart: false, isEnd: false },
+      { dayIndex: 2, start: 0, duration: 60, isStart: false, isEnd: true },
+    ]);
+  });
+
+  it("cuts parts to the visible days and hours", () => {
+    const hidden = { hourMin: 8, hourMax: 20, hideMinMaxTime: true };
+    expect(splitIntoDays(-60, 9 * 60, 7, hidden)).toEqual([
+      { dayIndex: 0, start: 0, duration: 60, isStart: false, isEnd: true },
+    ]);
+    expect(splitIntoDays(6 * DAY + 600, 8 * DAY, 7, bounds)).toEqual([
+      { dayIndex: 6, start: 600, duration: DAY - 600, isStart: true, isEnd: false },
+    ]);
+  });
+
+  it("lays out every day of an event", () => {
+    const map = buildEventMap(
+      [{ id: "x", start: new Date(2024, 4, 13, 22), end: new Date(2024, 4, 14, 2) }],
+      resolvers,
+      dateUtils,
+      bounds
+    );
+    const groups = arrangeEventsByDay(map, dateUtils, DAY, getVisibleDays(dateUtils, "week", MON), bounds);
+    expect(groups[0].events[0]).toMatchObject({ key: "x", start: 22 * 60, duration: 120, isStart: true, isEnd: false });
+    expect(groups[1].events[0]).toMatchObject({ key: "x", start: 0, duration: 120, isStart: false, isEnd: true });
+    expect(groups[1].events[0].date).toEqual(new Date(2024, 4, 14));
+  });
+
+  it("drags the bottom edge into a later day", () => {
+    // Mon 10:00–11:00, bottom edge to Wed 09:00
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 540, resize())).toEqual([600, 2 * DAY + 540]);
+    // back before the start: the event keeps one time step
+    expect(resizeEventRange({ start: DAY + 600, end: DAY + 660 }, "bottom", 0, 540, resize())).toEqual([
+      DAY + 600,
+      DAY + 615,
+    ]);
+  });
+
+  it("drags the top edge into an earlier day", () => {
+    expect(resizeEventRange({ start: DAY + 600, end: DAY + 660 }, "top", 0, 22 * 60, resize())).toEqual([
+      22 * 60,
+      DAY + 660,
+    ]);
+  });
+
+  it("stays in the event's day when days cannot be crossed", () => {
+    // the pointer's column is ignored, its height is used
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 720, resize({ crossDays: false }))).toEqual([
+      600, 720,
+    ]);
+  });
+
+  it("refuses days that cannot be edited", () => {
+    const options = resize({ canEditDay: (day) => day !== 1 });
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 540, options)).toBeNull();
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 0, 720, options)).toEqual([600, 720]);
+  });
+
+  it("keeps the edge in the day's time frame", () => {
+    const options = resize({ getFrame: () => [8 * 60, DAY] });
+    expect(resizeEventRange({ start: DAY + 600, end: DAY + 660 }, "top", 1, 6 * 60, options)).toEqual([
+      DAY + 8 * 60,
+      DAY + 660,
+    ]);
+  });
+
+  it("shows the end's date in the preview label when it is another day", () => {
+    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 9), new Date(2024, 4, 13, 10))).not.toContain(
+      "14"
+    );
+    // an end at midnight belongs to the start's day
+    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 22), new Date(2024, 4, 14))).not.toContain("14");
+    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 22), new Date(2024, 4, 14, 1))).toMatch(
+      /13.*22:00 - .*14.*01:00/
+    );
+  });
+});

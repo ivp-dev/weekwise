@@ -5,6 +5,7 @@ import { useEventCallback } from "../../hooks";
 import { cx, mergeCallbacks } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
+import { useMessages } from "../../date-localization";
 
 import styles from "./NavBtn.module.css";
 
@@ -21,6 +22,7 @@ export default function NavBtn({
   ...props
 }: NavBtnProps) {
   const { goForward, goBackward } = useCalendarContext();
+  const messages = useMessages();
 
   const handleClick = useEventCallback(
     mergeCallbacks(onClick, () => {
@@ -35,7 +37,7 @@ export default function NavBtn({
   return (
     <button
       type={type}
-      aria-label={direction === "forward" ? "Next" : "Previous"}
+      aria-label={direction === "forward" ? messages.next : messages.previous}
       {...props}
       onClick={handleClick}
       className={cx(className, styles.root)}

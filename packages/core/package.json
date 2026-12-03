@@ -20,7 +20,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -40,5 +40,8 @@
   },
   "bugs": {
     "url": "https://github.com/ivp-dev/weekwise/issues"
+  },
+  "devDependencies": {
+    "date-fns": "catalog:"
   }
 }

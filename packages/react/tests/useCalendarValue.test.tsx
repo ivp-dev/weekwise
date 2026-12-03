@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import useCalendarValue from "../src/hooks/useCalendarValue";
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 const dateUtils = new DateFnsAdapter();
 const MAY_15_2024 = new Date(2024, 4, 15); // Wednesday, May 15 2024

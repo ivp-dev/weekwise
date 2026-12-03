@@ -1,12 +1,13 @@
-import { resolve } from "path";
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
-import dts from "vite-plugin-dts";
 
 export default defineConfig({
   build: {
     lib: {
-      entry: resolve(__dirname, "src/index.ts"),
+      entry: resolve(import.meta.dirname, "src/index.ts"),
       formats: ["es", "cjs"],
+      // Vite 6+ names library CSS after the package; keep the published "./styles.css" path
+      cssFileName: "style",
       fileName: (format) => (format === "es" ? "index.js" : "index.cjs"),
     },
     rollupOptions: {
@@ -20,15 +21,10 @@ export default defineConfig({
       ],
       output: {
         banner: '"use client";',
+        exports: "named",
       },
     },
     cssCodeSplit: false,
     sourcemap: true,
   },
-  plugins: [
-    dts({
-      rollupTypes: true,
-      tsconfigPath: "./tsconfig.build.json",
-    }),
-  ],
 });

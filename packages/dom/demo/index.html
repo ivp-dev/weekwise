@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>weekwise · DOM demo</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family: Inter, system-ui, sans-serif;
+        background: #f4f4f2;
+      }
+      #calendar {
+        height: calc(100vh - 72px);
+      }
+      .demo-toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      #calendar > .ww-calendar {
+        height: 100%;
+      }
+      /* example of per-event styling through eventClassName */
+      .event--meeting {
+        --ww-event-bg: #e3f5f1;
+        --ww-event-border: #c9eae2;
+        --ww-event-text: #115e59;
+      }
+    </style>
+  </head>
+  <body>
+    <label class="demo-toolbar">
+      Language
+      <select id="language">
+        <option value="en-GB">English (UK)</option>
+        <option value="en-US">English (US)</option>
+        <option value="ru">Русский</option>
+        <option value="de">Deutsch</option>
+        <option value="fr">Français</option>
+        <option value="zh-CN">中文</option>
+      </select>
+    </label>
+    <div id="calendar"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

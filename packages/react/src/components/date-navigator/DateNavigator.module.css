@@ -1,30 +1,34 @@
 .root {
   display: flex;
-  gap: 0.5rem;
+  margin-right: auto;
 }
 
 .root__toggle {
   display: flex;
-  font-weight: 700;
-  font-size: 1.125rem;
-  justify-content: center;
   align-items: center;
-  padding: 0.5rem 1rem;
-  border-radius: 0.25rem;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  margin-left: -8px;
+  border-radius: 12px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   transition: background-color 0.15s;
 }
 
-.root__toggle:hover {
-  background-color: #f3f4f6;
+.root__toggle:hover,
+.root__toggle[aria-expanded="true"] {
+  background-color: rgba(24, 24, 27, 0.06);
 }
 
-.root__toggle:focus {
+.root__toggle:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #e5e7eb;
+  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
 .root__toggleIcon {
-  margin-left: 0.75rem;
+  color: var(--ww-muted, #63636b);
   transition: transform 0.2s;
 }
 
@@ -34,39 +38,53 @@
 
 .popover {
   z-index: 50;
-  background-color: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.5rem;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
-  padding: 0.75rem;
-  width: 280px;
+  width: 304px;
+  padding: 12px;
+  box-sizing: border-box;
+  background-color: var(--ww-bg, #fff);
+  color: var(--ww-text, #18181b);
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--ww-control-border, #e4e4e1), 0 12px 32px rgba(24, 24, 27, 0.12);
+}
+
+.popover :where(button) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.popover button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
 .popover__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.5rem;
+  margin-bottom: 8px;
 }
 
 .popover__header button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 0.25rem;
-  color: #4b5563;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--ww-muted, #63636b);
 }
 
 .popover__header button:hover {
-  background-color: #f3f4f6;
-  color: #111827;
+  background-color: var(--ww-surface, #f4f4f2);
+  color: var(--ww-text, #18181b);
 }
 
 .popover__title {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 14px;
 }
 
 .popover__navBackward {
@@ -79,44 +97,73 @@
 
 .popover__grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 2px;
 }
 
 .popover__weekday {
   text-align: center;
-  font-size: 0.75rem;
-  color: #6b7280;
-  padding: 4px 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--ww-muted, #63636b);
+  padding: 6px 0;
 }
 
+/* The open period is a band: a day in day view, a row in week view. */
 .popover__day {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 32px;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  color: #111827;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ww-text, #18181b);
 }
 
 .popover__day:hover {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--ww-surface, #f4f4f2);
 }
 
 .popover__day_outside {
-  color: #9ca3af;
+  color: var(--ww-muted, #63636b);
+  font-weight: 400;
+}
+
+.popover__day_selected,
+.popover__day_selected:hover {
+  border-radius: 0;
+  background-color: var(--ww-accent-soft, #eef0ff);
+  color: var(--ww-accent, #4f46e5);
+}
+
+.popover__day_rangeStart {
+  border-top-left-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+
+.popover__day_rangeEnd {
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
 }
 
 .popover__day_today {
-  background-color: #2563eb;
-  color: #fff;
-  font-weight: 600;
+  color: var(--ww-accent, #4f46e5);
+  font-weight: 700;
 }
 
-.popover__day_today:hover {
-  background-color: #2563eb;
-  color: #fff;
+.popover__day_today::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background-color: currentColor;
 }

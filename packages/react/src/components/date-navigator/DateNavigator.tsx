@@ -2,12 +2,12 @@ import { autoUpdate, flip, offset, shift, useFloating } from "@floating-ui/react
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-import { useDateUtils } from "../../date-localization";
+import { useDateUtils, useMessages } from "../../date-localization";
 import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
 import Portal from "../../portal";
-import { cx } from "@weekwise/core";
+import { cx, formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod } from "@weekwise/core";
 
 import styles from "./DateNavigator.module.css";
 
@@ -25,8 +25,8 @@ export default function DateNavigator({
 }: DateNavigatorProps) {
   const { view, viewValue, changeViewValue, startWeek } = useCalendarContext();
   const dateUtils = useDateUtils();
-  const { format, getStartOfWeek, getEndOfWeek, getYears, getStartOfMonth, addMonths, addDays } =
-    dateUtils;
+  const messages = useMessages();
+  const { getStartOfWeek, getStartOfMonth, addMonths } = dateUtils;
 
   const [open, setOpen] = useState(false);
   const [pickerMonth, setPickerMonth] = useState(() => getStartOfMonth(viewValue));
@@ -34,7 +34,7 @@ export default function DateNavigator({
 
   const { refs, floatingStyles } = useFloating({
     placement: "bottom",
-    middleware: [offset(4), flip(), shift()],
+    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
 
@@ -61,31 +61,18 @@ export default function DateNavigator({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [open, refs.floating]);
 
-  const heading = useMemo(() => {
-    if (renderHeading) {
-      return renderHeading(viewValue, view);
-    }
+  const heading = useMemo(
+    () =>
+      renderHeading
+        ? renderHeading(viewValue, view)
+        : getViewHeading(dateUtils, view, viewValue, startWeek),
+    [dateUtils, renderHeading, startWeek, view, viewValue]
+  );
 
-    if (view === "day") {
-      return format(viewValue, "dateLong");
-    }
-
-    if (view === "week") {
-      const startOfWeek = getStartOfWeek(viewValue, startWeek);
-      const endOfWeek = getEndOfWeek(viewValue, startWeek);
-      return `${format(startOfWeek, "dayNum")} - ${format(endOfWeek, "dayNum")} ${format(
-        viewValue,
-        "monthLong"
-      )}, ${getYears(startOfWeek)}`;
-    }
-
-    return `${format(viewValue, "monthLong")} ${getYears(viewValue)}`;
-  }, [format, getEndOfWeek, getStartOfWeek, getYears, renderHeading, startWeek, view, viewValue]);
-
-  const gridDays = useMemo(() => {
-    const start = getStartOfWeek(pickerMonth, startWeek);
-    return Array.from({ length: 42 }, (_, index) => addDays(start, index));
-  }, [addDays, getStartOfWeek, pickerMonth, startWeek]);
+  const gridDays = useMemo(
+    () => getMonthGrid(dateUtils, pickerMonth, startWeek),
+    [dateUtils, pickerMonth, startWeek]
+  );
 
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
@@ -112,7 +99,7 @@ export default function DateNavigator({
     <div ref={rootRef} className={styles.root}>
       <button
         type={type}
-        aria-label="Choose date"
+        aria-label={messages.chooseDate}
         aria-expanded={open}
         aria-haspopup="dialog"
         {...buttonProps}
@@ -133,23 +120,23 @@ export default function DateNavigator({
             ref={refs.setFloating}
             style={floatingStyles}
             role="dialog"
-            aria-label="Choose date"
+            aria-label={messages.chooseDate}
             className={styles.popover}
           >
             <div className={styles.popover__header}>
               <button
                 type="button"
-                aria-label="Previous month"
+                aria-label={messages.previousMonth}
                 onClick={() => setPickerMonth((prev) => addMonths(prev, -1))}
               >
                 <ChevronIcon className={styles.popover__navBackward} />
               </button>
               <div className={styles.popover__title}>
-                {format(pickerMonth, "monthLong")} {getYears(pickerMonth)}
+                {formatMonthYear(dateUtils, pickerMonth)}
               </div>
               <button
                 type="button"
-                aria-label="Next month"
+                aria-label={messages.nextMonth}
                 onClick={() => setPickerMonth((prev) => addMonths(prev, 1))}
               >
                 <ChevronIcon className={styles.popover__navForward} />
@@ -162,9 +149,13 @@ export default function DateNavigator({
                   {dateUtils.weekDayShortName(dateUtils.getWeekDay(day))}
                 </div>
               ))}
-              {gridDays.map((day) => {
+              {gridDays.map((day, index) => {
                 const isOutsideMonth = dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth);
                 const isToday = dateUtils.isToday(day);
+                // Month view needs no band: the picker already shows that month.
+                const isSelected = view !== "month" && isInViewPeriod(dateUtils, view, viewValue, day);
+                const isRangeStart = isSelected && (view === "day" || index % 7 === 0);
+                const isRangeEnd = isSelected && (view === "day" || index % 7 === 6);
                 return (
                   <button
                     key={day.getTime()}
@@ -173,6 +164,9 @@ export default function DateNavigator({
                     className={cx(styles.popover__day, {
                       [styles.popover__day_outside]: isOutsideMonth,
                       [styles.popover__day_today]: isToday,
+                      [styles.popover__day_selected]: isSelected,
+                      [styles.popover__day_rangeStart]: isRangeStart,
+                      [styles.popover__day_rangeEnd]: isRangeEnd,
                     })}
                   >
                     {dateUtils.getMonthDay(day)}

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import Calendar from "../src/Calendar";
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { DateLocalizationProvider } from "../src/date-localization";
 
@@ -311,7 +311,7 @@ describe("Calendar", () => {
     const dataTransfer = {
       types: ["event"],
       items: [{ kind: "string", type: "event" }],
-      getData: (type: string) =>
+      getData: (_type: string) =>
         JSON.stringify({
           key: "evt-1",
           date: items[0].start,

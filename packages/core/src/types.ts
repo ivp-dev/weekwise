@@ -10,7 +10,6 @@ export interface ClientRect {
   bottom: number;
 }
 export type SelectValue<Value, Multiple> = Multiple extends true ? Value[] : Value | null;
-export type Language = "en" | "fr" | "es" | "it" | "de" | "zh" | "nl";
 
 export type MoveTransform = Size & Position & Coordinates;
 

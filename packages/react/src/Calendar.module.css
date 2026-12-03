@@ -1,13 +1,25 @@
+/* Theme: the same --ww-* custom properties as @weekwise/dom (see its styles.css). */
 .root {
   display: flex;
   flex-direction: column;
+  gap: 4px;
   position: relative;
   overflow: hidden;
+  box-sizing: border-box;
+  padding: 4px 12px 12px;
+  color: var(--ww-text, #18181b);
+  background: var(--ww-surface, #f4f4f2);
+}
+
+:where(.root) :where(button) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .root__head {
-  padding-inline: 2px;
-  padding-block: 4px;
   flex-grow: 0;
 }
 
@@ -15,6 +27,9 @@
   flex: 1;
   position: relative;
   overflow: hidden;
+  background: var(--ww-bg, #fff);
+  border-radius: var(--ww-radius, 18px);
+  box-shadow: 0 0 0 1px var(--ww-border, #ededeb), 0 2px 6px rgba(24, 24, 27, 0.04);
 }
 
 .root__body_readonly {

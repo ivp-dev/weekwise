@@ -271,15 +271,6 @@ function isIPad() {
   );
 }
 
-export function invert(object: Record<string, any>) {
-  const res: Record<string, any> = {};
-  for (const key in object) {
-    res[object[key]] = key;
-  }
-
-  return res;
-}
-
 export function stopEvent(e: SyntheticEvent | Event) {
   e.preventDefault();
   e.stopPropagation();

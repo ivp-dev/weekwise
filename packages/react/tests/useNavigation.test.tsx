@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import useNavigation from "../src/hooks/useNavigation";
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 import type { CalendarView } from "../src/Calendar.types";
 
 const dateUtils = new DateFnsAdapter();

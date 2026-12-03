@@ -1,4 +1,4 @@
-import { objectKeys } from "../utils";
+import objectKeys from "./objectKeys";
 
 import type { MoveTransformModifier } from "../types";
 import alignNumberToNearestMultiple from "./alignNumberToNearestMultiple";

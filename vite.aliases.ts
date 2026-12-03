@@ -5,5 +5,5 @@ const pkg = (path: string) => fileURLToPath(new URL(`./packages/${path}`, import
 /** Resolve workspace packages to their sources in dev and tests (no prior build needed). */
 export const workspaceAliases = {
   "@weekwise/core": pkg("core/src/index.ts"),
-  "@weekwise/date-fns": pkg("date-fns/src/index.ts"),
+  "@weekwise/adapter-date-fns": pkg("adapters/date-fns/src/index.ts"),
 };

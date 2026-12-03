@@ -45,11 +45,15 @@
 
 .root_isResizing {
   z-index: 3;
-  outline-color: rgba(0, 0, 0, 0.7);
-  transition-duration: 0s;
-  outline-width: 1px;
-  outline-style: dashed;
+  outline: 1.5px dashed var(--ww-accent, #4f46e5);
   outline-offset: 1px;
+  transition-duration: 0s;
+}
+
+/* inset: the event clips anything drawn outside it */
+.root__container:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
 .root__container {
@@ -91,7 +95,16 @@
 }
 
 .root__dragPreview {
-  background-color: rgb(141, 198, 252);
-  padding: 0.5rem;
-  border-radius: 0.25rem;
+  background-color: var(--ww-event-bg, #eef0ff);
+  color: var(--ww-event-text, #3730a3);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.root_isPreview {
+  pointer-events: none;
+}
+
+/* the event's own parts while its preview is resized */
+.root_isResizeSource {
+  visibility: hidden;
 }

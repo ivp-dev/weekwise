@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
-import { DateFnsAdapter } from "@weekwise/date-fns";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { DateLocalizationProvider } from "../src/date-localization";
 

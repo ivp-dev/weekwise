@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { de } from "date-fns/locale/de";
+import { enUS } from "date-fns/locale/en-US";
+import { ru } from "date-fns/locale/ru";
+
 import { DateFnsAdapter } from "../src";
 
 const adapter = new DateFnsAdapter();
@@ -7,33 +11,83 @@ const adapter = new DateFnsAdapter();
 const DATE = new Date(2024, 4, 15, 14, 30, 45, 123); // Wednesday, May 15 2024
 
 describe("DateFnsAdapter", () => {
-  it("supports every documented language", () => {
-    const languages = ["en", "fr", "es", "it", "de", "zh", "nl"] as const;
-    for (const language of languages) {
-      const localized = new DateFnsAdapter(language);
-      expect(localized.formatPatterns.dateTime).toBe("dd-MM-yyyy HH:mm:ss");
-      expect(localized.format(DATE)).toBe("15-05-2024 14:30:45");
-    }
+  describe("locale", () => {
+    it("defaults to en-GB: day-first dates, 24-hour time, weeks from Monday", () => {
+      expect(adapter.locale).toBe("en-GB");
+      expect(adapter.weekStartsOn).toBe(1);
+      expect(adapter.format(DATE, "dateTimeShort")).toBe("15/05/2024, 14:30");
+    });
+
+    it("formats names, dates and times in the given locale", () => {
+      const ruAdapter = new DateFnsAdapter({ locale: ru });
+      expect(ruAdapter.locale).toBe("ru");
+      expect(ruAdapter.weekStartsOn).toBe(1);
+      expect(ruAdapter.format(DATE, "date")).toBe("15.05.2024");
+      expect(ruAdapter.format(DATE, "timeShort")).toBe("14:30");
+      // standalone month name (nominative) vs. month in a date (genitive)
+      expect(ruAdapter.format(DATE, "monthLong")).toBe("май");
+      expect(ruAdapter.format(DATE, "dateLong")).toBe("15 мая 2024 г.");
+      expect(ruAdapter.weekDayShortName(1)).toBe("пнд");
+      expect(new DateFnsAdapter({ locale: ru, formats: { weekdayShort: "EEEEEE" } }).weekDayShortName(1)).toBe("пн");
+      expect(ruAdapter.monthFullName(DATE)).toBe("май");
+    });
+
+    it("uses the locale's clock and first day of the week", () => {
+      const usAdapter = new DateFnsAdapter({ locale: enUS });
+      expect(usAdapter.locale).toBe("en-US");
+      expect(usAdapter.weekStartsOn).toBe(0);
+      expect(usAdapter.format(DATE, "date")).toBe("05/15/2024");
+      expect(usAdapter.format(DATE, "timeShort")).toBe("2:30 PM");
+      expect(usAdapter.getStartOfWeek(DATE)).toEqual(new Date(2024, 4, 12));
+      expect(adapter.getStartOfWeek(DATE)).toEqual(new Date(2024, 4, 13));
+    });
+
+    it("parses localized patterns", () => {
+      const deAdapter = new DateFnsAdapter({ locale: de });
+      expect(deAdapter.parse("15.05.2024", "date")).toEqual(new Date(2024, 4, 15));
+      expect(deAdapter.isMatch("15.05.2024", "date")).toBe(true);
+    });
+
+    it("lets patterns be overridden", () => {
+      const custom = new DateFnsAdapter({ formats: { timeShort: "h:mm a" } });
+      expect(custom.format(DATE, "timeShort")).toBe("2:30 PM");
+      expect(custom.format(DATE, "date")).toBe("15/05/2024");
+    });
+
+    it("withLocale keeps pattern overrides", () => {
+      const custom = new DateFnsAdapter({ formats: { timeShort: "HH.mm" } }).withLocale(ru);
+      expect(custom.locale).toBe("ru");
+      expect(custom.format(DATE, "timeShort")).toBe("14.30");
+      expect(custom.format(DATE, "date")).toBe("15.05.2024");
+    });
+
+    it("methods work when destructured", () => {
+      const { format, weekDayShortName, getStartOfWeek } = new DateFnsAdapter({ locale: ru });
+      expect(format(DATE, "monthLong")).toBe("май");
+      expect(weekDayShortName(0)).toBe("вск");
+      expect(getStartOfWeek(DATE)).toEqual(new Date(2024, 4, 13));
+    });
   });
+
   describe("format", () => {
     it("formats built-in date format patterns", () => {
       expect(adapter.format(DATE, "dayNum")).toBe("15");
       expect(adapter.format(DATE, "weekdayLong")).toBe("Wednesday");
       expect(adapter.format(DATE, "monthLong")).toBe("May");
       expect(adapter.format(DATE, "month")).toBe("May");
-      expect(adapter.format(DATE, "dateTimeShort")).toBe("15-05-2024 14:30");
-      expect(adapter.format(DATE, "dateTime")).toBe("15-05-2024 14:30:45");
-      expect(adapter.format(DATE, "dateTimeLong")).toBe("15-05-2024 at 14:30");
-      expect(adapter.format(DATE, "date")).toBe("15-05-2024");
+      expect(adapter.format(DATE, "dateTimeShort")).toBe("15/05/2024, 14:30");
+      expect(adapter.format(DATE, "dateTime")).toBe("15/05/2024, 14:30:45");
+      expect(adapter.format(DATE, "dateTimeLong")).toBe("15 May 2024 at 14:30");
+      expect(adapter.format(DATE, "date")).toBe("15/05/2024");
       expect(adapter.format(DATE, "dateLong")).toBe("15 May 2024");
       expect(adapter.format(DATE, "dateShort")).toBe("15 May");
       expect(adapter.format(DATE, "time")).toBe("14:30:45");
       expect(adapter.format(DATE, "timeShort")).toBe("14:30");
-      expect(adapter.format(DATE, "timeCompact")).toBe("14h30");
+      expect(adapter.format(DATE, "timeCompact")).toBe("14:30");
     });
 
     it("uses the dateTime pattern by default", () => {
-      expect(adapter.format(DATE)).toBe("15-05-2024 14:30:45");
+      expect(adapter.format(DATE)).toBe("15/05/2024, 14:30:45");
     });
 
     it("formats with custom format strings", () => {
@@ -44,20 +98,20 @@ describe("DateFnsAdapter", () => {
 
     it("accepts string and number dates", () => {
       expect(adapter.format("2024-05-15T14:30:00", "yyyy-MM-dd HH:mm")).toBe("2024-05-15 14:30");
-      expect(adapter.format(DATE.getTime(), "date")).toBe("15-05-2024");
+      expect(adapter.format(DATE.getTime(), "date")).toBe("15/05/2024");
     });
   });
 
   describe("tryFormat", () => {
     it("formats valid dates and returns null for invalid ones", () => {
-      expect(adapter.tryFormat(DATE, "date")).toBe("15-05-2024");
+      expect(adapter.tryFormat(DATE, "date")).toBe("15/05/2024");
       expect(adapter.tryFormat("not a date", "date")).toBeNull();
     });
   });
 
   describe("parse", () => {
     it("parses strings using built-in and custom patterns", () => {
-      expect(adapter.parse("15-05-2024 14:30", "dateTimeShort")).toEqual(
+      expect(adapter.parse("15/05/2024, 14:30", "dateTimeShort")).toEqual(
         new Date(2024, 4, 15, 14, 30)
       );
       expect(adapter.parse("15/05/2024", "dd/MM/yyyy")).toEqual(new Date(2024, 4, 15));
@@ -223,7 +277,7 @@ describe("DateFnsAdapter", () => {
     });
 
     it("isMatch", () => {
-      expect(adapter.isMatch("15-05-2024", "date")).toBe(true);
+      expect(adapter.isMatch("15/05/2024", "date")).toBe(true);
       expect(adapter.isMatch("hello", "date")).toBe(false);
     });
 

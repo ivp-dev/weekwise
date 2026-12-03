@@ -4,6 +4,8 @@ export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export type DateFormatPatterns = {
   dayNum: string;
   weekdayLong: string;
+  /** Weekday in column headers: "Mon", "пнд". */
+  weekdayShort: string;
   month: string;
   monthLong: string;
   dateTimeShort: string;
@@ -21,12 +23,12 @@ export type DateFormatPattern = keyof DateFormatPatterns;
 
 type FormatFunction<Result = string> = (
   date: Date | number | string,
-  formatPattern?: DateFormatPattern | string
+  formatPattern?: DateFormatPattern | (string & {})
 ) => Result;
 
 type IsMatchFunction = (
   dateString: string,
-  formatPattern?: DateFormatPattern | string,
+  formatPattern?: DateFormatPattern | (string & {}),
   date?: Date
 ) => boolean;
 
@@ -36,11 +38,18 @@ type IsMatchFunction = (
  * so any library (date-fns, dayjs, luxon, Temporal…) can be plugged in.
  */
 export interface DateUtils {
+  /**
+   * BCP 47 code of the locale dates are formatted in, e.g. `"en-GB"`, `"ru"`.
+   * The calendar also picks its interface language and heading formats by it.
+   */
+  readonly locale: string;
+  /** First day of the week in this locale; the default for the calendar's `startWeek`. */
+  readonly weekStartsOn: WeekDay;
   format: FormatFunction;
   formatDistanceToNow: (date: Date | number | string) => string;
   tryFormat: FormatFunction<string | null>;
-  tryParse: (dateString: string, formatPattern?: DateFormatPattern | string) => Date | null;
-  parse: (dateString: string, formatPattern?: DateFormatPattern | string) => Date;
+  tryParse: (dateString: string, formatPattern?: DateFormatPattern | (string & {})) => Date | null;
+  parse: (dateString: string, formatPattern?: DateFormatPattern | (string & {})) => Date;
   parseISO: (dateString: string) => Date;
   weekDayShortName: (value: number) => string;
   monthShortName: (value: Date | number | string) => string;

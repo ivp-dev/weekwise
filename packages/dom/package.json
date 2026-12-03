@@ -1,0 +1,62 @@
+{
+  "name": "@weekwise/dom",
+  "version": "0.1.0",
+  "description": "Framework-free day, week and month calendar with drag-and-drop events, rendered with plain DOM.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./styles.css": "./dist/style.css"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "dev": "vite demo --config vite.config.ts",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "keywords": [
+    "calendar",
+    "scheduler",
+    "vanilla",
+    "dom",
+    "week",
+    "month",
+    "day",
+    "drag-and-drop",
+    "events"
+  ],
+  "license": "MIT",
+  "author": "ivp-dev",
+  "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/dom#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivp-dev/weekwise.git",
+    "directory": "packages/dom"
+  },
+  "bugs": {
+    "url": "https://github.com/ivp-dev/weekwise/issues"
+  },
+  "dependencies": {
+    "@weekwise/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@weekwise/adapter-date-fns": "workspace:^",
+    "date-fns": "catalog:"
+  }
+}

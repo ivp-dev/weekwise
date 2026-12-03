@@ -122,7 +122,7 @@ describe("MonthView", () => {
     const dataTransfer = {
       types: ["event"],
       items: [{ kind: "string", type: "event" }],
-      getData: (type: string) =>
+      getData: (_type: string) =>
         JSON.stringify({
           key: "evt-1",
           date: new Date(2024, 4, 13, 9, 0),

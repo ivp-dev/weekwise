@@ -1,5 +1,3 @@
-import getWindow from "./getWindow";
-
 export function isNode(node: unknown): node is Node {
   return !!node && typeof node === "object" && "nodeType" in node;
 }
@@ -21,4 +19,20 @@ export function isHTMLElement(element: Node | Window): element is HTMLElement {
   }
 
   return element instanceof getWindow(element).HTMLElement;
+}
+
+export function getWindow(target: Event["target"]): typeof window {
+  if (!target) {
+    return window;
+  }
+
+  if (isWindow(target)) {
+    return target;
+  }
+
+  if (!isNode(target)) {
+    return window;
+  }
+
+  return target.ownerDocument?.defaultView ?? window;
 }

@@ -1,0 +1,211 @@
+import { THEME_PROPERTIES } from "@weekwise/core";
+
+
+type Child = Node | string | number | null | undefined | false;
+type AttrValue = string | number | boolean | null | undefined;
+type Attrs = Record<string, AttrValue | EventListener | Partial<Record<string, string | number>>>;
+
+/** Minimal element factory: `h("div", { class: "a", onclick: fn }, child…)`. */
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs?: Attrs | null,
+  ...children: (Child | Child[])[]
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+
+  for (const [name, value] of Object.entries(attrs ?? {})) {
+    if (value == null || value === false) continue;
+    if (name === "style" && typeof value === "object") {
+      for (const [prop, propValue] of Object.entries(value)) {
+        if (propValue != null) element.style.setProperty(prop, String(propValue));
+      }
+    } else if (name.startsWith("on") && typeof value === "function") {
+      element.addEventListener(name.slice(2), value);
+    } else if (typeof value === "object" || typeof value === "function") {
+      // objects are only meaningful as `style`, functions only as `on*` listeners
+      continue;
+    } else {
+      element.setAttribute(name, value === true ? "" : String(value));
+    }
+  }
+
+  append(element, children);
+  return element;
+}
+
+export function append(parent: Element, children: (Child | Child[])[]) {
+  for (const child of children.flat()) {
+    if (child == null || child === false) continue;
+    parent.append(child instanceof Node ? child : String(child));
+  }
+}
+
+const CHEVRON_PATH =
+  "M1.77498 2.29504L6.35498 6.87504L10.945 2.29504L12.355 3.70504L6.35498 9.70504L0.35498 3.70504L1.77498 2.29504Z";
+
+export function chevron(className: string): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 13 12");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", className);
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", CHEVRON_PATH);
+  path.setAttribute("fill", "currentColor");
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * Elements rendered into `document.body` (popover, drag ghost, pointer preview)
+ * do not inherit theme variables set on the calendar's container: copy them.
+ */
+export function inheritTheme(source: Element, target: HTMLElement) {
+  const computed = getComputedStyle(source);
+  for (const name of THEME_PROPERTIES) {
+    const value = computed.getPropertyValue(name).trim();
+    if (value) target.style.setProperty(name, value);
+  }
+}
+
+/**
+ * Cursor for the whole page during a drag: `grabbing`, `not-allowed` over a place the
+ * event cannot be dropped, `null` when the drag ends. Set on the root element so it
+ * holds over the ghost, the toolbar and outside the calendar too.
+ */
+export function setDragCursor(cursor: "grabbing" | "not-allowed" | null) {
+  const root = document.documentElement;
+  root.classList.toggle("ww-cursor-grabbing", cursor === "grabbing");
+  root.classList.toggle("ww-cursor-not-allowed", cursor === "not-allowed");
+}
+
+/** Floating label that follows the pointer during drag, resize and create. */
+export function createPointerPreview(themeSource: Element) {
+  let element: HTMLElement | null = null;
+  return {
+    show(x: number, y: number, text: string) {
+      if (!element) {
+        element = h("span", { class: "ww-pointer-preview", role: "status" });
+        inheritTheme(themeSource, element);
+        document.body.append(element);
+      }
+      element.textContent = text;
+      element.style.left = `${x + 20}px`;
+      element.style.top = `${y + 20}px`;
+    },
+    hide() {
+      element?.remove();
+      element = null;
+    },
+  };
+}
+
+export type PointerSession = {
+  onStart?: (e: PointerEvent) => boolean | void;
+  onMove: (e: PointerEvent) => void;
+  onEnd: (e: PointerEvent) => void;
+  onCancel?: () => void;
+};
+
+/**
+ * Tracks a pointer gesture from `down`. The gesture only starts once the
+ * pointer has moved `threshold` px; returning `false` from `onStart` aborts it.
+ * Escape cancels an active gesture. Returns a function that aborts tracking.
+ */
+export function trackPointer(down: PointerEvent, threshold: number, session: PointerSession) {
+  const doc = (down.target as Node | null)?.ownerDocument ?? document;
+  let started = false;
+  let last = down;
+
+  const stop = () => {
+    doc.removeEventListener("pointermove", handleMove);
+    doc.removeEventListener("pointerup", handleUp);
+    doc.removeEventListener("pointercancel", handleCancel);
+    doc.removeEventListener("keydown", handleKey, true);
+  };
+
+  const handleMove = (e: PointerEvent) => {
+    if (e.pointerId !== down.pointerId) return;
+    last = e;
+    if (!started) {
+      if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < threshold) return;
+      if (session.onStart?.(down) === false) {
+        stop();
+        return;
+      }
+      started = true;
+    }
+    e.preventDefault();
+    session.onMove(e);
+  };
+
+  const handleUp = (e: PointerEvent) => {
+    if (e.pointerId !== down.pointerId) return;
+    stop();
+    if (started) session.onEnd(e);
+  };
+
+  const handleCancel = () => {
+    stop();
+    if (started) session.onCancel?.();
+  };
+
+  const handleKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && started) {
+      e.stopPropagation();
+      handleCancel();
+    }
+  };
+
+  doc.addEventListener("pointermove", handleMove);
+  doc.addEventListener("pointerup", handleUp);
+  doc.addEventListener("pointercancel", handleCancel);
+  doc.addEventListener("keydown", handleKey, true);
+
+  return {
+    abort: handleCancel,
+    /** Re-runs `onMove` with the last pointer position (e.g. after auto-scroll). */
+    refresh: () => started && session.onMove(last),
+  };
+}
+
+/** Scrolls `container` while the pointer is near its top or bottom edge. */
+export function createAutoScroller(container: HTMLElement, onScroll: () => void) {
+  let frame = 0;
+  let speed = 0;
+  const EDGE = 40;
+  const MAX_SPEED = 12;
+
+  const tick = () => {
+    if (!speed) {
+      frame = 0;
+      return;
+    }
+    const before = container.scrollTop;
+    container.scrollTop += speed;
+    if (container.scrollTop !== before) onScroll();
+    frame = requestAnimationFrame(tick);
+  };
+
+  return {
+    update(clientY: number) {
+      const rect = container.getBoundingClientRect();
+      if (clientY < rect.top + EDGE) {
+        speed = -Math.ceil(((rect.top + EDGE - clientY) / EDGE) * MAX_SPEED);
+      } else if (clientY > rect.bottom - EDGE) {
+        speed = Math.ceil(((clientY - (rect.bottom - EDGE)) / EDGE) * MAX_SPEED);
+      } else {
+        speed = 0;
+      }
+      if (speed && !frame) frame = requestAnimationFrame(tick);
+    },
+    stop() {
+      speed = 0;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+    },
+  };
+}
