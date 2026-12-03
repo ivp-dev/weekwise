@@ -14,7 +14,7 @@ Day, week and month calendar with drag-and-drop event management, for React or p
 - **Any date library**: the UI talks to dates only through an adapter. date-fns ships
   ready; dayjs, luxon or Temporal take one small class.
 - **Localized by one setting**: the adapter's locale sets formats, names, the first day of the
-  week and the interface language. 8 built-in languages.
+  week and the interface language, for any locale.
 - **Themeable** with CSS variables; styles live in a cascade layer, so your CSS always wins.
 - TypeScript, SSR and the Next.js App Router, React 18 and 19.
 
@@ -162,8 +162,11 @@ import { ru } from "date-fns/locale/ru";
 new DateFnsAdapter({ locale: ru });
 ```
 
-Built-in interface languages: English, Russian, German, French, Spanish, Italian, Dutch,
-Chinese. Change single strings, or add a language, with `messages`. Switching the adapter at
+The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data,
+so every locale gets them. The screen-reader labels of the navigation buttons and the "+3 more"
+label have built-in translations for English, Russian, German, French, Spanish, Italian, Dutch
+and Chinese; other languages get `Intl` wording for the month arrows and "+3", and English for
+the rest. Change any string with `messages`. Switching the adapter at
 runtime re-renders the calendar in the new language and keeps the visible period.
 Date formats can be overridden per adapter ([date-fns formats](packages/adapters/date-fns/README.md#formats)).
 

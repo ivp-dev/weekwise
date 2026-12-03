@@ -19,7 +19,17 @@ export interface CalendarMessages {
   more: (count: number) => string;
 }
 
-const en: CalendarMessages = {
+/**
+ * The strings `Intl` cannot produce well: accessible names of the navigation buttons and the
+ * hidden events label. The visible words (`today`, `day`, `week`, `month`) come from `Intl`.
+ */
+export type CalendarLabels = Pick<
+  CalendarMessages,
+  "previous" | "next" | "chooseDate" | "previousMonth" | "nextMonth" | "more"
+>;
+
+/** Every string in English: the fallback for whatever a locale lacks. */
+const english: CalendarMessages = {
   today: "Today",
   day: "Day",
   week: "Week",
@@ -32,122 +42,140 @@ const en: CalendarMessages = {
   more: (count) => `+${count} more`,
 };
 
-const ru: CalendarMessages = {
-  today: "Сегодня",
-  day: "День",
-  week: "Неделя",
-  month: "Месяц",
-  previous: "Назад",
-  next: "Вперёд",
-  chooseDate: "Выбрать дату",
-  previousMonth: "Предыдущий месяц",
-  nextMonth: "Следующий месяц",
-  more: (count) => `ещё ${count}`,
-};
-
-const de: CalendarMessages = {
-  today: "Heute",
-  day: "Tag",
-  week: "Woche",
-  month: "Monat",
-  previous: "Zurück",
-  next: "Weiter",
-  chooseDate: "Datum wählen",
-  previousMonth: "Vorheriger Monat",
-  nextMonth: "Nächster Monat",
-  more: (count) => `+${count} weitere`,
-};
-
-const fr: CalendarMessages = {
-  today: "Aujourd’hui",
-  day: "Jour",
-  week: "Semaine",
-  month: "Mois",
-  previous: "Précédent",
-  next: "Suivant",
-  chooseDate: "Choisir une date",
-  previousMonth: "Mois précédent",
-  nextMonth: "Mois suivant",
-  more: (count) => `+${count} de plus`,
-};
-
-const es: CalendarMessages = {
-  today: "Hoy",
-  day: "Día",
-  week: "Semana",
-  month: "Mes",
-  previous: "Anterior",
-  next: "Siguiente",
-  chooseDate: "Elegir fecha",
-  previousMonth: "Mes anterior",
-  nextMonth: "Mes siguiente",
-  more: (count) => `+${count} más`,
-};
-
-const it: CalendarMessages = {
-  today: "Oggi",
-  day: "Giorno",
-  week: "Settimana",
-  month: "Mese",
-  previous: "Precedente",
-  next: "Successivo",
-  chooseDate: "Scegli data",
-  previousMonth: "Mese precedente",
-  nextMonth: "Mese successivo",
-  more: (count) => `+${count} altri`,
-};
-
-const nl: CalendarMessages = {
-  today: "Vandaag",
-  day: "Dag",
-  week: "Week",
-  month: "Maand",
-  previous: "Vorige",
-  next: "Volgende",
-  chooseDate: "Datum kiezen",
-  previousMonth: "Vorige maand",
-  nextMonth: "Volgende maand",
-  more: (count) => `+${count} meer`,
-};
-
-const zh: CalendarMessages = {
-  today: "今天",
-  day: "日",
-  week: "周",
-  month: "月",
-  previous: "上一页",
-  next: "下一页",
-  chooseDate: "选择日期",
-  previousMonth: "上个月",
-  nextMonth: "下个月",
-  more: (count) => `还有 ${count} 项`,
-};
-
 /**
- * Built-in interface translations, keyed by language subtag.
- * Other languages: pass a full {@link CalendarMessages} object as `messages`.
+ * Built-in translations of the labels, keyed by language subtag.
+ * A language not listed here still gets its visible words from `Intl`.
  */
-export const builtInMessages: Readonly<Record<string, CalendarMessages>> = {
-  en,
-  ru,
-  de,
-  fr,
-  es,
-  it,
-  nl,
-  zh,
+export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
+  en: english,
+  ru: {
+    previous: "Назад",
+    next: "Вперёд",
+    chooseDate: "Выбрать дату",
+    previousMonth: "Предыдущий месяц",
+    nextMonth: "Следующий месяц",
+    more: (count) => `ещё ${count}`,
+  },
+  de: {
+    previous: "Zurück",
+    next: "Weiter",
+    chooseDate: "Datum wählen",
+    previousMonth: "Vorheriger Monat",
+    nextMonth: "Nächster Monat",
+    more: (count) => `+${count} weitere`,
+  },
+  fr: {
+    previous: "Précédent",
+    next: "Suivant",
+    chooseDate: "Choisir une date",
+    previousMonth: "Mois précédent",
+    nextMonth: "Mois suivant",
+    more: (count) => `+${count} de plus`,
+  },
+  es: {
+    previous: "Anterior",
+    next: "Siguiente",
+    chooseDate: "Elegir fecha",
+    previousMonth: "Mes anterior",
+    nextMonth: "Mes siguiente",
+    more: (count) => `+${count} más`,
+  },
+  it: {
+    previous: "Precedente",
+    next: "Successivo",
+    chooseDate: "Scegli data",
+    previousMonth: "Mese precedente",
+    nextMonth: "Mese successivo",
+    more: (count) => `+${count} altri`,
+  },
+  nl: {
+    previous: "Vorige",
+    next: "Volgende",
+    chooseDate: "Datum kiezen",
+    previousMonth: "Vorige maand",
+    nextMonth: "Volgende maand",
+    more: (count) => `+${count} meer`,
+  },
+  zh: {
+    previous: "上一页",
+    next: "下一页",
+    chooseDate: "选择日期",
+    previousMonth: "上个月",
+    nextMonth: "下个月",
+    more: (count) => `还有 ${count} 项`,
+  },
 };
 
 /**
- * Interface strings for a locale: the built-in translation of `"pt-BR"`, then of `"pt"`,
- * then English, with `overrides` applied on top.
+ * Interface strings generated from the `Intl` data of the runtime, for any locale:
+ * `today`, `day`, `week`, `month`, `previousMonth`, `nextMonth` and `more`.
+ * Returns only what the runtime could produce; nothing for a locale it does not know.
+ */
+export function intlMessages(locale: string): Partial<CalendarMessages> {
+  const messages: Partial<CalendarMessages> = {};
+
+  try {
+    // Intl silently falls back to the runtime's default language for a locale it lacks
+    if (Intl.RelativeTimeFormat.supportedLocalesOf(locale).length === 0) {
+      return messages;
+    }
+
+    const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+
+    const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    messages.today = capitalize(relative.format(0, "day"));
+    // phrased for a sentence ("in the last month" in some languages): only used without a built-in label
+    messages.previousMonth = capitalize(relative.format(-1, "month"));
+    messages.nextMonth = capitalize(relative.format(1, "month"));
+
+    const numbers = new Intl.NumberFormat(locale);
+    messages.more = (count) => `+${numbers.format(count)}`;
+
+    // `dateTimeField` names need Chrome 95, Firefox 95, Safari 15.4
+    if (typeof Intl.DisplayNames === "function") {
+      const fields = new Intl.DisplayNames(locale, { type: "dateTimeField" });
+      const field = (code: string) => {
+        const name = fields.of(code);
+        return name ? capitalize(name) : undefined;
+      };
+
+      const day = field("day");
+      const week = field("weekOfYear");
+      const month = field("month");
+      if (day) messages.day = day;
+      if (week) messages.week = week;
+      if (month) messages.month = month;
+    }
+  } catch {
+    // an invalid locale tag or an older runtime: keep what was read
+  }
+
+  return messages;
+}
+
+const resolvedCache = new Map<string, CalendarMessages>();
+
+/**
+ * Interface strings for a locale, each from the first source that has it: `overrides`, the
+ * built-in labels of `"pt-BR"`, then of `"pt"`, the strings generated from `Intl`, English.
  */
 export function resolveMessages(
   locale: string,
   overrides?: Partial<CalendarMessages>
 ): CalendarMessages {
-  const tag = locale.toLowerCase();
-  const language = tag.split(/[-_]/)[0];
-  const base = builtInMessages[tag] ?? builtInMessages[language] ?? en;
+  const tag = locale.replace(/_/g, "-");
+  let base = resolvedCache.get(tag);
+
+  if (!base) {
+    const lowerTag = tag.toLowerCase();
+    const language = lowerTag.split("-")[0];
+    base = {
+      ...english,
+      ...intlMessages(tag),
+      ...(builtInMessages[lowerTag] ?? builtInMessages[language]),
+    };
+    resolvedCache.set(tag, base);
+  }
+
   return overrides ? { ...base, ...overrides } : base;
 }

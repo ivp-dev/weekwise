@@ -86,7 +86,11 @@ so the context value stays stable.
 
 One setting localizes everything: the adapter's locale. It drives month and weekday names,
 date/time formats, the first day of the week and the interface text (buttons, labels).
-Built-in translations: English, Russian, German, French, Spanish, Italian, Dutch, Chinese.
+The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data,
+so every locale gets them. The screen-reader labels of the navigation buttons and the "+3 more"
+label have built-in translations for English, Russian, German, French, Spanish, Italian, Dutch
+and Chinese; other languages get `Intl` wording for the month arrows and "+3", and English for
+the rest.
 
 ```tsx
 import { de } from "date-fns/locale/de";
@@ -112,8 +116,7 @@ function App() {
 Switching the adapter re-renders the calendar in the new language and keeps the visible
 period (the week is re-aligned if the new locale starts it on another day).
 
-Change single strings, or translate into a language without a built-in translation, with
-`messages`:
+Change single strings, or polish a language without a built-in translation, with `messages`:
 
 ```tsx
 <DateLocalizationProvider adapter={ptAdapter} messages={{
