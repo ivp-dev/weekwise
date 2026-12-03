@@ -492,7 +492,7 @@
   pointer-events: none;
 }
 
-/* now line: dash-dot across the whole calendar, solid with a dot in today's column */
+/* now line: thin dashes across the whole calendar, solid with a dot in today's column */
 .ww-now-line,
 .ww-now-marker {
   position: absolute;
@@ -507,12 +507,12 @@
   left: 0;
   right: 0;
   z-index: 3;
+  height: 1px;
+  margin-top: 0;
   background-image: repeating-linear-gradient(
     to right,
-    var(--ww-now, #d93d42) 0 10px,
-    transparent 10px 14px,
-    var(--ww-now, #d93d42) 14px 16px,
-    transparent 16px 20px
+    color-mix(in srgb, var(--ww-now, #d93d42) 60%, transparent) 0 8px,
+    transparent 8px 12px
   );
 }
 
@@ -521,7 +521,7 @@
   position: absolute;
   z-index: 1;
   left: 6px;
-  top: 1px;
+  top: 0.5px;
   transform: translateY(-50%);
   width: calc(var(--ww-time-column, 64px) - 14px);
   height: 20px;
@@ -675,6 +675,11 @@
   cursor: grabbing !important;
 }
 
+.ww-cursor-ew-resize,
+.ww-cursor-ew-resize * {
+  cursor: ew-resize !important;
+}
+
 .ww-cursor-not-allowed,
 .ww-cursor-not-allowed * {
   cursor: not-allowed !important;
@@ -731,11 +736,18 @@
   flex-direction: column;
 }
 
+/*
+ * A week: day cells fill every row; bars lie over them, one lane per row under the day
+ * numbers, then the row of "+N more" labels.
+ */
 .ww-month__week {
   flex: 1 1 0;
   min-height: 96px;
+  overflow: hidden;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 38px repeat(var(--ww-month-lanes, 3), 20px) 18px minmax(0, 1fr);
+  row-gap: 2px;
 }
 
 .ww-month__week:not(:last-child) {
@@ -743,12 +755,13 @@
 }
 
 .ww-month__day {
+  grid-row: 1 / -1;
+  grid-column: var(--ww-column);
   min-width: 0;
   overflow: hidden;
-  padding: 8px 6px;
+  padding: 8px 6px 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
 }
 
 .ww-month__day + .ww-month__day {
@@ -794,7 +807,11 @@
 
 /* one line: coloured dot, then the event's content */
 .ww-month__event {
-  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  grid-column: var(--ww-column) / span var(--ww-span, 1);
+  grid-row: var(--ww-row);
+  margin: 0 6px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -802,7 +819,7 @@
   box-sizing: border-box;
   border-radius: 6px;
   color: var(--ww-text, #18181b);
-  padding: 3px 8px;
+  padding: 2px 8px;
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
@@ -830,6 +847,50 @@
   box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
+/* an event across several days: one filled bar */
+.ww-month__event--span {
+  background-color: var(--ww-event-bg, #eef0ff);
+  color: var(--ww-event-text, #3730a3);
+}
+
+.ww-month__event--span::before {
+  display: none;
+}
+
+/* a bar that continues from / into another week: flat, up to the grid's edge */
+.ww-month__event--continued-before {
+  margin-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.ww-month__event--continued-after {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ww-month__event--resizing {
+  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+}
+
+/* edges that stretch the event into other days */
+.ww-month__resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.ww-month__resize--start {
+  left: 0;
+}
+
+.ww-month__resize--end {
+  right: 0;
+}
+
 .ww-month__event--dragging {
   opacity: 0.5;
 }
@@ -844,12 +905,17 @@
 }
 
 .ww-month__more {
-  flex-shrink: 0;
-  align-self: flex-start;
+  position: relative;
+  z-index: 1;
+  grid-column: var(--ww-column);
+  grid-row: var(--ww-row);
+  margin: 0 6px;
+  align-self: start;
+  justify-self: start;
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   color: var(--ww-muted, #63636b);
-  padding: 2px 8px;
+  padding: 1px 8px;
 }
 }

@@ -136,3 +136,27 @@ test("resizes an event into a later day and moves it with all its days", async (
   await expect(page.locator("[data-day-index='4'] [draggable=true]", { hasText: "Design review" })).toHaveCount(1);
   expect(await heights()).toEqual([13, 24, 9]);
 });
+
+test("draws a multi-day event as one bar in the month view and stretches it by its edge", async ({ page }) => {
+  await openStory(page, "calendar--multi-day-events");
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+
+  // "Conference" is Wednesday 15 – Friday 17 May 2024
+  const bar = page.locator("[data-key='2']");
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toHaveAttribute("style", /--ww-span: 3/);
+
+  const saturday = page.locator("[data-day-index]").filter({ has: page.getByText("18", { exact: true }) });
+  const from = await bar.locator("[data-edge='end']").boundingBox();
+  const to = await saturday.boundingBox();
+  if (!from || !to) throw new Error("No layout");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 10 });
+  // a preview follows the edge while it is dragged
+  await expect(page.locator("[aria-hidden=true][data-key='2']")).toHaveAttribute("style", /--ww-span: 4/);
+  await page.mouse.up();
+
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toHaveAttribute("style", /--ww-span: 4/);
+});

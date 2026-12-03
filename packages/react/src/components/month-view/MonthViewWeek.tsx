@@ -1,0 +1,98 @@
+import type { EventKey, MonthBar, MonthWeekLayout } from "@weekwise/core";
+
+import { useDateUtils, useMessages } from "../../date-localization";
+import { useCalendarContext } from "../../contexts/CalendarContext";
+
+import { cssVariables, MAX_LANES } from "./MonthView.utils";
+import MonthViewDay from "./MonthViewDay";
+import MonthViewEvent from "./MonthViewEvent";
+import MonthViewEventPreview from "./MonthViewEventPreview";
+import type { MonthResizeActions } from "./useMonthResize";
+
+import styles from "./MonthView.module.css";
+
+export interface MonthViewWeekProps {
+  days: Date[];
+  /** Index of the week's first day in the month grid. */
+  firstDayIndex: number;
+  /** Bars to draw: with the resized event's new range while it changes. */
+  layout: MonthWeekLayout;
+  /**
+   * The resized event's bars before the change. They stay mounted, hidden, while the
+   * preview shows the new range: their edge handles the pointer until it is released.
+   */
+  sourceBars: MonthBar[];
+  resizingKey?: EventKey;
+  resize: MonthResizeActions;
+}
+
+/** One week row: day cells, the bars of the events over them and "+N more" labels. */
+export default function MonthViewWeek(props: MonthViewWeekProps) {
+  const { days, firstDayIndex, layout, sourceBars, resizingKey, resize } = props;
+
+  const { viewValue, eventRenderer, view, disabled } = useCalendarContext();
+  const { getMonthDay, isSameMonth, isToday } = useDateUtils();
+  const messages = useMessages();
+
+  const isResizing = resizingKey !== undefined;
+  const renderEvent = (bar: MonthBar) => eventRenderer.current?.(bar.value, view);
+
+  const renderBar = (bar: MonthBar, isResizeSource = false) => (
+    <MonthViewEvent
+      key={bar.key}
+      eventData={bar}
+      weekDays={days}
+      resizable={!disabled}
+      resize={resize}
+      isResizeSource={isResizeSource}
+      isAnyResizing={isResizing}
+    >
+      {renderEvent(bar)}
+    </MonthViewEvent>
+  );
+
+  return (
+    <div className={styles.root__week}>
+      {days.map((day, column) => (
+        <MonthViewDay
+          key={day.getTime()}
+          targetDate={day}
+          data-day-index={firstDayIndex + column}
+          data-is-outside={isSameMonth(day, viewValue) ? undefined : true}
+          data-is-today={isToday(day) ? true : undefined}
+          style={cssVariables({ "--ww-column": column + 1 })}
+        >
+          <span className={styles.root__dayNumber}>{getMonthDay(day)}</span>
+        </MonthViewDay>
+      ))}
+      {/*
+        One list, so that a bar keeps its key among the same siblings when it becomes the
+        hidden source of a resize: it stays mounted and its edge keeps the pointer.
+      */}
+      {[
+        ...layout.bars.map((bar) =>
+          bar.key === resizingKey ? (
+            <MonthViewEventPreview key={`preview-${bar.key}`} bar={bar}>
+              {renderEvent(bar)}
+            </MonthViewEventPreview>
+          ) : (
+            renderBar(bar)
+          )
+        ),
+        ...sourceBars.map((bar) => renderBar(bar, true)),
+      ]}
+      {days.map(
+        (day, column) =>
+          layout.hidden[column] > 0 && (
+            <span
+              key={`more-${day.getTime()}`}
+              className={styles.root__more}
+              style={cssVariables({ "--ww-column": column + 1, "--ww-row": MAX_LANES + 2 })}
+            >
+              {messages.more(layout.hidden[column])}
+            </span>
+          )
+      )}
+    </div>
+  );
+}

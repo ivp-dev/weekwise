@@ -1,53 +1,113 @@
-import { getDayKey, getMonthGrid, getWeekdayNames, groupEventsByDay } from "@weekwise/core";
+import {
+  arrangeMonthWeek,
+  getEventTimeFrameFromInfo,
+  getMonthGrid,
+  getWeekdayNames,
+  resizeEventDays,
+  toDayMinutes,
+  type EventKey,
+  type EventMap,
+  type MonthBar,
+} from "@weekwise/core";
 
 import { h, inheritTheme, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
 
-const MAX_VISIBLE_EVENTS = 3;
+/** Lanes of events under the day numbers; more events collapse into "+N more". */
+const MAX_LANES = 3;
 
-/** Month grid: 6 weeks of day cells with up to three events each. */
+/** `base` plus the classes of a bar's shape: across several days, continued from / into another week. */
+function barClass(base: string, bar: MonthBar): string {
+  const multiDay = bar.span > 1 || !bar.isStart || !bar.isEnd;
+  return [
+    base,
+    multiDay && "ww-month__event--span",
+    !bar.isStart && "ww-month__event--continued-before",
+    !bar.isEnd && "ww-month__event--continued-after",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * Month grid: 6 weeks of day cells. An event is one bar across the days it covers in a
+ * week; the bar's edges stretch it into other days.
+ */
 export function renderMonthView(ctx: ViewContext): HTMLElement {
   const { dateUtils } = ctx;
   const days = getMonthGrid(dateUtils, ctx.viewValue, ctx.startWeek);
-  const eventsByDay = groupEventsByDay(ctx.eventMap, dateUtils);
+  const weekDays = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
 
-  const cells = days.map((day, idx) => {
-    const events = eventsByDay.get(getDayKey(dateUtils, day)) ?? [];
-    return h(
+  const canEditDay = (date: Date) => !ctx.disabled && !ctx.isDayDisabled(date);
+
+  const cells = days.map((day, idx) =>
+    h(
       "div",
       {
         class: "ww-month__day",
+        style: { "--ww-column": (idx % 7) + 1 },
         "data-index": idx,
         "data-outside": !dateUtils.isSameMonth(day, ctx.viewValue),
         "data-today": dateUtils.isToday(day),
         "data-disabled": ctx.isDayDisabled(day),
       },
-      h("span", { class: "ww-month__day-number" }, dateUtils.getMonthDay(day)),
-      events.slice(0, MAX_VISIBLE_EVENTS).map((event) =>
-        h(
-          "div",
-          {
-            class: ctx.eventClass("ww-month__event", event),
-            role: "button",
-            tabindex: 0,
-            "data-key": String(event.key),
-          },
-          ctx.renderEventContent(event)
-        )
-      ),
-      events.length > MAX_VISIBLE_EVENTS &&
-        h("span", { class: "ww-month__more" }, ctx.messages.more(events.length - MAX_VISIBLE_EVENTS))
-    );
-  });
-
-  const weeks = Array.from({ length: days.length / 7 }, (_, week) =>
-    h("div", { class: "ww-month__week" }, cells.slice(week * 7, week * 7 + 7))
+      h("span", { class: "ww-month__day-number" }, dateUtils.getMonthDay(day))
+    )
   );
+
+  const weeks = weekDays.map((_, week) => h("div", { class: "ww-month__week" }, cells.slice(week * 7, week * 7 + 7)));
+
+  /** (Re)draws the bars and "+N more" labels of every week from `eventMap`. */
+  const drawEvents = (eventMap: EventMap<unknown>, resizingKey?: EventKey) => {
+    weeks.forEach((week, weekIndex) => {
+      week.querySelectorAll(":scope > .ww-month__event, :scope > .ww-month__more").forEach((el) => el.remove());
+      const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], MAX_LANES);
+      for (const bar of bars) {
+        const resizable = !ctx.disabled;
+        week.append(
+          h(
+            "div",
+            {
+              class: [
+                ctx.eventClass(barClass("ww-month__event", bar), bar),
+                bar.key === resizingKey && "ww-month__event--resizing",
+              ]
+                .filter(Boolean)
+                .join(" "),
+              style: { "--ww-column": bar.column + 1, "--ww-span": bar.span, "--ww-row": bar.lane + 2 },
+              role: "button",
+              tabindex: 0,
+              "data-key": String(bar.key),
+            },
+            ctx.renderEventContent(bar),
+            resizable &&
+              bar.isStart &&
+              h("div", { class: "ww-month__resize ww-month__resize--start", "data-edge": "start" }),
+            resizable &&
+              bar.isEnd &&
+              h("div", { class: "ww-month__resize ww-month__resize--end", "data-edge": "end" })
+          )
+        );
+      }
+      hidden.forEach((count, column) => {
+        if (count > 0) {
+          week.append(
+            h(
+              "span",
+              { class: "ww-month__more", style: { "--ww-column": column + 1, "--ww-row": MAX_LANES + 2 } },
+              ctx.messages.more(count)
+            )
+          );
+        }
+      });
+    });
+  };
+  drawEvents(ctx.eventMap);
 
   const body = h("div", { class: "ww-month__body" }, weeks);
   const root = h(
     "div",
-    { class: "ww-month" },
+    { class: "ww-month", style: { "--ww-month-lanes": MAX_LANES } },
     h(
       "div",
       { class: "ww-month__head" },
@@ -56,24 +116,93 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     body
   );
 
-  const canDropOn = (date: Date) => !ctx.disabled && !ctx.isDayDisabled(date);
-
   const cellIndexAt = (x: number, y: number) =>
     cells.findIndex((cell) => {
       const rect = cell.getBoundingClientRect();
       return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
     });
 
+  /** The day cell under the pointer, or the nearest one in its row. */
+  const nearestCellIndex = (x: number, y: number) => {
+    const index = cellIndexAt(x, y);
+    if (index >= 0) return index;
+    let best = -1;
+    let bestDistance = Infinity;
+    cells.forEach((cell, idx) => {
+      const rect = cell.getBoundingClientRect();
+      const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+      const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+      const distance = Math.hypot(dx, dy);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = idx;
+      }
+    });
+    return best;
+  };
+
   let session: ReturnType<typeof trackPointer> | null = null;
   ctx.onCleanup(() => session?.abort());
 
-  // Drag an event to another day, keeping its time.
+  // Stretch an event into other days by the left or right edge of its bar.
+  const startResize = (down: PointerEvent, key: EventKey, edge: "start" | "end") => {
+    const event = ctx.eventMap.get(key);
+    if (!event) return;
+    let result: ReturnType<typeof resizeEventDays> = null;
+
+    const cleanup = () => {
+      document.documentElement.classList.remove("ww-cursor-ew-resize");
+      setDragCursor(null);
+      session = null;
+    };
+
+    session = trackPointer(down, 2, {
+      onStart: () => {
+        document.documentElement.classList.add("ww-cursor-ew-resize");
+      },
+      onMove: (e) => {
+        const index = nearestCellIndex(e.clientX, e.clientY);
+        const target = days[index];
+        if (!target) return;
+        const blocked = !canEditDay(target);
+        setDragCursor(blocked ? "not-allowed" : null);
+        if (blocked) return;
+        result = resizeEventDays(dateUtils, event, edge, target);
+        const preview = new Map(ctx.eventMap);
+        if (result) {
+          const [start] = getEventTimeFrameFromInfo(dateUtils, result.date, result.info);
+          preview.set(key, { ...event, date: start, duration: result.info.duration });
+        }
+        drawEvents(preview, key);
+      },
+      onEnd: () => {
+        cleanup();
+        if (result) ctx.changeEvent(key, result.date, result.info);
+        ctx.refresh();
+      },
+      onCancel: () => {
+        cleanup();
+        drawEvents(ctx.eventMap);
+      },
+    });
+  };
+
+  // Drag an event to another day, keeping its time; a multi-day event moves by as many
+  // days as it is dragged, by whichever of its days it was grabbed.
   body.addEventListener("pointerdown", (down) => {
     if (down.button !== 0 || ctx.disabled || session) return;
     const element = (down.target as Element).closest<HTMLElement>(".ww-month__event");
     const event = element && ctx.eventMap.get(parseKey(element, ctx));
     if (!element || !event) return;
 
+    const handle = (down.target as Element).closest<HTMLElement>(".ww-month__resize");
+    if (handle) {
+      down.stopPropagation();
+      startResize(down, event.key, handle.dataset.edge === "start" ? "start" : "end");
+      return;
+    }
+
+    const sourceIndex = cellIndexAt(down.clientX, down.clientY);
     let ghost: HTMLElement | null = null;
     let over: HTMLElement | null = null;
     let targetIndex = -1;
@@ -93,12 +222,13 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     session = trackPointer(down, 4, {
       onStart: () => {
         const rect = element.getBoundingClientRect();
+        const cellWidth = cells[sourceIndex]?.getBoundingClientRect().width ?? rect.width;
         ghost = h(
           "div",
           { class: ctx.eventClass("ww-month__event ww-month__event--ghost", event), "aria-hidden": "true" },
           ctx.renderEventContent(event)
         );
-        ghost.style.width = `${rect.width}px`;
+        ghost.style.width = `${Math.min(rect.width, cellWidth)}px`;
         inheritTheme(element, ghost);
         document.body.append(ghost);
         element.classList.add("ww-month__event--dragging");
@@ -110,16 +240,18 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
           ghost.style.top = `${e.clientY + 8}px`;
         }
         const index = cellIndexAt(e.clientX, e.clientY);
-        targetIndex = index >= 0 && canDropOn(days[index]) ? index : -1;
+        targetIndex = index >= 0 && canEditDay(days[index]) ? index : -1;
         setOver(targetIndex >= 0 ? cells[targetIndex] : null);
         ghost?.classList.toggle("ww-month__event--blocked", targetIndex < 0);
         setDragCursor(targetIndex >= 0 ? "grabbing" : "not-allowed");
       },
       onEnd: () => {
         cleanup();
-        const date = days[targetIndex];
-        if (date && !dateUtils.isSameDay(date, event.date)) {
-          ctx.changeEvent(event.key, date, {
+        const target = days[targetIndex];
+        const source = days[sourceIndex];
+        const shift = target && source ? toDayMinutes(dateUtils, source, target) / (24 * 60) : 0;
+        if (shift !== 0) {
+          ctx.changeEvent(event.key, dateUtils.addDays(dateUtils.getStartOfDay(event.date), shift), {
             from: dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date),
             duration: event.duration,
           });
@@ -137,7 +269,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     const cell = target.closest<HTMLElement>(".ww-month__day");
     if (!cell) return;
     const date = days[Number(cell.dataset.index)];
-    if (!canDropOn(date)) return;
+    if (!canEditDay(date)) return;
     const now = dateUtils.getNow();
     ctx.createEvent(date, {
       from: dateUtils.getHours(now) * 60 + dateUtils.getMinutes(now),

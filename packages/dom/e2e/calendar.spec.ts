@@ -147,7 +147,10 @@ test("moves an event to another day in the month view", async ({ page }) => {
   const source = page.locator(".ww-month__event", { hasText: "Standup" });
   const todayIndex = Number(await page.locator(".ww-month__day[data-today]").getAttribute("data-index"));
   const target = page.locator(`.ww-month__day[data-index="${todayIndex + 1}"]`);
-  await source.dragTo(target);
+  // below the day's event bars, which lie over the middle of the cell
+  const box = await target.boundingBox();
+  if (!box) throw new Error("No layout");
+  await source.dragTo(target, { targetPosition: { x: box.width / 2, y: box.height - 6 } });
 
   const [change] = (await log(page)).filter((e) => e.type === "change");
   const start = new Date(change.start!);
@@ -155,6 +158,31 @@ test("moves an event to another day in the month view", async ({ page }) => {
   tomorrow.setDate(tomorrow.getDate() + 1);
   expect(start.toDateString()).toBe(tomorrow.toDateString());
   expect(localTime(change.start!)).toBe("9:00");
+});
+
+test("stretches an event into later days by the right edge of its bar in the month view", async ({ page }) => {
+  await page.goto("/?view=month");
+  const bar = page.locator(".ww-month__event", { hasText: "Standup" });
+  const handle = bar.locator(".ww-month__resize--end");
+  const todayIndex = Number(await page.locator(".ww-month__day[data-today]").getAttribute("data-index"));
+  const target = page.locator(`.ww-month__day[data-index="${todayIndex + 2}"]`);
+
+  const from = await handle.boundingBox();
+  const to = await target.boundingBox();
+  if (!from || !to) throw new Error("No layout");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 10 });
+  await expect(page.locator(".ww-month__event--resizing")).not.toHaveCount(0);
+  await page.mouse.up();
+
+  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const inTwoDays = new Date();
+  inTwoDays.setDate(inTwoDays.getDate() + 2);
+  if (!change.start || !change.end) throw new Error("No change logged");
+  expect(new Date(change.start).toDateString()).toBe(new Date().toDateString());
+  expect(new Date(change.end).toDateString()).toBe(inTwoDays.toDateString());
+  expect(localTime(change.end)).toBe("9:30");
 });
 
 test("edits and deletes events from the keyboard", async ({ page }) => {
