@@ -492,7 +492,7 @@
   pointer-events: none;
 }
 
-/* now line: dash-dot across the whole calendar, solid with a dot in today's column */
+/* now line: thin dashes across the whole calendar, solid with a dot in today's column */
 .ww-now-line,
 .ww-now-marker {
   position: absolute;
@@ -507,12 +507,12 @@
   left: 0;
   right: 0;
   z-index: 3;
+  height: 1px;
+  margin-top: 0;
   background-image: repeating-linear-gradient(
     to right,
-    var(--ww-now, #d93d42) 0 10px,
-    transparent 10px 14px,
-    var(--ww-now, #d93d42) 14px 16px,
-    transparent 16px 20px
+    color-mix(in srgb, var(--ww-now, #d93d42) 60%, transparent) 0 8px,
+    transparent 8px 12px
   );
 }
 
@@ -521,7 +521,7 @@
   position: absolute;
   z-index: 1;
   left: 6px;
-  top: 1px;
+  top: 0.5px;
   transform: translateY(-50%);
   width: calc(var(--ww-time-column, 64px) - 14px);
   height: 20px;
