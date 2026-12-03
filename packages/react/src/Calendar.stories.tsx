@@ -302,7 +302,7 @@ const ADAPTERS = { ...BUILT_IN_ADAPTERS, ...INTL_ADAPTERS };
 type LanguageName = keyof typeof ADAPTERS;
 
 export const Localization = () => {
-  const [language, setLanguage] = useState<LanguageName>("Русский");
+  const [language, setLanguage] = useState<LanguageName>("English (US)");
 
   return (
     <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
