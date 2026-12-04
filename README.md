@@ -255,8 +255,9 @@ apps/
 workspace, so the site always shows the current code. Pages are MDX files in
 `apps/docs/src/content/docs`; demos are in `apps/docs/src/components/demos`.
 
-It is deployed by Cloudflare Pages from the repository: build command
-`pnpm --filter "@weekwise/docs..." build`, output directory `apps/docs/dist`.
+It is deployed by Cloudflare Workers Builds from the repository: build command
+`pnpm --filter "@weekwise/docs..." build`, deploy command `npx wrangler deploy`, which serves
+`apps/docs/dist` as static assets (see `wrangler.jsonc`).
 
 ## Publishing
 
