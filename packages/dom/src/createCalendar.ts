@@ -5,10 +5,13 @@ import {
   getEventTimeFrameFromInfo,
   getNavigationTarget,
   getTimelineRange,
+  getCalendarSize,
   getViewChangeTarget,
   normalizeViewValue,
+  ROW_HEIGHTS,
   transferDay,
   type CalendarDate,
+  type CalendarSize,
   type CalendarView,
   type EventChangeInfo,
   type EventData,
@@ -51,6 +54,27 @@ export function createCalendar<TValue, TDate = Date>(
 
   const root = h("div", { class: "ww-calendar" });
   container.append(root);
+
+  // Layout for the container's width: compact in a widget, narrow on a phone.
+  let size: CalendarSize = "regular";
+  const applySize = (next: CalendarSize) => {
+    size = next;
+    root.classList.toggle("ww-calendar--compact", next !== "regular");
+    root.classList.toggle("ww-calendar--narrow", next === "narrow");
+  };
+  applySize(getCalendarSize(root.getBoundingClientRect().width));
+  const resizeObserver =
+    typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(([entry]) => {
+          if (!entry) return;
+          const next = getCalendarSize(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width);
+          if (next === size) return;
+          applySize(next);
+          // rows of another height
+          render();
+        });
+  resizeObserver?.observe(root);
 
   /** `startWeek` option, else the first day of the week of the adapter's locale. */
   function startWeek() {
@@ -109,7 +133,8 @@ export function createCalendar<TValue, TDate = Date>(
       startWeek: startWeek(),
       messages: resolveMessages(dateUtils.locale, options.messages),
       timeStep: options.timeStep ?? 15,
-      rowHeight: options.rowHeight ?? 60,
+      size,
+      rowHeight: options.rowHeight ?? ROW_HEIGHTS[size],
       bounds,
       preventOutBoundsChanges: Boolean(options.timeFrame),
       scrollable: options.scrollable ?? false,
@@ -211,6 +236,7 @@ export function createCalendar<TValue, TDate = Date>(
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      resizeObserver?.disconnect();
       for (const cleanup of cleanups.splice(0)) cleanup();
       root.remove();
     },

@@ -1,6 +1,6 @@
 import { formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod, type CalendarView } from "@weekwise/core";
 
-import { chevron, h, inheritTheme } from "../dom";
+import { chevron, h, inheritTheme, placePopover } from "../dom";
 import type { ViewContext } from "./context";
 
 const VIEWS: CalendarView[] = ["day", "week", "month"];
@@ -46,8 +46,159 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
           ctx.messages[view]
         )
       )
+    ),
+    // in place of the tabs in a narrow calendar
+    h("div", { class: "ww-toolbar__view-select" }, renderViewSelect(ctx))
+  );
+}
+
+/** The view as one button with a list: the view tabs of a calendar too narrow for them. */
+function renderViewSelect(ctx: ViewContext): HTMLElement {
+  let list: HTMLElement | null = null;
+  let active = ctx.view;
+  const listId = `ww-views-${(nextId += 1)}`;
+
+  const toggle = h(
+    "button",
+    {
+      type: "button",
+      class: "ww-view-select",
+      "aria-haspopup": "listbox",
+      "aria-expanded": "false",
+      "aria-label": `${ctx.messages.chooseView}: ${ctx.messages[ctx.view]}`,
+      onclick: () => (list ? close(false) : open()),
+      onkeydown: (e: Event) => {
+        const { key } = e as KeyboardEvent;
+        if (key === "ArrowDown" || key === "ArrowUp") {
+          e.preventDefault();
+          open();
+        }
+      },
+    },
+    ctx.messages[ctx.view],
+    chevron("ww-icon ww-view-select__icon")
+  );
+
+  const options = VIEWS.map((view) =>
+    h(
+      "div",
+      {
+        id: `${listId}-${view}`,
+        role: "option",
+        tabindex: -1,
+        class: "ww-view-list__option",
+        "aria-selected": String(view === ctx.view),
+        onclick: () => select(view),
+        onpointermove: () => focus(view),
+      },
+      ctx.messages[view],
+      view === ctx.view && check()
     )
   );
+
+  const focus = (view: CalendarView) => {
+    active = view;
+    options.forEach((option, idx) => {
+      const isActive = VIEWS[idx] === view;
+      option.classList.toggle("ww-view-list__option--active", isActive);
+      if (isActive) option.focus();
+    });
+  };
+
+  const handleListKey = (event: Event) => {
+    const e = event as KeyboardEvent;
+    const index = VIEWS.indexOf(active);
+    const moveTo = (next: number) => {
+      e.preventDefault();
+      focus(VIEWS[(next + VIEWS.length) % VIEWS.length] ?? active);
+    };
+    switch (e.key) {
+      case "ArrowDown":
+        return moveTo(index + 1);
+      case "ArrowUp":
+        return moveTo(index - 1);
+      case "Home":
+        return moveTo(0);
+      case "End":
+        return moveTo(VIEWS.length - 1);
+      case "Enter":
+      case " ":
+        e.preventDefault();
+        return select(active);
+      case "Escape":
+        e.preventDefault();
+        return close(true);
+      case "Tab":
+        return close(false);
+    }
+  };
+
+  const handleOutside = (e: PointerEvent) => {
+    const target = e.target as Node;
+    if (!toggle.contains(target) && !list?.contains(target)) close(false);
+  };
+
+  const position = () => {
+    if (list) placePopover(toggle, list, "end");
+  };
+
+  function open() {
+    if (list) return;
+    list = h(
+      "div",
+      { id: listId, class: "ww-view-list", role: "listbox", "aria-label": ctx.messages.chooseView, onkeydown: handleListKey },
+      options
+    );
+    inheritTheme(toggle, list);
+    document.body.append(list);
+    position();
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-controls", listId);
+    focus(ctx.view);
+    document.addEventListener("pointerdown", handleOutside);
+    window.addEventListener("resize", position);
+  }
+
+  function close(returnFocus: boolean) {
+    if (!list) return;
+    list.remove();
+    list = null;
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.removeAttribute("aria-controls");
+    document.removeEventListener("pointerdown", handleOutside);
+    window.removeEventListener("resize", position);
+    if (returnFocus) toggle.focus();
+  }
+
+  function select(view: CalendarView) {
+    close(true);
+    ctx.setView(view);
+  }
+
+  ctx.onCleanup(() => close(false));
+  return toggle;
+}
+
+let nextId = 0;
+
+/** Mark of the open view in the view list. */
+function check(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "ww-view-list__check");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M3 8.5 6.5 12 13 4.5");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "2");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  return svg;
 }
 
 /** Heading button that opens a month picker popover. */
@@ -67,7 +218,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
       onclick: () => (popover ? close() : open()),
       onkeydown: (e: Event) => (e as KeyboardEvent).key === "Escape" && close(),
     },
-    getViewHeading(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek),
+    h("span", { class: "ww-navigator__label" }, getViewHeading(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek)),
     chevron("ww-icon ww-navigator__icon")
   );
 
@@ -148,18 +299,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
   };
 
   const position = () => {
-    if (!popover) return;
-    const anchor = toggle.getBoundingClientRect();
-    const width = popover.offsetWidth;
-    const height = popover.offsetHeight;
-    const spaceBelow = window.innerHeight - anchor.bottom;
-    const top = spaceBelow < height + 8 && anchor.top > height + 8 ? anchor.top - height - 6 : anchor.bottom + 6;
-    const left = Math.min(
-      Math.max(anchor.left + anchor.width / 2 - width / 2, 8),
-      Math.max(window.innerWidth - width - 8, 8)
-    );
-    popover.style.top = `${top + window.scrollY}px`;
-    popover.style.left = `${left + window.scrollX}px`;
+    if (popover) placePopover(toggle, popover);
   };
 
   function open() {

@@ -7,6 +7,7 @@ import type {
 
 import type {
   CalendarDate,
+  CalendarSize,
   CalendarView,
   DateUtils,
   EventChangeInfo,
@@ -71,6 +72,8 @@ export type CalendarState<TValue> = {
   timeStep: number;
   hideMinMaxTime: boolean;
   scrollable: boolean;
+  /** Layout for the width of the calendar's container. */
+  size: CalendarSize;
   startWeek: WeekDay;
   viewValue: CalendarDate;
   changeViewValue: (newValue: CalendarDate, currentView: CalendarView) => void;
@@ -123,6 +126,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "changeView"
   | "timeStep"
   | "scrollable"
+  | "size"
   | "startWeek"
   | "onEventCreate"
   | "onEventChange"

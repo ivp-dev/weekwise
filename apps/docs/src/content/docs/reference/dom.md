@@ -29,7 +29,7 @@ const calendar = createCalendar<Event>(element, options);
 | `timeStep` | `number` | Minutes per timeline step (defaults to `15`). |
 | `timeFrame` | `{ hourMin?: number; hourMax?: number }` | Visible hour range. When set, edits stay inside it and cannot go into the past. |
 | `hideMinMaxTime` | `boolean` | Hides hours outside `timeFrame`. |
-| `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`). |
+| `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). |
 | `scrollable` | `boolean` | Scrolls the timeline inside the calendar. |
 | `disabled` | `boolean` | Disables all interactions. |
 | `getIsDayDisabled` | `(date) => boolean` | Disables creating and dropping events on a day. |

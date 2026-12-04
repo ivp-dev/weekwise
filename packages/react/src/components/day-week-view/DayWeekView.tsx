@@ -16,6 +16,7 @@ import {
   cx,
   getTimeFrame as getDayTimeFrame,
   getVisibleDays,
+  ROW_HEIGHTS,
   splitIntoDays,
   type MeasuredEventData as CoreMeasuredEventData,
   type TimeRowData,
@@ -28,11 +29,13 @@ import PointerPopover from "../pointer-popover";
 import { DayWeekEventPreview } from "../day-week-event";
 import type { CSSVarStyle } from "../../utils/css";
 
+import HiddenEvents from "./HiddenEvents";
 import useTimeColumnWidth from "./useTimeColumnWidth";
 
 import styles from "./DayWeekView.module.css";
 
 export type DayWeekViewProps = HTMLAttributes<HTMLDivElement> & {
+  /** Height of an hour, in pixels. Defaults to the one of the calendar's size. */
   rowHeight?: number;
 };
 
@@ -71,7 +74,10 @@ export interface DayWeekViewDropTargetData {
   date: CalendarDate;
 }
 
-export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewProps) {
+/** Width of the time column when `--ww-time-column` is not set, per calendar size. */
+const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
+
+export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayWeekViewProps) {
   const {
     viewValue,
     hourMin,
@@ -82,6 +88,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     eventRenderer,
     timeStep,
     scrollable,
+    size,
     hideMinMaxTime,
     disabled,
     getIsDayDisabled,
@@ -94,7 +101,9 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   const { getMonthDay, getWeekDay, isToday, weekDayShortName } = dateUtils;
   const today = useToday();
 
+  const rowHeight = rowHeightProp ?? ROW_HEIGHTS[size];
   const viewportRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   const timeRows = useMemo(
     () => buildTimeRows(dateUtils, timeStep, { hourMin, hourMax, hideMinMaxTime }, preventOutBoundsChanges),
@@ -102,7 +111,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   );
 
   const timeLabels = useMemo(() => timeRows.map(({ time }) => time), [timeRows]);
-  const timeColumnWidth = useTimeColumnWidth(viewportRef, timeLabels);
+  const timeColumnWidth = useTimeColumnWidth(viewportRef, timeLabels, TIME_COLUMN_WIDTH[size]);
 
   const days = useMemo(() => getVisibleDays(dateUtils, view, viewValue), [dateUtils, view, viewValue]);
   const bounds = useMemo(() => ({ hourMin, hourMax, hideMinMaxTime }), [hourMin, hourMax, hideMinMaxTime]);
@@ -112,6 +121,8 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     () => arrangeEventsByDay(eventMap, dateUtils, timeRows.length * 60, days, bounds),
     [eventMap, dateUtils, timeRows.length, days, bounds]
   );
+
+  const eventColumns = useMemo(() => eventGroups.map(({ events }) => events), [eventGroups]);
 
   const { state: resizing, actions: resize, previewOf } = useEventResize({
     days,
@@ -226,55 +237,60 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
                 </div>
               ))}
             </div>
-            <div className={bodyClassName}>
-              <div
-                ref={handleViewportRef}
-                className={viewportClassName}
-                style={{ height: timeRows.length * rowHeight }}
-              >
-                <div className={columnClassName}>
-                  {timeRows.map(({ time, value, steps }, idx) => (
+            <div className={styles.root__main}>
+              <div ref={bodyRef} className={bodyClassName}>
+                <div
+                  ref={handleViewportRef}
+                  className={viewportClassName}
+                  style={{ height: timeRows.length * rowHeight }}
+                >
+                  <div className={columnClassName}>
+                    {timeRows.map(({ time, value, steps }, idx) => (
+                      <div
+                        key={value}
+                        className={rowClassName}
+                        style={{
+                          height: rowHeight,
+                          ["--translateY"]: idx * rowHeight,
+                          ["--calendar-rows-count"]: steps.length,
+                        } as CSSVarStyle}
+                      >
+                        <time className={timeClassName}>{time}</time>
+                        {steps.map(([step, , overTime]) => (
+                          <div
+                            key={step}
+                            className={cx(timeStepClassName, {
+                              [styles.root__timeStep_overTime]: overTime,
+                            })}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                  {weekDays.map((weekDay, dayIndex) => (
                     <div
-                      key={value}
-                      className={rowClassName}
-                      style={{
-                        height: rowHeight,
-                        ["--translateY"]: idx * rowHeight,
-                        ["--calendar-rows-count"]: steps.length,
-                      } as CSSVarStyle}
+                      key={weekDay.weekDayNumber}
+                      className={columnClassName}
+                      data-day-index={dayIndex}
+                      {...weekDay.attributes}
                     >
-                      <time className={timeClassName}>{time}</time>
-                      {steps.map(([step, , overTime]) => (
-                        <div
-                          key={step}
-                          className={cx(timeStepClassName, {
-                            [styles.root__timeStep_overTime]: overTime,
-                          })}
-                        />
-                      ))}
+                      <DayWeekDrawer id={`${weekDay.weekDayNumber}`} targetDate={weekDay.targetDate}>
+                        {weekDay.events.map((eventData, idx) => renderEvent(eventData, idx))}
+                        {resizeParts
+                          .filter((part) => part.dayIndex === dayIndex)
+                          .map((part) => (
+                            <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
+                              {resizingValue !== undefined ? eventRenderer.current?.(resizingValue, view, { isStart: part.isStart, isEnd: part.isEnd }) : null}
+                            </DayWeekEventPreview>
+                          ))}
+                      </DayWeekDrawer>
                     </div>
                   ))}
                 </div>
-                {weekDays.map((weekDay, dayIndex) => (
-                  <div
-                    key={weekDay.weekDayNumber}
-                    className={columnClassName}
-                    data-day-index={dayIndex}
-                    {...weekDay.attributes}
-                  >
-                    <DayWeekDrawer id={`${weekDay.weekDayNumber}`} targetDate={weekDay.targetDate}>
-                      {weekDay.events.map((eventData, idx) => renderEvent(eventData, idx))}
-                      {resizeParts
-                        .filter((part) => part.dayIndex === dayIndex)
-                        .map((part) => (
-                          <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
-                            {resizingValue !== undefined ? eventRenderer.current?.(resizingValue, view, { isStart: part.isStart, isEnd: part.isEnd }) : null}
-                          </DayWeekEventPreview>
-                        ))}
-                    </DayWeekDrawer>
-                  </div>
-                ))}
               </div>
+              {scrollable && (
+                <HiddenEvents scrollerRef={bodyRef} columns={eventColumns} rowHeight={rowHeight} />
+              )}
             </div>
           </div>
 

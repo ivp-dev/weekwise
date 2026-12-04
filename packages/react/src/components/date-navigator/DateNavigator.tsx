@@ -109,7 +109,7 @@ export default function DateNavigator({
         ref={refs.setReference}
         className={cx(className, styles.root__toggle)}
       >
-        {heading}
+        <span className={styles.root__toggleLabel}>{heading}</span>
         <ChevronIcon
           className={cx(styles.root__toggleIcon, { [styles.root__toggleIcon_open]: open })}
         />

@@ -29,7 +29,7 @@ Both UI packages read the same variables. Set them on the calendar's container o
 | `--ww-spotlight` | `rgba(79, 70, 229, 0.08)` | Highlight under a dragged event |
 | `--ww-preview-bg` | `#18181b` | Drag, resize and create time label |
 | `--ww-preview-text` | `#fff` | Its text |
-| `--ww-time-column` | `64px` | Width of the hour column |
-| `--ww-radius` | `18px` | Corner radius of the card |
+| `--ww-time-column` | `64px` | Width of the hour column (`44px` in a compact calendar, `40px` in a narrow one) |
+| `--ww-radius` | `18px` | Corner radius of the card (`14px` in a compact calendar) |
 
 The hour column is wide enough for 12-hour locales; it grows by itself when a label does not fit.

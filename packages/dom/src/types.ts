@@ -45,7 +45,7 @@ export interface CalendarOptions<TValue, TDate = Date> {
   disabled?: boolean;
   /** Makes the timeline scroll inside the calendar instead of growing. */
   scrollable?: boolean;
-  /** Height of one hour row in pixels (defaults to `60`). */
+  /** Height of one hour row in pixels. Defaults to `60`, `44` in a compact calendar, `40` in a narrow one. */
   rowHeight?: number;
   /** Disables a day for event creation and drop. */
   getIsDayDisabled?: (date: TDate) => boolean;

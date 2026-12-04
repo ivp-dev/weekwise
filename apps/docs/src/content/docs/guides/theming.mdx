@@ -60,3 +60,19 @@ after the reset:
 ```html
 <style>@layer reset, weekwise;</style>
 ```
+
+## Small containers
+
+The calendar adapts to the width of its container, not of the window, so it fits a widget or a
+side panel as well as a phone:
+
+| Width | Layout |
+| --- | --- |
+| over 900px | Regular |
+| 521–900px | Compact: a lower toolbar and day header, 44px hours, no lines between time steps |
+| up to 520px | Narrow: also 40px hours, and the view tabs become a list |
+
+In a scrollable timeline, buttons at the top and bottom of each day point to the events out of
+view and scroll to them. The React calendar marks the layout with `data-ww-size="compact"` or
+`"narrow"` on its root, the DOM one with the `ww-calendar--compact` and `ww-calendar--narrow`
+classes; an explicit `rowHeight` (DOM package) keeps its hour height at every size.

@@ -6,3 +6,4 @@ export * from "./utils";
 export * from "./calendar";
 export * from "./messages";
 export * from "./theme";
+export * from "./size";

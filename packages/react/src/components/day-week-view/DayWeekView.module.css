@@ -20,20 +20,30 @@
   flex-shrink: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: var(--ww-time-column, 64px) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
   background-color: var(--ww-bg, #fff);
   border-bottom: 1px solid var(--ww-border, #ededeb);
 }
 
+/* the scrolled timeline and the buttons over it */
+.root__main {
+  position: relative;
+  flex-grow: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .root__body {
   flex-grow: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
 .root__viewport {
   position: relative;
   display: grid;
-  grid-template-columns: var(--ww-time-column, 64px) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
   grid-template-rows: 1fr auto;
   overflow: hidden;
 }
@@ -60,7 +70,7 @@
 
 .root__column:first-of-type::after {
   right: auto;
-  left: calc(var(--ww-time-column, 64px) - 1px);
+  left: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 1px);
 }
 
 .root__headerCell {
@@ -133,7 +143,7 @@
   transform: translate3d(0, calc(var(--translateY, 60px) * 1px), 0);
   display: grid;
   grid-template-rows: repeat(var(--calendar-rows-count, 2), 1fr);
-  grid-template-columns: var(--ww-time-column, 64px) 1fr;
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) 1fr;
   z-index: 1;
   pointer-events: none;
 }
@@ -141,7 +151,7 @@
 .root__row::after {
   content: "";
   position: absolute;
-  left: var(--ww-time-column, 64px);
+  left: var(--ww-time-column, var(--_ww-time-column, 64px));
   right: 0;
   bottom: 0;
   height: 1px;
@@ -175,4 +185,158 @@
   color: var(--ww-muted, #63636b);
   grid-row: 1 / -1;
   user-select: none;
+}
+
+/* buttons to the events above and below the scrolled timeline of each day */
+.root__hiddenEventsLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
+  pointer-events: none;
+}
+
+.root_scrollable .root__hiddenEventsLayer {
+  right: calc(var(--scrollbar-width) * 1px);
+}
+
+.root__hiddenEventsColumn {
+  position: relative;
+  min-width: 0;
+}
+
+.root__hiddenEvents {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(100% - 8px);
+  height: 20px;
+  padding: 0 7px 0 5px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ww-text, #18181b);
+  background-color: var(--ww-bg, #fff);
+  box-shadow: 0 0 0 1px var(--ww-control-border, #e4e4e1), 0 1px 2px rgba(24, 24, 27, 0.06);
+  pointer-events: auto;
+  transition: background-color 0.15s;
+}
+
+.root__hiddenEvents[data-direction="above"] {
+  top: 6px;
+}
+
+.root__hiddenEvents[data-direction="below"] {
+  bottom: 6px;
+}
+
+.root__hiddenEvents:hover {
+  background-color: var(--ww-surface, #f4f4f2);
+}
+
+.root__hiddenEvents:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+}
+
+.root__hiddenEventsIcon {
+  flex-shrink: 0;
+  width: 9px;
+  height: auto;
+  color: var(--ww-muted, #63636b);
+}
+
+.root__hiddenEvents[data-direction="above"] .root__hiddenEventsIcon {
+  transform: rotate(180deg);
+}
+
+/* compact and narrow calendars: see `data-ww-size` */
+:where([data-ww-size]) .root {
+  --_ww-time-column: 44px;
+}
+
+:where([data-ww-size="narrow"]) .root {
+  --_ww-time-column: 40px;
+}
+
+:where([data-ww-size]) .root__headerCell {
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 2px;
+}
+
+:where([data-ww-size]) .root__headerCellLabel {
+  align-items: center;
+}
+
+:where([data-ww-size]) .root__headerCellName {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* today is told by the circle: the word stays for screen readers */
+:where([data-ww-size]) .root__headerCellToday {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+:where([data-ww-size]) .root__headerCellDay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+:where([data-ww-size]) .root__headerCell[data-is-today="true"] .root__headerCellDay {
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--ww-bg, #fff);
+  background-color: var(--ww-accent, #4f46e5);
+}
+
+:where([data-ww-size="narrow"]) .root__headerCellDay {
+  min-width: 22px;
+  height: 22px;
+  font-size: 14px;
+}
+
+:where([data-ww-size="narrow"]) .root__headerCell[data-is-today="true"] .root__headerCellDay {
+  border-radius: 11px;
+  font-size: 12px;
+}
+
+:where([data-ww-size]) .root__rowHeadTime {
+  padding: 6px 8px 0 0;
+  font-size: 10.5px;
+}
+
+:where([data-ww-size="narrow"]) .root__rowHeadTime {
+  padding-right: 6px;
+  font-size: 10px;
+}
+
+/* an hour line is enough at this size */
+:where([data-ww-size]) .root__timeStep:not(:last-of-type)::before {
+  display: none;
 }

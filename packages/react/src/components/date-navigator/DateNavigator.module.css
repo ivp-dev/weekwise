@@ -27,7 +27,15 @@
   box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
+.root__toggleLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .root__toggleIcon {
+  flex-shrink: 0;
   color: var(--ww-muted, #63636b);
   transition: transform 0.2s;
 }
@@ -166,4 +174,32 @@
   margin-left: -2px;
   border-radius: 50%;
   background-color: currentColor;
+}
+
+/* compact and narrow calendars: see `data-ww-size` */
+:where([data-ww-size]) .root__toggle {
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  margin-left: -6px;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+:where([data-ww-size="narrow"]) .root__toggle {
+  padding: 0 4px;
+  margin-left: -2px;
+  font-size: 15px;
+}
+
+/* the toolbar stays on one row: the heading gives way */
+:where([data-ww-size="narrow"]) .root {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:where([data-ww-size="narrow"]) .root__toggle {
+  min-width: 0;
 }

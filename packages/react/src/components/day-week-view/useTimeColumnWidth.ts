@@ -4,9 +4,6 @@ import { useIsomorphicLayoutEffect } from "../../hooks";
 
 import styles from "./DayWeekView.module.css";
 
-/** Width of the time column when `--ww-time-column` is not set. */
-const DEFAULT_WIDTH = 64;
-
 /**
  * Width the time column needs for its labels ("10:00 PM", "下午10:00"…) on one line, or
  * `undefined` while the theme's `--ww-time-column` holds them. Measured again when the
@@ -14,7 +11,9 @@ const DEFAULT_WIDTH = 64;
  */
 export default function useTimeColumnWidth(
   viewportRef: RefObject<HTMLElement | null>,
-  labels: readonly string[]
+  labels: readonly string[],
+  /** Width of the time column when `--ww-time-column` is not set. */
+  defaultWidth: number
 ): number | undefined {
   const [width, setWidth] = useState<number>();
   // measured again only when the text of the labels changes
@@ -41,7 +40,7 @@ export default function useTimeColumnWidth(
       // the theme's width, from outside the view: the view's root overrides the variable
       const outside = viewport.closest(`.${styles.root}`)?.parentElement ?? document.body;
       const themed = parseFloat(getComputedStyle(outside).getPropertyValue("--ww-time-column"));
-      const base = Number.isNaN(themed) ? DEFAULT_WIDTH : themed;
+      const base = Number.isNaN(themed) ? defaultWidth : themed;
 
       setWidth(needed > base ? Math.ceil(needed) : undefined);
     };
@@ -51,7 +50,7 @@ export default function useTimeColumnWidth(
     return () => {
       cancelled = true;
     };
-  }, [labelsKey, viewportRef]);
+  }, [defaultWidth, labelsKey, viewportRef]);
 
   return width;
 }

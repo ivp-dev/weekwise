@@ -1,3 +1,4 @@
+export { default as useCalendarSize } from "./useCalendarSize";
 export { default as useComputed } from "./useComputed";
 export { default as useControlled } from "./useControlled";
 export { default as useCurrentRef } from "./useCurrentRef";

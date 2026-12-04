@@ -122,8 +122,10 @@ Change single strings, or polish a language without a built-in translation, with
 <DateLocalizationProvider adapter={ptAdapter} messages={{
   today: "Hoje", day: "Dia", week: "Semana", month: "Mês",
   previous: "Anterior", next: "Próximo", chooseDate: "Escolher data",
-  previousMonth: "Mês anterior", nextMonth: "Próximo mês",
+  previousMonth: "Mês anterior", nextMonth: "Próximo mês", chooseView: "Visualização",
   more: (count) => `+${count} mais`,
+  earlier: (count) => `Eventos anteriores: ${count}`,
+  later: (count) => `Eventos posteriores: ${count}`,
 }}>
 ```
 

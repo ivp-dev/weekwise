@@ -35,3 +35,12 @@
 .root__body_readonly {
   pointer-events: none;
 }
+
+/* compact (a widget, a side panel) and narrow (a phone) containers: see `data-ww-size` */
+.root[data-ww-size] {
+  padding: 4px 8px 8px;
+}
+
+.root[data-ww-size] .root__body {
+  border-radius: var(--ww-radius, 14px);
+}

@@ -10,6 +10,7 @@ import {
   getTimelineRange,
 } from "@weekwise/core";
 import {
+  useCalendarSize,
   useCurrentRef,
   useEventCallback,
   useMergedRefs,
@@ -89,6 +90,8 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
     dateUtils,
     startWeek,
   });
+
+  const size = useCalendarSize(rootRef);
 
   const dragAndDropApi = useRefWithInit(createDragAndDropApi).current;
 
@@ -173,6 +176,7 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
         hourMin,
         timeStep,
         scrollable,
+        size,
         startWeek,
         view,
         viewValue,
@@ -197,6 +201,7 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
       hourMax,
       hourMin,
       scrollable,
+      size,
       startWeek,
       timeStep,
       view,
@@ -210,7 +215,11 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
   );
 
   return (
-    <div {...rootProps} className={cx(rootProps.className, styles.root)}>
+    <div
+      {...rootProps}
+      className={cx(rootProps.className, styles.root)}
+      data-ww-size={size === "regular" ? undefined : size}
+    >
       <CalendarContext.Provider value={contextValue as unknown as CalendarContextValue}>
         <DragAndDropContext.Provider value={dragAndDropApi}>
           <ThemeSourceContext.Provider value={rootRef}>
