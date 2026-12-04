@@ -80,6 +80,14 @@ describe("LuxonAdapter", () => {
       expect(newYork.parse("2024-05-14 22:30", "yyyy-MM-dd HH:mm")).toEqual(moment);
       expect(newYork.withLocale("ru").timeZone).toBe("America/New_York");
     });
+
+    it("names weekdays in its zone, whatever the runtime's zone", () => {
+      // the zones furthest apart: a midnight in the runtime's zone is another day in one of them
+      for (const timeZone of ["Pacific/Pago_Pago", "Pacific/Kiritimati"]) {
+        const zoned = new LuxonAdapter({ timeZone });
+        expect([0, 1, 6].map((day) => zoned.weekDayShortName(day))).toEqual(["Sun", "Mon", "Sat"]);
+      }
+    });
   });
 
   describe("format", () => {
