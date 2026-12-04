@@ -16,6 +16,8 @@ export default defineConfig(({ command }) => ({
   },
   test: {
     globals: true,
-    include: ["tests/**/*.test.ts"],
+    // Temporal is built into Node from 26: older runtimes have nothing to test it on
+    include: typeof globalThis.Temporal === "undefined" ? [] : ["tests/**/*.test.ts"],
+    passWithNoTests: true,
   },
 }));
