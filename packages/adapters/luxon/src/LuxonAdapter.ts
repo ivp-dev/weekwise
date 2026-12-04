@@ -171,8 +171,8 @@ export default class LuxonAdapter implements DateAdapter {
   }
 
   public weekDayShortName(value: number): string {
-    // 7 January 2024 is a Sunday
-    return this.format(new Date(2024, 0, 7 + value), "weekdayShort");
+    // 7 January 2024 is a Sunday: built in the adapter's zone, where a local midnight can be the day before
+    return this.format(DateTime.fromObject({ year: 2024, month: 1, day: 7 + value, hour: 12 }, { zone: this._zone }).toJSDate(), "weekdayShort");
   }
 
   public monthShortName(value: DateInput): string {

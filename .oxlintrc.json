@@ -69,6 +69,8 @@
     "**/build/**",
     "**/coverage/**",
     "**/playwright-report/**",
-    "**/test-results/**"
+    "**/test-results/**",
+    // types Astro generates for the docs site
+    "**/.astro/**"
   ]
 }

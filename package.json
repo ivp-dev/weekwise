@@ -10,6 +10,7 @@
     "test:e2e": "pnpm -r test:e2e",
     "dev": "pnpm --filter @weekwise/react ladle:serve",
     "dev:dom": "pnpm --filter @weekwise/dom dev",
+    "dev:docs": "pnpm --filter \"@weekwise/docs^...\" build && pnpm --filter @weekwise/docs dev",
     "release": "pnpm build && pnpm typecheck && pnpm test && pnpm -r publish --access public",
     "lint": "oxlint --type-aware",
     "lint:fix": "oxlint --type-aware --fix",

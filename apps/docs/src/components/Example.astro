@@ -1,0 +1,74 @@
+---
+/** A frame around a live demo: a caption bar over the calendar's own light surface. */
+interface Props {
+  hint?: string;
+  source?: string;
+}
+
+const { hint = "drag, resize, or draw a new event", source } = Astro.props;
+---
+
+<figure class="ww-example not-content">
+  <figcaption>
+    <strong>Result</strong>
+    <span>· {hint}</span>
+    {source && <a href={source}>Source ↗</a>}
+  </figcaption>
+  <div class="ww-example__stage">
+    <slot />
+  </div>
+</figure>
+
+<style>
+  .ww-example {
+    margin: 1.5rem 0;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+    background: var(--sl-color-gray-7, var(--sl-color-gray-6));
+    font-size: var(--sl-text-sm);
+  }
+  figcaption span {
+    color: var(--sl-color-gray-3);
+  }
+  figcaption a {
+    margin-left: auto;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  /* the calendar has a light theme only: its stage stays light in dark mode too */
+  .ww-example__stage {
+    padding: 1.25rem;
+    background: #f4f4f2;
+    color: #18181b;
+    color-scheme: light;
+    font-family: var(--sl-font);
+  }
+  .ww-example__stage :global(.ww-demo-controls) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 0.9rem;
+    font-size: 0.9rem;
+  }
+  .ww-example__stage :global(select) {
+    font: inherit;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid #e4e4e1;
+    border-radius: 8px;
+    background: #fff;
+  }
+  @media (max-width: 40rem) {
+    .ww-example__stage {
+      padding: 0.5rem;
+    }
+  }
+</style>

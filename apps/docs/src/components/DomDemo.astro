@@ -1,0 +1,71 @@
+---
+/** The vanilla `@weekwise/dom` calendar, mounted by a plain script. */
+interface Props {
+  height?: number;
+}
+
+const { height = 520 } = Astro.props;
+---
+
+<div class="ww-dom-demo" style={`height: ${height}px`}></div>
+
+<script>
+  import { createCalendar } from "@weekwise/dom";
+  import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+  import "@weekwise/dom/styles.css";
+
+  import { sampleEvents, scrollToHour, type DemoEvent } from "./demos/events";
+
+  for (const element of document.querySelectorAll<HTMLElement>(".ww-dom-demo")) {
+    let events: DemoEvent[] = sampleEvents();
+
+    const calendar = createCalendar<DemoEvent>(element, {
+      adapter: new DateFnsAdapter(),
+      items: events,
+      scrollable: true,
+      eventKeyResolver: (event) => event.id,
+      eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
+      eventClassName: (event) => `ww-dom-demo__event--${event.color}`,
+      renderEvent: (event) => event.title,
+      onEventChange(event, start, end) {
+        events = events.map((e) => (e.id === event.id ? { ...e, start, end } : e));
+        calendar.update({ items: events });
+      },
+      onEventCreate(start, end) {
+        events = [...events, { id: crypto.randomUUID(), title: "New event", start, end, color: "blue" }];
+        calendar.update({ items: events });
+      },
+      onEventDelete(event) {
+        events = events.filter((e) => e.id !== event.id);
+        calendar.update({ items: events });
+      },
+    });
+    scrollToHour(element);
+  }
+</script>
+
+<style is:global>
+  .ww-dom-demo > .ww-calendar {
+    height: 100%;
+  }
+  .ww-dom-demo__event--green {
+    --ww-event-bg: #e3f5f1;
+    --ww-event-border: #c9eae2;
+    --ww-event-text: #115e59;
+  }
+  .ww-dom-demo__event--amber {
+    --ww-event-bg: #fff3df;
+    --ww-event-border: #f8e2bc;
+    --ww-event-text: #8a3b0b;
+  }
+  .ww-dom-demo__event--rose {
+    --ww-event-bg: #fdebee;
+    --ww-event-border: #f8d3da;
+    --ww-event-text: #9f1239;
+  }
+  .ww-dom-demo__event--violet {
+    --ww-event-bg: #f3eeff;
+    --ww-event-border: #e4dafb;
+    --ww-event-text: #5b21b6;
+  }
+</style>

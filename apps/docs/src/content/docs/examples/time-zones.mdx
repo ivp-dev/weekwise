@@ -1,0 +1,25 @@
+---
+title: Another time zone
+description: The same events, laid out in New York, Tokyo or Sydney.
+sidebar:
+  order: 3
+---
+
+import Example from "../../../components/Example.astro";
+import TimeZoneDemo from "../../../components/demos/TimeZoneDemo";
+
+The Luxon adapter with a `timeZone` lays the same moments out in another zone's wall-clock time.
+
+<Example hint="switch the zone">
+  <TimeZoneDemo client:only="react" />
+</Example>
+
+```tsx
+const adapter = useMemo(() => new LuxonAdapter({ locale: "en-GB", timeZone }), [timeZone]);
+
+<DateLocalizationProvider adapter={adapter}>
+  <Calendar {...props} />
+</DateLocalizationProvider>
+```
+
+For `Temporal.ZonedDateTime`s use the Temporal adapter: see [Time zones](/guides/time-zones/).

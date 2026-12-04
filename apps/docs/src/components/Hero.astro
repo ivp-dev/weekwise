@@ -1,0 +1,118 @@
+---
+/**
+ * The landing page hero (overrides Starlight's): the pitch on the left, a live calendar on the right.
+ */
+import { LinkButton } from "@astrojs/starlight/components";
+
+import WeekDemo from "./demos/WeekDemo";
+
+const { data } = Astro.locals.starlightRoute.entry;
+const hero = data.hero;
+const title = hero?.title ?? data.title;
+const actions = hero?.actions ?? [];
+---
+
+<section class="hero">
+  <div class="hero__pitch">
+    <span class="hero__badge">v0.1 · React and vanilla DOM</span>
+    <h1 id="_top" data-page-title set:html={title} />
+    {hero?.tagline && <p class="hero__tagline" set:html={hero.tagline} />}
+    {
+      actions.length > 0 && (
+        <div class="hero__actions">
+          {actions.map(({ text, link, variant, icon, attrs }) => (
+            <LinkButton href={link} variant={variant} icon={icon?.name} {...attrs}>
+              {text}
+            </LinkButton>
+          ))}
+        </div>
+      )
+    }
+    <div class="hero__install">
+      <span aria-hidden="true">$</span>
+      <code>npm i @weekwise/react @weekwise/adapter-date-fns date-fns</code>
+    </div>
+  </div>
+  <div class="hero__demo not-content">
+    <WeekDemo client:only="react" height={460} />
+  </div>
+</section>
+
+<style>
+  .hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3.5rem;
+    padding-block: 3rem 2rem;
+  }
+  .hero__pitch {
+    flex: 1 1 24rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+  }
+  .hero__badge {
+    align-self: flex-start;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    background: var(--sl-color-accent-low);
+    border-radius: 999px;
+    padding: 0.35rem 0.75rem;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 5vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+  .hero__tagline {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-3);
+    max-width: 32rem;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .hero__install {
+    display: flex;
+    gap: 0.75rem;
+    max-width: 32rem;
+    overflow-x: auto;
+    background: #18181b;
+    color: #e4e4e7;
+    border: 1px solid #27272a;
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    font: 0.8rem var(--sl-font-mono);
+  }
+  .hero__install span {
+    color: #71717a;
+  }
+  .hero__install code {
+    white-space: nowrap;
+    background: none;
+    padding: 0;
+    color: inherit;
+  }
+  .hero__demo {
+    flex: 1 1 32rem;
+    min-width: 0;
+    min-height: 460px;
+    color-scheme: light;
+    color: #18181b;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 12px 40px rgb(24 24 27 / 0.1);
+  }
+</style>
