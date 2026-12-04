@@ -7,7 +7,7 @@ sidebar:
 
 import { Tabs, TabItem, Aside, Steps } from "@astrojs/starlight/components";
 import Example from "../../../components/Example.astro";
-import WeekDemo from "../../../components/demos/WeekDemo";
+import Demo from "../../../components/Demo.astro";
 
 Render a week view with a few events, then let people drag them around.
 
@@ -40,7 +40,7 @@ Wrap the calendar in a `DateLocalizationProvider` with an adapter. Then tell the
 read your events: a key and a start–end pair. The children render one event card.
 
 <Example>
-  <WeekDemo client:only="react" height={460} />
+  <Demo name="week" height={460} />
 </Example>
 
 ```tsx

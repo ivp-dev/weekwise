@@ -6,7 +6,7 @@ sidebar:
 ---
 
 import Example from "../../../components/Example.astro";
-import BlockedTimeDemo from "../../../components/demos/BlockedTimeDemo";
+import Demo from "../../../components/Demo.astro";
 
 The calendar is controlled: moving, resizing or creating an event does not change `items`. It
 calls a callback and waits for new `items`; if you don't apply the change, the event snaps back.
@@ -33,7 +33,7 @@ Edits snap to `timeStep` minutes (15 by default).
 - `disabled` turns every interaction off.
 
 <Example hint="08:00–18:00 only; weekends are blocked">
-  <BlockedTimeDemo client:only="react" />
+  <Demo name="blocked-time" />
 </Example>
 
 ```tsx

@@ -6,13 +6,13 @@ sidebar:
 ---
 
 import Example from "../../../components/Example.astro";
-import BlockedTimeDemo from "../../../components/demos/BlockedTimeDemo";
+import Demo from "../../../components/Demo.astro";
 
 `timeFrame` hides the night and keeps edits inside the working day; `getIsDayDisabled` blocks
 weekends.
 
 <Example hint="try dropping an event on Saturday">
-  <BlockedTimeDemo client:only="react" />
+  <Demo name="blocked-time" />
 </Example>
 
 ```tsx

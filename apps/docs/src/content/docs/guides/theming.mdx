@@ -6,7 +6,7 @@ sidebar:
 ---
 
 import Example from "../../../components/Example.astro";
-import ThemeDemo from "../../../components/demos/ThemeDemo";
+import Demo from "../../../components/Demo.astro";
 
 Import the package stylesheet, then adjust it at the level you need. Both UI packages use the
 same variables.
@@ -27,7 +27,7 @@ Set them on the container or `:root`:
 ```
 
 <Example hint="pick a theme">
-  <ThemeDemo client:only="react" />
+  <Demo name="theme" />
 </Example>
 
 The date picker popover and drag previews, which render in `document.body`, pick the variables

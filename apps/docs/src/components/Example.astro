@@ -1,4 +1,6 @@
 ---
+import { isLlmsRender } from "../llms";
+
 /** A frame around a live demo: a caption bar over the calendar's own light surface. */
 interface Props {
   hint?: string;
@@ -6,9 +8,12 @@ interface Props {
 }
 
 const { hint = "drag, resize, or draw a new event", source } = Astro.props;
+
+// the caption and frame of a demo say nothing as text either
+const forLlms = isLlmsRender(Astro.url);
 ---
 
-<figure class="ww-example not-content">
+{!forLlms && <figure class="ww-example not-content">
   <figcaption>
     <strong>Result</strong>
     <span>· {hint}</span>
@@ -17,7 +22,7 @@ const { hint = "drag, resize, or draw a new event", source } = Astro.props;
   <div class="ww-example__stage">
     <slot />
   </div>
-</figure>
+</figure>}
 
 <style>
   .ww-example {

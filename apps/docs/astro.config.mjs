@@ -1,8 +1,24 @@
 import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import starlightLlmsTxt from "starlight-llms-txt";
 
 const repo = "https://github.com/ivp-dev/weekwise";
+
+/** What an agent writing code against weekwise most often gets wrong: it goes first in llms.txt. */
+const llmsDetails = `
+Important notes for code generation:
+
+- Install one UI package (\`@weekwise/react\` or \`@weekwise/dom\`) and one date adapter
+  (\`@weekwise/adapter-date-fns\`, \`-dayjs\`, \`-luxon\` or \`-temporal\`) together with its date library.
+  The UI packages never import a date library themselves.
+- The calendar does not own events: it renders the items it is given and reports what the user did
+  (move, resize, create). Apply the change to your own state and pass the new items back.
+- Events are read through resolvers: a key and a start–end pair per item. Items can have any shape.
+- Time zones need the Luxon or Temporal adapter; date-fns and Day.js work in the runtime's local zone.
+- The adapter's locale sets formats, weekday names, the first day of the week and the interface language.
+- Styles live in the \`weekwise\` cascade layer and are themed with CSS variables, so plain CSS overrides them.
+`;
 
 export default defineConfig({
   site: "https://weekwise.dev",
@@ -18,6 +34,15 @@ export default defineConfig({
       editLink: { baseUrl: `${repo}/edit/main/apps/docs/` },
       customCss: ["@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono", "./src/styles/custom.css"],
       components: { Hero: "./src/components/Hero.astro" },
+      plugins: [
+        starlightLlmsTxt({
+          details: llmsDetails,
+          promote: ["index*", "getting-started/introduction", "getting-started/**"],
+          demote: ["examples/**"],
+          exclude: ["examples/**"],
+          optionalLinks: [{ label: "Source code", url: repo, description: "GitHub repository" }],
+        }),
+      ],
       expressiveCode: {
         themes: ["github-dark-default"],
         styleOverrides: {
