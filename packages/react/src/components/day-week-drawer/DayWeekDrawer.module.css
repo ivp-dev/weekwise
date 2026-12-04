@@ -81,7 +81,8 @@
   position: absolute;
   /* centred on the time, like today's solid line (top: -1px, height: 2px) */
   top: -0.5px;
-  left: 0;
+  /* from the label's left edge: no dash before it */
+  left: 4px;
   right: 0;
   height: 1px;
   background-image: repeating-linear-gradient(
@@ -97,19 +98,20 @@
   position: absolute;
   z-index: 1;
   top: 0;
-  left: 6px;
+  /* inside the time column, as wide as it less 4px a side, in its labels' size */
+  left: 4px;
   transform: translateY(-50%);
   box-sizing: border-box;
-  min-width: calc(var(--ww-time-column, 64px) - 14px);
-  padding: 0 4px;
+  min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 8px);
+  padding: 0 3px;
   white-space: nowrap;
-  height: 20px;
-  border-radius: 6px;
+  height: 18px;
+  border-radius: 5px;
   background: var(--ww-now, #d93d42);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
   font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;
@@ -119,4 +121,22 @@
 .root_offLimits::after,
 .root_offLimits .root__container::after {
   display: none;
+}
+
+/* compact and narrow calendars: see `data-ww-size` */
+:where([data-ww-size]) .root__timeLine::before {
+  height: 16px;
+  line-height: 16px;
+  font-size: 10.5px;
+}
+
+:where([data-ww-size="narrow"]) .root__timeLine::after {
+  left: 2px;
+}
+
+:where([data-ww-size="narrow"]) .root__timeLine::before {
+  font-size: 10px;
+  left: 2px;
+  min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 4px);
+  padding: 0 2px;
 }
