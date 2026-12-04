@@ -102,7 +102,7 @@ test("resizes an event into a later day and moves it with all its days", async (
   await openStory(page, "calendar--week");
 
   // "Design review" is on Tuesday 14 May 2024, 11:00–12:00
-  const parts = page.locator("[draggable=true]", { hasText: "Design review" });
+  const parts = page.locator("[data-drag-source]", { hasText: "Design review" });
   await parts.scrollIntoViewIfNeeded();
   const box = (await parts.boundingBox())!;
   const viewport = (await page.locator("[data-day-index]").first().locator("xpath=..").boundingBox())!;
@@ -135,7 +135,7 @@ test("resizes an event into a later day and moves it with all its days", async (
   await page.mouse.move(thursday.x + 30, y, { steps: 10 });
   await page.mouse.up();
 
-  await expect(page.locator("[data-day-index='4'] [draggable=true]", { hasText: "Design review" })).toHaveCount(1);
+  await expect(page.locator("[data-day-index='4'] [data-drag-source]", { hasText: "Design review" })).toHaveCount(1);
   expect(await heights()).toEqual([13, 24, 9]);
 });
 
@@ -184,7 +184,7 @@ for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
     await page.mouse.move(x, y + hour - 2, { steps: 5 });
     await page.mouse.up();
 
-    const created = page.locator("[draggable=true]", { hasText: "New event" });
+    const created = page.locator("[data-drag-source]", { hasText: "New event" });
     await expect(created).toHaveCount(1);
     const event = (await created.boundingBox())!;
     // starts on the hour it was drawn from, an hour long

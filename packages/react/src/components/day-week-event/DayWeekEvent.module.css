@@ -2,6 +2,9 @@
   position: absolute;
   overflow: hidden;
   z-index: 2;
+  cursor: grab;
+  /* a drag follows the pointer: a touch drags the event instead of scrolling */
+  touch-action: none;
 }
 
 .root:hover:not(.root_isDragging) .root__resizeTop::before,

@@ -127,8 +127,9 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     ],
   });
 
+  // Away from every day the overlay keeps its last place: the transform has no day to fit in.
   const syncTransform = useEventCallback((transform: MoveTransform) => {
-    if (context === "overlay") {
+    if (context === "overlay" && overElement) {
       setOverlayTransform(transform);
     }
   });

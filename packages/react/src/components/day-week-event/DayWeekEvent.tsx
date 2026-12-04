@@ -89,7 +89,6 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
   const [{ isActive, transform, context }, actions] =
     useMoveTransform<DayWeekEventTransformContext>({
-      autoScrollEnabled: !isDragging,
       activeNode: activeNodeResolver,
       containerNode: containerNodeResolver,
       modifiers: [
@@ -190,8 +189,9 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   // While resized, the view draws the event's new range; its own parts step aside.
   const isResizeSource = resizing?.key === eventData.key;
 
+  // Away from every day the overlay keeps its last place: the transform has no day to fit in.
   const syncTransform = useEventCallback((transform: MoveTransform) => {
-    if (context === "overlay") {
+    if (context === "overlay" && overElement) {
       setOverlayTransform(transform);
     }
   });

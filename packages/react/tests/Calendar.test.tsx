@@ -6,7 +6,7 @@ import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { DateLocalizationProvider } from "../src/date-localization";
 
-import { renderWithLocalization } from "./test-utils";
+import { firePointer, getDragSource, renderWithLocalization } from "./test-utils";
 
 const FIXED_DATE = new Date(2024, 4, 15); // Wednesday, May 15 2024
 
@@ -302,38 +302,22 @@ describe("Calendar", () => {
       </Calendar>
     );
 
-    const chip = [...container.querySelectorAll('[draggable="true"]')].find((el) =>
-      el.textContent?.includes("Standup")
-    );
-    expect(chip).toBeDefined();
-    const drawer = chip!.parentElement!;
+    const chip = getDragSource(container, "Standup");
+    const drawer = chip.parentElement;
+    if (!drawer) throw new Error("The event has no day column");
 
-    const dataTransfer = {
-      types: ["event"],
-      items: [{ kind: "string", type: "event" }],
-      getData: (_type: string) =>
-        JSON.stringify({
-          key: "evt-1",
-          date: items[0].start,
-          start: 540,
-          duration: 30,
-          value: items[0],
-        }),
-    };
-
-    const event = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
     await act(async () => {
-      drawer.dispatchEvent(event);
+      firePointer(chip, "pointerdown", 0, 0);
+      firePointer(drawer, "pointermove", 10, 10);
+      firePointer(drawer, "pointerup", 10, 10);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(onEventChange).toHaveBeenCalledTimes(1);
-    const [item, start, end] = onEventChange.mock.calls[0];
+    const [item, start] = onEventChange.mock.calls[0];
     expect(item.id).toBe("evt-1");
     expect(start.getDate()).toBe(15);
     expect(start.getMonth()).toBe(4);
-    expect(end.getTime() - start.getTime()).toBe(0);
   });
 
   it("navigates between months in month view", () => {

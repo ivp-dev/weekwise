@@ -7,7 +7,7 @@ import { cx } from "@weekwise/core";
 import type { EventData, EventPart } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
-import { useIsomorphicLayoutEffect } from "../../hooks";
+import { useDocumentCursor, useIsomorphicLayoutEffect } from "../../hooks";
 import Portal from "../../portal";
 
 import PointerPopover from "../pointer-popover";
@@ -59,26 +59,41 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     return eventMap.get(key)?.value ?? null;
   }, [eventItem, eventMap]);
 
-  // Released where the event cannot go (or the pointer left the calendar): the browser
-  // plays its own "return" animation of the (invisible) drag image before it ends the drag,
-  // and the event stays faded until then. The overlay flies back onto the event meanwhile.
-  const lastTransformRef = useRef<typeof transform | null>(null);
-  const [returning, setReturning] = useState<{ container: HTMLElement; style: CSSProperties } | null>(null);
+  // Released where the event cannot go, outside the calendar or by Escape: the overlay flies back
+  // from where it was last over a day onto the event, which reappears under it.
+  const lastRef = useRef<{ transform: typeof transform; source: HTMLElement; eventValue: unknown } | null>(null);
+  const droppedRef = useRef(false);
+  // the drag has been over a day: the overlay has a place to be drawn at
+  const [isPlaced, setIsPlaced] = useState(false);
+  const [returning, setReturning] = useState<{
+    container: HTMLElement;
+    style: CSSProperties;
+    eventValue: unknown;
+  } | null>(null);
 
   useIsomorphicLayoutEffect(() => {
-    if (!isDragging || dropData) {
-      lastTransformRef.current = isDragging ? transform : null;
-      setReturning(null);
+    if (isDragging) {
+      droppedRef.current = canDrop;
+      if (dropData && source) {
+        lastRef.current = { transform, source, eventValue };
+        setIsPlaced(true);
+        setReturning(null);
+      }
       return;
     }
-    const from = lastTransformRef.current;
-    const container = viewportRef.current;
-    if (returning || !from || !source || !container) return;
 
-    const sourceRect = source.getBoundingClientRect();
+    setIsPlaced(false);
+    const last = lastRef.current;
+    lastRef.current = null;
+    const container = viewportRef.current;
+    if (!last || droppedRef.current || !container || !last.source.isConnected) return;
+
+    const { transform: from } = last;
+    const sourceRect = last.source.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
     setReturning({
       container,
+      eventValue: last.eventValue,
       style: {
         left: sourceRect.left - containerRect.left,
         top: sourceRect.top - containerRect.top,
@@ -92,23 +107,30 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     });
   });
 
-  if (!isDragging) {
-    return null;
-  }
+  // The page shows the drag's cursor: grabbing, or "not allowed" where the event cannot go.
+  useDocumentCursor(isDragging ? (canDrop ? "grabbing" : "not-allowed") : null);
 
-  if (!dropData) {
+  if (!isDragging) {
     return returning ? (
       <Portal container={returning.container}>
-        <div {...props} className={cx(props.className, styles.root, styles.root_isReturning)} style={returning.style}>
-          {eventValue != null ? eventRenderer.current?.(eventValue, view, WHOLE_EVENT) : null}
+        <div
+          {...props}
+          className={cx(props.className, styles.root, styles.root_isReturning)}
+          style={returning.style}
+          onAnimationEnd={() => setReturning(null)}
+        >
+          {returning.eventValue != null ? eventRenderer.current?.(returning.eventValue, view, WHOLE_EVENT) : null}
         </div>
       </Portal>
     ) : null;
   }
 
-  // Native drag and drop ignores CSS cursors, and macOS shows no "not allowed" cursor
-  // for `dropEffect = "none"`: over a day or time the event cannot be dropped on, the
-  // overlay stays, marked as blocked.
+  if (!isPlaced) {
+    return null;
+  }
+
+  // Over a day or time the event cannot be dropped on, or outside the calendar, the overlay
+  // stays where it was last placed, marked as blocked.
   const isBlocked = !canDrop;
 
   return (

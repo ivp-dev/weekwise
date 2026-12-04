@@ -93,7 +93,8 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
 
   const size = useCalendarSize(rootRef);
 
-  const dragAndDropApi = useRefWithInit(createDragAndDropApi).current;
+  // pointer input: the page's cursors show while dragging, and every browser auto-scrolls alike
+  const dragAndDropApi = useRefWithInit(() => createDragAndDropApi({ input: "pointer" })).current;
 
   const eventMap = useMemo<EventMap<TValue, CalendarDate>>(
     () => buildEventMap(items, resolversRef.current, dateUtils, { hourMin, hideMinMaxTime }),

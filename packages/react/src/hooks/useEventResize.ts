@@ -15,6 +15,8 @@ import {
   type TimeBounds,
 } from "@weekwise/core";
 
+import useDocumentCursor from "./useDocumentCursor";
+
 const DAY = 24 * 60;
 
 export type ResizeEdge = "top" | "bottom";
@@ -164,12 +166,7 @@ export default function useEventResize(params: UseEventResizeParams) {
   }, [isActive, update]);
 
   // Over a place the edge cannot go: "not allowed" cursor on the whole page.
-  const blocked = state?.blocked ?? false;
-  useEffect(() => {
-    if (!blocked) return;
-    document.documentElement.classList.add("ww-cursor-not-allowed");
-    return () => document.documentElement.classList.remove("ww-cursor-not-allowed");
-  }, [blocked]);
+  useDocumentCursor(state?.blocked ? "not-allowed" : null);
 
   /** Start of the range: its day and the timeline position in it, for the time preview. */
   const previewOf = (range: [number, number]) => {
