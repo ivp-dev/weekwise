@@ -5,16 +5,19 @@
 import { LinkButton } from "@astrojs/starlight/components";
 
 import WeekDemo from "./demos/WeekDemo";
+// every package has the same version: the badge follows the release
+import { version } from "../../../../packages/react/package.json";
 
 const { data } = Astro.locals.starlightRoute.entry;
 const hero = data.hero;
 const title = hero?.title ?? data.title;
 const actions = hero?.actions ?? [];
+const release = version.split(".").slice(0, 2).join(".");
 ---
 
 <section class="hero">
   <div class="hero__pitch">
-    <span class="hero__badge">v0.1 · React and vanilla DOM</span>
+    <span class="hero__badge">v{release} · React and vanilla DOM</span>
     <h1 id="_top" data-page-title set:html={title} />
     {hero?.tagline && <p class="hero__tagline" set:html={hero.tagline} />}
     {
