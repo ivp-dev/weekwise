@@ -475,3 +475,52 @@ describe("createDragAndDropApi with pointer input", () => {
     unregisterRoot = () => {};
   });
 });
+
+describe("the native drag image", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("is loaded before the first drag and set only once loaded", async () => {
+    // Safari cancels a drag whose image has not loaded yet: the image must not be created on dragstart
+    const images: { complete: boolean; src: string }[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        complete = false;
+        src = "";
+        constructor() {
+          images.push(this);
+        }
+      }
+    );
+    vi.resetModules();
+    const { createDragAndDropApi: create } = await import("../src");
+
+    const api = create();
+    const root = el(document.body);
+    const source = el(root);
+    const unregister = api.getState().registerRootElement(root);
+    api.getState().registerDragSource(source, { getItems: () => [{ event: "data" }] });
+
+    expect(images).toHaveLength(1);
+    const [image] = images;
+    if (!image) throw new Error("No drag image");
+
+    const dt = createDataTransfer();
+    const setDragImage = vi.spyOn(dt, "setDragImage");
+    fire(source, "dragstart", dt);
+    fire(source, "dragend", dt);
+    // not loaded yet: the browser's own drag image, rather than a cancelled drag
+    expect(setDragImage).not.toHaveBeenCalled();
+
+    image.complete = true;
+    fire(source, "dragstart", dt);
+    fire(source, "dragend", dt);
+    expect(setDragImage).toHaveBeenCalledWith(image, -20, -20);
+
+    unregister();
+    root.remove();
+  });
+});
