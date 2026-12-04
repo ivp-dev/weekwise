@@ -747,13 +747,15 @@
   line-height: 16px;
   cursor: grab;
   touch-action: none;
+  /* a ring of the background: an event lying on another stands out from it */
+  box-shadow: 0 0 0 1px var(--ww-bg, #fff);
   transition: box-shadow 0.15s;
   /* content can fit a short event: @container ww-event (max-height: ...) */
   container: ww-event / size;
 }
 
 .ww-event:hover {
-  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.08);
+  box-shadow: 0 0 0 1px var(--ww-bg, #fff), 0 4px 12px rgba(24, 24, 27, 0.08);
 }
 
 .ww-event:focus-visible {

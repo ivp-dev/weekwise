@@ -109,14 +109,17 @@ describe("events", () => {
     expect([...map.keys()]).toEqual(["1", "2", "3"]);
   });
 
-  it("lays out overlapping events side by side", () => {
+  it("lays an event starting half an hour into another on it, moved right", () => {
     const map = buildEventMap(items, resolvers, dateUtils, bounds);
     const days = getVisibleDays(dateUtils, "week", new Date(2024, 4, 13));
     const groups = arrangeEventsByDay(map, dateUtils, 24 * 60, days, bounds);
     expect(groups).toHaveLength(7);
     const [a, b] = groups[2].events;
-    expect(a.rect.width + b.rect.width).toBeCloseTo(100);
-    expect(a.rect.x).not.toBe(b.rect.x);
+    expect(a.key).toBe("a");
+    expect(a.rect).toMatchObject({ x: 0, width: 100 });
+    // after a, so drawn on top of it
+    expect(b.key).toBe("b");
+    expect(b.rect).toMatchObject({ x: 10, width: 90 });
   });
 
   it("groups events by day sorted by start", () => {
