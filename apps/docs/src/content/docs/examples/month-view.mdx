@@ -6,14 +6,14 @@ sidebar:
 ---
 
 import Example from "../../../components/Example.astro";
-import WeekDemo from "../../../components/demos/WeekDemo";
+import Demo from "../../../components/Demo.astro";
 
 In the month view an event across several days is one bar. Each week row fits as many lanes as
 its height allows and collapses the rest into “+N more”. Drag a bar to move it, drag its left or
 right edge to change the days it covers, double-click an empty day to add an event.
 
 <Example hint="resize the window: rows fit as many events as they can">
-  <WeekDemo client:only="react" view="month" height={640} />
+  <Demo name="week" view="month" height={640} />
 </Example>
 
 ```tsx

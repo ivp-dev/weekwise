@@ -6,14 +6,14 @@ sidebar:
 ---
 
 import Example from "../../../components/Example.astro";
-import WeekDemo from "../../../components/demos/WeekDemo";
+import Demo from "../../../components/Demo.astro";
 
 Drag events between days, stretch them by their edges, or draw a new one on an empty slot.
 "Release night" runs past midnight, so it is drawn in both days, with flat dashed edges where
 it continues.
 
 <Example source="https://github.com/ivp-dev/weekwise/tree/main/apps/docs/src/components/demos">
-  <WeekDemo client:only="react" height={620} />
+  <Demo name="week" height={620} />
 </Example>
 
 The event cards come from the render function: see

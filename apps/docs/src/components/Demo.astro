@@ -1,0 +1,29 @@
+---
+/**
+ * A live React demo by name. MDX renders a component's children before the component
+ * itself, so the demo is chosen here rather than passed as a child: that way it is not
+ * rendered at all for llms*.txt, which have no React renderer.
+ */
+import type { CalendarView } from "@weekwise/react";
+import { isLlmsRender } from "../llms";
+import BlockedTimeDemo from "./demos/BlockedTimeDemo";
+import LocaleDemo from "./demos/LocaleDemo";
+import ThemeDemo from "./demos/ThemeDemo";
+import TimeZoneDemo from "./demos/TimeZoneDemo";
+import WeekDemo from "./demos/WeekDemo";
+
+interface Props {
+  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale";
+  view?: CalendarView;
+  height?: number;
+}
+
+const { name, view, height } = Astro.props;
+const skip = isLlmsRender(Astro.url);
+---
+
+{!skip && name === "week" && <WeekDemo client:only="react" view={view} height={height} />}
+{!skip && name === "time-zone" && <TimeZoneDemo client:only="react" />}
+{!skip && name === "blocked-time" && <BlockedTimeDemo client:only="react" />}
+{!skip && name === "theme" && <ThemeDemo client:only="react" />}
+{!skip && name === "locale" && <LocaleDemo client:only="react" />}

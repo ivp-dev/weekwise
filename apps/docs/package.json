@@ -22,7 +22,8 @@
     "date-fns": "catalog:",
     "luxon": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "starlight-llms-txt": "catalog:"
   },
   "devDependencies": {
     "@astrojs/ts-content-mapper": "catalog:",

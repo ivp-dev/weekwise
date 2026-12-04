@@ -6,13 +6,13 @@ sidebar:
 ---
 
 import Example from "../../../components/Example.astro";
-import TimeZoneDemo from "../../../components/demos/TimeZoneDemo";
+import Demo from "../../../components/Demo.astro";
 
 With the Luxon or Temporal adapter the calendar shows any IANA time zone: days start at its
 midnight and times are its wall-clock times, wherever the user is.
 
 <Example hint="switch the zone: the same events move to its wall-clock times">
-  <TimeZoneDemo client:only="react" />
+  <Demo name="time-zone" />
 </Example>
 
 ## Luxon: `Date`s in another zone

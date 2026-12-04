@@ -6,13 +6,13 @@ sidebar:
 ---
 
 import Example from "../../../components/Example.astro";
-import LocaleDemo from "../../../components/demos/LocaleDemo";
+import Demo from "../../../components/Demo.astro";
 
 One setting localizes everything: the adapter's locale. It drives month and weekday names,
 date and time formats, the first day of the week and the interface text.
 
 <Example hint="switch the language">
-  <LocaleDemo client:only="react" />
+  <Demo name="locale" />
 </Example>
 
 ```tsx
