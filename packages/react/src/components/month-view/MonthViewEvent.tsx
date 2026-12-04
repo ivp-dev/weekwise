@@ -7,7 +7,7 @@ import { useEventCallback, useMergedRefs, useMove } from "../../hooks";
 import type { MoveTransform } from "../../hooks/useMoveTransform";
 import useMoveTransform from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
-import { cx, type MonthBar } from "@weekwise/core";
+import { cx, MONTH_WEEK_GEOMETRY, type MonthBar } from "@weekwise/core";
 
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -18,6 +18,9 @@ import { cssVariables } from "./MonthView.utils";
 import type { MonthResizeActions, MonthResizeEdge } from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
+
+/** Horizontal margin of a bar in its day (`.root__event`). */
+const BAR_INSET = 6;
 
 
 export type MonthViewEventProps = DetailedHTMLProps<
@@ -109,10 +112,15 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         transform.x = translate.x + initialTranslate.x - containerNodeRect.left;
         transform.y = translate.y + initialTranslate.y - containerNodeRect.top;
 
-        transform.left = overDayRect.left - containerNodeRect.left;
-        transform.width = overDayRect.width;
-        transform.top = activeNodeRect.top - containerNodeRect.top;
+        // in the target day, inset like a bar; vertically it follows the pointer, kept
+        // inside the day below its number, so it moves into other weeks too
+        transform.left = overDayRect.left - containerNodeRect.left + BAR_INSET;
+        transform.width = overDayRect.width - 2 * BAR_INSET;
         transform.height = activeNodeRect.height;
+        const top = activeNodeRect.top + translate.y;
+        const minTop = overDayRect.top + MONTH_WEEK_GEOMETRY.header;
+        const maxTop = overDayRect.top + overDayRect.height - activeNodeRect.height;
+        transform.top = Math.max(minTop, Math.min(top, maxTop)) - containerNodeRect.top;
 
         return transform;
       },

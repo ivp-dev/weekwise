@@ -107,7 +107,7 @@ export default function MonthView(props: MonthViewProps) {
           </div>
         </div>
       </div>
-      <DragOverlay showPreview={false} />
+      <DragOverlay className={styles.root__dragOverlay} showPreview={false} />
     </CalendarViewportContext.Provider>
   );
 }

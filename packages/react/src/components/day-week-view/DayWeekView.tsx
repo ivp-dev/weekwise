@@ -28,6 +28,8 @@ import PointerPopover from "../pointer-popover";
 import { DayWeekEventPreview } from "../day-week-event";
 import type { CSSVarStyle } from "../../utils/css";
 
+import useTimeColumnWidth from "./useTimeColumnWidth";
+
 import styles from "./DayWeekView.module.css";
 
 export type DayWeekViewProps = HTMLAttributes<HTMLDivElement> & {
@@ -98,6 +100,9 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     () => buildTimeRows(dateUtils, timeStep, { hourMin, hourMax, hideMinMaxTime }, preventOutBoundsChanges),
     [dateUtils, timeStep, hourMin, hourMax, hideMinMaxTime, preventOutBoundsChanges]
   );
+
+  const timeLabels = useMemo(() => timeRows.map(({ time }) => time), [timeRows]);
+  const timeColumnWidth = useTimeColumnWidth(viewportRef, timeLabels);
 
   const days = useMemo(() => getVisibleDays(dateUtils, view, viewValue), [dateUtils, view, viewValue]);
   const bounds = useMemo(() => ({ hourMin, hourMax, hideMinMaxTime }), [hourMin, hourMax, hideMinMaxTime]);
@@ -206,6 +211,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
               ["--calendar-column-count"]: weekDays.length,
               ["--scrollbar-width"]: scrollbarSize.width,
               ["--scrollbar-height"]: scrollbarSize.height,
+              ...(timeColumnWidth !== undefined && { ["--ww-time-column"]: `${timeColumnWidth}px` }),
             } as CSSVarStyle}
           >
             <div className={headClassName}>

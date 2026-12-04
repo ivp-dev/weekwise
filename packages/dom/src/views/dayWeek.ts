@@ -248,6 +248,28 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const rollover = setTimeout(ctx.refresh, midnight - Date.now() + 1000);
   ctx.onCleanup(() => clearTimeout(rollover));
 
+  // Labels stay on one line ("10:00 PM", larger fonts): widen the time column when the
+  // theme's `--ww-time-column` does not hold them. Measured once the view is in the page.
+  const fitTimeColumn = () => {
+    if (!root.isConnected) return;
+    root.style.removeProperty("--ww-time-column");
+    const base = parseFloat(getComputedStyle(root).getPropertyValue("--ww-time-column")) || 64;
+    const range = document.createRange();
+    // no layout to measure (jsdom)
+    if (typeof range.getBoundingClientRect !== "function") return;
+    let needed = 0;
+    for (const label of root.querySelectorAll<HTMLElement>(".ww-dayweek__time")) {
+      range.selectNodeContents(label);
+      const style = getComputedStyle(label);
+      const width = range.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      needed = Math.max(needed, width);
+    }
+    if (needed > base) root.style.setProperty("--ww-time-column", `${Math.ceil(needed)}px`);
+  };
+  const fitFrame = requestAnimationFrame(fitTimeColumn);
+  void document.fonts?.ready.then(fitTimeColumn);
+  ctx.onCleanup(() => cancelAnimationFrame(fitFrame));
+
   // ------------------------------------------------------- interactions
   const preview = createPointerPreview(root);
   ctx.onCleanup(preview.hide);

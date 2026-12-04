@@ -79,7 +79,8 @@
 .root__timeLine::after {
   content: "";
   position: absolute;
-  top: 0;
+  /* centred on the time, like today's solid line (top: -1px, height: 2px) */
+  top: -0.5px;
   left: 0;
   right: 0;
   height: 1px;
@@ -98,7 +99,10 @@
   top: 0;
   left: 6px;
   transform: translateY(-50%);
-  width: calc(var(--ww-time-column, 64px) - 14px);
+  box-sizing: border-box;
+  min-width: calc(var(--ww-time-column, 64px) - 14px);
+  padding: 0 4px;
+  white-space: nowrap;
   height: 20px;
   border-radius: 6px;
   background: var(--ww-now, #d93d42);
