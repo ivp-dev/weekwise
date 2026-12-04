@@ -45,8 +45,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Playwright browser
-        run: pnpm --filter @weekwise/react exec playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: pnpm --filter @weekwise/react exec playwright install --with-deps chromium webkit
       - run: pnpm test:e2e
       - name: Upload Playwright report
         if: failure()

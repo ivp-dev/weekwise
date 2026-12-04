@@ -1,0 +1,52 @@
+/* The stories' event card: it fits short events by their height (see DayWeekEvent's ww-event container). */
+.card {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 4px 8px;
+  border-width: 1px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.card__time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+/* no room for the time under the title (padding, two lines and the border: 42px) */
+@container ww-event (max-height: 41px) {
+  .card__time {
+    display: none;
+  }
+}
+
+/* no room for the padding either (a line, the padding and the border: 26px): the title line is centred */
+@container ww-event (max-height: 25px) {
+  .card {
+    display: flex;
+    align-items: center;
+    padding-block: 0;
+    line-height: 1;
+  }
+
+  .card__head {
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+  }
+}
+
+/* a quarter of an hour of a compact grid */
+@container ww-event (max-height: 13px) {
+  .card {
+    font-size: 11px;
+  }
+}

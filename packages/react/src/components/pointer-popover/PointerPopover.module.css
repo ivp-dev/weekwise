@@ -8,6 +8,7 @@
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
   user-select: none;
   box-shadow: 0 8px 20px rgba(24, 24, 27, 0.18);
   overflow: hidden;

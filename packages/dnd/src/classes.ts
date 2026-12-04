@@ -1,5 +1,6 @@
 import { CUSTOM_DRAG_TYPE, DIRECTORY_DRAG_TYPE, GENERIC_TYPE } from "./const";
 import type {
+  DragItem,
   GetDragAndDropState,
   IDragTypes,
   RegisterDragSourceOptions,
@@ -53,6 +54,19 @@ export class DragTypes implements IDragTypes {
       return true;
     }
 
+    return typeof type === "string" && this._types.has(type);
+  }
+}
+
+/** The types of the items of a pointer drag: their keys, as no data transfer carries them. */
+export class ItemDragTypes implements IDragTypes {
+  private _types: Set<string>;
+
+  constructor(items: DragItem[]) {
+    this._types = new Set(items.flatMap((item) => Object.keys(item)));
+  }
+
+  has(type: string | symbol) {
     return typeof type === "string" && this._types.has(type);
   }
 }

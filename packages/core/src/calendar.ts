@@ -6,6 +6,9 @@
 import type { DateAdapter, WeekDay } from "./DateAdapter";
 import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
 
+/** An event starting this many minutes after another lies on it instead of beside it. */
+const NEST_AFTER_MINUTES = 30;
+
 export type CalendarView = "day" | "week" | "month";
 
 export type EventKey = string | number;
@@ -464,7 +467,9 @@ export function arrangeEventsByDay<TValue, TDate>(
     events: arrangeRects(
       parts[idx].map((event) => ({ bag: event, height: event.duration, width: 100, x: 0, y: event.start })),
       100,
-      timelineHeight
+      timelineHeight,
+      // half an hour shows the title of the event below
+      { nestAfter: NEST_AFTER_MINUTES }
     ).map(({ bag, ...rect }) => ({ ...bag, rect })),
   }));
 }

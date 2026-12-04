@@ -57,6 +57,7 @@
   font-weight: 500;
   cursor: pointer;
   outline: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 

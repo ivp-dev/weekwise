@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import Calendar from "../src/Calendar";
 
-import { renderWithLocalization } from "./test-utils";
+import { firePointer, getDragSource, renderWithLocalization } from "./test-utils";
 
 const FIXED_DATE = new Date(2024, 4, 15); // Wednesday, May 15 2024
 
@@ -308,7 +308,8 @@ describe("MonthView", () => {
     expect(onEventChange).not.toHaveBeenCalled();
   });
 
-  it("serializes the event payload when an event chip drag starts", () => {
+  it("moves an event chip dropped on another day", async () => {
+    const onEventChange = vi.fn();
     const items = [
       { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
     ];
@@ -319,56 +320,31 @@ describe("MonthView", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
+        onEventChange={onEventChange}
       >
         {(item) => <span>{item.title}</span>}
       </Calendar>
     );
 
-    const chip = [...container.querySelectorAll('[draggable="true"]')].find((el) =>
-      el.textContent?.includes("Standup")
-    );
-    expect(chip).toBeDefined();
+    const chip = getDragSource(container, "Standup");
+    const dayCell = getDayCell(container, 20);
+    if (!dayCell) throw new Error("No cell of May 20");
 
-    const added: Array<[string, string]> = [];
-    const dataTransfer = {
-      items: {
-        add: (data: string, type: string) => {
-          added.push([data, type]);
-        },
-      },
-      setDragImage: () => {},
-      setData: () => {},
-      effectAllowed: "none",
-    };
-
-    const event = new Event("dragstart", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
-    act(() => {
-      chip!.dispatchEvent(event);
+    await act(async () => {
+      firePointer(chip, "pointerdown", 0, 0);
+      firePointer(dayCell, "pointermove", 10, 10);
+      firePointer(dayCell, "pointerup", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(added.length).toBeGreaterThan(0);
-    const [data, type] = added[0];
-    expect(type).toBe("event");
-    const parsed = JSON.parse(data);
-    expect(parsed.key).toBe("evt-1");
-    expect(parsed.value.title).toBe("Standup");
-
-    // end the drag so the shared drag-and-drop store resets
-    const endDataTransfer = {
-      items: { add: () => {} },
-      setDragImage: () => {},
-      setData: () => {},
-      effectAllowed: "none",
-    };
-    const endEvent = new Event("dragend", { bubbles: true, cancelable: true });
-    Object.defineProperty(endEvent, "dataTransfer", { value: endDataTransfer });
-    act(() => {
-      chip!.dispatchEvent(endEvent);
-    });
+    expect(onEventChange).toHaveBeenCalledTimes(1);
+    const [item, start] = onEventChange.mock.calls[0];
+    expect(item.id).toBe("evt-1");
+    expect(start.getDate()).toBe(20);
+    expect(start.getHours()).toBe(9);
   });
 
-  it("renders the drag overlay ghost while dragging over a day cell", async () => {
+  it("renders the drag overlay ghost and the grabbing cursor while dragging over a day cell", async () => {
     const items = [
       { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
     ];
@@ -386,59 +362,27 @@ describe("MonthView", () => {
 
     expect(screen.getAllByText("Standup")).toHaveLength(1);
 
-    const chip = [...container.querySelectorAll('[draggable="true"]')].find((el) =>
-      el.textContent?.includes("Standup")
-    )!;
-    const dayCell = getDayCell(container, 20)!;
-
-    const startDataTransfer = {
-      items: { add: () => {} },
-      setDragImage: () => {},
-      setData: () => {},
-      effectAllowed: "none",
-    };
-    const dragDataTransfer = {
-      types: ["event"],
-      items: [{ kind: "string", type: "event" }],
-      effectAllowed: "all",
-      getData: () =>
-        JSON.stringify({
-          key: "evt-1",
-          date: items[0].start,
-          start: 540,
-          duration: 60,
-          value: items[0],
-        }),
-    };
-
-    const startEvent = new Event("dragstart", { bubbles: true, cancelable: true });
-    Object.defineProperty(startEvent, "dataTransfer", { value: startDataTransfer });
-    const enterEvent = new Event("dragenter", { bubbles: true, cancelable: true });
-    Object.defineProperty(enterEvent, "dataTransfer", { value: dragDataTransfer });
-    const overEvent = new Event("dragover", { bubbles: true, cancelable: true });
-    Object.defineProperty(overEvent, "dataTransfer", { value: dragDataTransfer });
+    const chip = getDragSource(container, "Standup");
+    const dayCell = getDayCell(container, 20);
+    if (!dayCell) throw new Error("No cell of May 20");
 
     await act(async () => {
-      chip.dispatchEvent(startEvent);
-      dayCell.dispatchEvent(enterEvent);
-      dayCell.dispatchEvent(overEvent);
+      firePointer(chip, "pointerdown", 0, 0);
+      firePointer(dayCell, "pointermove", 10, 10);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     // the ghost renders the event inside the viewport portal
     expect(screen.getAllByText("Standup")).toHaveLength(2);
+    expect(document.documentElement).toHaveClass("ww-cursor-grabbing");
 
-    const endDataTransfer = {
-      items: { add: () => {} },
-      setDragImage: () => {},
-      setData: () => {},
-      effectAllowed: "none",
-    };
-    const endEvent = new Event("dragend", { bubbles: true, cancelable: true });
-    Object.defineProperty(endEvent, "dataTransfer", { value: endDataTransfer });
+    // Escape cancels the drag: the page gets its cursors back
     await act(async () => {
-      chip.dispatchEvent(endEvent);
+      fireEvent.keyDown(document, { key: "Escape" });
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+
+    expect(document.documentElement).not.toHaveClass("ww-cursor-grabbing");
   });
+
 });

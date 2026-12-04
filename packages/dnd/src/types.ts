@@ -150,7 +150,8 @@ export type DroppableState = {
 
 export type DraggableState = {
   dragTargets: Map<HTMLElement, DragItem[]>;
-  attributes: { draggable: boolean };
+  /** Attributes for every drag source element: `draggable` as the input needs it, and a marker. */
+  attributes: { draggable: boolean; "data-drag-source": "" };
   isDragging: boolean;
   x: number;
   y: number;
@@ -201,6 +202,19 @@ export type SetDragAndDropState = {
         }["_"]
   ): void;
 }["_"];
+
+export type DragAndDropOptions = {
+  /**
+   * What moves a drag source. `"native"` (the default) is the browser's drag and drop: it can
+   * leave the page, but the browser draws its cursor and drag image, and each browser in its own
+   * way (Safari does not auto-scroll an element while dragging). `"pointer"` follows pointer
+   * events: the page's CSS cursors apply and every browser behaves the same, but the drag stays
+   * in the page. Drop targets get the same events and items in both.
+   */
+  input?: "native" | "pointer";
+  /** Pixels the pointer moves before a pointer drag starts, so a click stays a click. Default 4. */
+  pointerThreshold?: number;
+};
 
 export type DragAndDropApi = {
   setState: SetDragAndDropState;

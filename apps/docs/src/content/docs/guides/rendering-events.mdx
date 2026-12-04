@@ -43,6 +43,18 @@ An event across midnight is drawn in every day it covers. `part.isStart` is `fal
 that continue from the previous day, `part.isEnd` on those that continue into the next one. The
 same parts carry `data-continues-before` / `data-continues-after` attributes, for CSS.
 
+### Short events
+
+An event of 15 minutes is 15px high, and 11px in a compact calendar. A day/week event is a size
+container named `ww-event`: fit its content to the height with a container query.
+
+```css
+@container ww-event (max-height: 25px) {
+  .my-event { display: flex; align-items: center; padding-block: 0; line-height: 1; }
+  .my-event__time { display: none; }
+}
+```
+
 ## DOM
 
 `renderEvent(item, view)` returns a string (inserted as text, never as HTML) or any DOM node.
@@ -63,3 +75,6 @@ createCalendar(element, { /* … */ eventClassName: (event) => `event--${event.c
 
 Parts that continue into another day get `.ww-event--continued-before` /
 `.ww-event--continued-after`.
+
+An event is a size container named `ww-event` too. A short one drops the padding around its
+content and centres it; your own content can follow its height with `@container ww-event (...)`.

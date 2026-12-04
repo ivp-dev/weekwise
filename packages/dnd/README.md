@@ -1,6 +1,6 @@
 # @weekwise/dnd
 
-A small store over native HTML drag and drop. It handles the awkward parts of the browser
+A small store over native HTML drag and drop, or over pointer events. It handles the awkward parts of the browser
 API (enter/leave counting across child elements, drop operations and modifier keys,
 `DataTransfer` reading and writing, files and directories, a source removed mid-drag) and
 exposes the drag session as state you can subscribe to.
@@ -99,6 +99,25 @@ there is none. React is an optional peer dependency: the root entry point does n
 
 ## API
 
+### `createDragAndDropApi(options?)`
+
+| Option | Description |
+| --- | --- |
+| `input` | `"native"` (default): the browser's drag and drop. `"pointer"`: pointer events. |
+| `pointerThreshold` | Pixels the pointer moves before a pointer drag starts. Default `4`. |
+
+A **native** drag can leave the page and carry data to other apps, but the browser draws the
+cursor and the drag image, and each browser behaves its own way: CSS cursors do not apply
+during the drag, and Safari does not auto-scroll a scrollable element.
+
+A **pointer** drag stays inside the page and behaves the same in every browser: your CSS
+cursors apply, and the content can scroll under it. Sources are not `draggable`; the drag
+starts once the pointer moves `pointerThreshold` pixels, ends with a drop on release, and is
+cancelled by Escape. Drop targets are found under the pointer and get the same events and
+the same text items as with native input, so they need no change. A press another gesture
+took (its `pointerdown` default prevented, e.g. by a resize handle inside the source) does not
+start a drag. Give touch sources `touch-action: none` so a touch drags instead of scrolling.
+
 ### `registerDragSource(element, options)`
 
 | Option | Description |
@@ -108,8 +127,9 @@ there is none. React is an optional peer dependency: the root entry point does n
 | `onDragStart(e)`, `onDragMove(e)` | Pointer position in `e.x`, `e.y` (viewport pixels). |
 | `onDragEnd(e)` | Called once per drag, with the operation the drop used in `e.dropOperation`, or `"cancel"`. |
 
-The element itself must be `draggable` (the store also offers `draggable.attributes`,
-`{ draggable: true }`, to spread on it).
+With native input the element itself must be `draggable`. The store offers
+`draggable.attributes` to spread on every source: `draggable` as the input needs it, and a
+`data-drag-source` marker.
 
 ### `registerDropTarget(element, options)`
 
@@ -144,6 +164,8 @@ new and the previous state on every change.
 
 - **No native drag image.** The browser's drag ghost is replaced with a transparent pixel;
   draw a preview yourself, for example from `overlay.transform` and the pointer position.
+  The pixel loads when the root element is registered: Safari cancels a drag whose image has
+  not loaded yet.
 - **Drops outside the targets are swallowed** for the duration of a drag, so dropping a link
   or a file elsewhere on the page does not navigate away.
 - **A removed source still ends the drag.** Browsers do not fire `dragend` when the source

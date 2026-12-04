@@ -137,6 +137,15 @@ Colors, the surface around the card and the "now" line use the same `--ww-*` the
 `@weekwise/dom` (listed in its README). Event content is yours: style it in the render function.
 The part of an event that continues from or into another day has `data-continues-before` /
 `data-continues-after` on its element, e.g. to square its corners there.
+A day/week event is a size container named `ww-event`, so content can fit short events (15
+minutes is 11px high in a compact calendar) with a container query:
+
+```css
+@container ww-event (max-height: 25px) {
+  .my-event { display: flex; align-items: center; padding-block: 0; line-height: 1; }
+  .my-event__time { display: none; }
+}
+```
 
 ## Props
 
