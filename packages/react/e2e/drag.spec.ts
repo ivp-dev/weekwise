@@ -152,3 +152,27 @@ for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
     expect(Math.round((moved.height / hour) * 60)).toBe(15);
   });
 }
+
+test("drops a month event on a day where the pointer is over another event's button", async ({ page }) => {
+  await page.goto("/?story=calendar--month");
+  await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
+
+  const column = (event: Locator) => event.evaluate((el) => getComputedStyle(el).getPropertyValue("--ww-column"));
+  const standup = page.locator("[data-drag-source]", { hasText: "Morning standup" });
+  const review = page.locator("[data-drag-source]", { hasText: "Design review" });
+  const reviewDay = await column(review);
+  // the other event's delete button, in a bar drawn over its day, not in the day itself
+  const button = await boxOf(review.getByRole("button", { name: /^Delete/ }));
+  const to = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+  const from = await boxOf(standup);
+
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + from.height / 2, { steps: 3 });
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+
+  expect(await cursorAt(page, to.x, to.y)).toBe("grabbing");
+  await page.mouse.up();
+
+  await expect.poll(() => column(standup)).toBe(reviewDay);
+});

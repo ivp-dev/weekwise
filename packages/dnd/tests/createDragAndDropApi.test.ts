@@ -439,6 +439,30 @@ describe("createDragAndDropApi with pointer input", () => {
     pointer(source, "pointerup", 0, 0);
   });
 
+  it("finds the target under an element drawn over it but outside every target", () => {
+    registerSource();
+    const a = registerTarget(targetA, { day: 1 });
+    // e.g. another event's button, in a bar drawn over the days
+    const cover = el(root);
+    const inTarget = el(targetA);
+    const elementsFromPoint = vi.fn(() => [cover, inTarget, targetA, root, document.body]);
+    Object.defineProperty(document, "elementsFromPoint", { value: elementsFromPoint, configurable: true });
+
+    try {
+      pointer(source, "pointerdown", 0, 0);
+      pointer(cover, "pointermove", 10, 20);
+
+      expect(elementsFromPoint).toHaveBeenCalledWith(10, 20);
+      expect(api.getState().isOver(targetA)).toBe(true);
+      expect(api.getState().canDrop()).toBe(true);
+
+      pointer(cover, "pointerup", 10, 20);
+      expect(a.onDrop).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(document, "elementsFromPoint");
+    }
+  });
+
   it("keeps a press on a source from selecting text", () => {
     registerSource();
     const select = () => {

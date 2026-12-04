@@ -190,19 +190,35 @@ const createDragAndDropState = (
   // Ends the pointer drag in progress, as a cancellation: at most one at a time.
   let abortPointerDrag: (() => void) | null = null;
 
-  /** The drop targets the element at the point is in, innermost first: the native event path. */
+  /**
+   * The drop targets under the point, innermost first, as a native event path. The topmost element
+   * in a drop target is taken: an element drawn over the targets but outside them (a button, a bar
+   * spanning several targets) does not hide the target under it.
+   */
   function dropTargetsAt(doc: Document, point: Coordinates, fallback: EventTarget | null) {
-    // elementFromPoint, as a touch pointer stays captured by the element it pressed
-    const hit = typeof doc.elementFromPoint === "function" ? doc.elementFromPoint(point.x, point.y) : fallback;
-    const targets: HTMLElement[] = [];
+    // from the point, as a touch pointer stays captured by the element it pressed
+    const hits =
+      typeof doc.elementsFromPoint === "function"
+        ? doc.elementsFromPoint(point.x, point.y)
+        : fallback instanceof Element
+          ? [fallback]
+          : [];
 
-    for (let node = hit instanceof Element ? hit : null; node; node = node.parentElement) {
-      if (node instanceof HTMLElement && dropTargetOptions.has(node)) {
-        targets.push(node);
+    for (const hit of hits) {
+      const targets: HTMLElement[] = [];
+
+      for (let node: Element | null = hit; node; node = node.parentElement) {
+        if (node instanceof HTMLElement && dropTargetOptions.has(node)) {
+          targets.push(node);
+        }
+      }
+
+      if (targets.length) {
+        return targets;
       }
     }
 
-    return targets;
+    return [];
   }
 
   /**
