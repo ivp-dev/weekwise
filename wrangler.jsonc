@@ -1,6 +1,7 @@
 // weekwise.dev: the docs site (apps/docs) served as static assets by a Cloudflare Worker.
 // Built by Workers Builds with: pnpm --filter "@weekwise/docs..." build
 {
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "weekwise",
   "compatibility_date": "2026-12-04",
   "assets": {

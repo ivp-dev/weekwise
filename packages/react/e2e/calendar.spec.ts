@@ -162,3 +162,33 @@ test("draws a multi-day event as one bar in the month view and stretches it by i
   await expect(bar).toHaveCount(1);
   await expect(bar).toHaveAttribute("style", /--ww-span: 4/);
 });
+
+for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
+  test(`draws an hour-long event over an hour of the ${layout} grid`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStory(page, "calendar--empty-week");
+
+    const day = page.locator("[data-day-index='2']");
+    await day.scrollIntoViewIfNeeded();
+    const viewport = (await day.locator("xpath=..").boundingBox())!;
+    const box = (await day.boundingBox())!;
+    // an hour is shorter in a compact (44px) and a narrow (40px) calendar than 60 minutes of pixels
+    const hour = viewport.height / 24;
+    const x = box.x + box.width / 2;
+    const y = Math.max(viewport.y + 10 * hour, box.y + hour);
+
+    // from just below an hour's line to just above the next
+    await page.mouse.move(x, y + 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y + hour / 2, { steps: 5 });
+    await page.mouse.move(x, y + hour - 2, { steps: 5 });
+    await page.mouse.up();
+
+    const created = page.locator("[draggable=true]", { hasText: "New event" });
+    await expect(created).toHaveCount(1);
+    const event = (await created.boundingBox())!;
+    // starts on the hour it was drawn from, an hour long
+    expect(Math.round(((event.y - y) / hour) * 60)).toBe(0);
+    expect(Math.round((event.height / hour) * 60)).toBe(60);
+  });
+}

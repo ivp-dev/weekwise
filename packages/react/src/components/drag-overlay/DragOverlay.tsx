@@ -23,9 +23,11 @@ export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
    * Disabled in views where the overlay transform does not map to minutes.
    */
   showPreview?: boolean;
+  /** Height of a minute in pixels, to read the overlay transform as minutes for the preview. */
+  pxPerMinute?: number;
 };
 
-export default function DragOverlay({ showPreview = true, ...props }: DragOverlayProps) {
+export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...props }: DragOverlayProps) {
   const { eventMap, eventRenderer, pointerPreviewRenderer, view } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
 
@@ -124,7 +126,11 @@ export default function DragOverlay({ showPreview = true, ...props }: DragOverla
       {showPreview && !isBlocked && (
         <PointerPopover coordinates={{ x, y }}>
           {dropData
-            ? pointerPreviewRenderer.current?.(dropData.date, transform.top, transform.height)
+            ? pointerPreviewRenderer.current?.(
+                dropData.date,
+                Math.round(transform.top / pxPerMinute),
+                Math.round(transform.height / pxPerMinute)
+              )
             : null}
         </PointerPopover>
       )}

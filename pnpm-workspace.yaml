@@ -45,6 +45,7 @@ catalog:
   "@astrojs/react": ^7.1.9
   "@fontsource-variable/inter": ^5.3.0
   "@fontsource-variable/jetbrains-mono": ^5.3.0
+  wrangler: ^4.170.0
 
 allowBuilds:
   '@parcel/watcher': false
@@ -53,3 +54,5 @@ allowBuilds:
   # hooks are installed by the root "prepare" script instead
   simple-git-hooks: false
   msw: true
+  # wrangler's runtime: its binary comes from a platform package, deploys don't run it
+  workerd: false

@@ -194,8 +194,8 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
   const handleViewportRef = useMergedRefs(viewportRef);
 
   const contextValue = useMemo(
-    () => ({ viewportRef, getTimeFrame, resize, resizing }),
-    [viewportRef, getTimeFrame, resize, resizing]
+    () => ({ viewportRef, getTimeFrame, pxPerMinute: rowHeight / 60, resize, resizing }),
+    [viewportRef, getTimeFrame, rowHeight, resize, resizing]
   );
 
   const viewportContextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
@@ -294,7 +294,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
             </div>
           </div>
 
-          <DragOverlay />
+          <DragOverlay pxPerMinute={rowHeight / 60} />
           {resizing && !resizing.blocked && (
             <PointerPopover coordinates={{ x: resizing.x, y: resizing.y }}>
               {(() => {

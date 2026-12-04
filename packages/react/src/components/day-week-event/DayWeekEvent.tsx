@@ -44,7 +44,9 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
   const bottomBarRef = useRef<HTMLDivElement | null>(null);
-  const { viewportRef, getTimeFrame, resize, resizing } = useDayWeekViewContext();
+  const { viewportRef, getTimeFrame, pxPerMinute, resize, resizing } = useDayWeekViewContext();
+  // a time step on screen: the rows are shorter than 60px an hour in a compact calendar
+  const stepPx = timeStep * pxPerMinute;
   const absEventRect = useAbsEventRect(rootRef, eventData.rect);
   // The whole event's start: a part shown today may belong to an event from yesterday.
   const canResize = useCanResizeEvent(eventMap.get(eventData.key)?.date ?? eventData.date, absEventRect);
@@ -118,11 +120,11 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
           let compensation: number;
           if (translate.y > 0) {
-            compensation = timeStep - ((initialTranslate.y - activeNodeRect.top) % timeStep);
-            transform.top += Math.ceil((translate.y - compensation) / timeStep) * timeStep;
+            compensation = stepPx - ((initialTranslate.y - activeNodeRect.top) % stepPx);
+            transform.top += Math.ceil((translate.y - compensation) / stepPx) * stepPx;
           } else {
-            compensation = (initialTranslate.y - activeNodeRect.top) % timeStep;
-            transform.top += Math.floor((translate.y + compensation) / timeStep) * timeStep;
+            compensation = (initialTranslate.y - activeNodeRect.top) % stepPx;
+            transform.top += Math.floor((translate.y + compensation) / stepPx) * stepPx;
           }
 
           return transform;
@@ -137,7 +139,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
           }
 
           const [top, bottom] = getTimeFrame(overData.date).map(
-            (x) => Math.ceil(x / timeStep) * timeStep
+            (x) => Math.ceil(x / timeStep) * stepPx
           );
           // top edge
           if (transform.top < top) {
@@ -151,7 +153,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
           return transform;
         },
-        getEventTransformModifiers(timeStep),
+        getEventTransformModifiers(stepPx),
       ],
     });
 
