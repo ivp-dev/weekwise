@@ -84,6 +84,15 @@
 
 .root__day_isOver {
   background-color: var(--ww-accent-soft, #eef0ff);
+}
+
+/* the drop target's frame: above the bars, which would cover a border of the cell */
+.root__day_isOver::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
   box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
@@ -188,6 +197,32 @@
 
 .root__event_isDragging {
   opacity: 0.5;
+}
+
+/* the dragged event: an opaque bar in the target day, over the events already there */
+.root__dragOverlay {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: var(--ww-bg, #fff);
+  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.14);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ww-text, #18181b);
+}
+
+/* tinted like an event, over the opaque background */
+.root__dragOverlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--ww-event-bg, #eef0ff);
+  opacity: 0.6;
 }
 
 .root__more {

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 
-import { useDateUtils } from "../../date-localization";
+import { useCalendarDateUtils } from "../../date-localization";
 import { useMergedRefs, useMove, useToday } from "../../hooks";
 import type { TextDropItem } from "@weekwise/dnd";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 
-import type { MeasuredEventData } from "@weekwise/core";
+import type { CalendarDate } from "@weekwise/core";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
 import useMoveTransform from "../../hooks/useMoveTransform";
@@ -21,7 +21,7 @@ import {
 } from "@weekwise/core";
 
 import PointerPopover from "../pointer-popover";
-import type { DayWeekViewDropTargetData } from "../day-week-view";
+import type { DayWeekDragItem, DayWeekViewDropTargetData } from "../day-week-view";
 import type { CSSVarStyle } from "../../utils/css";
 
 import styles from "./DayWeekDrawer.module.css";
@@ -33,7 +33,7 @@ export type DayWeekDrawerProps = DetailedHTMLProps<
   /**
    * Associated to the drawer date
    */
-  targetDate: Date;
+  targetDate: CalendarDate;
 };
 
 export default function DayWeekDrawer(props: DayWeekDrawerProps) {
@@ -43,7 +43,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     useCalendarContext();
   const { viewportRef, getTimeFrame } = useDayWeekViewContext();
   const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, hourMax, disabled } = options;
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   const { isBefore, isToday } = dateUtils;
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -149,7 +149,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             )
             .map(async (item) => {
               const data = await item.getText("event");
-              return JSON.parse(data) as MeasuredEventData;
+              return JSON.parse(data) as DayWeekDragItem;
             })
         );
 
@@ -166,7 +166,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             actions.stop({ x: e.x, y: e.y });
             return;
           }
-          const partDay = dateUtils.getStartOfDay(new Date(eventData.date));
+          const partDay = dateUtils.getStartOfDay(dateUtils.fromMillis(eventData.date));
           const grabbedStart = toDayMinutes(dateUtils, event.date, partDay) + offset + eventData.start;
           const fromStart = grabbedStart - startOfEvent;
           const start = offset + transform.top - fromStart;

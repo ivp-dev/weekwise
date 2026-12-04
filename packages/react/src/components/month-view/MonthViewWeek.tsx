@@ -1,9 +1,9 @@
-import type { EventKey, MonthBar, MonthWeekLayout } from "@weekwise/core";
+import type { EventKey, MonthBar, MonthWeekLayout, CalendarDate } from "@weekwise/core";
 
-import { useDateUtils, useMessages } from "../../date-localization";
+import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 
-import { cssVariables, MAX_LANES } from "./MonthView.utils";
+import { cssVariables } from "./MonthView.utils";
 import MonthViewDay from "./MonthViewDay";
 import MonthViewEvent from "./MonthViewEvent";
 import MonthViewEventPreview from "./MonthViewEventPreview";
@@ -12,32 +12,34 @@ import type { MonthResizeActions } from "./useMonthResize";
 import styles from "./MonthView.module.css";
 
 export interface MonthViewWeekProps {
-  days: Date[];
+  days: CalendarDate[];
   /** Index of the week's first day in the month grid. */
   firstDayIndex: number;
   /** Bars to draw: with the resized event's new range while it changes. */
-  layout: MonthWeekLayout;
+  layout: MonthWeekLayout<unknown, CalendarDate>;
   /**
    * The resized event's bars before the change. They stay mounted, hidden, while the
    * preview shows the new range: their edge handles the pointer until it is released.
    */
-  sourceBars: MonthBar[];
+  sourceBars: MonthBar<unknown, CalendarDate>[];
+  /** Lanes of bars that fit into the row; the "+N more" labels go below them. */
+  lanes: number;
   resizingKey?: EventKey;
   resize: MonthResizeActions;
 }
 
 /** One week row: day cells, the bars of the events over them and "+N more" labels. */
 export default function MonthViewWeek(props: MonthViewWeekProps) {
-  const { days, firstDayIndex, layout, sourceBars, resizingKey, resize } = props;
+  const { days, firstDayIndex, layout, sourceBars, lanes, resizingKey, resize } = props;
 
   const { viewValue, eventRenderer, view, disabled } = useCalendarContext();
-  const { getMonthDay, isSameMonth, isToday } = useDateUtils();
+  const { getMonthDay, isSameMonth, isToday, toMillis } = useCalendarDateUtils();
   const messages = useMessages();
 
   const isResizing = resizingKey !== undefined;
-  const renderEvent = (bar: MonthBar) => eventRenderer.current?.(bar.value, view);
+  const renderEvent = (bar: MonthBar<unknown, CalendarDate>) => eventRenderer.current?.(bar.value, view, { isStart: bar.isStart, isEnd: bar.isEnd });
 
-  const renderBar = (bar: MonthBar, isResizeSource = false) => (
+  const renderBar = (bar: MonthBar<unknown, CalendarDate>, isResizeSource = false) => (
     <MonthViewEvent
       key={bar.key}
       eventData={bar}
@@ -55,7 +57,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
     <div className={styles.root__week}>
       {days.map((day, column) => (
         <MonthViewDay
-          key={day.getTime()}
+          key={toMillis(day)}
           targetDate={day}
           data-day-index={firstDayIndex + column}
           data-is-outside={isSameMonth(day, viewValue) ? undefined : true}
@@ -85,9 +87,9 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
         (day, column) =>
           layout.hidden[column] > 0 && (
             <span
-              key={`more-${day.getTime()}`}
+              key={`more-${toMillis(day)}`}
               className={styles.root__more}
-              style={cssVariables({ "--ww-column": column + 1, "--ww-row": MAX_LANES + 2 })}
+              style={cssVariables({ "--ww-column": column + 1, "--ww-row": lanes + 2 })}
             >
               {messages.more(layout.hidden[column])}
             </span>

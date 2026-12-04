@@ -1,0 +1,48 @@
+{
+  "name": "@weekwise/adapter-temporal",
+  "version": "0.1.0",
+  "description": "Temporal adapter for the weekwise calendar: Temporal.ZonedDateTime dates in any time zone.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "keywords": [
+    "calendar",
+    "weekwise",
+    "temporal",
+    "time-zone",
+    "date-adapter"
+  ],
+  "license": "MIT",
+  "author": "ivp-dev",
+  "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/adapters/temporal#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivp-dev/weekwise.git",
+    "directory": "packages/adapters/temporal"
+  },
+  "bugs": {
+    "url": "https://github.com/ivp-dev/weekwise/issues"
+  },
+  "dependencies": {
+    "@weekwise/core": "workspace:^"
+  }
+}

@@ -20,6 +20,9 @@
     "paths": {
       "@weekwise/core": ["./packages/core/src/index.ts"],
       "@weekwise/adapter-date-fns": ["./packages/adapters/date-fns/src/index.ts"],
+      "@weekwise/adapter-dayjs": ["./packages/adapters/dayjs/src/index.ts"],
+      "@weekwise/adapter-luxon": ["./packages/adapters/luxon/src/index.ts"],
+      "@weekwise/adapter-temporal": ["./packages/adapters/temporal/src/index.ts"],
       "@weekwise/dnd": ["./packages/dnd/src/index.ts"],
       "@weekwise/dnd/react": ["./packages/dnd/src/react/index.ts"]
     }

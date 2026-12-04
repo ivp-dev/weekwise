@@ -7,6 +7,8 @@ import {
   getTimelineRange,
   getViewChangeTarget,
   normalizeViewValue,
+  transferDay,
+  type CalendarDate,
   type CalendarView,
   type EventChangeInfo,
   type EventData,
@@ -35,14 +37,15 @@ import { renderToolbar } from "./views/toolbar";
  * });
  * ```
  */
-export function createCalendar<TValue>(
+export function createCalendar<TValue, TDate = Date>(
   container: HTMLElement,
-  initialOptions: CalendarOptions<TValue>
-): CalendarInstance<TValue> {
-  let options = initialOptions;
+  initialOptions: CalendarOptions<TValue, TDate>
+): CalendarInstance<TValue, TDate> {
+  // Inside, dates are opaque: only the adapter reads or changes them.
+  let options = initialOptions as unknown as CalendarOptions<TValue, CalendarDate>;
   let view: CalendarView = options.view ?? "week";
   let viewValue = normalize(view, options.viewValue);
-  let eventMap: EventMap<TValue> = new Map();
+  let eventMap: EventMap<TValue, CalendarDate> = new Map();
   let cleanups: (() => void)[] = [];
   let destroyed = false;
 
@@ -54,7 +57,7 @@ export function createCalendar<TValue>(
     return options.startWeek ?? options.adapter.weekStartsOn;
   }
 
-  function normalize(targetView: CalendarView, date?: Date) {
+  function normalize(targetView: CalendarView, date?: CalendarDate) {
     return normalizeViewValue(options.adapter, targetView, date, startWeek());
   }
 
@@ -62,7 +65,7 @@ export function createCalendar<TValue>(
     return eventMap.get(key)?.value;
   }
 
-  function changeEvent(key: EventKey, date: Date, info: EventChangeInfo) {
+  function changeEvent(key: EventKey, date: CalendarDate, info: EventChangeInfo) {
     const item = eventMap.get(key);
     if (item) options.onEventChange?.(item.value, ...getEventTimeFrameFromInfo(options.adapter, date, info));
   }
@@ -76,14 +79,14 @@ export function createCalendar<TValue>(
     render();
   }
 
-  function setViewValue(date: Date) {
+  function setViewValue(date: CalendarDate) {
     if (destroyed) return;
     viewValue = normalize(view, date);
     options.onChangeViewValue?.(viewValue, view);
     render();
   }
 
-  function navigate(from: Date, direction: -1 | 0 | 1) {
+  function navigate(from: CalendarDate, direction: -1 | 0 | 1) {
     setViewValue(getNavigationTarget(options.adapter, view, from, direction, startWeek()));
   }
 
@@ -113,7 +116,7 @@ export function createCalendar<TValue>(
       disabled: options.disabled ?? false,
       eventMap: eventMap,
       isDayDisabled: (date) => options.getIsDayDisabled?.(date) ?? false,
-      renderEventContent: (event: EventData) => {
+      renderEventContent: (event: EventData<unknown, CalendarDate>) => {
         const content = options.renderEvent
           ? options.renderEvent(event.value as TValue, view)
           : String(event.key);
@@ -174,7 +177,7 @@ export function createCalendar<TValue>(
 
   render();
 
-  return {
+  const instance: CalendarInstance<TValue, CalendarDate> = {
     element: root,
     get view() {
       return view;
@@ -185,7 +188,10 @@ export function createCalendar<TValue>(
     update(partial) {
       if (destroyed) return;
       const previousStartWeek = startWeek();
+      const previousAdapter = options.adapter;
       options = { ...options, ...partial };
+      // another adapter (e.g. another time zone): keep the day the user saw
+      if (options.adapter !== previousAdapter) viewValue = transferDay(previousAdapter, options.adapter, viewValue);
       const nextView = partial.view ?? view;
       if (partial.viewValue !== undefined) {
         viewValue = normalize(nextView, partial.viewValue);
@@ -209,4 +215,5 @@ export function createCalendar<TValue>(
       root.remove();
     },
   };
+  return instance as unknown as CalendarInstance<TValue, TDate>;
 }

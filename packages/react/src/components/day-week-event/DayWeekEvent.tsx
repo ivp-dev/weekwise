@@ -21,7 +21,8 @@ import {
   getTimeStepEqualizerModifier,
 } from "@weekwise/core";
 
-import type { MeasuredEventData } from "../day-week-view";
+import type { DayWeekDragItem, MeasuredEventData } from "../day-week-view";
+import { useCalendarDateUtils } from "../../date-localization";
 
 import styles from "./DayWeekEvent.module.css";
 
@@ -38,6 +39,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const { ref: forwardedRef, eventData, children, ...rootProps } = props;
 
   const { eventMap, ...options } = useCalendarContext();
+  const dateUtils = useCalendarDateUtils();
   const { timeStep, preventOutBoundsChanges, disabled } = options;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
@@ -202,7 +204,8 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
       return;
     }
 
-    const items = [{ ["event"]: JSON.stringify(omit(eventData, "rect")) }];
+    const item: DayWeekDragItem = { ...omit(eventData, "rect"), date: dateUtils.toMillis(eventData.date) };
+    const items = [{ ["event"]: JSON.stringify(item) }];
 
     return register(rootRef.current, {
       getItems() {

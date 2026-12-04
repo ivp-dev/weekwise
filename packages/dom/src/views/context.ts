@@ -1,4 +1,5 @@
 import type {
+  CalendarDate,
   CalendarMessages,
   CalendarView,
   DateAdapter,
@@ -10,11 +11,14 @@ import type {
   WeekDay,
 } from "@weekwise/core";
 
-/** Everything a view needs to render and to report user actions. */
+/**
+ * Everything a view needs to render and to report user actions. Dates are the adapter's,
+ * opaque here: only the adapter reads or changes them.
+ */
 export interface ViewContext {
-  dateUtils: DateAdapter;
+  dateUtils: DateAdapter<CalendarDate>;
   view: CalendarView;
-  viewValue: Date;
+  viewValue: CalendarDate;
   startWeek: WeekDay;
   /** Interface strings in the adapter's language. */
   messages: CalendarMessages;
@@ -25,20 +29,20 @@ export interface ViewContext {
   preventOutBoundsChanges: boolean;
   scrollable: boolean;
   disabled: boolean;
-  eventMap: EventMap<unknown>;
-  isDayDisabled(date: Date): boolean;
+  eventMap: EventMap<unknown, CalendarDate>;
+  isDayDisabled(date: CalendarDate): boolean;
   /** Content of an event, as returned by the user's `renderEvent`. */
-  renderEventContent(event: EventData): Node;
+  renderEventContent(event: EventData<unknown, CalendarDate>): Node;
   /** Classes for an event element: `base` plus the user's `eventClassName`. */
-  eventClass(base: string, event: EventData): string;
+  eventClass(base: string, event: EventData<unknown, CalendarDate>): string;
   /** Label for the pointer preview of a timeline range. */
-  previewText(date: Date, top: number, height: number): string;
-  changeEvent(key: EventKey, date: Date, info: EventChangeInfo): void;
-  createEvent(date: Date, info: EventChangeInfo): void;
+  previewText(date: CalendarDate, top: number, height: number): string;
+  changeEvent(key: EventKey, date: CalendarDate, info: EventChangeInfo): void;
+  createEvent(date: CalendarDate, info: EventChangeInfo): void;
   editEvent(key: EventKey): void;
   deleteEvent(key: EventKey): void;
   setView(view: CalendarView): void;
-  setViewValue(date: Date): void;
+  setViewValue(date: CalendarDate): void;
   next(): void;
   prev(): void;
   today(): void;

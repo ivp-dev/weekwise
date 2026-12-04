@@ -3,6 +3,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 
 import { de } from "date-fns/locale/de";
+import { enGB } from "date-fns/locale/en-GB";
 import { enUS } from "date-fns/locale/en-US";
 import { es } from "date-fns/locale/es";
 import { fi } from "date-fns/locale/fi";
@@ -17,12 +18,32 @@ import { ru } from "date-fns/locale/ru";
 import { tr } from "date-fns/locale/tr";
 import { uk } from "date-fns/locale/uk";
 import { zhCN } from "date-fns/locale/zh-CN";
+import type { Locale as DateFnsLocale } from "date-fns";
+import dayjsDe from "dayjs/locale/de";
+import dayjsEn from "dayjs/locale/en";
+import dayjsEnGB from "dayjs/locale/en-gb";
+import dayjsEs from "dayjs/locale/es";
+import dayjsFi from "dayjs/locale/fi";
+import dayjsFr from "dayjs/locale/fr";
+import dayjsIt from "dayjs/locale/it";
+import dayjsJa from "dayjs/locale/ja";
+import dayjsKo from "dayjs/locale/ko";
+import dayjsNl from "dayjs/locale/nl";
+import dayjsPl from "dayjs/locale/pl";
+import dayjsPtBR from "dayjs/locale/pt-br";
+import dayjsRu from "dayjs/locale/ru";
+import dayjsTr from "dayjs/locale/tr";
+import dayjsUk from "dayjs/locale/uk";
+import dayjsZhCN from "dayjs/locale/zh-cn";
 
 import Calendar from "./Calendar";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import { DayjsAdapter, type DayjsLocale } from "@weekwise/adapter-dayjs";
+import { LuxonAdapter } from "@weekwise/adapter-luxon";
+import type { DateAdapter } from "@weekwise/core";
 
 import { DateLocalizationProvider } from "./date-localization";
-import type { CalendarView } from "./Calendar.types";
+import type { CalendarView, EventPart } from "./Calendar.types";
 
 /**
  * Story with Ladle controls. Typed locally: importing `@ladle/react` pulls its untyped-for-us
@@ -82,16 +103,18 @@ const ellipsisStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-/** Events across midnight: their parts are flat where they continue into another day. */
-const CONTINUED_PARTS_CSS = `
-[data-continues-before] > div > div { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; border-top-style: dashed !important; }
-[data-continues-after] > div > div { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; border-bottom-style: dashed !important; }
-`;
+/** Edges of a card: rounded where the event starts and ends, flat and dashed at midnight. */
+function cardEdges({ isStart, isEnd }: EventPart, radius = 8): CSSProperties {
+  return {
+    borderRadius: `${isStart ? radius : 0}px ${isStart ? radius : 0}px ${isEnd ? radius : 0}px ${isEnd ? radius : 0}px`,
+    borderTopStyle: isStart ? "solid" : "dashed",
+    borderBottomStyle: isEnd ? "solid" : "dashed",
+  };
+}
 
 function Demo({ children }: { children: ReactNode }) {
   return (
     <DateLocalizationProvider adapter={DateFnsAdapter}>
-      <style>{CONTINUED_PARTS_CSS}</style>
       <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>{children}</div>
     </DateLocalizationProvider>
   );
@@ -103,7 +126,7 @@ type EditableCalendarProps = Omit<
 > & {
   initialEvents?: Event[];
   /** Replaces the default event content. */
-  renderEvent?: (item: Event, view: CalendarView) => ReactNode;
+  renderEvent?: (item: Event, view: CalendarView, part: EventPart) => ReactNode;
 };
 
 /**
@@ -156,9 +179,9 @@ function EditableCalendar({ initialEvents = NO_EVENTS, renderEvent, ...props }: 
       onEventEdit={editEvent}
       onEventDelete={deleteEvent}
     >
-      {(item, view) => {
+      {(item, view, part) => {
         if (renderEvent) {
-          return renderEvent(item, view);
+          return renderEvent(item, view, part);
         }
 
         const color = COLORS[item.color];
@@ -215,8 +238,8 @@ function EditableCalendar({ initialEvents = NO_EVENTS, renderEvent, ...props }: 
               boxSizing: "border-box",
               height: "100%",
               padding: "4px 8px",
-              borderRadius: 8,
               border: `1px solid ${color.border}`,
+              ...cardEdges(part),
               background: color.background,
               color: color.text,
               fontSize: 12,
@@ -269,59 +292,95 @@ export const EmptyWeek = () => (
   </Demo>
 );
 
+type Library = "date-fns" | "Day.js" | "Luxon";
+
+type LanguageLocales = { dateFns: DateFnsLocale; dayjs: DayjsLocale; luxon: string };
+
+/** The same language in every supported date library. */
+function language(dateFns: DateFnsLocale, dayjs: DayjsLocale, luxon: string): LanguageLocales {
+  return { dateFns, dayjs, luxon };
+}
+
 /** Languages with built-in labels (screen-reader names of the buttons, "+3 more"). */
-const BUILT_IN_ADAPTERS = {
-  "English (UK)": new DateFnsAdapter(),
-  "English (US)": new DateFnsAdapter({ locale: enUS }),
-  Русский: new DateFnsAdapter({ locale: ru }),
-  Deutsch: new DateFnsAdapter({ locale: de }),
-  Français: new DateFnsAdapter({ locale: fr }),
-  Español: new DateFnsAdapter({ locale: es }),
-  Italiano: new DateFnsAdapter({ locale: it }),
-  Nederlands: new DateFnsAdapter({ locale: nl }),
-  中文: new DateFnsAdapter({ locale: zhCN }),
-  Українська: new DateFnsAdapter({ locale: uk }),
-  "Português (Brasil)": new DateFnsAdapter({ locale: ptBR }),
-  Polski: new DateFnsAdapter({ locale: pl }),
-  Türkçe: new DateFnsAdapter({ locale: tr }),
-  日本語: new DateFnsAdapter({ locale: ja }),
-  한국어: new DateFnsAdapter({ locale: ko }),
+const BUILT_IN_LANGUAGES = {
+  "English (UK)": language(enGB, dayjsEnGB, "en-GB"),
+  "English (US)": language(enUS, dayjsEn, "en-US"),
+  Русский: language(ru, dayjsRu, "ru"),
+  Deutsch: language(de, dayjsDe, "de"),
+  Français: language(fr, dayjsFr, "fr"),
+  Español: language(es, dayjsEs, "es"),
+  Italiano: language(it, dayjsIt, "it"),
+  Nederlands: language(nl, dayjsNl, "nl"),
+  中文: language(zhCN, dayjsZhCN, "zh-CN"),
+  Українська: language(uk, dayjsUk, "uk"),
+  "Português (Brasil)": language(ptBR, dayjsPtBR, "pt-BR"),
+  Polski: language(pl, dayjsPl, "pl"),
+  Türkçe: language(tr, dayjsTr, "tr"),
+  日本語: language(ja, dayjsJa, "ja"),
+  한국어: language(ko, dayjsKo, "ko"),
 };
 
 /**
  * A language without built-in labels: "Tänään", "Päivä", "Viikko", "Kuukausi" come from the
  * browser's Intl data, the screen-reader labels stay in English (see `CustomMessages`).
  */
-const INTL_ADAPTERS = {
-  Suomi: new DateFnsAdapter({ locale: fi }),
+const INTL_LANGUAGES = {
+  Suomi: language(fi, dayjsFi, "fi"),
 };
 
-/** One adapter per language: the adapter's locale drives dates and interface text. */
-const ADAPTERS = { ...BUILT_IN_ADAPTERS, ...INTL_ADAPTERS };
+const LANGUAGES = { ...BUILT_IN_LANGUAGES, ...INTL_LANGUAGES };
 
-type LanguageName = keyof typeof ADAPTERS;
+type LanguageName = keyof typeof LANGUAGES;
+
+/** One adapter per library: any of them can drive the calendar. */
+const LIBRARIES: Record<Library, (locales: LanguageLocales) => DateAdapter> = {
+  "date-fns": ({ dateFns }) => new DateFnsAdapter({ locale: dateFns }),
+  "Day.js": ({ dayjs }) => new DayjsAdapter({ locale: dayjs }),
+  Luxon: ({ luxon }) => new LuxonAdapter({ locale: luxon }),
+};
+
+/** One adapter per library and language: the adapter's locale drives dates and interface text. */
+const ADAPTERS = Object.fromEntries(
+  Object.entries(LIBRARIES).map(([library, create]) => [
+    library,
+    Object.fromEntries(
+      Object.entries(LANGUAGES).map(([name, locales]) => [name, create(locales)])
+    ),
+  ])
+) as Record<Library, Record<LanguageName, DateAdapter>>;
 
 export const Localization = () => {
+  const [library, setLibrary] = useState<Library>("date-fns");
   const [language, setLanguage] = useState<LanguageName>("English (US)");
 
   return (
     <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
-      <label style={{ display: "inline-flex", gap: 8, marginBottom: 12 }}>
-        Language
-        <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageName)}>
-          <optgroup label="Built-in labels">
-            {Object.keys(BUILT_IN_ADAPTERS).map((name) => (
+      <div style={{ display: "flex", gap: 16, marginBottom: 12 }}>
+        <label style={{ display: "inline-flex", gap: 8 }}>
+          Date library
+          <select value={library} onChange={(e) => setLibrary(e.target.value as Library)}>
+            {Object.keys(LIBRARIES).map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </optgroup>
-          <optgroup label="Not in the list: from Intl">
-            {Object.keys(INTL_ADAPTERS).map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </optgroup>
-        </select>
-      </label>
-      <DateLocalizationProvider adapter={ADAPTERS[language]}>
+          </select>
+        </label>
+        <label style={{ display: "inline-flex", gap: 8 }}>
+          Language
+          <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageName)}>
+            <optgroup label="Built-in labels">
+              {Object.keys(BUILT_IN_LANGUAGES).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Not in the list: from Intl">
+              {Object.keys(INTL_LANGUAGES).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+      </div>
+      <DateLocalizationProvider adapter={ADAPTERS[library][language]}>
         <EditableCalendar defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
       </DateLocalizationProvider>
     </div>
@@ -657,7 +716,7 @@ export const CustomMessages = () => (
 );
 
 /** Event content that follows the theme's `--ww-event-*` variables. */
-function renderThemedEvent(item: Event, view: CalendarView) {
+function renderThemedEvent(item: Event, view: CalendarView, part: EventPart) {
   if (view === "month") {
     return <div style={ellipsisStyle}>{item.title}</div>;
   }
@@ -668,8 +727,8 @@ function renderThemedEvent(item: Event, view: CalendarView) {
         boxSizing: "border-box",
         height: "100%",
         padding: "4px 8px",
-        borderRadius: 8,
         border: "1px solid var(--ww-event-border)",
+        ...cardEdges(part),
         background: "var(--ww-event-bg)",
         color: "var(--ww-event-text)",
         fontSize: 12,

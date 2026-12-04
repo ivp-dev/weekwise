@@ -7,4 +7,5 @@ export type {
   EventArrangedGroup,
   MeasuredEventData,
   DayWeekViewDropTargetData,
+  DayWeekDragItem,
 } from "./DayWeekView";

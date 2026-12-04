@@ -1,3 +1,4 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
@@ -36,16 +37,16 @@ export interface EventResizeActions {
 }
 
 interface UseEventResizeParams {
-  days: Date[];
+  days: CalendarDate[];
   viewportRef: RefObject<HTMLElement | null>;
-  dateUtils: DateAdapter;
+  dateUtils: DateAdapter<CalendarDate>;
   bounds: TimeBounds;
   timeStep: number;
   preventOutBoundsChanges: boolean;
   disabled: boolean;
-  getIsDayDisabled?: (date: Date) => boolean;
-  eventMap: EventMap<unknown>;
-  onEventChange: (key: EventKey, date: Date, info: EventChangeInfo) => void;
+  getIsDayDisabled?: (date: CalendarDate) => boolean;
+  eventMap: EventMap<unknown, CalendarDate>;
+  onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
 }
 
 /**

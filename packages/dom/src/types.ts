@@ -3,12 +3,17 @@ import type { CalendarMessages, CalendarView, DateAdapter, EventKey, WeekDay } f
 /** What an event renderer may return: text or a DOM node. */
 export type EventContent = string | Node;
 
-export interface CalendarOptions<TValue> {
+/**
+ * Options of {@link createCalendar}. `TDate` is the adapter's date type: `Date` for the
+ * date-fns, Day.js and Luxon adapters, `Temporal.ZonedDateTime` for the Temporal one.
+ * Every date the calendar takes or gives is of that type.
+ */
+export interface CalendarOptions<TValue, TDate = Date> {
   /**
-   * Date adapter, e.g. `new DateFnsAdapter({ locale: ru })` from `@weekwise/adapter-date-fns`.
+   * TDate adapter, e.g. `new DateFnsAdapter({ locale: ru })` from `@weekwise/adapter-date-fns`.
    * Its locale also selects the interface language: `update({ adapter })` switches both.
    */
-  adapter: DateAdapter;
+  adapter: DateAdapter<TDate>;
   /**
    * Interface strings on top of the built-in translation for the adapter's locale:
    * a few words to change, or every string for a language without a translation.
@@ -17,7 +22,7 @@ export interface CalendarOptions<TValue> {
   /** Event data. */
   items?: TValue[];
   /** Resolves an item to its time span. */
-  eventTimeFrameResolver?: (item: TValue) => { start: Date; end: Date };
+  eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
   /** Resolves an item to a unique key. Defaults to the item's position. */
   eventKeyResolver?: (item: TValue) => EventKey;
   /** Renders an event's content. Defaults to the event key. */
@@ -27,7 +32,7 @@ export interface CalendarOptions<TValue> {
   /** Current view (defaults to `"week"`). */
   view?: CalendarView;
   /** Visible date (defaults to today). */
-  viewValue?: Date;
+  viewValue?: TDate;
   /** First day of the week. Defaults to the adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
   /** Minutes per timeline step (defaults to `15`). */
@@ -43,13 +48,13 @@ export interface CalendarOptions<TValue> {
   /** Height of one hour row in pixels (defaults to `60`). */
   rowHeight?: number;
   /** Disables a day for event creation and drop. */
-  getIsDayDisabled?: (date: Date) => boolean;
+  getIsDayDisabled?: (date: TDate) => boolean;
   /** Customizes the drag/resize/create preview label. */
-  pointerPreviewFormat?: (from: Date, to: Date) => string;
+  pointerPreviewFormat?: (from: TDate, to: TDate) => string;
   /** An event was moved or resized. */
-  onEventChange?: (item: TValue, start: Date, end: Date) => void;
+  onEventChange?: (item: TValue, start: TDate, end: TDate) => void;
   /** A new event was drawn on the timeline (or a month day was double-clicked). */
-  onEventCreate?: (start: Date, end: Date) => void;
+  onEventCreate?: (start: TDate, end: TDate) => void;
   /** An event was double-clicked, or Enter was pressed on it. */
   onEventEdit?: (item: TValue) => void;
   /** Delete or Backspace was pressed on a focused event. */
@@ -57,18 +62,18 @@ export interface CalendarOptions<TValue> {
   /** The user switched the view. */
   onChangeView?: (view: CalendarView) => void;
   /** The user navigated to another date. */
-  onChangeViewValue?: (viewValue: Date, view: CalendarView) => void;
+  onChangeViewValue?: (viewValue: TDate, view: CalendarView) => void;
 }
 
-export interface CalendarInstance<TValue> {
+export interface CalendarInstance<TValue, TDate = Date> {
   /** Root element the calendar renders into. */
   readonly element: HTMLElement;
   readonly view: CalendarView;
-  readonly viewValue: Date;
+  readonly viewValue: TDate;
   /** Merges new options and re-renders. Passing `view`/`viewValue` does not fire change callbacks. */
-  update(options: Partial<CalendarOptions<TValue>>): void;
+  update(options: Partial<CalendarOptions<TValue, TDate>>): void;
   setView(view: CalendarView): void;
-  setViewValue(date: Date): void;
+  setViewValue(date: TDate): void;
   next(): void;
   prev(): void;
   today(): void;

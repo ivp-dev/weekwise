@@ -1,9 +1,9 @@
 import { useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
-import { arrangeMonthWeek, cx, getMonthGrid, getWeekdayNames, type MonthBar } from "@weekwise/core";
+import { arrangeMonthWeek, cx, getMonthGrid, getWeekdayNames, type CalendarDate, type MonthBar } from "@weekwise/core";
 
-import { useDateUtils } from "../../date-localization";
+import { useCalendarDateUtils } from "../../date-localization";
 import { useToday } from "../../hooks";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
@@ -12,13 +12,14 @@ import DragOverlay from "../drag-overlay";
 
 import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
 import MonthViewWeek from "./MonthViewWeek";
+import useMonthLanes from "./useMonthLanes";
 import useMonthResize from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
 
 export type MonthViewProps = HTMLAttributes<HTMLDivElement>;
 
-const NO_BARS: MonthBar[] = [];
+const NO_BARS: MonthBar<unknown, CalendarDate>[] = [];
 
 /**
  * Month grid: 6 weeks of day cells. An event is one bar across the days it covers in a
@@ -29,7 +30,7 @@ export default function MonthView(props: MonthViewProps) {
 
   const { viewValue, eventMap, startWeek, disabled, getIsDayDisabled, onEventChange } =
     useCalendarContext();
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   // re-render at midnight so the highlighted day follows the date
   useToday();
 
@@ -52,17 +53,19 @@ export default function MonthView(props: MonthViewProps) {
     onEventChange,
   });
 
+  const lanes = useMonthLanes(viewportRef, MAX_LANES);
+
   const layouts = useMemo(
-    () => weeks.map((week) => arrangeMonthWeek(eventMap, dateUtils, week, MAX_LANES)),
-    [dateUtils, eventMap, weeks]
+    () => weeks.map((week) => arrangeMonthWeek(eventMap, dateUtils, week, lanes)),
+    [dateUtils, eventMap, lanes, weeks]
   );
   // while an event is resized, the grid shows its new range
   const shownLayouts = useMemo(
     () =>
       resize.eventMap === eventMap
         ? layouts
-        : weeks.map((week) => arrangeMonthWeek(resize.eventMap, dateUtils, week, MAX_LANES)),
-    [dateUtils, eventMap, layouts, resize.eventMap, weeks]
+        : weeks.map((week) => arrangeMonthWeek(resize.eventMap, dateUtils, week, lanes)),
+    [dateUtils, eventMap, lanes, layouts, resize.eventMap, weeks]
   );
 
   const contextValue = useMemo(() => ({ viewportRef }), []);
@@ -74,7 +77,7 @@ export default function MonthView(props: MonthViewProps) {
         className={cx(className, styles.root, {
           [styles.root_isResizing]: resize.resizingKey !== undefined,
         })}
-        style={cssVariables({ "--ww-month-lanes": MAX_LANES }, style)}
+        style={cssVariables({ "--ww-month-lanes": lanes }, style)}
       >
         <div className={styles.root__head}>
           {weekdayNames.map((weekdayName) => (
@@ -87,7 +90,7 @@ export default function MonthView(props: MonthViewProps) {
           <div ref={viewportRef} className={styles.root__viewport}>
             {weeks.map((week, weekIndex) => (
               <MonthViewWeek
-                key={week[0].getTime()}
+                key={dateUtils.toMillis(week[0])}
                 days={week}
                 firstDayIndex={weekIndex * 7}
                 layout={shownLayouts[weekIndex]}
@@ -96,6 +99,7 @@ export default function MonthView(props: MonthViewProps) {
                     ? NO_BARS
                     : layouts[weekIndex].bars.filter((bar) => bar.key === resize.resizingKey)
                 }
+                lanes={lanes}
                 resizingKey={resize.resizingKey}
                 resize={resize.actions}
               />
@@ -103,7 +107,7 @@ export default function MonthView(props: MonthViewProps) {
           </div>
         </div>
       </div>
-      <DragOverlay showPreview={false} />
+      <DragOverlay className={styles.root__dragOverlay} showPreview={false} />
     </CalendarViewportContext.Provider>
   );
 }

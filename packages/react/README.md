@@ -159,7 +159,7 @@ The part of an event that continues from or into another day has `data-continues
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
-| `children`                  | `(item, view) => ReactNode`                   | Renders an event item.                                              |
+| `children`                  | `(item, view, part) => ReactNode`             | Renders an event item. `part` (`{ isStart, isEnd }`) says whether the card continues from / into another day, to flatten its edges there. |
 
 Any other props are spread onto the root `div`.
 
@@ -210,8 +210,14 @@ on the date.
 ## Custom date library
 
 Any object implementing the `DateAdapter` interface from `@weekwise/core` works as
-an adapter, so you can back the calendar with dayjs, luxon, Temporal or your own code.
-See [`@weekwise/core`](../core/README.md).
+an adapter. Adapters for date-fns, Day.js, Luxon and Temporal are ready; see
+[`@weekwise/core`](../core/README.md) to write your own.
+
+The calendar's date type follows the adapter: with `@weekwise/adapter-temporal`, `viewValue`,
+`eventTimeFrameResolver`, `onEventChange` and the other date props are
+`Temporal.ZonedDateTime`s. TypeScript infers it from the props; give it explicitly when it
+cannot: `<Calendar<Meeting, Temporal.ZonedDateTime> …>`. Read the adapter in your own
+components with `useDateUtils<Temporal.ZonedDateTime>()`.
 
 ## License
 

@@ -1,7 +1,8 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useCallback, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
-import { useDateUtils, useMessages } from "../../date-localization";
+import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useMergedRefs, useScrollBarSize, useToday } from "../../hooks";
 import useEventResize from "../../hooks/useEventResize";
 
@@ -16,7 +17,7 @@ import {
   getTimeFrame as getDayTimeFrame,
   getVisibleDays,
   splitIntoDays,
-  type MeasuredEventData,
+  type MeasuredEventData as CoreMeasuredEventData,
   type TimeRowData,
 } from "@weekwise/core";
 
@@ -26,6 +27,8 @@ import DragOverlay from "../drag-overlay";
 import PointerPopover from "../pointer-popover";
 import { DayWeekEventPreview } from "../day-week-event";
 import type { CSSVarStyle } from "../../utils/css";
+
+import useTimeColumnWidth from "./useTimeColumnWidth";
 
 import styles from "./DayWeekView.module.css";
 
@@ -40,23 +43,32 @@ export interface DayWeekHeaderCellData {
   weekDayNumber: number;
   isToday: boolean;
   attributes?: Record<string, string | number | boolean>;
-  targetDate: Date;
+  targetDate: CalendarDate;
 }
 
-export type { MeasuredEventData, TimeRowData };
+/** A laid-out event in a day column; its dates are the adapter's, only the adapter reads them. */
+export type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
+
+/**
+ * What a day/week event carries while dragged. Dragged items travel as JSON, so the date
+ * is a timestamp: not every date type survives JSON.
+ */
+export type DayWeekDragItem = Omit<MeasuredEventData, "rect" | "date"> & { date: number };
+
+export type { TimeRowData };
 
 export interface EventGroup {
-  date: Date;
+  date: CalendarDate;
   events: EventData[];
 }
 
 export interface EventArrangedGroup {
-  date: Date;
+  date: CalendarDate;
   events: MeasuredEventData[];
 }
 
 export interface DayWeekViewDropTargetData {
-  date: Date;
+  date: CalendarDate;
 }
 
 export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewProps) {
@@ -77,7 +89,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     pointerPreviewRenderer,
   } = useCalendarContext();
 
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
   const { getMonthDay, getWeekDay, isToday, weekDayShortName } = dateUtils;
   const today = useToday();
@@ -88,6 +100,9 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     () => buildTimeRows(dateUtils, timeStep, { hourMin, hourMax, hideMinMaxTime }, preventOutBoundsChanges),
     [dateUtils, timeStep, hourMin, hourMax, hideMinMaxTime, preventOutBoundsChanges]
   );
+
+  const timeLabels = useMemo(() => timeRows.map(({ time }) => time), [timeRows]);
+  const timeColumnWidth = useTimeColumnWidth(viewportRef, timeLabels);
 
   const days = useMemo(() => getVisibleDays(dateUtils, view, viewValue), [dateUtils, view, viewValue]);
   const bounds = useMemo(() => ({ hourMin, hourMax, hideMinMaxTime }), [hourMin, hourMax, hideMinMaxTime]);
@@ -118,8 +133,8 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   );
   const resizingValue = resizing ? eventMap.get(resizing.key)?.value : undefined;
 
-  const getTimeFrame = useCallback<(date: Date) => [number, number]>(
-    (targetDate: Date) => getDayTimeFrame(dateUtils, targetDate, { hourMin, hourMax, hideMinMaxTime }),
+  const getTimeFrame = useCallback<(date: CalendarDate) => [number, number]>(
+    (targetDate: CalendarDate) => getDayTimeFrame(dateUtils, targetDate, { hourMin, hourMax, hideMinMaxTime }),
     [dateUtils, hideMinMaxTime, hourMax, hourMin]
   );
 
@@ -177,7 +192,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   const renderEvent = (eventData: MeasuredEventData, idx: number) => {
     return (
       <DayWeekEvent key={eventData.key} data-idx={idx} eventData={eventData}>
-        {eventRenderer.current?.(eventData.value, view)}
+        {eventRenderer.current?.(eventData.value, view, { isStart: eventData.isStart, isEnd: eventData.isEnd })}
       </DayWeekEvent>
     );
   };
@@ -196,6 +211,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
               ["--calendar-column-count"]: weekDays.length,
               ["--scrollbar-width"]: scrollbarSize.width,
               ["--scrollbar-height"]: scrollbarSize.height,
+              ...(timeColumnWidth !== undefined && { ["--ww-time-column"]: `${timeColumnWidth}px` }),
             } as CSSVarStyle}
           >
             <div className={headClassName}>
@@ -252,7 +268,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
                         .filter((part) => part.dayIndex === dayIndex)
                         .map((part) => (
                           <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
-                            {resizingValue !== undefined ? eventRenderer.current?.(resizingValue, view) : null}
+                            {resizingValue !== undefined ? eventRenderer.current?.(resizingValue, view, { isStart: part.isStart, isEnd: part.isEnd }) : null}
                           </DayWeekEventPreview>
                         ))}
                     </DayWeekDrawer>

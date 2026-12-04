@@ -19,18 +19,30 @@ adapters such as `@weekwise/adapter-date-fns` depend on it.
 
 ## Writing your own adapter
 
+`DateAdapter<TDate>` is generic over the date type: `Date` by default, or any other
+(`Temporal.ZonedDateTime`, a Day.js object…). The calendar takes and gives dates of that type
+and never looks inside them: every read, change and comparison goes through the adapter.
+
 ```ts
 import type { DateAdapter } from "@weekwise/core";
 
-export class MyAdapter implements DateAdapter {
+export class MyAdapter implements DateAdapter<MyDate> {
   readonly locale = "en-GB"; // BCP 47 code: selects interface language and heading formats
   readonly weekStartsOn = 1; // default first day of the week
-  // implement every method of the interface
+  readonly timeZone = "Europe/Berlin"; // optional IANA zone; omit for the runtime's zone
+  toMillis(date: MyDate | number | string) { /* epoch ms: keys, sorting, timers */ }
+  fromMillis(millis: number): MyDate { /* the date at epoch ms */ }
+  // implement every other method of the interface
 }
 ```
 
+Methods take `TDate | number | string` (a timestamp or an ISO string) and return `TDate`.
+Wall-clock methods (`getHours`, `getStartOfDay`, `addDays`…) work in the adapter's time zone,
+and headings are formatted with `Intl` in it.
+
 Pass it to the UI package (for React: `<DateLocalizationProvider adapter={MyAdapter}>`).
-`@weekwise/adapter-date-fns` is a complete reference implementation.
+`@weekwise/adapter-date-fns` is a reference implementation for `Date`,
+`@weekwise/adapter-temporal` for another date type and time zones.
 
 ## License
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useDateUtils } from "../date-localization";
+import { useCalendarDateUtils } from "../date-localization";
 
 /**
  * Start of today as a timestamp. Changes at midnight, so components that
@@ -8,16 +8,16 @@ import { useDateUtils } from "../date-localization";
  * when the date rolls over.
  */
 export default function useToday(): number {
-  const { getToday } = useDateUtils();
-  const [today, setToday] = useState(() => getToday().getTime());
+  const { getToday, addDays, toMillis, fromMillis } = useCalendarDateUtils();
+  const [today, setToday] = useState(() => toMillis(getToday()));
 
   useEffect(() => {
-    const nextMidnight = new Date(today);
-    nextMidnight.setDate(nextMidnight.getDate() + 1);
-    const delay = Math.max(nextMidnight.getTime() - Date.now(), 0) + 1000;
-    const timer = setTimeout(() => setToday(getToday().getTime()), delay);
+    // the next midnight in the adapter's time zone
+    const nextMidnight = toMillis(addDays(fromMillis(today), 1));
+    const delay = Math.max(nextMidnight - Date.now(), 0) + 1000;
+    const timer = setTimeout(() => setToday(toMillis(getToday())), delay);
     return () => clearTimeout(timer);
-  }, [getToday, today]);
+  }, [addDays, fromMillis, getToday, toMillis, today]);
 
   return today;
 }

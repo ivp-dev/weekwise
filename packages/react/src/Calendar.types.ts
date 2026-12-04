@@ -6,6 +6,7 @@ import type {
 } from "react";
 
 import type {
+  CalendarDate,
   CalendarView,
   DateUtils,
   EventChangeInfo,
@@ -18,34 +19,48 @@ import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
 
 export type { CalendarView, EventChangeInfo, EventData, EventKey, EventMap } from "@weekwise/core";
 
-export type EventRenderer<TValue> = (data: TValue, view: CalendarView) => ReactNode;
-type PointerPreviewRenderer = (date: Date, start: number, duration: number) => ReactNode;
+/**
+ * Which part of an event a card shows. An event across midnight is drawn as one card per
+ * day (one bar per week in the month view): `isStart` is false on the parts that continue
+ * from an earlier one, `isEnd` on the parts that continue into a later one. Use it to
+ * flatten the card's edges there.
+ */
+export type EventPart = { isStart: boolean; isEnd: boolean };
 
-export type CalendarProps<TValue> = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
+export type EventRenderer<TValue> = (data: TValue, view: CalendarView, part: EventPart) => ReactNode;
+type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: number) => ReactNode;
+
+/**
+ * Props of {@link Calendar}. `TDate` is the date type of the adapter given to
+ * `DateLocalizationProvider`: `Date` for the date-fns, Day.js and Luxon adapters,
+ * `Temporal.ZonedDateTime` for the Temporal one. It is inferred from the props
+ * (`viewValue`, `eventTimeFrameResolver`…) or can be given: `<Calendar<Event, Temporal.ZonedDateTime>>`.
+ */
+export type CalendarProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
   RefAttributes<HTMLDivElement> & {
   disabled?: boolean;
   hideMinMaxTime?: boolean;
   timeFrame?: { hourMin?: number; hourMax?: number };
   defaultView?: CalendarView;
   view?: CalendarView;
-  viewValue?: Date;
-  defaultViewValue?: Date;
+  viewValue?: TDate;
+  defaultViewValue?: TDate;
   /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
   timeStep?: number;
   items?: TValue[];
   scrollable?: boolean;
-  getIsDayDisabled?: (date: Date) => boolean;
-  eventTimeFrameResolver?: (item: TValue) => { start: Date; end: Date };
+  getIsDayDisabled?: (date: TDate) => boolean;
+  eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
   eventKeyResolver?: (item: TValue) => EventKey;
-  onEventChange?: (item: TValue, start: Date, end: Date) => void;
-  onEventCreate?: (start: Date, end: Date) => void;
+  onEventChange?: (item: TValue, start: TDate, end: TDate) => void;
+  onEventCreate?: (start: TDate, end: TDate) => void;
   onEventDelete?: (item: TValue) => void;
   onEventEdit?: (item: TValue) => void;
   children: EventRenderer<TValue>;
-  pointerPreviewFormat?: (from: Date, to: Date) => ReactNode;
+  pointerPreviewFormat?: (from: TDate, to: TDate) => ReactNode;
   onChangeView?: (view: CalendarView) => void;
-  onChangeViewValue?: (viewValue: Date, currentView: CalendarView) => void;
+  onChangeViewValue?: (viewValue: TDate, currentView: CalendarView) => void;
 };
 
 
@@ -57,22 +72,22 @@ export type CalendarState<TValue> = {
   hideMinMaxTime: boolean;
   scrollable: boolean;
   startWeek: WeekDay;
-  viewValue: Date;
-  changeViewValue: (newValue: Date, currentView: CalendarView) => void;
+  viewValue: CalendarDate;
+  changeViewValue: (newValue: CalendarDate, currentView: CalendarView) => void;
   changeView: (newView: CalendarView) => void;
   goBackward: () => void;
   goForward: () => void;
   goToday: () => void;
   hourMin: number;
   hourMax: number;
-  eventMap: EventMap<TValue>;
+  eventMap: EventMap<TValue, CalendarDate>;
   preventOutBoundsChanges: boolean;
-  onEventCreate: (date: Date, info: EventChangeInfo) => void;
-  onEventChange: (key: EventKey, date: Date, info: EventChangeInfo) => void;
+  onEventCreate: (date: CalendarDate, info: EventChangeInfo) => void;
+  onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
   onEventEdit: (key: EventKey) => void;
   onEventDelete: (key: EventKey) => void;
   eventRenderer: RefObject<EventRenderer<TValue>>;
-  getIsDayDisabled?: (date: Date) => boolean;
+  getIsDayDisabled?: (date: CalendarDate) => boolean;
   pointerPreviewRenderer: RefObject<PointerPreviewRenderer>;
 };
 
@@ -86,7 +101,7 @@ export type DayWeekViewContextValue = {
    * top edge will be difference between hourMax and hourMin
    * in minutes.
    */
-  getTimeFrame: (date: Date) => [number, number];
+  getTimeFrame: (date: CalendarDate) => [number, number];
   /** Resizes events by their edges, into other days too. */
   resize: EventResizeActions;
   /** The event being resized, if any. */
@@ -124,21 +139,21 @@ export type CalendarContextValues = {
   calendarContextValue: CalendarContextValue;
 };
 
-export interface UseCalendarValueParams {
+export interface UseCalendarValueParams<TDate = CalendarDate> {
   view?: CalendarView;
   defaultView?: CalendarView;
-  viewValue?: Date;
-  defaultViewValue?: Date;
-  dateUtils: DateUtils;
+  viewValue?: TDate;
+  defaultViewValue?: TDate;
+  dateUtils: DateUtils<TDate>;
   startWeek: WeekDay;
   onChangeView?: (view: CalendarView) => void;
-  onChangeViewValue?: (viewValue: Date, view: CalendarView) => void;
+  onChangeViewValue?: (viewValue: TDate, view: CalendarView) => void;
 }
 
-export interface UseNavigationParams {
+export interface UseNavigationParams<TDate = CalendarDate> {
   view: CalendarView;
-  dateUtils: DateUtils;
-  viewValue: Date;
+  dateUtils: DateUtils<TDate>;
+  viewValue: TDate;
   startWeek: WeekDay;
-  changeViewValue: (newValue: Date, currentView: CalendarView) => void;
+  changeViewValue: (newValue: TDate, currentView: CalendarView) => void;
 }

@@ -2,12 +2,12 @@ import { createContext } from "react";
 
 import { isDevEnvironment } from "@weekwise/core";
 
-import type { DateAdapter } from "@weekwise/core";
+import type { CalendarDate, DateAdapter } from "@weekwise/core";
 
 /**
- * DateLocalization context.
+ * DateLocalization context: the adapter, whatever its date type (read it with `useDateUtils<TDate>()`).
  */
-const DateLocalizationContext = createContext<DateAdapter | undefined>(undefined);
+const DateLocalizationContext = createContext<DateAdapter<CalendarDate> | undefined>(undefined);
 
 if (isDevEnvironment) {
   DateLocalizationContext.displayName = "DateLocalizationContext";

@@ -11,9 +11,13 @@ import {
   splitIntoDays,
   timelineToChangeInfo,
   toDayMinutes,
-  type EventData,
-  type MeasuredEventData,
+  type CalendarDate,
+  type EventData as CoreEventData,
+  type MeasuredEventData as CoreMeasuredEventData,
 } from "@weekwise/core";
+
+type EventData = CoreEventData<unknown, CalendarDate>;
+type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
 
 import { createAutoScroller, createPointerPreview, h, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context";
@@ -34,13 +38,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const toPercent = (m: number) => `${(m / totalMinutes) * 100}%`;
 
   /** Editable range of a day, in timeline minutes, aligned to the time step. */
-  const frameOf = (date: Date): [number, number] => {
+  const frameOf = (date: CalendarDate): [number, number] => {
     if (!preventOutBoundsChanges) return [0, totalMinutes];
     const [top, bottom] = getTimeFrame(dateUtils, date, bounds);
     return [snapUp(top), Math.min(snapUp(bottom), totalMinutes)];
   };
 
-  const canEditDay = (date: Date) =>
+  const canEditDay = (date: CalendarDate) =>
     !ctx.disabled && !ctx.isDayDisabled(date) && !(preventOutBoundsChanges && isPastDay(dateUtils, date));
 
   const DAY = 24 * 60;
@@ -239,10 +243,32 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
 
   // At midnight "today" moves: re-render so the highlighted column, the now
   // line and past-day restrictions follow it.
-  const midnight = new Date();
-  midnight.setHours(24, 0, 1, 0);
-  const rollover = setTimeout(ctx.refresh, midnight.getTime() - Date.now());
+  // (the next midnight in the adapter's time zone)
+  const midnight = dateUtils.toMillis(dateUtils.addDays(dateUtils.getToday(), 1));
+  const rollover = setTimeout(ctx.refresh, midnight - Date.now() + 1000);
   ctx.onCleanup(() => clearTimeout(rollover));
+
+  // Labels stay on one line ("10:00 PM", larger fonts): widen the time column when the
+  // theme's `--ww-time-column` does not hold them. Measured once the view is in the page.
+  const fitTimeColumn = () => {
+    if (!root.isConnected) return;
+    root.style.removeProperty("--ww-time-column");
+    const base = parseFloat(getComputedStyle(root).getPropertyValue("--ww-time-column")) || 64;
+    const range = document.createRange();
+    // no layout to measure (jsdom)
+    if (typeof range.getBoundingClientRect !== "function") return;
+    let needed = 0;
+    for (const label of root.querySelectorAll<HTMLElement>(".ww-dayweek__time")) {
+      range.selectNodeContents(label);
+      const style = getComputedStyle(label);
+      const width = range.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      needed = Math.max(needed, width);
+    }
+    if (needed > base) root.style.setProperty("--ww-time-column", `${Math.ceil(needed)}px`);
+  };
+  const fitFrame = requestAnimationFrame(fitTimeColumn);
+  void document.fonts?.ready.then(fitTimeColumn);
+  ctx.onCleanup(() => cancelAnimationFrame(fitFrame));
 
   // ------------------------------------------------------- interactions
   const preview = createPointerPreview(root);

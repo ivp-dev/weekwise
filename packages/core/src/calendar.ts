@@ -10,9 +10,9 @@ export type CalendarView = "day" | "week" | "month";
 
 export type EventKey = string | number;
 
-export interface EventData<TValue = unknown> {
+export interface EventData<TValue = unknown, TDate = Date> {
   key: EventKey;
-  date: Date;
+  date: TDate;
   /** Start in minutes from the top of the visible timeline. */
   start: number;
   /** Duration in minutes. */
@@ -20,7 +20,7 @@ export interface EventData<TValue = unknown> {
   value: TValue;
 }
 
-export type EventMap<TValue> = Map<EventKey, EventData<TValue>>;
+export type EventMap<TValue, TDate = Date> = Map<EventKey, EventData<TValue, TDate>>;
 
 export type EventChangeInfo = {
   /** Start in minutes from the start of the day. */
@@ -29,7 +29,7 @@ export type EventChangeInfo = {
   duration: number;
 };
 
-export interface MeasuredEventData<TValue = unknown> extends EventData<TValue> {
+export interface MeasuredEventData<TValue = unknown, TDate = Date> extends EventData<TValue, TDate> {
   /** Position inside the day column, in percent. */
   rect: LayoutRect;
   /**
@@ -41,13 +41,13 @@ export interface MeasuredEventData<TValue = unknown> extends EventData<TValue> {
   isEnd: boolean;
 }
 
-export interface EventGroup<TValue = unknown> {
-  date: Date;
-  events: MeasuredEventData<TValue>[];
+export interface EventGroup<TValue = unknown, TDate = Date> {
+  date: TDate;
+  events: MeasuredEventData<TValue, TDate>[];
 }
 
-export interface EventResolvers<TValue> {
-  eventTimeFrameResolver?: (item: TValue) => { start: Date; end: Date };
+export interface EventResolvers<TValue, TDate = Date> {
+  eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
   eventKeyResolver?: (item: TValue) => EventKey;
 }
 
@@ -71,12 +71,12 @@ export interface TimeRowData {
 export const MONTH_GRID_DAYS = 42;
 
 /** Aligns a date to the first visible day of the given view. */
-export function normalizeViewValue(
-  dateUtils: DateAdapter,
+export function normalizeViewValue<TDate>(
+  dateUtils: DateAdapter<TDate>,
   view: CalendarView,
-  value: Date = dateUtils.getToday(),
+  value: TDate = dateUtils.getToday(),
   startWeek: WeekDay
-): Date {
+): TDate {
   switch (view) {
     case "month":
       return dateUtils.getStartOfMonth(value);
@@ -88,12 +88,23 @@ export function normalizeViewValue(
   }
 }
 
+/**
+ * The same calendar day under another adapter, at its midnight. A view value is a day, not a
+ * moment: when the adapter changes (e.g. to another time zone) the calendar keeps showing the
+ * day the user saw, though that moment may fall on another day in the new zone.
+ */
+export function transferDay<TFrom, TTo>(from: DateAdapter<TFrom>, to: DateAdapter<TTo>, date: TFrom): TTo {
+  // the first of a month first, so that no step overflows into the next month
+  const month = to.setMonths(to.setYears(to.setMonthDay(to.getToday(), 1), from.getYears(date)), from.getMonths(date));
+  return to.getStartOfDay(to.setMonthDay(month, from.getMonthDay(date)));
+}
+
 /** Whether `date` falls inside the period shown by `view` at `viewValue`. */
-export function isInViewPeriod(
-  dateUtils: DateAdapter,
+export function isInViewPeriod<TDate>(
+  dateUtils: DateAdapter<TDate>,
   view: CalendarView,
-  viewValue: Date,
-  date: Date
+  viewValue: TDate,
+  date: TDate
 ): boolean {
   if (view === "day") return dateUtils.isSameDay(date, viewValue);
   if (view === "month") return dateUtils.isSameMonth(date, viewValue);
@@ -108,13 +119,13 @@ export function isInViewPeriod(
  * open November in the month view. Instead the switch is anchored on today when
  * it is visible, otherwise on the middle of the week or the shown month/day.
  */
-export function getViewChangeTarget(
-  dateUtils: DateAdapter,
+export function getViewChangeTarget<TDate>(
+  dateUtils: DateAdapter<TDate>,
   fromView: CalendarView,
   toView: CalendarView,
-  viewValue: Date,
+  viewValue: TDate,
   startWeek: WeekDay
-): Date {
+): TDate {
   const today = dateUtils.getToday();
   let anchor = viewValue;
   if (isInViewPeriod(dateUtils, fromView, viewValue, today)) {
@@ -129,13 +140,13 @@ export function getViewChangeTarget(
  * Date to show after navigating from `from` by one view step.
  * `direction` 0 keeps the period (used with today's date for "Today").
  */
-export function getNavigationTarget(
-  dateUtils: DateAdapter,
+export function getNavigationTarget<TDate>(
+  dateUtils: DateAdapter<TDate>,
   view: CalendarView,
-  from: Date,
+  from: TDate,
   direction: -1 | 0 | 1,
   startWeek: WeekDay
-): Date {
+): TDate {
   if (view === "day") {
     return dateUtils.addDays(from, direction);
   }
@@ -145,26 +156,26 @@ export function getNavigationTarget(
   return dateUtils.getStartOfMonth(dateUtils.addMonths(from, direction));
 }
 
-function defaultTimeFrameResolver() {
-  const start = new Date();
-  return {
-    start: new Date(start.setHours(1)),
-    end: new Date(start.setHours(start.getHours() + 1)),
-  };
+/** Without a resolver every item is today from 01:00 to 02:00. */
+function defaultTimeFrameResolver<TDate>(dateUtils: DateAdapter<TDate>) {
+  const start = dateUtils.setHours(dateUtils.getToday(), 1);
+  return { start, end: dateUtils.addHours(start, 1) };
 }
 
 /** Normalizes user items into calendar events keyed by their key. */
-export function buildEventMap<TValue>(
+export function buildEventMap<TValue, TDate>(
   items: readonly TValue[] | undefined,
-  resolvers: EventResolvers<TValue>,
-  dateUtils: DateAdapter,
+  resolvers: EventResolvers<TValue, TDate>,
+  dateUtils: DateAdapter<TDate>,
   bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">
-): EventMap<TValue> {
+): EventMap<TValue, TDate> {
   const { getMinutes, getHours, getDifferenceInMinutes } = dateUtils;
 
   return new Map(
     (items ?? []).map((item, idx) => {
-      const { start, end } = (resolvers.eventTimeFrameResolver ?? defaultTimeFrameResolver)(item);
+      const { start, end } = resolvers.eventTimeFrameResolver
+        ? resolvers.eventTimeFrameResolver(item)
+        : defaultTimeFrameResolver(dateUtils);
       const key = resolvers.eventKeyResolver
         ? resolvers.eventKeyResolver(item)
         : (idx + 1).toString();
@@ -181,7 +192,7 @@ export function buildEventMap<TValue>(
   );
 }
 
-function addMinutesFromStart(dateUtils: DateAdapter, value: Date, minutes: number) {
+function addMinutesFromStart<TDate>(dateUtils: DateAdapter<TDate>, value: TDate, minutes: number) {
   const { addHours, addMinutes, setSeconds, setMilliseconds } = dateUtils;
   return setMilliseconds(
     setSeconds(addMinutes(addHours(value, Math.floor(minutes / 60)), minutes % 60), 0),
@@ -190,13 +201,13 @@ function addMinutesFromStart(dateUtils: DateAdapter, value: Date, minutes: numbe
 }
 
 /** Converts a change expressed in minutes into real start/end dates. */
-export function getEventTimeFrameFromInfo(
-  dateUtils: DateAdapter,
-  date: Date,
+export function getEventTimeFrameFromInfo<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  date: TDate,
   info: EventChangeInfo
-): readonly [Date, Date] {
+): readonly [TDate, TDate] {
   const start = addMinutesFromStart(dateUtils, dateUtils.getStartOfDay(date), info.from);
-  const end = addMinutesFromStart(dateUtils, new Date(start), info.duration);
+  const end = addMinutesFromStart(dateUtils, start, info.duration);
   return [start, end] as const;
 }
 
@@ -216,13 +227,13 @@ export function timelineToChangeInfo(
 }
 
 /** Start/end dates of a timeline range, for the pointer preview label. */
-export function getTimelineRange(
-  dateUtils: DateAdapter,
-  date: Date,
+export function getTimelineRange<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  date: TDate,
   start: number,
   duration: number,
   bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">
-): readonly [Date, Date] {
+): readonly [TDate, TDate] {
   const { addHours, addMinutes, getStartOfDay, setHours } = dateUtils;
   const minHour = bounds.hideMinMaxTime ? bounds.hourMin : 0;
   const from = addMinutes(
@@ -237,11 +248,11 @@ export function getTimelineRange(
  * Default pointer preview label: "13-05-2024, 09:00 - 09:30", with the end's date when the
  * range crosses midnight: "13-05-2024, 22:00 - 14-05-2024, 01:00".
  */
-export function formatTimelineRange(dateUtils: DateAdapter, from: Date, to: Date): string {
+export function formatTimelineRange<TDate>(dateUtils: DateAdapter<TDate>, from: TDate, to: TDate): string {
   const { format } = dateUtils;
   // An end at midnight still belongs to the start's day.
   const endDay = dateUtils.addMinutes(to, -1);
-  const toDate = dateUtils.isSameDay(from, endDay) || to <= from ? "" : `${format(to, "date")}, `;
+  const toDate = dateUtils.isSameDay(from, endDay) || !dateUtils.isAfter(to, from) ? "" : `${format(to, "date")}, `;
   return `${format(from, "date")}, ${format(from, "timeShort")} - ${toDate}${format(to, "timeShort")}`;
 }
 
@@ -250,7 +261,7 @@ export function formatTimelineRange(dateUtils: DateAdapter, from: Date, to: Date
  * Wall-clock (not elapsed time) so that it matches how events are placed,
  * including on daylight saving days. Negative before a hidden `hourMin`.
  */
-function minutesSinceTimelineStart(dateUtils: DateAdapter, bounds: TimeBounds) {
+function minutesSinceTimelineStart<TDate>(dateUtils: DateAdapter<TDate>, bounds: TimeBounds) {
   const now = dateUtils.getNow();
   const minuteOfDay = dateUtils.getHours(now) * 60 + dateUtils.getMinutes(now);
   return minuteOfDay - (bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0);
@@ -265,9 +276,9 @@ function timelineLength(bounds: TimeBounds) {
  * Editable range of a day in timeline minutes, `[top, bottom]`.
  * For today the top edge is the current time.
  */
-export function getTimeFrame(
-  dateUtils: DateAdapter,
-  date: Date,
+export function getTimeFrame<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  date: TDate,
   bounds: TimeBounds
 ): [number, number] {
   const { hourMin, hourMax, hideMinMaxTime } = bounds;
@@ -286,7 +297,7 @@ export function getTimeFrame(
  * Position of the "now" line in timeline minutes, clamped to the rendered
  * timeline, and whether the current time is outside it (before or after).
  */
-export function getNowOffset(dateUtils: DateAdapter, bounds: TimeBounds): [number, boolean] {
+export function getNowOffset<TDate>(dateUtils: DateAdapter<TDate>, bounds: TimeBounds): [number, boolean] {
   const length = timelineLength(bounds);
   const minutes = minutesSinceTimelineStart(dateUtils, bounds);
   const offset = Math.min(Math.max(minutes, 0), length);
@@ -294,8 +305,8 @@ export function getNowOffset(dateUtils: DateAdapter, bounds: TimeBounds): [numbe
 }
 
 /** Label of the "now" line in the locale's short time format: "09:05", "9:05 AM". */
-export function formatNowOffset(
-  dateUtils: DateAdapter,
+export function formatNowOffset<TDate>(
+  dateUtils: DateAdapter<TDate>,
   offset: number,
   bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">
 ) {
@@ -306,13 +317,16 @@ export function formatNowOffset(
  * Formats a minute of the day with the adapter's `timeShort` pattern.
  * A fixed date is used so that DST transitions never shift the label.
  */
-export function formatTimeOfDay(dateUtils: DateAdapter, minuteOfDay: number): string {
-  return dateUtils.format(new Date(2000, 0, 1, Math.floor(minuteOfDay / 60), minuteOfDay % 60), "timeShort");
+export function formatTimeOfDay<TDate>(dateUtils: DateAdapter<TDate>, minuteOfDay: number): string {
+  const { setYears, setMonths, setMonthDay, setHours, setMinutes, getStartOfDay, getNow } = dateUtils;
+  // 1 January 2000: no time zone changes its clocks then
+  const day = getStartOfDay(setYears(setMonths(setMonthDay(getNow(), 1), 0), 2000));
+  return dateUtils.format(setMinutes(setHours(day, Math.floor(minuteOfDay / 60)), minuteOfDay % 60), "timeShort");
 }
 
 /** Hour rows of the day/week timeline. */
-export function buildTimeRows(
-  dateUtils: DateAdapter,
+export function buildTimeRows<TDate>(
+  dateUtils: DateAdapter<TDate>,
   timeStep: number,
   bounds: TimeBounds,
   preventOutBoundsChanges: boolean
@@ -343,14 +357,14 @@ const DAY_MINUTES = 24 * 60;
  * that day, 1500 is 01:00 the next day, negative is before it. Wall-clock (not elapsed)
  * time, so that a day is always 1440 minutes, including on daylight saving days.
  */
-export function toDayMinutes(dateUtils: DateAdapter, origin: Date, date: Date): number {
+export function toDayMinutes<TDate>(dateUtils: DateAdapter<TDate>, origin: TDate, date: TDate): number {
   const { getStartOfDay, getDifferenceInMinutes, getHours, getMinutes } = dateUtils;
   const days = Math.round(getDifferenceInMinutes(getStartOfDay(date), getStartOfDay(origin)) / DAY_MINUTES);
   return days * DAY_MINUTES + getHours(date) * 60 + getMinutes(date);
 }
 
 /** The date at wall-clock `minutes` from the start of `origin`'s day; see {@link toDayMinutes}. */
-export function fromDayMinutes(dateUtils: DateAdapter, origin: Date, minutes: number): Date {
+export function fromDayMinutes<TDate>(dateUtils: DateAdapter<TDate>, origin: TDate, minutes: number): TDate {
   const days = Math.floor(minutes / DAY_MINUTES);
   const day = dateUtils.getStartOfDay(dateUtils.addDays(origin, days));
   return addMinutesFromStart(dateUtils, day, minutes - days * DAY_MINUTES);
@@ -419,14 +433,14 @@ export function splitIntoDays(
  * Lays out the events of each of `days`, overlapping events side by side. Events that
  * cross midnight appear in every day they cover (see {@link splitIntoDays}).
  */
-export function arrangeEventsByDay<TValue>(
-  eventMap: EventMap<TValue>,
-  dateUtils: DateAdapter,
+export function arrangeEventsByDay<TValue, TDate>(
+  eventMap: EventMap<TValue, TDate>,
+  dateUtils: DateAdapter<TDate>,
   timelineHeight: number,
-  days: Date[],
+  days: TDate[],
   bounds: TimeBounds
-): EventGroup<TValue>[] {
-  const parts: Omit<MeasuredEventData<TValue>, "rect">[][] = days.map(() => []);
+): EventGroup<TValue, TDate>[] {
+  const parts: Omit<MeasuredEventData<TValue, TDate>, "rect">[][] = days.map(() => []);
   const origin = days[0];
 
   if (origin) {
@@ -520,29 +534,29 @@ export function resizeEventRange(
 }
 
 /** Days shown by the day (1) or week (7) view. */
-export function getVisibleDays(dateUtils: DateAdapter, view: CalendarView, viewValue: Date): Date[] {
+export function getVisibleDays<TDate>(dateUtils: DateAdapter<TDate>, view: CalendarView, viewValue: TDate): TDate[] {
   return Array.from({ length: view === "day" ? 1 : 7 }, (_, idx) => dateUtils.addDays(viewValue, idx));
 }
 
 /** 6×7 grid of days for a month, starting on `startWeek`. */
-export function getMonthGrid(dateUtils: DateAdapter, month: Date, startWeek: WeekDay): Date[] {
+export function getMonthGrid<TDate>(dateUtils: DateAdapter<TDate>, month: TDate, startWeek: WeekDay): TDate[] {
   const gridStart = dateUtils.getStartOfWeek(dateUtils.getStartOfMonth(month), startWeek);
   return Array.from({ length: MONTH_GRID_DAYS }, (_, idx) => dateUtils.addDays(gridStart, idx));
 }
 
 /** Short weekday names in display order. */
-export function getWeekdayNames(dateUtils: DateAdapter, startWeek: WeekDay): string[] {
+export function getWeekdayNames<TDate>(dateUtils: DateAdapter<TDate>, startWeek: WeekDay): string[] {
   return Array.from({ length: 7 }, (_, idx) => dateUtils.weekDayShortName((startWeek + idx) % 7));
 }
 
 /** Key of a day, stable across times of that day. */
-export function getDayKey(dateUtils: DateAdapter, date: Date): string {
-  return dateUtils.getStartOfDay(date).getTime().toString();
+export function getDayKey<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): string {
+  return dateUtils.toMillis(dateUtils.getStartOfDay(date)).toString();
 }
 
 /** Events grouped by {@link getDayKey}, sorted by start time. */
 /** An event in one day of the month grid; one that crosses midnight is in every day it covers. */
-export interface DayEventData<TValue = unknown> extends EventData<TValue> {
+export interface DayEventData<TValue = unknown, TDate = Date> extends EventData<TValue, TDate> {
   /** Whether the event starts / ends in this day. */
   isStart: boolean;
   isEnd: boolean;
@@ -553,11 +567,11 @@ export interface DayEventData<TValue = unknown> extends EventData<TValue> {
  * midnight is listed in each of its days (an end at midnight does not reach the next day).
  * Each day lists events that span several days first, then the rest by start.
  */
-export function groupEventsByDay<TValue>(
-  eventMap: EventMap<TValue>,
-  dateUtils: DateAdapter
-): Map<string, DayEventData<TValue>[]> {
-  const map = new Map<string, DayEventData<TValue>[]>();
+export function groupEventsByDay<TValue, TDate>(
+  eventMap: EventMap<TValue, TDate>,
+  dateUtils: DateAdapter<TDate>
+): Map<string, DayEventData<TValue, TDate>[]> {
+  const map = new Map<string, DayEventData<TValue, TDate>[]>();
   for (const eventData of eventMap.values()) {
     const start = dateUtils.getHours(eventData.date) * 60 + dateUtils.getMinutes(eventData.date);
     const end = start + eventData.duration;
@@ -570,12 +584,12 @@ export function groupEventsByDay<TValue>(
       map.set(key, events);
     }
   }
-  const spansDays = (event: DayEventData) => !(event.isStart && event.isEnd);
+  const spansDays = (event: DayEventData<TValue, TDate>) => !(event.isStart && event.isEnd);
   for (const events of map.values()) {
     events.sort(
       (left, right) =>
         Number(spansDays(right)) - Number(spansDays(left)) ||
-        left.date.getTime() - right.date.getTime() ||
+        dateUtils.toMillis(left.date) - dateUtils.toMillis(right.date) ||
         right.duration - left.duration
     );
   }
@@ -583,7 +597,7 @@ export function groupEventsByDay<TValue>(
 }
 
 /** An event in one week row of the month grid: one bar across the days it covers there. */
-export interface MonthBar<TValue = unknown> extends DayEventData<TValue> {
+export interface MonthBar<TValue = unknown, TDate = Date> extends DayEventData<TValue, TDate> {
   /** First day of the bar in the week, 0–6. `isStart` / `isEnd` say whether the event starts / ends in this week. */
   column: number;
   /** Number of days the bar covers in the week. */
@@ -592,11 +606,29 @@ export interface MonthBar<TValue = unknown> extends DayEventData<TValue> {
   lane: number;
 }
 
-export interface MonthWeekLayout<TValue = unknown> {
+export interface MonthWeekLayout<TValue = unknown, TDate = Date> {
   /** Bars in lanes below `maxLanes`, the ones to draw. */
-  bars: MonthBar<TValue>[];
+  bars: MonthBar<TValue, TDate>[];
   /** For each day of the week, the number of events that did not fit into `maxLanes`. */
   hidden: number[];
+}
+
+/**
+ * Geometry of a month week row, as the stylesheets lay it out: the day numbers, then one
+ * row per lane, then the row of "+N more" labels, with a gap between rows.
+ */
+export const MONTH_WEEK_GEOMETRY = { header: 38, lane: 20, more: 18, gap: 2 } as const;
+
+/**
+ * Number of event lanes that fit into a month week row `height` pixels tall, at most
+ * `maxLanes`: events past it collapse into "+N more" instead of being cut off.
+ */
+export function getMonthLaneCount(height: number, maxLanes: number): number {
+  const { header, lane, more, gap } = MONTH_WEEK_GEOMETRY;
+  // the rows before the lanes and after them, each followed by a gap
+  const fixed = header + gap + more + gap;
+  const fits = Math.floor((height - fixed) / (lane + gap));
+  return Math.max(0, Math.min(maxLanes, fits));
 }
 
 /**
@@ -605,18 +637,18 @@ export interface MonthWeekLayout<TValue = unknown> {
  * several days come first, then the rest by start. An end at midnight does not reach the
  * next day.
  */
-export function arrangeMonthWeek<TValue>(
-  eventMap: EventMap<TValue>,
-  dateUtils: DateAdapter,
-  weekDays: Date[],
+export function arrangeMonthWeek<TValue, TDate>(
+  eventMap: EventMap<TValue, TDate>,
+  dateUtils: DateAdapter<TDate>,
+  weekDays: TDate[],
   maxLanes: number
-): MonthWeekLayout<TValue> {
+): MonthWeekLayout<TValue, TDate> {
   const dayCount = weekDays.length;
   const hidden = weekDays.map(() => 0);
   const origin = weekDays[0];
   if (!origin) return { bars: [], hidden };
 
-  const items: { bar: Omit<MonthBar<TValue>, "lane">; days: number }[] = [];
+  const items: { bar: Omit<MonthBar<TValue, TDate>, "lane">; days: number }[] = [];
   for (const event of eventMap.values()) {
     const start = toDayMinutes(dateUtils, origin, event.date);
     const end = start + event.duration;
@@ -641,13 +673,13 @@ export function arrangeMonthWeek<TValue>(
       left.bar.column - right.bar.column ||
       Number(right.days > 1) - Number(left.days > 1) ||
       right.days - left.days ||
-      left.bar.date.getTime() - right.bar.date.getTime() ||
+      dateUtils.toMillis(left.bar.date) - dateUtils.toMillis(right.bar.date) ||
       right.bar.duration - left.bar.duration
   );
 
   // lanes[lane][day]: whether the lane is taken on that day
   const lanes: boolean[][] = [];
-  const bars: MonthBar<TValue>[] = [];
+  const bars: MonthBar<TValue, TDate>[] = [];
   for (const { bar } of items) {
     const days = Array.from({ length: bar.span }, (_, idx) => bar.column + idx);
     let lane = lanes.findIndex((taken) => days.every((day) => !taken[day]));
@@ -671,12 +703,12 @@ export function arrangeMonthWeek<TValue>(
  * one: when both end up in one day in the wrong order, the event keeps an hour there.
  * Returns the new start day and range, or `null` when nothing changes.
  */
-export function resizeEventDays(
-  dateUtils: DateAdapter,
-  event: Pick<EventData, "date" | "duration">,
+export function resizeEventDays<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: Pick<EventData<unknown, TDate>, "date" | "duration">,
   edge: "start" | "end",
-  target: Date
-): { date: Date; info: EventChangeInfo } | null {
+  target: TDate
+): { date: TDate; info: EventChangeInfo } | null {
   const origin = dateUtils.getStartOfDay(event.date);
   const start = toDayMinutes(dateUtils, origin, event.date);
   const end = start + event.duration;
@@ -704,8 +736,16 @@ export function resizeEventDays(
 
 const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** Cached `Intl.DateTimeFormat` for the adapter's locale (English if the runtime does not know it). */
-function intlFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+/**
+ * Cached `Intl.DateTimeFormat` for the adapter's locale (English if the runtime does not know
+ * it) and time zone. Dates are passed to it as timestamps: `Intl` cannot read every date type.
+ */
+function intlFormat<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  formatOptions: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  const { locale } = dateUtils;
+  const options = { ...formatOptions, timeZone: dateUtils.timeZone };
   const key = `${locale}|${JSON.stringify(options)}`;
   let formatter = dateTimeFormats.get(key);
   if (!formatter) {
@@ -720,8 +760,8 @@ function intlFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.D
 }
 
 /** "December 2026", "декабрь 2026 г.", "2026年12月". */
-export function formatMonthYear(dateUtils: DateAdapter, date: Date): string {
-  return intlFormat(dateUtils.locale, { month: "long", year: "numeric" }).format(date);
+export function formatMonthYear<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): string {
+  return intlFormat(dateUtils, { month: "long", year: "numeric" }).format(dateUtils.toMillis(date));
 }
 
 /**
@@ -732,28 +772,31 @@ export function formatMonthYear(dateUtils: DateAdapter, date: Date): string {
  * - week: "13–19 May 2024", "29 Apr – 5 May 2024", "30 Dec 2024 – 5 Jan 2025"
  * - month: "May 2024", "май 2024 г."
  */
-export function getViewHeading(
-  dateUtils: DateAdapter,
+export function getViewHeading<TDate>(
+  dateUtils: DateAdapter<TDate>,
   view: CalendarView,
-  viewValue: Date,
+  viewValue: TDate,
   startWeek: WeekDay
 ): string {
-  const { locale } = dateUtils;
+  const { toMillis } = dateUtils;
 
   if (view === "day") {
-    return intlFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(viewValue);
+    return intlFormat(dateUtils, { day: "numeric", month: "long", year: "numeric" }).format(toMillis(viewValue));
   }
 
   if (view === "week") {
     const start = dateUtils.getStartOfWeek(viewValue, startWeek);
     const end = dateUtils.getEndOfWeek(viewValue, startWeek);
-    return intlFormat(locale, { day: "numeric", month: "short", year: "numeric" }).formatRange(start, end);
+    return intlFormat(dateUtils, { day: "numeric", month: "short", year: "numeric" }).formatRange(
+      toMillis(start),
+      toMillis(end)
+    );
   }
 
   return formatMonthYear(dateUtils, viewValue);
 }
 
 /** Whether a day is in the past (before today). */
-export function isPastDay(dateUtils: DateAdapter, date: Date): boolean {
+export function isPastDay<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): boolean {
   return dateUtils.isBefore(date) && !dateUtils.isToday(date);
 }

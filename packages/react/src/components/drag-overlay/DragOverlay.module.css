@@ -15,7 +15,22 @@
   transition-duration: 0s;
 }
 
+/* grey, not translucent: the events under the overlay must not show through */
+/* flies from where it was dropped back onto the event, which reappears under it */
+.root_isReturning {
+  animation: ww-drag-return 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes ww-drag-return {
+  from {
+    left: var(--ww-return-left);
+    top: var(--ww-return-top);
+    width: var(--ww-return-width);
+    height: var(--ww-return-height);
+  }
+}
+
 .root_isBlocked {
-  opacity: 0.55;
+  filter: grayscale(1);
   outline-color: var(--ww-now, #d93d42);
 }

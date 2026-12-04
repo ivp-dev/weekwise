@@ -1,3 +1,4 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useRef } from "react";
 import type { DetailedHTMLProps, HTMLAttributes, PointerEvent } from "react";
 
@@ -6,10 +7,11 @@ import { useEventCallback, useMergedRefs, useMove } from "../../hooks";
 import type { MoveTransform } from "../../hooks/useMoveTransform";
 import useMoveTransform from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
-import { cx, type MonthBar } from "@weekwise/core";
+import { cx, MONTH_WEEK_GEOMETRY, type MonthBar } from "@weekwise/core";
 
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
+import { useCalendarDateUtils } from "../../date-localization";
 import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 
 import { cssVariables } from "./MonthView.utils";
@@ -17,15 +19,18 @@ import type { MonthResizeActions, MonthResizeEdge } from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
 
+/** Horizontal margin of a bar in its day (`.root__event`). */
+const BAR_INSET = 6;
+
 
 export type MonthViewEventProps = DetailedHTMLProps<
   HTMLAttributes<HTMLDivElement>,
   HTMLDivElement
 > & {
   /** The event's bar in this week: its days and lane. */
-  eventData: MonthBar;
+  eventData: MonthBar<unknown, CalendarDate>;
   /** The days of the week row the bar is in. */
-  weekDays: Date[];
+  weekDays: CalendarDate[];
   /** Whether the bar's edges stretch the event into other days. */
   resizable?: boolean;
   /** Resizing by the bar's edges, run by the view. */
@@ -36,8 +41,13 @@ export type MonthViewEventProps = DetailedHTMLProps<
   isAnyResizing?: boolean;
 };
 
-/** What a month event carries while dragged: the event and the day it was grabbed by. */
-export interface MonthViewDragItem extends EventData {
+/**
+ * What a month event carries while dragged: the event and the day it was grabbed by.
+ * Dragged items travel as JSON, so dates are timestamps: not every date type survives JSON.
+ */
+export interface MonthViewDragItem extends Omit<EventData<unknown, CalendarDate>, "date"> {
+  /** Time stamp of the event's start. */
+  date: number;
   /** Time stamp of the day cell the event was grabbed in. */
   day?: number;
 }
@@ -56,12 +66,13 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
   } = props;
 
   const { disabled } = useCalendarContext();
+  const dateUtils = useCalendarDateUtils();
   const { viewportRef } = useCalendarViewportContext();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   // the day under the pointer when the bar was pressed: a multi-day event moves by the
   // days it is dragged, by whichever of its days it was grabbed
-  const grabbedDayRef = useRef<Date | null>(null);
+  const grabbedDayRef = useRef<CalendarDate | null>(null);
 
   const { attributes, isDragging, overElement, register, setOverlayTransform } = useDragAndDrop(
     ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
@@ -101,10 +112,15 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         transform.x = translate.x + initialTranslate.x - containerNodeRect.left;
         transform.y = translate.y + initialTranslate.y - containerNodeRect.top;
 
-        transform.left = overDayRect.left - containerNodeRect.left;
-        transform.width = overDayRect.width;
-        transform.top = activeNodeRect.top - containerNodeRect.top;
+        // in the target day, inset like a bar; vertically it follows the pointer, kept
+        // inside the day below its number, so it moves into other weeks too
+        transform.left = overDayRect.left - containerNodeRect.left + BAR_INSET;
+        transform.width = overDayRect.width - 2 * BAR_INSET;
         transform.height = activeNodeRect.height;
+        const top = activeNodeRect.top + translate.y;
+        const minTop = overDayRect.top + MONTH_WEEK_GEOMETRY.header;
+        const maxTop = overDayRect.top + overDayRect.height - activeNodeRect.height;
+        transform.top = Math.max(minTop, Math.min(top, maxTop)) - containerNodeRect.top;
 
         return transform;
       },
@@ -124,7 +140,11 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   const getDragItems = useEventCallback(() => {
     const day = grabbedDayRef.current ?? weekDays[eventData.column];
-    const item: MonthViewDragItem = { ...eventData, day: day?.getTime() };
+    const item: MonthViewDragItem = {
+      ...eventData,
+      date: dateUtils.toMillis(eventData.date),
+      day: day && dateUtils.toMillis(day),
+    };
     return [{ ["event"]: JSON.stringify(item) }];
   });
 

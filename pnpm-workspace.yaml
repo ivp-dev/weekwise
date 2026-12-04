@@ -17,6 +17,9 @@ catalog:
   use-sync-external-store: ^1.7.0
   # libraries used in development and tests (consumers pick their own versions via peers)
   date-fns: ^4.4.0
+  dayjs: ^1.11.23
+  luxon: ^3.7.2
+  "@types/luxon": ^3.7.6
   react: ^19.3.1
   react-dom: ^19.3.1
   "@types/react": ^19.3.3
