@@ -192,3 +192,58 @@ for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
     expect(Math.round((event.height / hour) * 60)).toBe(60);
   });
 }
+
+for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
+  test(`puts the now line at the current time of the ${layout} grid, its label inside the time column`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2024, 4, 15, 13, 9));
+    await page.setViewportSize({ width, height: 900 });
+    await openStory(page, "calendar--today");
+
+    const line = page.locator("[data-now]");
+    await expect(line).toHaveAttribute("data-now", "13:09");
+    const day = page.locator("[data-day-index]").first();
+    const viewport = (await day.locator("xpath=..").boundingBox())!;
+    const hour = viewport.height / 24;
+
+    // the line at 13:09: not at 789px, as if a minute were a pixel
+    const top = (await line.boundingBox())!.y;
+    expect(Math.round(((top - viewport.y) / hour) * 60)).toBe(13 * 60 + 9);
+
+    // its label no wider than the time column
+    const label = await line.evaluate((el) => {
+      const style = getComputedStyle(el, "::before");
+      return { left: parseFloat(style.left), width: parseFloat(style.width) };
+    });
+    const column = (await day.boundingBox())!.x - viewport.x;
+    expect(label.left + label.width).toBeLessThanOrEqual(column);
+  });
+}
+
+test("moves the now line with the time zone at once", async ({ page }) => {
+  // 12:00 in Berlin, 19:00 in Tokyo: the same day, so the line stays in the same column
+  await page.clock.setFixedTime(new Date("2024-05-15T10:00:00Z"));
+  await openStory(page, "temporal--time-zones");
+
+  const line = page.locator("[data-now]");
+  await expect(line).toHaveAttribute("data-now", /^(12:00|12:00\sPM)$/);
+
+  await page.getByLabel("Time zone").selectOption("Asia/Tokyo");
+  // not at the next minute
+  await expect(line).toHaveAttribute("data-now", /^(19:00|7:00\sPM)$/, { timeout: 2000 });
+});
+
+test("moves today's column with the time zone", async ({ page }) => {
+  // 22:00 on Wednesday 15 May in Berlin, already 05:00 on Thursday 16 May in Tokyo
+  await page.clock.setFixedTime(new Date("2024-05-15T20:00:00Z"));
+  await openStory(page, "temporal--time-zones");
+
+  const line = page.locator("[data-now]");
+  const today = page.locator("[data-day-index][data-is-today]");
+  await expect(line).toHaveAttribute("data-now", /^(22:00|10:00\sPM)$/);
+  const berlinDay = await today.getAttribute("data-day-index");
+
+  await page.getByLabel("Time zone").selectOption("Asia/Tokyo");
+
+  await expect(line).toHaveAttribute("data-now", /^(05:00|5:00\sAM)$/);
+  await expect(today).toHaveAttribute("data-day-index", String(Number(berlinDay) + 1));
+});

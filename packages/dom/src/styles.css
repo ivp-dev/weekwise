@@ -602,7 +602,8 @@
 .ww-dayweek__time {
   display: block;
   box-sizing: border-box;
-  padding: 6px 12px 0 0;
+  /* left too: the column is widened to the longest label ("10:00 AM") with its padding */
+  padding: 6px 12px 0 8px;
   white-space: nowrap;
   text-align: right;
   font-size: 11px;
@@ -669,7 +670,8 @@
 }
 
 .ww-now-line {
-  left: 0;
+  /* from the label's left edge: no dash before it */
+  left: 4px;
   right: 0;
   z-index: 3;
   /* thin, centred on the time like today's solid line (height: 2px, margin-top: -1px) */
@@ -686,20 +688,21 @@
   content: attr(data-now);
   position: absolute;
   z-index: 1;
-  left: 6px;
+  /* inside the time column, as wide as it less 4px a side, in its labels' size */
+  left: 0;
   top: 0.5px;
   transform: translateY(-50%);
   box-sizing: border-box;
-  min-width: calc(var(--ww-time-column, 64px) - 14px);
-  padding: 0 4px;
+  min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 8px);
+  padding: 0 3px;
   white-space: nowrap;
-  height: 20px;
-  border-radius: 6px;
+  height: 18px;
+  border-radius: 5px;
   background: var(--ww-now, #d93d42);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -1260,13 +1263,29 @@
 }
 
 .ww-calendar--compact .ww-dayweek__time {
-  padding: 6px 8px 0 0;
+  padding: 6px 8px 0 6px;
   font-size: 10.5px;
 }
 
 .ww-calendar--narrow .ww-dayweek__time {
   padding-right: 6px;
   font-size: 10px;
+}
+
+.ww-calendar--compact .ww-now-line::before {
+  height: 16px;
+  line-height: 16px;
+  font-size: 10.5px;
+}
+
+.ww-calendar--narrow .ww-now-line {
+  left: 2px;
+}
+
+.ww-calendar--narrow .ww-now-line::before {
+  font-size: 10px;
+  min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 4px);
+  padding: 0 2px;
 }
 
 /* an hour line is enough at this size */

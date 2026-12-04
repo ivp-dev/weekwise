@@ -330,7 +330,8 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       })}
       style={{
         ...rootProps.style,
-        ["--offset"]: timeOffset,
+        // minutes on the timeline, in pixels: an hour row is shorter in a compact calendar
+        ["--offset"]: timeOffset * pxPerMinute,
       } as CSSVarStyle}
     >
       {todayOrPast.isToday && !offLimits && (
@@ -339,7 +340,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             tabIndex={-1}
             className={styles.root__timeLine}
             data-now={timeOffsetTitle}
-            style={{ ["--offset"]: timeOffset } as CSSVarStyle}
+            style={{ ["--offset"]: timeOffset * pxPerMinute } as CSSVarStyle}
           />
         </Portal>
       )}

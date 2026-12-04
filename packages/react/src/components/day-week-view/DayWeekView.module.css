@@ -175,7 +175,8 @@
 }
 
 .root__rowHeadTime {
-  padding: 6px 12px 0 0;
+  /* left too: the column is widened to the longest label ("10:00 AM") with its padding */
+  padding: 6px 12px 0 8px;
   white-space: nowrap;
   text-align: right;
   font-size: 11px;
@@ -327,7 +328,7 @@
 }
 
 :where([data-ww-size]) .root__rowHeadTime {
-  padding: 6px 8px 0 0;
+  padding: 6px 8px 0 6px;
   font-size: 10.5px;
 }
 
