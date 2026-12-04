@@ -93,7 +93,7 @@
   align-items: center;
   gap: 8px 12px;
   min-height: 64px;
-  padding: 8px 4px;
+  padding: 8px 0;
   box-sizing: border-box;
 }
 
@@ -107,7 +107,7 @@
   gap: 10px;
   min-height: 44px;
   padding: 0 12px;
-  margin-left: -8px;
+  margin-left: -4px;
   border-radius: 12px;
   font-size: 1.5rem;
   font-weight: 700;
@@ -1118,14 +1118,14 @@
 .ww-calendar--compact .ww-toolbar {
   gap: 6px 8px;
   min-height: 44px;
-  padding: 4px 2px;
+  padding: 4px 0;
 }
 
 .ww-calendar--compact .ww-navigator__toggle {
   gap: 6px;
   min-height: 32px;
   padding: 0 8px;
-  margin-left: -6px;
+  margin-left: -4px;
   border-radius: 8px;
   font-size: 18px;
   font-weight: 600;
@@ -1180,7 +1180,7 @@
 .ww-calendar--narrow .ww-navigator__toggle {
   min-width: 0;
   padding: 0 4px;
-  margin-left: -2px;
+  margin-left: 0;
   font-size: 15px;
 }
 
