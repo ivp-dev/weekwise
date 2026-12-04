@@ -1,5 +1,7 @@
 # @weekwise/adapter-temporal
 
+📖 **[Documentation and live examples](https://weekwise.dev/guides/time-zones/)** on [weekwise.dev](https://weekwise.dev)
+
 [Temporal](https://tc39.es/proposal-temporal/docs/) adapter for the weekwise calendar. With it
 the calendar takes and gives `Temporal.ZonedDateTime`s and shows any IANA time zone: days start
 at its midnight and times are its wall-clock times, wherever the user is. It implements the

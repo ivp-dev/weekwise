@@ -1,5 +1,7 @@
 # @weekwise/adapter-dayjs
 
+📖 **[Documentation and live examples](https://weekwise.dev/guides/date-adapters/)** on [weekwise.dev](https://weekwise.dev)
+
 [Day.js](https://day.js.org) adapter for the weekwise calendar. It implements
 the `DateAdapter` interface from `@weekwise/core`.
 

@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/ivp-dev/weekwise/actions/workflows/ci.yml/badge.svg)](https://github.com/ivp-dev/weekwise/actions/workflows/ci.yml)
 
+📖 **[Documentation and live examples on weekwise.dev](https://weekwise.dev)**
+
 Day, week and month calendar with drag-and-drop event management, for React or plain DOM.
 
 - **Three views**: day and week on a timeline, month as a grid; a toolbar to navigate and

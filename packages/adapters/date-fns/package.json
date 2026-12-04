@@ -32,7 +32,7 @@
   ],
   "license": "MIT",
   "author": "ivp-dev",
-  "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/adapters/date-fns#readme",
+  "homepage": "https://weekwise.dev/guides/date-adapters/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ivp-dev/weekwise.git",

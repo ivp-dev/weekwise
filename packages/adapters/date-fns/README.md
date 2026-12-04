@@ -1,5 +1,7 @@
 # @weekwise/adapter-date-fns
 
+📖 **[Documentation and live examples](https://weekwise.dev/guides/date-adapters/)** on [weekwise.dev](https://weekwise.dev)
+
 [date-fns](https://date-fns.org) adapter for the weekwise calendar. It implements
 the `DateAdapter` interface from `@weekwise/core`.
 

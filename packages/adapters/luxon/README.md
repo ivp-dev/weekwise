@@ -1,5 +1,7 @@
 # @weekwise/adapter-luxon
 
+📖 **[Documentation and live examples](https://weekwise.dev/guides/date-adapters/)** on [weekwise.dev](https://weekwise.dev)
+
 [Luxon](https://moment.github.io/luxon) adapter for the weekwise calendar. It implements
 the `DateAdapter` interface from `@weekwise/core`.
 
