@@ -12,6 +12,7 @@ import type {
   DropItem,
   DropOperation,
   FileDropItem,
+  TextDropItem,
 } from "./types";
 
 export function writeToDataTransfer(dataTransfer: DataTransfer | null, items: DragItem[]) {
@@ -300,10 +301,19 @@ export function operationsToBits(operations: DropOperation[] | undefined): numbe
   return operations.reduce<number>((bits, operation) => bits | DROP_OPERATION_BITS[operation], DROP_OPERATION.none);
 }
 
+/** A dragged item as a pointer drag drops it: what a native drop would read from the data transfer. */
+export function toTextDropItem(item: DragItem): TextDropItem {
+  return {
+    kind: "text",
+    types: new Set(Object.keys(item)),
+    getText: (type) => Promise.resolve(item[type] ?? ""),
+  };
+}
+
 let fallbackImage: HTMLImageElement | null = null;
 
-// The image is cached so it is already loaded by the time setDragImage is called;
-// otherwise browsers fall back to the default drag ghost.
+// The image is created ahead of the first drag (see registerRootElement) so it is loaded by the
+// time setDragImage is called: Chrome would show the default drag ghost, Safari cancels the drag.
 export function getFallbackImage() {
   if (!fallbackImage) {
     fallbackImage = new Image();

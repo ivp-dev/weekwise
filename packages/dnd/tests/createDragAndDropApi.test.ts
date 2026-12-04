@@ -263,3 +263,215 @@ describe("createDragAndDropApi", () => {
     expect(dt.dropEffect).toBe("move");
   });
 });
+
+describe("createDragAndDropApi with pointer input", () => {
+  let api: DragAndDropApi;
+  let root: HTMLElement;
+  let source: HTMLElement;
+  let targetA: HTMLElement;
+  let targetB: HTMLElement;
+  let unregisterRoot: () => void;
+
+  function pointer(target: EventTarget, type: string, clientX = 0, clientY = 0, init: PointerEventInit = {}) {
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX,
+      clientY,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  beforeEach(() => {
+    api = createDragAndDropApi({ input: "pointer" });
+    root = el(document.body);
+    source = el(root);
+    targetA = el(root);
+    targetB = el(root);
+    unregisterRoot = api.getState().registerRootElement(root);
+  });
+
+  afterEach(() => {
+    unregisterRoot();
+    root.remove();
+  });
+
+  function registerSource() {
+    const callbacks = { onDragStart: vi.fn(), onDragMove: vi.fn(), onDragEnd: vi.fn() };
+    api.getState().registerDragSource(source, {
+      getItems: () => [{ event: "data" }],
+      getAllowedDropOperations: () => ["move"],
+      ...callbacks,
+    });
+    return callbacks;
+  }
+
+  function registerTarget(element: HTMLElement, data = {}) {
+    const callbacks = {
+      onDrop: vi.fn(),
+      onDropEnter: vi.fn(),
+      onDropExit: vi.fn(),
+      onDropMove: vi.fn(),
+    };
+    api.getState().registerDropTarget(element, { data, ...callbacks });
+    return callbacks;
+  }
+
+  it("marks drag sources as not natively draggable", () => {
+    expect(api.getState().draggable.attributes).toEqual({ draggable: false, "data-drag-source": "" });
+  });
+
+  it("starts a drag once the pointer has moved past the threshold", () => {
+    const { onDragStart } = registerSource();
+
+    pointer(source, "pointerdown", 10, 10);
+    pointer(source, "pointermove", 12, 11);
+    expect(api.getState().isDragging()).toBe(false);
+
+    pointer(source, "pointermove", 20, 10);
+    expect(api.getState().isDragging()).toBe(true);
+    expect(api.getState().isActive(source)).toBe(true);
+    expect(onDragStart).toHaveBeenCalledWith({ type: "dragstart", x: 10, y: 10 });
+
+    pointer(source, "pointerup", 20, 10);
+    expect(api.getState().isDragging()).toBe(false);
+  });
+
+  it("drops the items on the target under the pointer", async () => {
+    const { onDragEnd, onDragMove } = registerSource();
+    const a = registerTarget(targetA, { day: 1 });
+    const child = el(targetA);
+
+    pointer(source, "pointerdown", 0, 0);
+    pointer(child, "pointermove", 30, 40);
+
+    expect(a.onDropEnter).toHaveBeenCalledTimes(1);
+    expect(a.onDropMove).toHaveBeenCalledWith({ type: "dropmove", x: 30, y: 40 });
+    expect(onDragMove).toHaveBeenCalledWith({ type: "dragmove", x: 30, y: 40 });
+    expect([...api.getState().droppable.dropTargets.values()]).toEqual([{ day: 1 }]);
+    expect(api.getState().canDrop()).toBe(true);
+
+    pointer(child, "pointerup", 31, 41);
+
+    expect(a.onDrop).toHaveBeenCalledTimes(1);
+    const [drop] = a.onDrop.mock.calls[0];
+    expect(drop).toMatchObject({ type: "drop", x: 31, y: 41, dropOperation: "move" });
+    expect(drop.items[0].kind).toBe("text");
+    expect(drop.items[0].types.has("event")).toBe(true);
+    await expect(drop.items[0].getText("event")).resolves.toBe("data");
+    expect(onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ dropOperation: "move" }));
+    expect(api.getState().droppable.dropTargets.size).toBe(0);
+  });
+
+  it("exits a target the pointer leaves for another", () => {
+    registerSource();
+    const a = registerTarget(targetA);
+    const b = registerTarget(targetB);
+
+    pointer(source, "pointerdown", 0, 0);
+    pointer(targetA, "pointermove", 10, 0);
+    pointer(targetB, "pointermove", 20, 0);
+
+    expect(a.onDropExit).toHaveBeenCalledTimes(1);
+    expect(b.onDropEnter).toHaveBeenCalledTimes(1);
+    expect(api.getState().isOver(targetB)).toBe(true);
+    expect(api.getState().isOver(targetA)).toBe(false);
+  });
+
+  it("does not drop where the target refuses the items", () => {
+    const { onDragEnd } = registerSource();
+    const onDrop = vi.fn();
+    api.getState().registerDropTarget(targetA, { data: {}, onDrop, getDropOperation: () => "cancel" });
+
+    pointer(source, "pointerdown", 0, 0);
+    pointer(targetA, "pointermove", 10, 0);
+    expect(api.getState().canDrop()).toBe(false);
+
+    pointer(targetA, "pointerup", 10, 0);
+    expect(onDrop).not.toHaveBeenCalled();
+    expect(onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ dropOperation: "cancel" }));
+  });
+
+  it("cancels the drag on Escape", () => {
+    const { onDragEnd } = registerSource();
+    const a = registerTarget(targetA);
+
+    pointer(source, "pointerdown", 0, 0);
+    pointer(targetA, "pointermove", 10, 0);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(api.getState().isDragging()).toBe(false);
+    expect(a.onDropExit).toHaveBeenCalledTimes(1);
+    expect(onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ dropOperation: "cancel" }));
+
+    pointer(targetA, "pointerup", 10, 0);
+    expect(a.onDrop).not.toHaveBeenCalled();
+  });
+
+  it("leaves a press another gesture took", () => {
+    const { onDragStart } = registerSource();
+    const handle = el(source);
+    handle.addEventListener("pointerdown", (e) => e.preventDefault());
+
+    pointer(handle, "pointerdown", 0, 0);
+    pointer(handle, "pointermove", 50, 0);
+
+    expect(onDragStart).not.toHaveBeenCalled();
+    expect(api.getState().isDragging()).toBe(false);
+  });
+
+  it("ignores other buttons and pointers", () => {
+    const { onDragStart } = registerSource();
+
+    pointer(source, "pointerdown", 0, 0, { button: 2 });
+    pointer(source, "pointermove", 50, 0);
+    pointer(source, "pointerup", 50, 0);
+
+    pointer(source, "pointerdown", 0, 0);
+    pointer(source, "pointermove", 50, 0, { pointerId: 2 });
+
+    expect(onDragStart).not.toHaveBeenCalled();
+    pointer(source, "pointerup", 0, 0);
+  });
+
+  it("keeps a press on a source from selecting text", () => {
+    registerSource();
+    const select = () => {
+      const event = new Event("selectstart", { bubbles: true, cancelable: true });
+      source.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    pointer(source, "pointerdown", 0, 0);
+    expect(select()).toBe(true);
+
+    pointer(source, "pointerup", 0, 0);
+    expect(select()).toBe(false);
+  });
+
+  it("keeps a native drag from starting in the source", () => {
+    registerSource();
+    const event = new MouseEvent("dragstart", { bubbles: true, cancelable: true });
+    source.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(api.getState().isDragging()).toBe(false);
+  });
+
+  it("cancels the drag in progress when the root is unregistered", () => {
+    const { onDragEnd } = registerSource();
+
+    pointer(source, "pointerdown", 0, 0);
+    pointer(source, "pointermove", 50, 0);
+    unregisterRoot();
+
+    expect(onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ dropOperation: "cancel" }));
+    expect(api.getState().isDragging()).toBe(false);
+    unregisterRoot = () => {};
+  });
+});
