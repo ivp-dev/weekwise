@@ -220,7 +220,7 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
       className={cx(rootProps.className, styles.root)}
       data-ww-size={size === "regular" ? undefined : size}
     >
-      <CalendarContext.Provider value={contextValue as unknown as CalendarContextValue}>
+      <CalendarContext.Provider value={contextValue as CalendarContextValue}>
         <DragAndDropContext.Provider value={dragAndDropApi}>
           <ThemeSourceContext.Provider value={rootRef}>
             <div className={styles.root__head}>
