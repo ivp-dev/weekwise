@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "typecheck": "tsc --noEmit --runExternalCode"
+    "typecheck": "pnpm --filter \"@weekwise/docs^...\" build && astro sync && tsc --noEmit --runExternalCode"
   },
   "dependencies": {
     "@astrojs/react": "catalog:",
