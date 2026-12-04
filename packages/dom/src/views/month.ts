@@ -1,5 +1,6 @@
 import {
   arrangeMonthWeek,
+  getMonthLaneCount,
   getEventTimeFrameFromInfo,
   getMonthGrid,
   getWeekdayNames,
@@ -60,11 +61,17 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
 
   const weeks = weekDays.map((_, week) => h("div", { class: "ww-month__week" }, cells.slice(week * 7, week * 7 + 7)));
 
+  // lanes that fit into a week row: a short calendar shows more "+N more" instead of cut bars
+  let lanes = MAX_LANES;
+  let drawn: { eventMap: EventMap<unknown, CalendarDate>; resizingKey?: EventKey } = { eventMap: ctx.eventMap };
+
   /** (Re)draws the bars and "+N more" labels of every week from `eventMap`. */
   const drawEvents = (eventMap: EventMap<unknown, CalendarDate>, resizingKey?: EventKey) => {
+    drawn = { eventMap, resizingKey };
+    root.style.setProperty("--ww-month-lanes", String(lanes));
     weeks.forEach((week, weekIndex) => {
       week.querySelectorAll(":scope > .ww-month__event, :scope > .ww-month__more").forEach((el) => el.remove());
-      const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], MAX_LANES);
+      const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], lanes);
       for (const bar of bars) {
         const resizable = !ctx.disabled;
         week.append(
@@ -97,7 +104,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
           week.append(
             h(
               "span",
-              { class: "ww-month__more", style: { "--ww-column": column + 1, "--ww-row": MAX_LANES + 2 } },
+              { class: "ww-month__more", style: { "--ww-column": column + 1, "--ww-row": lanes + 2 } },
               ctx.messages.more(count)
             )
           );
@@ -105,12 +112,10 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       });
     });
   };
-  drawEvents(ctx.eventMap);
-
   const body = h("div", { class: "ww-month__body" }, weeks);
   const root = h(
     "div",
-    { class: "ww-month", style: { "--ww-month-lanes": MAX_LANES } },
+    { class: "ww-month" },
     h(
       "div",
       { class: "ww-month__head" },
@@ -118,6 +123,21 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     ),
     body
   );
+  drawEvents(ctx.eventMap);
+
+  const firstWeek = weeks[0];
+  if (firstWeek && typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(() => {
+      // 0 while the calendar is hidden: keep the lanes it had
+      if (!firstWeek.clientHeight) return;
+      const fits = getMonthLaneCount(firstWeek.clientHeight, MAX_LANES);
+      if (fits === lanes) return;
+      lanes = fits;
+      drawEvents(drawn.eventMap, drawn.resizingKey);
+    });
+    observer.observe(firstWeek);
+    ctx.onCleanup(() => observer.disconnect());
+  }
 
   const cellIndexAt = (x: number, y: number) =>
     cells.findIndex((cell) => {

@@ -28,6 +28,7 @@ import {
   getWeekdayNames,
   groupEventsByDay,
   arrangeMonthWeek,
+  getMonthLaneCount,
   resizeEventDays,
   normalizeViewValue,
   timelineToChangeInfo,
@@ -512,5 +513,16 @@ describe("resizing an event by days", () => {
 
   it("returns null when nothing changes", () => {
     expect(resizeEventDays(dateUtils, conf, "end", new Date(2024, 4, 16))).toBeNull();
+  });
+});
+
+describe("getMonthLaneCount", () => {
+  it("fits as many lanes as the row's height holds, up to the limit", () => {
+    // 38 + 2 + 18 + 2 = 60 for the day number and "+N more" rows, 22 per lane
+    expect(getMonthLaneCount(126, 3)).toBe(3);
+    expect(getMonthLaneCount(125, 3)).toBe(2);
+    expect(getMonthLaneCount(96, 3)).toBe(1);
+    expect(getMonthLaneCount(400, 3)).toBe(3);
+    expect(getMonthLaneCount(40, 3)).toBe(0);
   });
 });

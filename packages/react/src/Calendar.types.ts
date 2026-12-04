@@ -19,7 +19,15 @@ import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
 
 export type { CalendarView, EventChangeInfo, EventData, EventKey, EventMap } from "@weekwise/core";
 
-export type EventRenderer<TValue> = (data: TValue, view: CalendarView) => ReactNode;
+/**
+ * Which part of an event a card shows. An event across midnight is drawn as one card per
+ * day (one bar per week in the month view): `isStart` is false on the parts that continue
+ * from an earlier one, `isEnd` on the parts that continue into a later one. Use it to
+ * flatten the card's edges there.
+ */
+export type EventPart = { isStart: boolean; isEnd: boolean };
+
+export type EventRenderer<TValue> = (data: TValue, view: CalendarView, part: EventPart) => ReactNode;
 type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: number) => ReactNode;
 
 /**

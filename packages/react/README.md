@@ -159,7 +159,7 @@ The part of an event that continues from or into another day has `data-continues
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
-| `children`                  | `(item, view) => ReactNode`                   | Renders an event item.                                              |
+| `children`                  | `(item, view, part) => ReactNode`             | Renders an event item. `part` (`{ isStart, isEnd }`) says whether the card continues from / into another day, to flatten its edges there. |
 
 Any other props are spread onto the root `div`.
 

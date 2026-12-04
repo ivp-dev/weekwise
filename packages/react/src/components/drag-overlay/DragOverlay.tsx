@@ -4,7 +4,7 @@ import type { HTMLAttributes } from "react";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { cx } from "@weekwise/core";
 
-import type { EventData } from "../../Calendar.types";
+import type { EventData, EventPart } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 import Portal from "../../portal";
@@ -12,6 +12,9 @@ import Portal from "../../portal";
 import PointerPopover from "../pointer-popover";
 
 import styles from "./DragOverlay.module.css";
+
+/** The dragged event is drawn whole, whichever of its parts was picked up. */
+const WHOLE_EVENT: EventPart = { isStart: true, isEnd: true };
 
 export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
   /**
@@ -72,7 +75,7 @@ export default function DragOverlay({ showPreview = true, ...props }: DragOverla
         })}
         style={{ ...transform }}
       >
-        {eventValue != null ? eventRenderer.current?.(eventValue, view) : null}
+        {eventValue != null ? eventRenderer.current?.(eventValue, view, WHOLE_EVENT) : null}
       </div>
       {showPreview && !isBlocked && (
         <PointerPopover coordinates={{ x, y }}>

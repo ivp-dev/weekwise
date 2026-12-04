@@ -614,6 +614,24 @@ export interface MonthWeekLayout<TValue = unknown, TDate = Date> {
 }
 
 /**
+ * Geometry of a month week row, as the stylesheets lay it out: the day numbers, then one
+ * row per lane, then the row of "+N more" labels, with a gap between rows.
+ */
+export const MONTH_WEEK_GEOMETRY = { header: 38, lane: 20, more: 18, gap: 2 } as const;
+
+/**
+ * Number of event lanes that fit into a month week row `height` pixels tall, at most
+ * `maxLanes`: events past it collapse into "+N more" instead of being cut off.
+ */
+export function getMonthLaneCount(height: number, maxLanes: number): number {
+  const { header, lane, more, gap } = MONTH_WEEK_GEOMETRY;
+  // the rows before the lanes and after them, each followed by a gap
+  const fixed = header + gap + more + gap;
+  const fits = Math.floor((height - fixed) / (lane + gap));
+  return Math.max(0, Math.min(maxLanes, fits));
+}
+
+/**
  * Lays out one week row of the month grid: every event that touches the week becomes one
  * bar across its days there, in the lowest lane free on all of them. Events that span
  * several days come first, then the rest by start. An end at midnight does not reach the

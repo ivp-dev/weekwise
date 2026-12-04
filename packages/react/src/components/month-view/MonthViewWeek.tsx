@@ -3,7 +3,7 @@ import type { EventKey, MonthBar, MonthWeekLayout, CalendarDate } from "@weekwis
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 
-import { cssVariables, MAX_LANES } from "./MonthView.utils";
+import { cssVariables } from "./MonthView.utils";
 import MonthViewDay from "./MonthViewDay";
 import MonthViewEvent from "./MonthViewEvent";
 import MonthViewEventPreview from "./MonthViewEventPreview";
@@ -22,20 +22,22 @@ export interface MonthViewWeekProps {
    * preview shows the new range: their edge handles the pointer until it is released.
    */
   sourceBars: MonthBar<unknown, CalendarDate>[];
+  /** Lanes of bars that fit into the row; the "+N more" labels go below them. */
+  lanes: number;
   resizingKey?: EventKey;
   resize: MonthResizeActions;
 }
 
 /** One week row: day cells, the bars of the events over them and "+N more" labels. */
 export default function MonthViewWeek(props: MonthViewWeekProps) {
-  const { days, firstDayIndex, layout, sourceBars, resizingKey, resize } = props;
+  const { days, firstDayIndex, layout, sourceBars, lanes, resizingKey, resize } = props;
 
   const { viewValue, eventRenderer, view, disabled } = useCalendarContext();
   const { getMonthDay, isSameMonth, isToday, toMillis } = useCalendarDateUtils();
   const messages = useMessages();
 
   const isResizing = resizingKey !== undefined;
-  const renderEvent = (bar: MonthBar<unknown, CalendarDate>) => eventRenderer.current?.(bar.value, view);
+  const renderEvent = (bar: MonthBar<unknown, CalendarDate>) => eventRenderer.current?.(bar.value, view, { isStart: bar.isStart, isEnd: bar.isEnd });
 
   const renderBar = (bar: MonthBar<unknown, CalendarDate>, isResizeSource = false) => (
     <MonthViewEvent
@@ -87,7 +89,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
             <span
               key={`more-${toMillis(day)}`}
               className={styles.root__more}
-              style={cssVariables({ "--ww-column": column + 1, "--ww-row": MAX_LANES + 2 })}
+              style={cssVariables({ "--ww-column": column + 1, "--ww-row": lanes + 2 })}
             >
               {messages.more(layout.hidden[column])}
             </span>

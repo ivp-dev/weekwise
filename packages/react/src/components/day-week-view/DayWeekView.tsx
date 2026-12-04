@@ -187,7 +187,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   const renderEvent = (eventData: MeasuredEventData, idx: number) => {
     return (
       <DayWeekEvent key={eventData.key} data-idx={idx} eventData={eventData}>
-        {eventRenderer.current?.(eventData.value, view)}
+        {eventRenderer.current?.(eventData.value, view, { isStart: eventData.isStart, isEnd: eventData.isEnd })}
       </DayWeekEvent>
     );
   };
@@ -262,7 +262,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
                         .filter((part) => part.dayIndex === dayIndex)
                         .map((part) => (
                           <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
-                            {resizingValue !== undefined ? eventRenderer.current?.(resizingValue, view) : null}
+                            {resizingValue !== undefined ? eventRenderer.current?.(resizingValue, view, { isStart: part.isStart, isEnd: part.isEnd }) : null}
                           </DayWeekEventPreview>
                         ))}
                     </DayWeekDrawer>

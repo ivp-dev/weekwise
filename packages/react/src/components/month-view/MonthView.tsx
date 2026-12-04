@@ -12,6 +12,7 @@ import DragOverlay from "../drag-overlay";
 
 import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
 import MonthViewWeek from "./MonthViewWeek";
+import useMonthLanes from "./useMonthLanes";
 import useMonthResize from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
@@ -52,17 +53,19 @@ export default function MonthView(props: MonthViewProps) {
     onEventChange,
   });
 
+  const lanes = useMonthLanes(viewportRef, MAX_LANES);
+
   const layouts = useMemo(
-    () => weeks.map((week) => arrangeMonthWeek(eventMap, dateUtils, week, MAX_LANES)),
-    [dateUtils, eventMap, weeks]
+    () => weeks.map((week) => arrangeMonthWeek(eventMap, dateUtils, week, lanes)),
+    [dateUtils, eventMap, lanes, weeks]
   );
   // while an event is resized, the grid shows its new range
   const shownLayouts = useMemo(
     () =>
       resize.eventMap === eventMap
         ? layouts
-        : weeks.map((week) => arrangeMonthWeek(resize.eventMap, dateUtils, week, MAX_LANES)),
-    [dateUtils, eventMap, layouts, resize.eventMap, weeks]
+        : weeks.map((week) => arrangeMonthWeek(resize.eventMap, dateUtils, week, lanes)),
+    [dateUtils, eventMap, lanes, layouts, resize.eventMap, weeks]
   );
 
   const contextValue = useMemo(() => ({ viewportRef }), []);
@@ -74,7 +77,7 @@ export default function MonthView(props: MonthViewProps) {
         className={cx(className, styles.root, {
           [styles.root_isResizing]: resize.resizingKey !== undefined,
         })}
-        style={cssVariables({ "--ww-month-lanes": MAX_LANES }, style)}
+        style={cssVariables({ "--ww-month-lanes": lanes }, style)}
       >
         <div className={styles.root__head}>
           {weekdayNames.map((weekdayName) => (
@@ -96,6 +99,7 @@ export default function MonthView(props: MonthViewProps) {
                     ? NO_BARS
                     : layouts[weekIndex].bars.filter((bar) => bar.key === resize.resizingKey)
                 }
+                lanes={lanes}
                 resizingKey={resize.resizingKey}
                 resize={resize.actions}
               />

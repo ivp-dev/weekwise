@@ -43,7 +43,7 @@ import { LuxonAdapter } from "@weekwise/adapter-luxon";
 import type { DateAdapter } from "@weekwise/core";
 
 import { DateLocalizationProvider } from "./date-localization";
-import type { CalendarView } from "./Calendar.types";
+import type { CalendarView, EventPart } from "./Calendar.types";
 
 /**
  * Story with Ladle controls. Typed locally: importing `@ladle/react` pulls its untyped-for-us
@@ -103,16 +103,18 @@ const ellipsisStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-/** Events across midnight: their parts are flat where they continue into another day. */
-const CONTINUED_PARTS_CSS = `
-[data-continues-before] > div > div { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; border-top-style: dashed !important; }
-[data-continues-after] > div > div { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; border-bottom-style: dashed !important; }
-`;
+/** Edges of a card: rounded where the event starts and ends, flat and dashed at midnight. */
+function cardEdges({ isStart, isEnd }: EventPart, radius = 8): CSSProperties {
+  return {
+    borderRadius: `${isStart ? radius : 0}px ${isStart ? radius : 0}px ${isEnd ? radius : 0}px ${isEnd ? radius : 0}px`,
+    borderTopStyle: isStart ? "solid" : "dashed",
+    borderBottomStyle: isEnd ? "solid" : "dashed",
+  };
+}
 
 function Demo({ children }: { children: ReactNode }) {
   return (
     <DateLocalizationProvider adapter={DateFnsAdapter}>
-      <style>{CONTINUED_PARTS_CSS}</style>
       <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>{children}</div>
     </DateLocalizationProvider>
   );
@@ -124,7 +126,7 @@ type EditableCalendarProps = Omit<
 > & {
   initialEvents?: Event[];
   /** Replaces the default event content. */
-  renderEvent?: (item: Event, view: CalendarView) => ReactNode;
+  renderEvent?: (item: Event, view: CalendarView, part: EventPart) => ReactNode;
 };
 
 /**
@@ -177,9 +179,9 @@ function EditableCalendar({ initialEvents = NO_EVENTS, renderEvent, ...props }: 
       onEventEdit={editEvent}
       onEventDelete={deleteEvent}
     >
-      {(item, view) => {
+      {(item, view, part) => {
         if (renderEvent) {
-          return renderEvent(item, view);
+          return renderEvent(item, view, part);
         }
 
         const color = COLORS[item.color];
@@ -236,8 +238,8 @@ function EditableCalendar({ initialEvents = NO_EVENTS, renderEvent, ...props }: 
               boxSizing: "border-box",
               height: "100%",
               padding: "4px 8px",
-              borderRadius: 8,
               border: `1px solid ${color.border}`,
+              ...cardEdges(part),
               background: color.background,
               color: color.text,
               fontSize: 12,
@@ -714,7 +716,7 @@ export const CustomMessages = () => (
 );
 
 /** Event content that follows the theme's `--ww-event-*` variables. */
-function renderThemedEvent(item: Event, view: CalendarView) {
+function renderThemedEvent(item: Event, view: CalendarView, part: EventPart) {
   if (view === "month") {
     return <div style={ellipsisStyle}>{item.title}</div>;
   }
@@ -725,8 +727,8 @@ function renderThemedEvent(item: Event, view: CalendarView) {
         boxSizing: "border-box",
         height: "100%",
         padding: "4px 8px",
-        borderRadius: 8,
         border: "1px solid var(--ww-event-border)",
+        ...cardEdges(part),
         background: "var(--ww-event-bg)",
         color: "var(--ww-event-text)",
         fontSize: 12,

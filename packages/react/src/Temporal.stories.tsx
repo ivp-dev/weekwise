@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { TemporalAdapter, type TemporalAdapterOptions } from "@weekwise/adapter-temporal";
 
 import Calendar from "./Calendar";
-import type { CalendarProps, CalendarView } from "./Calendar.types";
+import type { CalendarProps, CalendarView, EventPart } from "./Calendar.types";
 import { DateLocalizationProvider } from "./date-localization";
 
 /*
@@ -49,7 +49,6 @@ const eventStyle: CSSProperties = {
   boxSizing: "border-box",
   height: "100%",
   padding: "4px 8px",
-  borderRadius: 8,
   border: "1px solid #dadffb",
   background: "#eef0ff",
   color: "#3730a3",
@@ -57,6 +56,15 @@ const eventStyle: CSSProperties = {
   lineHeight: "16px",
   overflow: "hidden",
 };
+
+/** Edges of a card: rounded where the event starts and ends, flat and dashed at midnight. */
+function cardEdges({ isStart, isEnd }: EventPart, radius = 8): CSSProperties {
+  return {
+    borderRadius: `${isStart ? radius : 0}px ${isStart ? radius : 0}px ${isEnd ? radius : 0}px ${isEnd ? radius : 0}px`,
+    borderTopStyle: isStart ? "solid" : "dashed",
+    borderBottomStyle: isEnd ? "solid" : "dashed",
+  };
+}
 
 const monthEventStyle: CSSProperties = {
   overflow: "hidden",
@@ -131,13 +139,13 @@ function TemporalCalendar({ adapter: options, initialMeetings = MEETINGS, showLo
         }}
         onEventDelete={(item) => setItems((prev) => prev.filter((e) => e.id !== item.id))}
       >
-        {(item, view) =>
+        {(item, view, part) =>
           view === "month" ? (
             <div style={monthEventStyle}>
               {adapter.format(item.start, "timeShort")} {item.title}
             </div>
           ) : (
-            <div style={eventStyle}>
+            <div style={{ ...eventStyle, ...cardEdges(part) }}>
               <b>{item.title}</b>
               <div>
                 {adapter.format(item.start, "timeShort")} – {adapter.format(item.end, "timeShort")}
