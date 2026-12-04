@@ -1,9 +1,17 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "**/*"],
+  "include": [
+    ".astro/types.d.ts",
+    // Starlight's components re-export expressive-code's .ts sources, which import its
+    // virtual modules: the package ships their types without exporting them
+    "node_modules/astro-expressive-code/virtual.d.ts",
+    "**/*"
+  ],
   "exclude": ["dist"],
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "react"
-  }
+  },
+  // lets tsc (and the editor) type-check .astro files; needs TypeScript 7.1+
+  "contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }]
 }
