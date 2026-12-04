@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
-import { Calendar, type EventPart } from "@weekwise/react";
+import { Calendar, useDateUtils, type EventPart } from "@weekwise/react";
 import "@weekwise/react/styles.css";
 
 import { COLORS, sampleEvents, scrollToHour, type DemoEvent, type EventColor } from "./events";
@@ -9,8 +9,6 @@ import { COLORS, sampleEvents, scrollToHour, type DemoEvent, type EventColor } f
 const COLOR_NAMES = Object.keys(COLORS) as EventColor[];
 
 const ellipsis: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
-
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** Rounded where the event starts and ends, flat and dashed where it continues into another day. */
 function cardEdges({ isStart, isEnd }: EventPart): CSSProperties {
@@ -25,6 +23,8 @@ function cardEdges({ isStart, isEnd }: EventPart): CSSProperties {
 
 export function EventCard({ item, view, part }: { item: DemoEvent; view: string; part: EventPart }): ReactNode {
   const color = COLORS[item.color];
+  // the adapter's zone and locale, as the grid: a browser-zone format is off in the time zone demo
+  const { format } = useDateUtils();
 
   if (view === "month") {
     return (
@@ -52,7 +52,7 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
     >
       <div style={{ ...ellipsis, fontWeight: 600 }}>{item.title}</div>
       <div style={{ ...ellipsis, opacity: 0.8 }}>
-        {timeFormat.format(item.start)} – {timeFormat.format(item.end)}
+        {format(item.start, "timeShort")} – {format(item.end, "timeShort")}
       </div>
     </div>
   );
