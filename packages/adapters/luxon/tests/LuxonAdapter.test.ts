@@ -69,6 +69,19 @@ describe("LuxonAdapter", () => {
     });
   });
 
+  describe("time zone", () => {
+    it("reads and builds dates in its zone", () => {
+      const newYork = new LuxonAdapter({ timeZone: "America/New_York" });
+      const moment = new Date(Date.UTC(2024, 4, 15, 2, 30)); // 22:30 on May 14 in New York
+      expect(newYork.getHours(moment)).toBe(22);
+      expect(newYork.getMonthDay(moment)).toBe(14);
+      expect(newYork.getStartOfDay(moment)).toEqual(new Date(Date.UTC(2024, 4, 14, 4)));
+      expect(newYork.format(moment, "yyyy-MM-dd HH:mm")).toBe("2024-05-14 22:30");
+      expect(newYork.parse("2024-05-14 22:30", "yyyy-MM-dd HH:mm")).toEqual(moment);
+      expect(newYork.withLocale("ru").timeZone).toBe("America/New_York");
+    });
+  });
+
   describe("format", () => {
     it("formats built-in date format patterns", () => {
       expect(adapter.format(DATE, "dayNum")).toBe("15");

@@ -17,6 +17,7 @@ import {
   getMinutes,
   getMonth,
   getSeconds,
+  getTime,
   getYear,
   isAfter,
   isBefore,
@@ -137,6 +138,14 @@ export default class DateFnsAdapter implements DateAdapter {
 
   #resolve(formatOrPatternKey: string): string {
     return this.#isBuildInFormat(formatOrPatternKey) ? this.formatPatterns[formatOrPatternKey] : formatOrPatternKey;
+  }
+
+  public toMillis(date: Date | number | string): number {
+    return getTime(date);
+  }
+
+  public fromMillis(millis: number): Date {
+    return new Date(millis);
   }
 
   public format(

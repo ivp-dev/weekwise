@@ -5,10 +5,13 @@ import {
   getWeekdayNames,
   resizeEventDays,
   toDayMinutes,
+  type CalendarDate,
   type EventKey,
   type EventMap,
-  type MonthBar,
+  type MonthBar as CoreMonthBar,
 } from "@weekwise/core";
+
+type MonthBar = CoreMonthBar<unknown, CalendarDate>;
 
 import { h, inheritTheme, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
@@ -38,7 +41,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const days = getMonthGrid(dateUtils, ctx.viewValue, ctx.startWeek);
   const weekDays = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
 
-  const canEditDay = (date: Date) => !ctx.disabled && !ctx.isDayDisabled(date);
+  const canEditDay = (date: CalendarDate) => !ctx.disabled && !ctx.isDayDisabled(date);
 
   const cells = days.map((day, idx) =>
     h(
@@ -58,7 +61,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const weeks = weekDays.map((_, week) => h("div", { class: "ww-month__week" }, cells.slice(week * 7, week * 7 + 7)));
 
   /** (Re)draws the bars and "+N more" labels of every week from `eventMap`. */
-  const drawEvents = (eventMap: EventMap<unknown>, resizingKey?: EventKey) => {
+  const drawEvents = (eventMap: EventMap<unknown, CalendarDate>, resizingKey?: EventKey) => {
     weeks.forEach((week, weekIndex) => {
       week.querySelectorAll(":scope > .ww-month__event, :scope > .ww-month__more").forEach((el) => el.remove());
       const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], MAX_LANES);
@@ -148,7 +151,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const startResize = (down: PointerEvent, key: EventKey, edge: "start" | "end") => {
     const event = ctx.eventMap.get(key);
     if (!event) return;
-    let result: ReturnType<typeof resizeEventDays> = null;
+    let result: ReturnType<typeof resizeEventDays<CalendarDate>> = null;
 
     const cleanup = () => {
       document.documentElement.classList.remove("ww-cursor-ew-resize");

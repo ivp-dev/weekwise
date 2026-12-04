@@ -11,8 +11,11 @@ Day, week and month calendar with drag-and-drop event management, for React or p
 - **Multi-day events**: an event across midnight is drawn in every day it covers; in the
   month view it is one bar across its days.
 - **Your data stays yours**: the calendar never changes the events; it reports what the user did.
-- **Any date library**: the UI talks to dates only through an adapter. date-fns ships
-  ready; dayjs, luxon or Temporal take one small class.
+- **Any date library, any date type**: the UI talks to dates only through an adapter. Adapters
+  for date-fns, Day.js and Luxon work with `Date`; the Temporal adapter with
+  `Temporal.ZonedDateTime`. Your own library takes one class.
+- **Time zones**: with the Temporal or Luxon adapter the calendar shows any IANA time zone:
+  days start at its midnight, wherever the user is.
 - **Localized by one setting**: the adapter's locale sets formats, names, the first day of the
   week and the interface language, for any locale.
 - **Themeable** with CSS variables; styles live in a cascade layer, so your CSS always wins.
@@ -25,6 +28,9 @@ Day, week and month calendar with drag-and-drop event management, for React or p
 | [`@weekwise/react`](packages/react) | React calendar component. |
 | [`@weekwise/dom`](packages/dom) | The same calendar without a framework, rendered with plain DOM. |
 | [`@weekwise/adapter-date-fns`](packages/adapters/date-fns) | `DateAdapter` backed by date-fns. |
+| [`@weekwise/adapter-dayjs`](packages/adapters/dayjs) | `DateAdapter` backed by Day.js. |
+| [`@weekwise/adapter-luxon`](packages/adapters/luxon) | `DateAdapter` backed by Luxon, with a time zone option. |
+| [`@weekwise/adapter-temporal`](packages/adapters/temporal) | `DateAdapter` of `Temporal.ZonedDateTime`, in any time zone. No dependencies. |
 | [`@weekwise/core`](packages/core) | Framework-agnostic core: the `DateAdapter` contract, types, event layout. No dependencies. You rarely install it yourself. |
 | [`@weekwise/dnd`](packages/dnd) | Store over native HTML drag and drop, with optional React bindings. Independent of the calendar, usable in any project. |
 
@@ -149,9 +155,26 @@ dropping on a day, and `disabled` turns every interaction off.
 
 ### Dates and localization
 
-The calendar works with `Date` objects but never formats or computes them itself: an adapter
-does. `@weekwise/adapter-date-fns` is ready to use; any other library works through the
+The calendar never formats, computes or even reads dates itself: an adapter does. Its date
+type is the one the calendar takes and gives: `Date` with the date-fns, Day.js and Luxon
+adapters, `Temporal.ZonedDateTime` with the Temporal one. Any other library works through the
 `DateAdapter` interface ([how to write one](packages/core/README.md)).
+
+```tsx
+import { TemporalAdapter } from "@weekwise/adapter-temporal";
+
+const adapter = new TemporalAdapter({ locale: "en-US", timeZone: "America/New_York" });
+
+<DateLocalizationProvider adapter={adapter}>
+  <Calendar
+    items={meetings}
+    eventTimeFrameResolver={(m) => ({ start: m.start, end: m.end })} // Temporal.ZonedDateTime
+    onEventChange={(m, start, end) => save(m.id, start, end)} // Temporal.ZonedDateTime too
+  >
+    {(m) => m.title}
+  </Calendar>
+</DateLocalizationProvider>
+```
 
 The adapter's locale localizes everything at once: month and weekday names, date and time
 formats, the first day of the week (override it with `startWeek`) and the interface text.

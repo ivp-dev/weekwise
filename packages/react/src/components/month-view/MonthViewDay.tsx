@@ -1,7 +1,8 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useRef } from "react";
 import type { DetailedHTMLProps, HTMLAttributes, MouseEvent } from "react";
 
-import { useDateUtils } from "../../date-localization";
+import { useCalendarDateUtils } from "../../date-localization";
 import type { TextDropItem } from "@weekwise/dnd";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMergedRefs } from "../../hooks";
@@ -17,18 +18,18 @@ export type MonthViewDayProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>
   /**
    * Date associated to the day cell
    */
-  targetDate: Date;
+  targetDate: CalendarDate;
 };
 
 export interface MonthViewDropTargetData {
-  date: Date;
+  date: CalendarDate;
 }
 
 export default function MonthViewDay(props: MonthViewDayProps) {
   const { ref: forwardedRef, targetDate, children, onDoubleClick, ...rootProps } = props;
 
   const { onEventChange, onEventCreate, getIsDayDisabled, disabled, eventMap } = useCalendarContext();
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   const { getHours, getMinutes, getNow } = dateUtils;
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -68,7 +69,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
 
         // move by as many days as the event was dragged: a multi-day event can be
         // grabbed by any of its days. The time of the day stays.
-        const sourceDay = new Date(dragItem.day ?? dragItem.date);
+        const sourceDay = dateUtils.fromMillis(dragItem.day ?? dragItem.date);
         const shift = toDayMinutes(dateUtils, sourceDay, targetDate) / (24 * 60);
         if (shift === 0) {
           return;

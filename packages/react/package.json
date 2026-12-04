@@ -79,6 +79,7 @@
     "@weekwise/adapter-date-fns": "workspace:^",
     "@weekwise/adapter-dayjs": "workspace:^",
     "@weekwise/adapter-luxon": "workspace:^",
+    "@weekwise/adapter-temporal": "workspace:^",
     "date-fns": "catalog:",
     "dayjs": "catalog:",
     "luxon": "catalog:",

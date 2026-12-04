@@ -210,8 +210,14 @@ on the date.
 ## Custom date library
 
 Any object implementing the `DateAdapter` interface from `@weekwise/core` works as
-an adapter, so you can back the calendar with dayjs, luxon, Temporal or your own code.
-See [`@weekwise/core`](../core/README.md).
+an adapter. Adapters for date-fns, Day.js, Luxon and Temporal are ready; see
+[`@weekwise/core`](../core/README.md) to write your own.
+
+The calendar's date type follows the adapter: with `@weekwise/adapter-temporal`, `viewValue`,
+`eventTimeFrameResolver`, `onEventChange` and the other date props are
+`Temporal.ZonedDateTime`s. TypeScript infers it from the props; give it explicitly when it
+cannot: `<Calendar<Meeting, Temporal.ZonedDateTime> …>`. Read the adapter in your own
+components with `useDateUtils<Temporal.ZonedDateTime>()`.
 
 ## License
 

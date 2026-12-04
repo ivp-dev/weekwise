@@ -124,6 +124,14 @@ export default class DayjsAdapter implements DateAdapter {
     return this._d(left).isSame(this._d(right), unit);
   }
 
+  public toMillis(date: DateInput): number {
+    return this._d(date).valueOf();
+  }
+
+  public fromMillis(millis: number): Date {
+    return new Date(millis);
+  }
+
   public format(
     date: DateInput,
     formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime

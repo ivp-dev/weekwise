@@ -1,8 +1,9 @@
+import type { CalendarDate } from "@weekwise/core";
 import { autoUpdate, flip, offset, shift, useFloating } from "@floating-ui/react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-import { useDateUtils, useMessages } from "../../date-localization";
+import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
@@ -12,7 +13,7 @@ import { cx, formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod } fro
 import styles from "./DateNavigator.module.css";
 
 export type DateNavigatorProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  renderHeading?: (date: Date, view: CalendarView) => ReactNode;
+  renderHeading?: (date: CalendarDate, view: CalendarView) => ReactNode;
 };
 
 export default function DateNavigator({
@@ -24,7 +25,7 @@ export default function DateNavigator({
   ...buttonProps
 }: DateNavigatorProps) {
   const { view, viewValue, changeViewValue, startWeek } = useCalendarContext();
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
   const { getStartOfWeek, getStartOfMonth, addMonths } = dateUtils;
 
@@ -86,7 +87,7 @@ export default function DateNavigator({
     }
   };
 
-  const handleSelectDay = (day: Date) => {
+  const handleSelectDay = (day: CalendarDate) => {
     if (view === "week") {
       changeViewValue(getStartOfWeek(day, startWeek), view);
     } else {
@@ -145,7 +146,7 @@ export default function DateNavigator({
 
             <div className={styles.popover__grid}>
               {gridDays.slice(0, 7).map((day) => (
-                <div key={day.getDay()} className={styles.popover__weekday}>
+                <div key={dateUtils.getWeekDay(day)} className={styles.popover__weekday}>
                   {dateUtils.weekDayShortName(dateUtils.getWeekDay(day))}
                 </div>
               ))}
@@ -158,7 +159,7 @@ export default function DateNavigator({
                 const isRangeEnd = isSelected && (view === "day" || index % 7 === 6);
                 return (
                   <button
-                    key={day.getTime()}
+                    key={dateUtils.toMillis(day)}
                     type="button"
                     onClick={() => handleSelectDay(day)}
                     className={cx(styles.popover__day, {

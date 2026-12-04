@@ -20,6 +20,12 @@ export interface LuxonAdapterOptions {
    * new LuxonAdapter({ locale: "ru" });
    */
   locale?: string;
+  /**
+   * IANA time zone the calendar shows, e.g. `"America/New_York"`: days start at its midnight
+   * and times are its wall-clock times. Dates stay `Date`s (moments in time). Defaults to the
+   * runtime's zone.
+   */
+  timeZone?: string;
   /** Overrides of the built-in patterns, in Luxon tokens: `{ timeShort: "h:mm a" }`. */
   formats?: Partial<DateFormatPatterns>;
 }
@@ -51,10 +57,12 @@ const DEFAULT_FORMATS: DateFormatPatterns = {
 export default class LuxonAdapter implements DateAdapter {
   readonly locale: string;
   readonly weekStartsOn: WeekDay;
+  readonly timeZone?: string;
   readonly formatPatterns: DateFormatPatterns;
 
   constructor(options: LuxonAdapterOptions = {}) {
     this.locale = options.locale ?? "en-GB";
+    this.timeZone = options.timeZone;
     // Luxon numbers weekdays 1 (Monday) … 7 (Sunday)
     this.weekStartsOn = (Info.getStartOfWeek({ locale: this.locale }) % 7) as WeekDay;
     this.formatPatterns = { ...DEFAULT_FORMATS, ...options.formats };
@@ -72,7 +80,7 @@ export default class LuxonAdapter implements DateAdapter {
 
   /** Same settings with another locale, e.g. when the user switches the interface language. */
   public withLocale(locale: string): LuxonAdapter {
-    return new LuxonAdapter({ locale, formats: this._formatOverrides() });
+    return new LuxonAdapter({ locale, timeZone: this.timeZone, formats: this._formatOverrides() });
   }
 
   private _formatOverrides(): Partial<DateFormatPatterns> {
@@ -89,18 +97,34 @@ export default class LuxonAdapter implements DateAdapter {
       : formatOrPatternKey;
   }
 
-  /** A Luxon DateTime in the adapter's locale. Strings are read as ISO 8601 in local time. */
+  /** Luxon's zone option: the adapter's zone, else the runtime's. */
+  private get _zone() {
+    return this.timeZone ?? "default";
+  }
+
+  /**
+   * A Luxon DateTime in the adapter's locale and time zone. Strings are read as ISO 8601,
+   * in that zone when they have no offset.
+   */
   private _dt(value: DateInput = new Date()): DateTime {
-    const dateTime = isString(value)
-      ? DateTime.fromISO(value)
+    const options = { zone: this._zone, locale: this.locale };
+    return isString(value)
+      ? DateTime.fromISO(value, options)
       : typeof value === "number"
-        ? DateTime.fromMillis(value)
-        : DateTime.fromJSDate(value);
-    return dateTime.setLocale(this.locale);
+        ? DateTime.fromMillis(value, options)
+        : DateTime.fromJSDate(value, options);
   }
 
   private _isSame(left: DateInput, right: DateInput | undefined, unit: DateTimeUnit): boolean {
     return this._dt(left).hasSame(this._dt(right), unit);
+  }
+
+  public toMillis(date: DateInput): number {
+    return this._dt(date).toMillis();
+  }
+
+  public fromMillis(millis: number): Date {
+    return new Date(millis);
   }
 
   public format(
@@ -130,6 +154,7 @@ export default class LuxonAdapter implements DateAdapter {
   ): Date {
     return DateTime.fromFormat(dateString, this._resolve(formatOrPatternKey), {
       locale: this.locale,
+      zone: this._zone,
     }).toJSDate();
   }
 
@@ -142,7 +167,7 @@ export default class LuxonAdapter implements DateAdapter {
   }
 
   public parseISO(date: string): Date {
-    return DateTime.fromISO(date).toJSDate();
+    return DateTime.fromISO(date, { zone: this._zone }).toJSDate();
   }
 
   public weekDayShortName(value: number): string {
@@ -218,7 +243,7 @@ export default class LuxonAdapter implements DateAdapter {
   }
 
   public getEndOfWeek(date?: DateInput, weekStart: WeekDay = this.weekStartsOn): Date {
-    return DateTime.fromJSDate(this.getStartOfWeek(date, weekStart))
+    return this._dt(this.getStartOfWeek(date, weekStart))
       .plus({ days: 6 })
       .endOf("day")
       .toJSDate();
@@ -305,7 +330,7 @@ export default class LuxonAdapter implements DateAdapter {
     date: string,
     formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
   ): boolean {
-    return DateTime.fromFormat(date, this._resolve(formatOrPatternKey), { locale: this.locale })
+    return DateTime.fromFormat(date, this._resolve(formatOrPatternKey), { locale: this.locale, zone: this._zone })
       .isValid;
   }
 

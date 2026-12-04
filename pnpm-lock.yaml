@@ -314,6 +314,12 @@ importers:
         specifier: 'catalog:'
         version: 3.7.2
 
+  packages/adapters/temporal:
+    dependencies:
+      '@weekwise/core':
+        specifier: workspace:^
+        version: link:../../core
+
   packages/core:
     devDependencies:
       date-fns:
@@ -406,6 +412,9 @@ importers:
       '@weekwise/adapter-luxon':
         specifier: workspace:^
         version: link:../adapters/luxon
+      '@weekwise/adapter-temporal':
+        specifier: workspace:^
+        version: link:../adapters/temporal
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0

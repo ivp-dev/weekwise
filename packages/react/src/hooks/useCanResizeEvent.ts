@@ -1,6 +1,7 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useState } from "react";
 
-import { useDateUtils } from "../date-localization";
+import { useCalendarDateUtils } from "../date-localization";
 import { useIsomorphicLayoutEffect } from "../hooks";
 
 import { useCalendarContext } from "../contexts/CalendarContext";
@@ -8,12 +9,12 @@ import { useDayWeekViewContext } from "../contexts/DayWeekViewContext";
 import type { MeasuredEventData } from "../components/day-week-view";
 
 export default function useCanResizeEvent(
-  eventDate: Date,
+  eventDate: CalendarDate,
   absRect: MeasuredEventData["rect"] | null
 ) {
   const [canResize, setCanResize] = useState(true);
   const { preventOutBoundsChanges } = useCalendarContext();
-  const { isBefore, isToday } = useDateUtils();
+  const { isBefore, isToday } = useCalendarDateUtils();
   const { getTimeFrame } = useDayWeekViewContext();
 
   useIsomorphicLayoutEffect(() => {

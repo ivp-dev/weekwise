@@ -1,7 +1,8 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useCallback, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
-import { useDateUtils, useMessages } from "../../date-localization";
+import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useMergedRefs, useScrollBarSize, useToday } from "../../hooks";
 import useEventResize from "../../hooks/useEventResize";
 
@@ -16,7 +17,7 @@ import {
   getTimeFrame as getDayTimeFrame,
   getVisibleDays,
   splitIntoDays,
-  type MeasuredEventData,
+  type MeasuredEventData as CoreMeasuredEventData,
   type TimeRowData,
 } from "@weekwise/core";
 
@@ -40,23 +41,32 @@ export interface DayWeekHeaderCellData {
   weekDayNumber: number;
   isToday: boolean;
   attributes?: Record<string, string | number | boolean>;
-  targetDate: Date;
+  targetDate: CalendarDate;
 }
 
-export type { MeasuredEventData, TimeRowData };
+/** A laid-out event in a day column; its dates are the adapter's, only the adapter reads them. */
+export type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
+
+/**
+ * What a day/week event carries while dragged. Dragged items travel as JSON, so the date
+ * is a timestamp: not every date type survives JSON.
+ */
+export type DayWeekDragItem = Omit<MeasuredEventData, "rect" | "date"> & { date: number };
+
+export type { TimeRowData };
 
 export interface EventGroup {
-  date: Date;
+  date: CalendarDate;
   events: EventData[];
 }
 
 export interface EventArrangedGroup {
-  date: Date;
+  date: CalendarDate;
   events: MeasuredEventData[];
 }
 
 export interface DayWeekViewDropTargetData {
-  date: Date;
+  date: CalendarDate;
 }
 
 export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewProps) {
@@ -77,7 +87,7 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
     pointerPreviewRenderer,
   } = useCalendarContext();
 
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
   const { getMonthDay, getWeekDay, isToday, weekDayShortName } = dateUtils;
   const today = useToday();
@@ -118,8 +128,8 @@ export default function DayWeekView({ rowHeight = 60, ...props }: DayWeekViewPro
   );
   const resizingValue = resizing ? eventMap.get(resizing.key)?.value : undefined;
 
-  const getTimeFrame = useCallback<(date: Date) => [number, number]>(
-    (targetDate: Date) => getDayTimeFrame(dateUtils, targetDate, { hourMin, hourMax, hideMinMaxTime }),
+  const getTimeFrame = useCallback<(date: CalendarDate) => [number, number]>(
+    (targetDate: CalendarDate) => getDayTimeFrame(dateUtils, targetDate, { hourMin, hourMax, hideMinMaxTime }),
     [dateUtils, hideMinMaxTime, hourMax, hourMin]
   );
 

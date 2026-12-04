@@ -1,3 +1,4 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useMemo } from "react";
 import type { RefObject } from "react";
 
@@ -20,7 +21,7 @@ interface ResizeSession {
   key: EventKey;
   edge: MonthResizeEdge;
   /** The change so far; `null` until the edge reaches another day. */
-  result: ReturnType<typeof resizeEventDays>;
+  result: ReturnType<typeof resizeEventDays<CalendarDate>>;
 }
 
 /** Driven by the `useMove` listeners of a bar's edge. */
@@ -33,13 +34,13 @@ export interface MonthResizeActions {
 
 interface UseMonthResizeParams<TValue> {
   /** Days of the month grid, in the order of the cells' `data-day-index`. */
-  days: Date[];
+  days: CalendarDate[];
   viewportRef: RefObject<HTMLElement | null>;
-  dateUtils: DateAdapter;
-  eventMap: EventMap<TValue>;
+  dateUtils: DateAdapter<CalendarDate>;
+  eventMap: EventMap<TValue, CalendarDate>;
   disabled: boolean;
-  getIsDayDisabled?: (date: Date) => boolean;
-  onEventChange: (key: EventKey, date: Date, info: EventChangeInfo) => void;
+  getIsDayDisabled?: (date: CalendarDate) => boolean;
+  onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
 }
 
 /**

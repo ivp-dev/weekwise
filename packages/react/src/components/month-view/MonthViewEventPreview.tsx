@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { cx, type MonthBar } from "@weekwise/core";
+import { cx, type CalendarDate, type MonthBar } from "@weekwise/core";
 
 import { cssVariables } from "./MonthView.utils";
 
@@ -8,7 +8,7 @@ import styles from "./MonthView.module.css";
 
 export type MonthViewEventPreviewProps = {
   /** A bar of the event's new range. */
-  bar: MonthBar;
+  bar: MonthBar<unknown, CalendarDate>;
   children?: ReactNode;
 };
 

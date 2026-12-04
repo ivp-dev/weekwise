@@ -463,7 +463,7 @@ describe("month week layout", () => {
 
 describe("resizing an event by days", () => {
   const conf = { date: new Date(2024, 4, 14, 18), duration: (2 * 24 - 6) * 60 }; // → 16 May 12:00
-  const range = (result: ReturnType<typeof resizeEventDays>) => {
+  const range = (result: ReturnType<typeof resizeEventDays<Date>>) => {
     if (!result) return null;
     const [start, end] = getEventTimeFrameFromInfo(dateUtils, result.date, result.info);
     return [start, end];

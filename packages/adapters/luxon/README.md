@@ -37,6 +37,15 @@ files to import. The locale sets:
 
 Without a locale the adapter uses `en-GB`: day-first dates, 24-hour time, weeks from Monday.
 
+## Time zone
+
+`timeZone` shows the calendar in an IANA time zone: days start at its midnight and times are
+its wall-clock times, wherever the user is. Dates stay `Date`s, that is moments in time.
+
+```ts
+new LuxonAdapter({ locale: "en-US", timeZone: "America/New_York" });
+```
+
 ```ts
 const ruAdapter = new LuxonAdapter({ locale: "ru" });
 const sameFormatsInGerman = ruAdapter.withLocale("de"); // keeps `formats` overrides

@@ -1,9 +1,9 @@
 import { useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
-import { arrangeMonthWeek, cx, getMonthGrid, getWeekdayNames, type MonthBar } from "@weekwise/core";
+import { arrangeMonthWeek, cx, getMonthGrid, getWeekdayNames, type CalendarDate, type MonthBar } from "@weekwise/core";
 
-import { useDateUtils } from "../../date-localization";
+import { useCalendarDateUtils } from "../../date-localization";
 import { useToday } from "../../hooks";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
@@ -18,7 +18,7 @@ import styles from "./MonthView.module.css";
 
 export type MonthViewProps = HTMLAttributes<HTMLDivElement>;
 
-const NO_BARS: MonthBar[] = [];
+const NO_BARS: MonthBar<unknown, CalendarDate>[] = [];
 
 /**
  * Month grid: 6 weeks of day cells. An event is one bar across the days it covers in a
@@ -29,7 +29,7 @@ export default function MonthView(props: MonthViewProps) {
 
   const { viewValue, eventMap, startWeek, disabled, getIsDayDisabled, onEventChange } =
     useCalendarContext();
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   // re-render at midnight so the highlighted day follows the date
   useToday();
 
@@ -87,7 +87,7 @@ export default function MonthView(props: MonthViewProps) {
           <div ref={viewportRef} className={styles.root__viewport}>
             {weeks.map((week, weekIndex) => (
               <MonthViewWeek
-                key={week[0].getTime()}
+                key={dateUtils.toMillis(week[0])}
                 days={week}
                 firstDayIndex={weekIndex * 7}
                 layout={shownLayouts[weekIndex]}

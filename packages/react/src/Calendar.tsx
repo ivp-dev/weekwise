@@ -1,6 +1,7 @@
+import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useMemo, useRef } from "react";
 
-import { useDateUtils } from "./date-localization";
+import { useCalendarDateUtils } from "./date-localization";
 import {
   buildEventMap,
   cx,
@@ -33,7 +34,12 @@ import type {
 
 import styles from "./Calendar.module.css";
 
-export default function Calendar<TValue>(props: CalendarProps<TValue>) {
+/**
+ * The calendar. Dates in its props and callbacks are of the adapter's type (`TDate`); inside,
+ * they are opaque {@link CalendarDate}s that only the adapter reads or changes.
+ */
+export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProps<TValue, TDate>) {
+  const props = publicProps as unknown as CalendarProps<TValue, CalendarDate>;
   const {
     ref: forwardedRef,
     disabled = false,
@@ -66,7 +72,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
     eventTimeFrameResolver,
     eventKeyResolver,
   });
-  const dateUtils = useDateUtils();
+  const dateUtils = useCalendarDateUtils();
   const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const handleRootRef = useMergedRefs(
@@ -86,7 +92,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
 
   const dragAndDropApi = useRefWithInit(createDragAndDropApi).current;
 
-  const eventMap = useMemo<EventMap<TValue>>(
+  const eventMap = useMemo<EventMap<TValue, CalendarDate>>(
     () => buildEventMap(items, resolversRef.current, dateUtils, { hourMin, hideMinMaxTime }),
     [dateUtils, hideMinMaxTime, hourMin, items, resolversRef],
   );
@@ -100,7 +106,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
   });
 
   const handleOnEventChange = useEventCallback(
-    (eventKey: EventKey, date: Date, info: EventChangeInfo) => {
+    (eventKey: EventKey, date: CalendarDate, info: EventChangeInfo) => {
       const item = eventMap.get(eventKey);
       if (item) {
         onEventChange?.(item.value, ...getEventTimeFrameFromInfo(dateUtils, date, info));
@@ -109,7 +115,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
   );
 
   const handleOnEventCreate = useEventCallback(
-    (date: Date, info: EventChangeInfo) => {
+    (date: CalendarDate, info: EventChangeInfo) => {
       onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info));
     },
   );
@@ -129,7 +135,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
   });
 
   const pointerPreviewRendererRef = useCurrentRef(
-    (date: Date, start: number, duration: number) => {
+    (date: CalendarDate, start: number, duration: number) => {
       const [from, to] = getTimelineRange(dateUtils, date, start, duration, {
         hourMin,
         hideMinMaxTime,
@@ -205,7 +211,7 @@ export default function Calendar<TValue>(props: CalendarProps<TValue>) {
 
   return (
     <div {...rootProps} className={cx(rootProps.className, styles.root)}>
-      <CalendarContext.Provider value={contextValue as CalendarContextValue}>
+      <CalendarContext.Provider value={contextValue as unknown as CalendarContextValue}>
         <DragAndDropContext.Provider value={dragAndDropApi}>
           <ThemeSourceContext.Provider value={rootRef}>
             <div className={styles.root__head}>

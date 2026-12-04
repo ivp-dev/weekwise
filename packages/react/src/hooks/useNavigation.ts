@@ -4,10 +4,10 @@ import { useEventCallback } from "../hooks";
 
 import type { UseNavigationParams } from "../Calendar.types";
 
-export default function useNavigation(params: UseNavigationParams) {
+export default function useNavigation<TDate>(params: UseNavigationParams<TDate>) {
   const { dateUtils, view, viewValue, changeViewValue, startWeek } = params;
 
-  const navigate = (from: Date, direction: 1 | 0 | -1) => () =>
+  const navigate = (from: TDate, direction: 1 | 0 | -1) => () =>
     changeViewValue(getNavigationTarget(dateUtils, view, from, direction, startWeek), view);
 
   return {

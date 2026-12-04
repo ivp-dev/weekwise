@@ -11,9 +11,13 @@ import {
   splitIntoDays,
   timelineToChangeInfo,
   toDayMinutes,
-  type EventData,
-  type MeasuredEventData,
+  type CalendarDate,
+  type EventData as CoreEventData,
+  type MeasuredEventData as CoreMeasuredEventData,
 } from "@weekwise/core";
+
+type EventData = CoreEventData<unknown, CalendarDate>;
+type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
 
 import { createAutoScroller, createPointerPreview, h, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context";
@@ -34,13 +38,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const toPercent = (m: number) => `${(m / totalMinutes) * 100}%`;
 
   /** Editable range of a day, in timeline minutes, aligned to the time step. */
-  const frameOf = (date: Date): [number, number] => {
+  const frameOf = (date: CalendarDate): [number, number] => {
     if (!preventOutBoundsChanges) return [0, totalMinutes];
     const [top, bottom] = getTimeFrame(dateUtils, date, bounds);
     return [snapUp(top), Math.min(snapUp(bottom), totalMinutes)];
   };
 
-  const canEditDay = (date: Date) =>
+  const canEditDay = (date: CalendarDate) =>
     !ctx.disabled && !ctx.isDayDisabled(date) && !(preventOutBoundsChanges && isPastDay(dateUtils, date));
 
   const DAY = 24 * 60;
@@ -239,9 +243,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
 
   // At midnight "today" moves: re-render so the highlighted column, the now
   // line and past-day restrictions follow it.
-  const midnight = new Date();
-  midnight.setHours(24, 0, 1, 0);
-  const rollover = setTimeout(ctx.refresh, midnight.getTime() - Date.now());
+  // (the next midnight in the adapter's time zone)
+  const midnight = dateUtils.toMillis(dateUtils.addDays(dateUtils.getToday(), 1));
+  const rollover = setTimeout(ctx.refresh, midnight - Date.now() + 1000);
   ctx.onCleanup(() => clearTimeout(rollover));
 
   // ------------------------------------------------------- interactions
