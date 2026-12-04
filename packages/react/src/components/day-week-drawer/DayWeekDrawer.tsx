@@ -41,10 +41,16 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
 
   const { onEventChange, onEventCreate, getIsDayDisabled, pointerPreviewRenderer, eventMap, ...options } =
     useCalendarContext();
-  const { viewportRef, getTimeFrame } = useDayWeekViewContext();
+  const { viewportRef, getTimeFrame, pxPerMinute } = useDayWeekViewContext();
   const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, hourMax, disabled } = options;
   const dateUtils = useCalendarDateUtils();
   const { isBefore, isToday } = dateUtils;
+  // Transforms are in pixels and an hour row is shorter than 60px in a compact calendar:
+  // snap to a time step on screen, read pixels as minutes only for times.
+  const stepPx = timeStep * pxPerMinute;
+  const toMinutes = (px: number) => toTimelineMinutes(px, pxPerMinute, timeStep);
+  const getTimeFramePx = (date: CalendarDate) =>
+    getTimeFrame(date).map((x) => x * pxPerMinute) as [number, number];
 
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -80,24 +86,22 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           const offsetY = initialTranslate.y - activeNodeRect.top;
           transform.x = transform.left + initialTranslate.x;
           transform.y = transform.top + initialTranslate.y;
-          transform.top = Math.floor(offsetY / timeStep) * timeStep;
-          transform.height = timeStep;
+          transform.top = Math.floor(offsetY / stepPx) * stepPx;
+          transform.height = stepPx;
           transform.left = 0;
           transform.width = activeNodeRect.width;
 
           let compensation: number;
           if (translate.y > 0) {
-            compensation = timeStep - (offsetY % timeStep);
-            transform.height =
-              Math.ceil((transform.height + translate.y - compensation) / timeStep) * timeStep;
+            compensation = stepPx - (offsetY % stepPx);
+            transform.height = Math.ceil((transform.height + translate.y - compensation) / stepPx) * stepPx;
           } else {
-            compensation = offsetY % timeStep;
-            transform.height =
-              Math.ceil((transform.height - translate.y - compensation) / timeStep) * timeStep;
-            transform.top -= transform.height - timeStep;
+            compensation = offsetY % stepPx;
+            transform.height = Math.ceil((transform.height - translate.y - compensation) / stepPx) * stepPx;
+            transform.top -= transform.height - stepPx;
           }
 
-          transform.height = Math.max(transform.height, timeStep);
+          transform.height = Math.max(transform.height, stepPx);
 
           return transform;
         },
@@ -107,24 +111,24 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           }
 
           const [bottomEdge, topEdge] = getTimeFrame(targetDate).map(
-            (x) => Math.ceil(x / timeStep) * timeStep
+            (x) => Math.ceil(x / timeStep) * stepPx
           );
 
           // restrict top
           if (transform.top < bottomEdge) {
-            transform.height = Math.max(transform.height - (bottomEdge - transform.top), timeStep);
+            transform.height = Math.max(transform.height - (bottomEdge - transform.top), stepPx);
             transform.top = bottomEdge;
           }
 
           // restrict bottom
           if (transform.height + transform.top >= topEdge) {
-            transform.height = Math.max(topEdge - transform.top, timeStep);
+            transform.height = Math.max(topEdge - transform.top, stepPx);
           }
 
           return transform;
         },
         boundingResizableContainerModifier,
-        getTimeStepEqualizerModifier(timeStep),
+        getTimeStepEqualizerModifier(stepPx),
       ],
     });
 
@@ -154,6 +158,8 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         );
 
         const transform = getTransform();
+        const top = toTimelineMinutes(transform.top, pxPerMinute, timeStep);
+        const height = toTimelineMinutes(transform.height, pxPerMinute, timeStep);
         const offset = hideMinMaxTime ? hourMin * 60 : 0;
         const event = eventMap.get(eventData.key);
 
@@ -169,7 +175,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           const partDay = dateUtils.getStartOfDay(dateUtils.fromMillis(eventData.date));
           const grabbedStart = toDayMinutes(dateUtils, event.date, partDay) + offset + eventData.start;
           const fromStart = grabbedStart - startOfEvent;
-          const start = offset + transform.top - fromStart;
+          const start = offset + top - fromStart;
           const dayShift = Math.floor(start / (24 * 60));
           onEventChange(eventData.key, dateUtils.addDays(targetDate, dayShift), {
             from: start - dayShift * 24 * 60,
@@ -177,13 +183,13 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           });
         } else if (hideMinMaxTime) {
           onEventChange(eventData.key, targetDate, {
-            from: transform.top + hourMin * 60,
-            duration: transform.height,
+            from: top + hourMin * 60,
+            duration: height,
           });
         } else {
           onEventChange(eventData.key, targetDate, {
-            from: transform.top,
-            duration: transform.height,
+            from: top,
+            duration: height,
           });
         }
 
@@ -203,7 +209,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             return "cancel";
           }
 
-          const [top, bottom] = getTimeFrame(targetDate);
+          const [top, bottom] = getTimeFrame(targetDate).map((x) => x * pxPerMinute);
 
           const transform = getTransform();
           if (
@@ -231,8 +237,10 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     hourMin,
     onEventChange,
     preventOutBoundsChanges,
+    pxPerMinute,
     register,
     targetDate,
+    timeStep,
     todayOrPast,
   ]);
 
@@ -264,7 +272,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       }
 
       if (preventOutBoundsChanges) {
-        const [bottomEdge, topEdge] = getTimeFrame(targetDate);
+        const [bottomEdge, topEdge] = getTimeFramePx(targetDate);
         const currentTop = e.clientY - resizingActiveNodeRect.top;
 
         if (currentTop < bottomEdge || currentTop > topEdge) {
@@ -286,13 +294,13 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
 
       if (hideMinMaxTime) {
         onEventCreate(targetDate, {
-          from: transform.top + hourMin * 60,
-          duration: transform.height,
+          from: toMinutes(transform.top) + hourMin * 60,
+          duration: toMinutes(transform.height),
         });
       } else {
         onEventCreate(targetDate, {
-          from: transform.top,
-          duration: transform.height,
+          from: toMinutes(transform.top),
+          duration: toMinutes(transform.height),
         });
       }
     },
@@ -306,7 +314,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
   const timeOffsetTitle = formatNowOffset(dateUtils, timeOffset, { hourMin, hideMinMaxTime });
 
   const renderPreview = () => {
-    return pointerPreviewRenderer.current?.(targetDate, transform.top, transform.height);
+    return pointerPreviewRenderer.current?.(targetDate, toMinutes(transform.top), toMinutes(transform.height));
   };
 
   return (
@@ -348,4 +356,9 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       )}
     </div>
   );
+}
+
+/** Pixels of the timeline as minutes, on the time step. */
+function toTimelineMinutes(px: number, pxPerMinute: number, timeStep: number): number {
+  return Math.round(px / pxPerMinute / timeStep) * timeStep;
 }

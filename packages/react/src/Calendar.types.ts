@@ -105,6 +105,8 @@ export type DayWeekViewContextValue = {
    * in minutes.
    */
   getTimeFrame: (date: CalendarDate) => [number, number];
+  /** Height of a minute of the timeline, in pixels: an hour row is shorter in a compact calendar. */
+  pxPerMinute: number;
   /** Resizes events by their edges, into other days too. */
   resize: EventResizeActions;
   /** The event being resized, if any. */
