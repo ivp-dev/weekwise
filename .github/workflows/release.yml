@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes every package whose version is not on npm yet.
+# Publishes every package whose version is not on npm yet. All packages share one
+# version: bump them all, to the tag's version, even those that did not change.
 # Run it by pushing a tag (git tag v0.1.0 && git push --tags) or by hand from the Actions tab.
 # Requires the NPM_TOKEN repository secret (an npm "Automation" or granular token
 # with publish rights to the @weekwise scope).
@@ -27,6 +28,19 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
+      - name: Check that every package has the tag's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          status=0
+          for f in packages/*/package.json packages/adapters/*/package.json; do
+            version=$(node -p "require('./$f').version")
+            if [ "$version" != "$expected" ]; then
+              echo "::error file=$f::version $version, the tag is $GITHUB_REF_NAME"
+              status=1
+            fi
+          done
+          exit $status
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
