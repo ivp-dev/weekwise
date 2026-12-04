@@ -11,31 +11,28 @@ describe("resolveMessages", () => {
   });
 
   it("generates strings from Intl for languages without a built-in translation", () => {
-    const pt = resolveMessages("pt-BR");
-    expect(pt.today).toBe("Hoje");
-    expect([pt.day, pt.week, pt.month]).toEqual(["Dia", "Semana", "Mês"]);
-    expect(pt.nextMonth).toBe("Próximo mês");
+    const fi = resolveMessages("fi");
+    expect([fi.today, fi.day, fi.week, fi.month]).toEqual(["Tänään", "Päivä", "Viikko", "Kuukausi"]);
+    expect(fi.nextMonth).toBe("Ensi kuussa");
 
-    const uk = resolveMessages("uk");
-    expect([uk.today, uk.day, uk.week, uk.month]).toEqual(["Сьогодні", "День", "Тиждень", "Місяць"]);
-
-    expect(resolveMessages("ja").month).toBe("月");
+    const sv = resolveMessages("sv-SE");
+    expect([sv.today, sv.day, sv.week, sv.month]).toEqual(["I dag", "Dag", "Vecka", "Månad"]);
   });
 
   it("formats the hidden events count with the locale's digits", () => {
-    expect(resolveMessages("pt-BR").more(1234)).toBe("+1.234");
+    expect(resolveMessages("fi").more(1234)).toBe(`+${(1234).toLocaleString("fi")}`);
     expect(resolveMessages("ar-EG").more(3)).toBe("+٣");
   });
 
   it("keeps English where Intl has no equivalent", () => {
-    const pt = resolveMessages("pt-BR");
-    expect(pt.previous).toBe(builtInMessages.en.previous);
-    expect(pt.chooseDate).toBe(builtInMessages.en.chooseDate);
+    const fi = resolveMessages("fi");
+    expect(fi.previous).toBe(builtInMessages.en.previous);
+    expect(fi.chooseDate).toBe(builtInMessages.en.chooseDate);
   });
 
   it("accepts underscores and caches the generated strings", () => {
-    expect(resolveMessages("pt_BR").today).toBe("Hoje");
-    expect(resolveMessages("pt-BR")).toBe(resolveMessages("pt-BR"));
+    expect(resolveMessages("sv_SE").today).toBe("I dag");
+    expect(resolveMessages("sv-SE")).toBe(resolveMessages("sv-SE"));
   });
 
   it("falls back to English for unknown or invalid locales", () => {
@@ -69,5 +66,9 @@ describe("resolveMessages", () => {
     expect(ru.previousMonth).toBe("Предыдущий месяц");
     expect(ru.previous).toBe("Назад");
     expect(ru.more(3)).toBe("ещё 3");
+
+    // the built-in labels are keyed by language, so every region shares them
+    expect(resolveMessages("pt-BR").previousMonth).toBe("Mês anterior");
+    expect(resolveMessages("pt-PT").today).toBe("Hoje");
   });
 });

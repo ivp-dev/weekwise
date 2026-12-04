@@ -93,8 +93,8 @@ The adapter's locale localizes the whole calendar: month and weekday names, date
 formats, first day of the week and interface text.
 The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data,
 so every locale gets them. The screen-reader labels of the navigation buttons and the "+3 more"
-label have built-in translations for English, Russian, German, French, Spanish, Italian, Dutch
-and Chinese; other languages get `Intl` wording for the month arrows and "+3", and English for
+label have built-in translations for English, Russian, Ukrainian, German, French, Spanish,
+Portuguese, Italian, Dutch, Polish, Turkish, Chinese, Japanese and Korean; other languages get `Intl` wording for the month arrows and "+3", and English for
 the rest. Change any string with `messages`.
 
 ```ts

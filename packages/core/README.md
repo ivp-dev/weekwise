@@ -9,7 +9,7 @@ It contains:
 - **Localization**: `resolveMessages(locale, overrides)` returns the interface strings for the
   adapter's `locale`. The visible words come from `Intl` (`intlMessages`) for any locale; the
   labels `Intl` cannot phrase well (screen-reader names of the navigation buttons, "+3 more")
-  come from `builtInMessages` for 8 languages; English fills whatever is left.
+  come from `builtInMessages` for 14 languages; English fills whatever is left.
 - **Types** shared by every UI package: `WeekDay`, `CalendarMessages`, `DateFormatPatterns`,
   `Coordinates`, `ClientRect`, `MoveTransform`…
 - **Layout and DOM utilities**: event layout (`arrangeRects`), scroll and geometry helpers.
