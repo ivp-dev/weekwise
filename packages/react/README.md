@@ -1,5 +1,7 @@
 # @weekwise/react
 
+📖 **[Documentation and live examples](https://weekwise.dev/reference/react/)** on [weekwise.dev](https://weekwise.dev)
+
 Day, week and month calendar for React with drag-and-drop event management.
 
 ## Features

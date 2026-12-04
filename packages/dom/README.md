@@ -1,5 +1,7 @@
 # @weekwise/dom
 
+📖 **[Documentation and live examples](https://weekwise.dev/reference/dom/)** on [weekwise.dev](https://weekwise.dev)
+
 Day, week and month calendar with drag-and-drop events, rendered with plain DOM.
 No framework, and no date library of its own: you plug one in through an adapter.
 

@@ -1,5 +1,7 @@
 # @weekwise/core
 
+📖 **[Documentation and live examples](https://weekwise.dev/guides/date-adapters/)** on [weekwise.dev](https://weekwise.dev)
+
 Framework-agnostic core of the weekwise calendar. It has no runtime dependencies.
 
 It contains:

@@ -33,7 +33,7 @@
   ],
   "license": "MIT",
   "author": "ivp-dev",
-  "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/adapters/temporal#readme",
+  "homepage": "https://weekwise.dev/guides/time-zones/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ivp-dev/weekwise.git",
