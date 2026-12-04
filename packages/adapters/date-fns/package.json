@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/adapter-date-fns",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "date-fns adapter for the weekwise calendar.",
   "type": "module",
   "main": "./dist/index.cjs",
