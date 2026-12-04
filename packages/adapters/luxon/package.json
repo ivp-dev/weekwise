@@ -1,0 +1,54 @@
+{
+  "name": "@weekwise/adapter-luxon",
+  "version": "0.1.0",
+  "description": "Luxon adapter for the weekwise calendar.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "keywords": [
+    "calendar",
+    "weekwise",
+    "luxon",
+    "date-adapter"
+  ],
+  "license": "MIT",
+  "author": "ivp-dev",
+  "homepage": "https://github.com/ivp-dev/weekwise/tree/main/packages/adapters/luxon#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivp-dev/weekwise.git",
+    "directory": "packages/adapters/luxon"
+  },
+  "bugs": {
+    "url": "https://github.com/ivp-dev/weekwise/issues"
+  },
+  "dependencies": {
+    "@weekwise/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "luxon": "^3.4.0"
+  },
+  "devDependencies": {
+    "luxon": "catalog:",
+    "@types/luxon": "catalog:"
+  }
+}
