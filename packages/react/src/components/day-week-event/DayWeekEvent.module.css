@@ -59,16 +59,20 @@
   box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
 }
 
+/* A size container named ww-event: event content can fit a short event with
+   @container ww-event (max-height: ...) */
 .root__container {
   overflow: hidden;
   height: 100%;
   width: 100%;
+  container: ww-event / size;
 }
 
 .root__resizeTop,
 .root__resizeBottom {
   position: absolute;
-  height: 0.5rem;
+  /* at most a quarter of the event each: a short one keeps its middle to drag it by */
+  height: min(0.5rem, 25%);
   cursor: ns-resize;
   width: 100%;
 }

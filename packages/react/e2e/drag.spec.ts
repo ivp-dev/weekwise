@@ -103,3 +103,52 @@ test("returns the event in place when it is released outside the calendar", asyn
   await expect(page.locator("[class*='root_isReturning']")).toHaveCount(0);
   expect(await boxOf(event)).toEqual(before);
 });
+
+for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
+  test(`moves a 15-minute event of the ${layout} grid by its middle`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/?story=calendar--empty-week");
+    await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
+
+    const day = page.locator("[data-day-index='2']");
+    await day.scrollIntoViewIfNeeded();
+    const viewport = await boxOf(day.locator("xpath=.."));
+    const box = await boxOf(day);
+    const hour = viewport.height / 24;
+    const x = box.x + box.width / 2;
+    const y = Math.max(viewport.y + 10 * hour, box.y + hour);
+
+    // draw a quarter of an hour, the shortest event of the default time step
+    await page.mouse.move(x, y + 1);
+    await page.mouse.down();
+    await page.mouse.move(x, y + hour / 4 - 1, { steps: 5 });
+    await page.mouse.up();
+
+    const created = page.locator("[data-drag-source]", { hasText: "New event" });
+    await expect(created).toHaveCount(1);
+    const event = await boxOf(created);
+    expect(Math.round((event.height / hour) * 60)).toBe(15);
+
+    // its title and the story's delete button show: the card drops its padding and centres them
+    // (their line boxes may be taller than the event, the glyphs in their middle fit)
+    for (const part of [created.getByText("New event"), created.getByRole("button", { name: /^Delete/ })]) {
+      const box = await boxOf(part);
+      expect(Math.abs(box.y + box.height / 2 - (event.y + event.height / 2))).toBeLessThanOrEqual(1);
+    }
+
+    // its middle is for dragging, not taken by the resize edges (left of the story's delete button)
+    const middle = { x: event.x + event.width / 4, y: event.y + event.height / 2 };
+    expect(await cursorAt(page, middle.x, middle.y)).toBe("grab");
+
+    const nextDay = await boxOf(page.locator("[data-day-index='3']"));
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.down();
+    await page.mouse.move(middle.x + 10, middle.y, { steps: 3 });
+    await page.mouse.move(nextDay.x + nextDay.width / 2, middle.y, { steps: 10 });
+    await page.mouse.up();
+
+    await expect(page.locator("[data-day-index='3'] [data-drag-source]", { hasText: "New event" })).toHaveCount(1);
+    const moved = await boxOf(page.locator("[data-day-index='3'] [data-drag-source]", { hasText: "New event" }));
+    expect(Math.round((moved.height / hour) * 60)).toBe(15);
+  });
+}

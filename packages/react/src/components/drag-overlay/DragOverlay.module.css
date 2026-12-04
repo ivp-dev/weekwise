@@ -7,6 +7,8 @@
   -webkit-user-select: none;
   user-select: none;
   z-index: 3;
+  /* the dragged event's content, as in the event: see DayWeekEvent's container */
+  container: ww-event / size;
 }
 
 .root_isDragging {

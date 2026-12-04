@@ -748,6 +748,8 @@
   cursor: grab;
   touch-action: none;
   transition: box-shadow 0.15s;
+  /* content can fit a short event: @container ww-event (max-height: ...) */
+  container: ww-event / size;
 }
 
 .ww-event:hover {
@@ -784,11 +786,29 @@
   overflow: hidden;
 }
 
+/* no room for the padding around a line (24px): the line is centred */
+@container ww-event (max-height: 23px) {
+  .ww-event__content {
+    display: flex;
+    align-items: center;
+    padding-block: 0;
+    line-height: 1;
+  }
+}
+
+/* a quarter of an hour of a compact grid */
+@container ww-event (max-height: 11px) {
+  .ww-event__content {
+    font-size: 11px;
+  }
+}
+
 .ww-event__resize {
   position: absolute;
   left: 0;
   right: 0;
-  height: 0.5rem;
+  /* at most a quarter of the event each: a short one keeps its middle to drag it by */
+  height: min(0.5rem, 25%);
   z-index: 1;
   cursor: ns-resize;
 }

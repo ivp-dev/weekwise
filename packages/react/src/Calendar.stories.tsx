@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
+import storyStyles from "./Calendar.stories.module.css";
+
 
 import { de } from "date-fns/locale/de";
 import { enGB } from "date-fns/locale/en-GB";
@@ -234,23 +236,20 @@ function EditableCalendar({ initialEvents = NO_EVENTS, renderEvent, ...props }: 
 
         return (
           <div
+            className={storyStyles.card}
             style={{
-              boxSizing: "border-box",
-              height: "100%",
-              padding: "4px 8px",
-              border: `1px solid ${color.border}`,
+              borderStyle: "solid",
+              borderColor: color.border,
               ...cardEdges(part),
               background: color.background,
               color: color.text,
-              fontSize: 12,
-              lineHeight: "16px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 4 }}>
+            <div className={storyStyles.card__head}>
               {title}
               {deleteButton}
             </div>
-            <div style={{ ...ellipsisStyle, opacity: 0.8 }}>
+            <div className={storyStyles.card__time}>
               {formatTime(item.start)} – {formatTime(item.end)}
             </div>
           </div>
@@ -723,20 +722,19 @@ function renderThemedEvent(item: Event, view: CalendarView, part: EventPart) {
 
   return (
     <div
+      className={storyStyles.card}
       style={{
-        boxSizing: "border-box",
-        height: "100%",
-        padding: "4px 8px",
-        border: "1px solid var(--ww-event-border)",
+        borderStyle: "solid",
+        borderColor: "var(--ww-event-border)",
         ...cardEdges(part),
         background: "var(--ww-event-bg)",
         color: "var(--ww-event-text)",
-        fontSize: 12,
-        lineHeight: "16px",
       }}
     >
-      <div style={{ ...ellipsisStyle, fontWeight: 600 }}>{item.title}</div>
-      <div style={{ ...ellipsisStyle, opacity: 0.8 }}>
+      <div className={storyStyles.card__head}>
+        <span style={{ ...ellipsisStyle, flex: 1, fontWeight: 600 }}>{item.title}</span>
+      </div>
+      <div className={storyStyles.card__time}>
         {formatTime(item.start)} – {formatTime(item.end)}
       </div>
     </div>
