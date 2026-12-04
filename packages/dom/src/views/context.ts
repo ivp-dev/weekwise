@@ -1,6 +1,7 @@
 import type {
   CalendarDate,
   CalendarMessages,
+  CalendarSize,
   CalendarView,
   DateAdapter,
   EventChangeInfo,
@@ -23,6 +24,8 @@ export interface ViewContext {
   /** Interface strings in the adapter's language. */
   messages: CalendarMessages;
   timeStep: number;
+  /** Layout for the width of the calendar's container. */
+  size: CalendarSize;
   rowHeight: number;
   bounds: TimeBounds;
   /** True when a `timeFrame` is set: edits must stay inside it and not go into the past. */

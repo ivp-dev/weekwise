@@ -60,6 +60,22 @@ export function chevron(className: string): SVGSVGElement {
 }
 
 /**
+ * Places `popover`, in `document.body`, under `anchor` (above it when there is no room
+ * below), centered on it or aligned with its end, and kept inside the window.
+ */
+export function placePopover(anchor: Element, popover: HTMLElement, align: "center" | "end" = "center") {
+  const rect = anchor.getBoundingClientRect();
+  const width = popover.offsetWidth;
+  const height = popover.offsetHeight;
+  const spaceBelow = window.innerHeight - rect.bottom;
+  const top = spaceBelow < height + 8 && rect.top > height + 8 ? rect.top - height - 6 : rect.bottom + 6;
+  const preferred = align === "end" ? rect.right - width : rect.left + rect.width / 2 - width / 2;
+  const left = Math.min(Math.max(preferred, 8), Math.max(window.innerWidth - width - 8, 8));
+  popover.style.top = `${top + window.scrollY}px`;
+  popover.style.left = `${left + window.scrollX}px`;
+}
+
+/**
  * Elements rendered into `document.body` (popover, drag ghost, pointer preview)
  * do not inherit theme variables set on the calendar's container: copy them.
  */

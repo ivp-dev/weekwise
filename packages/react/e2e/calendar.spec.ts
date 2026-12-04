@@ -107,26 +107,28 @@ test("resizes an event into a later day and moves it with all its days", async (
   const box = (await parts.boundingBox())!;
   const viewport = (await page.locator("[data-day-index]").first().locator("xpath=..").boundingBox())!;
   const thursday = (await page.locator("[data-day-index='3']").boundingBox())!;
+  // an hour is shorter in a compact calendar
+  const hour = viewport.height / 24;
 
   // bottom edge from Tuesday into Thursday 09:00
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 20, { steps: 4 });
-  await page.mouse.move(thursday.x + 40, viewport.y + 9 * 60, { steps: 10 });
+  await page.mouse.move(thursday.x + 40, viewport.y + 9 * hour, { steps: 10 });
   // while resizing, the event shows in every day it reaches
   await expect(page.locator("[aria-hidden=true]", { hasText: "Design review" })).toHaveCount(3);
   await page.mouse.up();
 
   await expect(parts).toHaveCount(3);
   const heights = async () =>
-    Promise.all((await parts.all()).map(async (part) => Math.round((await part.boundingBox())!.height / 60)));
+    Promise.all((await parts.all()).map(async (part) => Math.round((await part.boundingBox())!.height / hour)));
   // Tuesday 11:00–24:00, all of Wednesday, Thursday 00:00–09:00
   expect(await heights()).toEqual([13, 24, 9]);
   await expect(parts.nth(1)).toHaveAttribute("data-continues-before", "");
 
   // dragged by its Wednesday part one day right, it keeps its length
   const wednesday = (await parts.nth(1).boundingBox())!;
-  const y = Math.max(viewport.y + 3 * 60, 200);
+  const y = Math.max(viewport.y + 3 * hour, 200);
   await page.mouse.move(wednesday.x + 30, y);
   await page.mouse.down();
   await page.mouse.move(wednesday.x + 50, y + 15, { steps: 5 });

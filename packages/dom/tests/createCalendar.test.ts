@@ -44,7 +44,8 @@ const button = (name: string) =>
 const heading = () => $(".ww-navigator__toggle").textContent.replace(/\s+/g, " ");
 
 // ---------------------------------------------------------------- layout mocks
-// jsdom has no layout: 1px = 1 minute vertically (rowHeight 60), day columns are 100px wide.
+// jsdom has no layout: 1px = 1 minute vertically (rowHeight 60), day columns are 100px wide,
+// the calendar wide enough for the regular layout.
 function mockLayout() {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const el = this as HTMLElement;
@@ -58,7 +59,7 @@ function mockLayout() {
       const idx = Number(day.dataset.index);
       return rect((idx % 7) * 100, Math.floor(idx / 7) * 100, 100, 100);
     }
-    return rect(0, 0, 700, 1440);
+    return rect(0, 0, 1000, 1440);
   });
 }
 
@@ -457,6 +458,106 @@ describe("pointer interactions", () => {
     expect(bar.style.getPropertyValue("--ww-span")).toBe("3");
     pointer("pointerup", document, ...monthPoint("14"));
     expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], new Date(2024, 4, 14, 9), THU(9, 30));
+  });
+});
+
+describe("compact layout", () => {
+  /** Lays the calendar out `width` pixels wide. */
+  const mockWidth = (width: number) =>
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, width, height: 600, right: width, bottom: 600, x: 0, y: 0,
+    } as DOMRect);
+
+  const viewportHeight = () => $(".ww-dayweek__viewport").style.height;
+
+  it("is regular in a wide container", () => {
+    mockWidth(1200);
+    const { element } = mount();
+    expect(element.classList.contains("ww-calendar--compact")).toBe(false);
+    expect(viewportHeight()).toBe(`${24 * 60}px`);
+  });
+
+  it("has shorter hours in a compact container", () => {
+    mockWidth(760);
+    const { element } = mount();
+    expect(element.classList.contains("ww-calendar--compact")).toBe(true);
+    expect(element.classList.contains("ww-calendar--narrow")).toBe(false);
+    expect(viewportHeight()).toBe(`${24 * 44}px`);
+  });
+
+  it("keeps an explicit rowHeight", () => {
+    mockWidth(760);
+    mount({ rowHeight: 50 });
+    expect(viewportHeight()).toBe(`${24 * 50}px`);
+  });
+
+  it("picks the view from a list in a narrow container", () => {
+    mockWidth(390);
+    const onChangeView = vi.fn();
+    const { element } = mount({ onChangeView });
+    expect(element.classList.contains("ww-calendar--narrow")).toBe(true);
+    expect(viewportHeight()).toBe(`${24 * 40}px`);
+
+    const toggle = $(".ww-view-select");
+    expect(toggle.getAttribute("aria-label")).toBe("View: Week");
+    toggle.click();
+    const list = document.querySelector<HTMLElement>(".ww-view-list");
+    expect(list?.getAttribute("role")).toBe("listbox");
+    const options = [...document.querySelectorAll<HTMLElement>(".ww-view-list__option")];
+    expect(options.map((o) => o.textContent)).toEqual(["Day", "Week", "Month"]);
+    expect(options[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(options[1]);
+
+    list?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(options[2]);
+    list?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(onChangeView).toHaveBeenCalledWith("month");
+    expect(document.querySelector(".ww-view-list")).toBeNull();
+    expect($(".ww-view-select").getAttribute("aria-label")).toBe("View: Month");
+  });
+
+  it("closes the view list with Escape", () => {
+    mockWidth(390);
+    mount();
+    $(".ww-view-select").click();
+    document
+      .querySelector(".ww-view-list")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(document.querySelector(".ww-view-list")).toBeNull();
+    expect(document.activeElement).toBe($(".ww-view-select"));
+  });
+});
+
+describe("hidden events", () => {
+  it("points to the events above and below the scrolled timeline", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, width: 1200, height: 600, right: 1200, bottom: 600, x: 0, y: 0,
+    } as DOMRect);
+    // 1px a minute: 10:00–13:00 in view
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(180);
+    vi.spyOn(Element.prototype, "scrollTop", "get").mockReturnValue(600);
+    mount({ scrollable: true });
+
+    const scroller = $(".ww-dayweek__body");
+    const scrollTo = vi.fn();
+    scroller.scrollTo = scrollTo;
+    scroller.dispatchEvent(new Event("scroll"));
+
+    const thursday = $$(".ww-dayweek__hidden-column")[3];
+    const [above, below] = [...(thursday?.querySelectorAll<HTMLElement>(".ww-hidden-events") ?? [])];
+    expect(above?.dataset.direction).toBe("above");
+    expect(above?.getAttribute("aria-label")).toBe("Earlier events: 1");
+    expect(above?.textContent).toContain("9:00");
+    expect(below?.getAttribute("aria-label")).toBe("Later events: 1");
+    expect($$(".ww-hidden-events")).toHaveLength(2);
+
+    above?.click();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 9 * 60 - 8, behavior: "smooth" });
+  });
+
+  it("is absent from a timeline that is not scrollable", () => {
+    mount();
+    expect(container.querySelector(".ww-dayweek__hidden")).toBeNull();
   });
 });
 

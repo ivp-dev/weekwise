@@ -29,3 +29,13 @@
 .root__icon_backward {
   transform: rotate(90deg);
 }
+
+/* compact and narrow calendars: see `data-ww-size` */
+:where([data-ww-size]) .root {
+  width: 32px;
+  height: 32px;
+}
+
+:where([data-ww-size="narrow"]) .root {
+  width: 30px;
+}

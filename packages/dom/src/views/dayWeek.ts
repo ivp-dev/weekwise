@@ -2,6 +2,8 @@ import {
   arrangeEventsByDay,
   buildTimeRows,
   formatNowOffset,
+  getHiddenEvents,
+  getRevealScrollTop,
   fromDayMinutes,
   getNowOffset,
   getTimeFrame,
@@ -19,8 +21,11 @@ import {
 type EventData = CoreEventData<unknown, CalendarDate>;
 type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
 
-import { createAutoScroller, createPointerPreview, h, setDragCursor, trackPointer } from "../dom";
+import { chevron, createAutoScroller, createPointerPreview, h, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context";
+
+/** Width of the time column when `--ww-time-column` is not set, per calendar size. */
+const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
 
 /** Day (1 column) and week (7 columns) timeline view. */
 export function renderDayWeekView(ctx: ViewContext): HTMLElement {
@@ -189,6 +194,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   );
 
   const body = h("div", { class: "ww-dayweek__body", "data-ww-scroll": true }, viewport);
+  const hiddenEvents = ctx.scrollable ? renderHiddenEvents(ctx, body, groups.map(({ events }) => events)) : null;
+  const main = h("div", { class: "ww-dayweek__main" }, body, hiddenEvents);
 
   const root = h(
     "div",
@@ -197,7 +204,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       style: { "--ww-columns": days.length },
     },
     head,
-    body
+    main
   );
 
   // ------------------------------------------------------------ now line
@@ -253,7 +260,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const fitTimeColumn = () => {
     if (!root.isConnected) return;
     root.style.removeProperty("--ww-time-column");
-    const base = parseFloat(getComputedStyle(root).getPropertyValue("--ww-time-column")) || 64;
+    const base = parseFloat(getComputedStyle(root).getPropertyValue("--ww-time-column")) || TIME_COLUMN_WIDTH[ctx.size];
     const range = document.createRange();
     // no layout to measure (jsdom)
     if (typeof range.getBoundingClientRect !== "function") return;
@@ -541,4 +548,65 @@ function eventClasses(base: string, part: { isStart: boolean; isEnd: boolean }) 
   return [base, !part.isStart && "ww-event--continued-before", !part.isEnd && "ww-event--continued-after"]
     .filter(Boolean)
     .join(" ");
+}
+
+/**
+ * Buttons at the top and bottom of each day column of the scrolled timeline `scroller`,
+ * to the events above or below what is in view.
+ */
+function renderHiddenEvents(ctx: ViewContext, scroller: HTMLElement, columns: MeasuredEventData[][]): HTMLElement {
+  const pxPerMinute = ctx.rowHeight / 60;
+  const cells = columns.map(() => h("div", { class: "ww-dayweek__hidden-column" }));
+  // what each cell shows, so a scroll that changes nothing keeps its buttons (and hover)
+  const shown = cells.map(() => "");
+  const layer = h("div", { class: "ww-dayweek__hidden" }, h("div"), cells);
+
+  const button = (events: MeasuredEventData[], direction: "above" | "below") => {
+    const [nearest] = events;
+    if (!nearest) return null;
+    return h(
+      "button",
+      {
+        type: "button",
+        class: "ww-hidden-events",
+        "data-direction": direction,
+        "aria-label": direction === "above" ? ctx.messages.earlier(events.length) : ctx.messages.later(events.length),
+        onclick: () =>
+          scroller.scrollTo({
+            top: getRevealScrollTop(nearest, pxPerMinute, scroller.scrollTop, scroller.clientHeight),
+            behavior: "smooth",
+          }),
+      },
+      chevron("ww-icon ww-hidden-events__icon"),
+      // a narrow column has room for a count only
+      events.length === 1 && ctx.size !== "narrow" ? formatNowOffset(ctx.dateUtils, nearest.start, ctx.bounds) : events.length
+    );
+  };
+
+  const update = () => {
+    const { scrollTop, clientHeight } = scroller;
+    // no layout to measure (jsdom)
+    if (clientHeight <= 0) return;
+    columns.forEach((events, idx) => {
+      const { above, below } = getHiddenEvents(events, pxPerMinute, scrollTop, clientHeight);
+      const key = `${above.map((e) => e.key).join()}|${below.map((e) => e.key).join()}`;
+      const cell = cells[idx];
+      if (!cell || shown[idx] === key) return;
+      shown[idx] = key;
+      cell.replaceChildren(...[button(above, "above"), button(below, "below")].filter((x) => x !== null));
+    });
+  };
+
+  scroller.addEventListener("scroll", update, { passive: true });
+  const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+  resizeObserver?.observe(scroller);
+  // once the view is in the page and scrolled back to where it was
+  const frame = requestAnimationFrame(update);
+  ctx.onCleanup(() => {
+    cancelAnimationFrame(frame);
+    resizeObserver?.disconnect();
+    scroller.removeEventListener("scroll", update);
+  });
+
+  return layer;
 }

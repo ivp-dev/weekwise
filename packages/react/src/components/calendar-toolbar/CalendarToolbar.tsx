@@ -9,6 +9,7 @@ import type { CalendarView } from "../../Calendar.types";
 
 import DateNavigator from "../date-navigator";
 import NavBtn from "../nav-btn";
+import ViewSelect from "../view-select";
 
 import styles from "./CalendarToolbar.module.css";
 
@@ -67,6 +68,11 @@ export default function CalendarToolbar(props: CalendarToolbarProps) {
         <button {...viewTabProps.day} />
         <button {...viewTabProps.week} />
         <button {...viewTabProps.month} />
+      </div>
+
+      {/* in place of the tabs in a narrow calendar */}
+      <div className={styles.root__viewSelect}>
+        <ViewSelect />
       </div>
     </div>
   );

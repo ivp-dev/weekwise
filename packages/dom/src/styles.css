@@ -21,8 +21,8 @@
  *   --ww-spotlight: rgba(79, 70, 229, 0.08);
  *   --ww-preview-bg: #18181b;      drag / resize / create time label
  *   --ww-preview-text: #fff;
- *   --ww-time-column: 64px;
- *   --ww-radius: 18px;             corner radius of the card
+ *   --ww-time-column: 64px;        44px in a compact calendar, 40px in a narrow one
+ *   --ww-radius: 18px;             corner radius of the card (14px in a compact calendar)
  *
  * All rules live in the `weekwise` cascade layer, so your own (unlayered) CSS
  * overrides them without specificity tricks.
@@ -93,7 +93,7 @@
   align-items: center;
   gap: 8px 12px;
   min-height: 64px;
-  padding: 8px 4px;
+  padding: 8px 0;
   box-sizing: border-box;
 }
 
@@ -107,7 +107,7 @@
   gap: 10px;
   min-height: 44px;
   padding: 0 12px;
-  margin-left: -8px;
+  margin-left: -4px;
   border-radius: 12px;
   font-size: 1.5rem;
   font-weight: 700;
@@ -120,7 +120,15 @@
   background-color: rgba(24, 24, 27, 0.06);
 }
 
+.ww-navigator__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ww-navigator__icon {
+  flex-shrink: 0;
   color: var(--ww-muted, #63636b);
   transition: transform 0.2s;
 }
@@ -199,6 +207,85 @@
   background-color: var(--ww-text, #18181b);
   color: var(--ww-bg, #fff);
   font-weight: 600;
+}
+
+/* the view list, in place of the tabs in a narrow calendar */
+.ww-toolbar__view-select {
+  display: none;
+}
+
+.ww-calendar .ww-view-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--ww-bg, #fff);
+  box-shadow: 0 0 0 1px var(--ww-control-border, #e4e4e1), 0 1px 2px rgba(24, 24, 27, 0.05);
+  transition: background-color 0.15s;
+}
+
+.ww-calendar .ww-view-select:hover,
+.ww-calendar .ww-view-select[aria-expanded="true"] {
+  background-color: var(--ww-surface, #f4f4f2);
+}
+
+.ww-view-select__icon {
+  width: 10px;
+  height: auto;
+  color: var(--ww-muted, #63636b);
+  transition: transform 0.2s;
+}
+
+.ww-view-select[aria-expanded="true"] .ww-view-select__icon {
+  transform: rotate(180deg);
+}
+
+.ww-view-list {
+  position: absolute;
+  z-index: 50;
+  min-width: 140px;
+  padding: 4px;
+  box-sizing: border-box;
+  color: var(--ww-text, #18181b);
+  background-color: var(--ww-bg, #fff);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--ww-control-border, #e4e4e1), 0 12px 32px rgba(24, 24, 27, 0.12);
+}
+
+.ww-view-list__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+
+.ww-view-list__option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.ww-view-list__option--active {
+  background-color: var(--ww-surface, #f4f4f2);
+}
+
+.ww-view-list__option--active:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+}
+
+.ww-view-list__check {
+  flex-shrink: 0;
+  color: var(--ww-accent, #4f46e5);
 }
 
 /* ------------------------------------------------------ date picker */
@@ -328,7 +415,7 @@
 .ww-dayweek__head,
 .ww-dayweek__viewport {
   display: grid;
-  grid-template-columns: var(--ww-time-column, 64px) repeat(var(--ww-columns, 1), minmax(0, 1fr));
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
 }
 
 .ww-dayweek__head {
@@ -395,8 +482,18 @@
   font-weight: 700;
 }
 
+/* the scrolled timeline and the buttons over it */
+.ww-dayweek__main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .ww-dayweek__body {
   flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -407,6 +504,72 @@
 
 .ww-dayweek__viewport {
   position: relative;
+}
+
+/* buttons to the events above and below the scrolled timeline of each day */
+.ww-dayweek__hidden {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
+  /* the timeline's scrollbar takes the same room */
+  scrollbar-gutter: stable;
+  overflow-y: hidden;
+  pointer-events: none;
+}
+
+.ww-dayweek__hidden-column {
+  position: relative;
+  min-width: 0;
+}
+
+.ww-calendar .ww-hidden-events {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(100% - 8px);
+  height: 20px;
+  padding: 0 7px 0 5px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ww-text, #18181b);
+  background-color: var(--ww-bg, #fff);
+  box-shadow: 0 0 0 1px var(--ww-control-border, #e4e4e1), 0 1px 2px rgba(24, 24, 27, 0.06);
+  pointer-events: auto;
+  transition: background-color 0.15s;
+}
+
+.ww-hidden-events[data-direction="above"] {
+  top: 6px;
+}
+
+.ww-hidden-events[data-direction="below"] {
+  bottom: 6px;
+}
+
+.ww-calendar .ww-hidden-events:hover {
+  background-color: var(--ww-surface, #f4f4f2);
+}
+
+.ww-hidden-events__icon {
+  flex-shrink: 0;
+  width: 9px;
+  height: auto;
+  color: var(--ww-muted, #63636b);
+}
+
+.ww-hidden-events[data-direction="above"] .ww-hidden-events__icon {
+  transform: rotate(180deg);
 }
 
 .ww-dayweek__grid {
@@ -425,7 +588,7 @@
 
 .ww-dayweek__step {
   flex: 1;
-  margin-left: var(--ww-time-column, 64px);
+  margin-left: var(--ww-time-column, var(--_ww-time-column, 64px));
 }
 
 .ww-dayweek__step:not(:last-child) {
@@ -934,5 +1097,180 @@
   line-height: 16px;
   color: var(--ww-muted, #63636b);
   padding: 1px 8px;
+}
+
+/* ------------------------------------------------- compact and narrow
+ * `ww-calendar--compact` in a container up to 900px wide (a widget, a side panel),
+ * plus `ww-calendar--narrow` up to 520px (a phone). */
+.ww-calendar--compact {
+  --_ww-time-column: 44px;
+  padding: 4px 8px 8px;
+}
+
+.ww-calendar--narrow {
+  --_ww-time-column: 40px;
+}
+
+.ww-calendar--compact .ww-calendar__body {
+  border-radius: var(--ww-radius, 14px);
+}
+
+.ww-calendar--compact .ww-toolbar {
+  gap: 6px 8px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+
+.ww-calendar--compact .ww-navigator__toggle {
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  margin-left: -4px;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.ww-calendar--compact .ww-toolbar__nav,
+.ww-calendar--compact .ww-toolbar__views {
+  height: 32px;
+  border-radius: 9px;
+}
+
+.ww-calendar--compact .ww-nav-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.ww-calendar--compact .ww-toolbar__today {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.ww-calendar--compact .ww-toolbar__views {
+  padding: 0 3px;
+}
+
+.ww-calendar--compact .ww-toolbar__view {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+/* the toolbar stays on one row: the heading gives way */
+.ww-calendar--narrow .ww-toolbar {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.ww-calendar--narrow .ww-navigator {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ww-calendar--narrow .ww-toolbar__nav,
+.ww-calendar--narrow .ww-toolbar__view-select {
+  flex-shrink: 0;
+}
+
+.ww-calendar--narrow .ww-navigator__toggle {
+  min-width: 0;
+  padding: 0 4px;
+  margin-left: 0;
+  font-size: 15px;
+}
+
+.ww-calendar--narrow .ww-nav-btn {
+  width: 30px;
+}
+
+.ww-calendar--narrow .ww-toolbar__today {
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.ww-calendar--narrow .ww-toolbar__views {
+  display: none;
+}
+
+.ww-calendar--narrow .ww-toolbar__view-select {
+  display: flex;
+}
+
+.ww-calendar--compact .ww-dayweek__day-header {
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 2px;
+}
+
+.ww-calendar--compact .ww-dayweek__day-label {
+  align-items: center;
+}
+
+.ww-calendar--compact .ww-dayweek__day-name {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* today is told by the circle: the word stays for screen readers */
+.ww-calendar--compact .ww-dayweek__day-today {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ww-calendar--compact .ww-dayweek__day-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.ww-calendar--compact .ww-dayweek__day-header[data-today] .ww-dayweek__day-number {
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--ww-bg, #fff);
+  background-color: var(--ww-accent, #4f46e5);
+}
+
+.ww-calendar--narrow .ww-dayweek__day-number {
+  min-width: 22px;
+  height: 22px;
+  font-size: 14px;
+}
+
+.ww-calendar--narrow .ww-dayweek__day-header[data-today] .ww-dayweek__day-number {
+  border-radius: 11px;
+  font-size: 12px;
+}
+
+.ww-calendar--compact .ww-dayweek__time {
+  padding: 6px 8px 0 0;
+  font-size: 10.5px;
+}
+
+.ww-calendar--narrow .ww-dayweek__time {
+  padding-right: 6px;
+  font-size: 10px;
+}
+
+/* an hour line is enough at this size */
+.ww-calendar--compact .ww-dayweek__step:not(:last-child) {
+  border-bottom: 0;
 }
 }

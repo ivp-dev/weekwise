@@ -4,7 +4,7 @@
   align-items: center;
   gap: 8px 12px;
   min-height: 64px;
-  padding: 8px 4px;
+  padding: 8px 0;
   box-sizing: border-box;
 }
 
@@ -83,4 +83,62 @@
 .root__viewTab_disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+/* the view list, in place of the tabs in a narrow calendar */
+.root__viewSelect {
+  display: none;
+}
+
+/* compact and narrow calendars: see `data-ww-size` */
+:where([data-ww-size]) .root {
+  gap: 6px 8px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+
+:where([data-ww-size]) .root__navigationPane,
+:where([data-ww-size]) .root__viewList {
+  height: 32px;
+  border-radius: 9px;
+}
+
+:where([data-ww-size]) .root__today {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+:where([data-ww-size]) .root__viewList {
+  padding: 0 3px;
+}
+
+:where([data-ww-size]) .root__viewTab {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+:where([data-ww-size="narrow"]) .root {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+:where([data-ww-size="narrow"]) .root__navigationPane,
+:where([data-ww-size="narrow"]) .root__viewSelect {
+  flex-shrink: 0;
+}
+
+:where([data-ww-size="narrow"]) .root__today {
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+:where([data-ww-size="narrow"]) .root__viewList {
+  display: none;
+}
+
+:where([data-ww-size="narrow"]) .root__viewSelect {
+  display: flex;
 }

@@ -13,19 +13,25 @@ export interface CalendarMessages {
   next: string;
   /** Accessible name of the date picker button and dialog. */
   chooseDate: string;
+  /** Accessible name of the view list shown in place of the view tabs in a narrow calendar. */
+  chooseView: string;
   previousMonth: string;
   nextMonth: string;
   /** Label for events hidden in a month cell, e.g. "+3 more". */
   more: (count: number) => string;
+  /** Accessible name of the button to events above the scrolled timeline of a day. */
+  earlier: (count: number) => string;
+  /** Accessible name of the button to events below the scrolled timeline of a day. */
+  later: (count: number) => string;
 }
 
 /**
  * The strings `Intl` cannot produce well: accessible names of the navigation buttons and the
- * hidden events label. The visible words (`today`, `day`, `week`, `month`) come from `Intl`.
+ * hidden events labels. The visible words (`today`, `day`, `week`, `month`) come from `Intl`.
  */
 export type CalendarLabels = Pick<
   CalendarMessages,
-  "previous" | "next" | "chooseDate" | "previousMonth" | "nextMonth" | "more"
+  "previous" | "next" | "chooseDate" | "chooseView" | "previousMonth" | "nextMonth" | "more" | "earlier" | "later"
 >;
 
 /** Every string in English: the fallback for whatever a locale lacks. */
@@ -37,9 +43,12 @@ const english: CalendarMessages = {
   previous: "Previous",
   next: "Next",
   chooseDate: "Choose date",
+  chooseView: "View",
   previousMonth: "Previous month",
   nextMonth: "Next month",
   more: (count) => `+${count} more`,
+  earlier: (count) => `Earlier events: ${count}`,
+  later: (count) => `Later events: ${count}`,
 };
 
 /**
@@ -52,105 +61,144 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     previous: "Назад",
     next: "Вперёд",
     chooseDate: "Выбрать дату",
+    chooseView: "Вид",
     previousMonth: "Предыдущий месяц",
     nextMonth: "Следующий месяц",
     more: (count) => `ещё ${count}`,
+    earlier: (count) => `События выше: ${count}`,
+    later: (count) => `События ниже: ${count}`,
   },
   de: {
     previous: "Zurück",
     next: "Weiter",
     chooseDate: "Datum wählen",
+    chooseView: "Ansicht",
     previousMonth: "Vorheriger Monat",
     nextMonth: "Nächster Monat",
     more: (count) => `+${count} weitere`,
+    earlier: (count) => `Frühere Termine: ${count}`,
+    later: (count) => `Spätere Termine: ${count}`,
   },
   fr: {
     previous: "Précédent",
     next: "Suivant",
     chooseDate: "Choisir une date",
+    chooseView: "Vue",
     previousMonth: "Mois précédent",
     nextMonth: "Mois suivant",
     more: (count) => `+${count} de plus`,
+    earlier: (count) => `Événements plus tôt: ${count}`,
+    later: (count) => `Événements plus tard: ${count}`,
   },
   es: {
     previous: "Anterior",
     next: "Siguiente",
     chooseDate: "Elegir fecha",
+    chooseView: "Vista",
     previousMonth: "Mes anterior",
     nextMonth: "Mes siguiente",
     more: (count) => `+${count} más`,
+    earlier: (count) => `Eventos anteriores: ${count}`,
+    later: (count) => `Eventos posteriores: ${count}`,
   },
   it: {
     previous: "Precedente",
     next: "Successivo",
     chooseDate: "Scegli data",
+    chooseView: "Vista",
     previousMonth: "Mese precedente",
     nextMonth: "Mese successivo",
     more: (count) => `+${count} altri`,
+    earlier: (count) => `Eventi precedenti: ${count}`,
+    later: (count) => `Eventi successivi: ${count}`,
   },
   nl: {
     previous: "Vorige",
     next: "Volgende",
     chooseDate: "Datum kiezen",
+    chooseView: "Weergave",
     previousMonth: "Vorige maand",
     nextMonth: "Volgende maand",
     more: (count) => `+${count} meer`,
+    earlier: (count) => `Eerdere afspraken: ${count}`,
+    later: (count) => `Latere afspraken: ${count}`,
   },
   zh: {
     previous: "上一页",
     next: "下一页",
     chooseDate: "选择日期",
+    chooseView: "视图",
     previousMonth: "上个月",
     nextMonth: "下个月",
     more: (count) => `还有 ${count} 项`,
+    earlier: (count) => `更早的日程: ${count}`,
+    later: (count) => `更晚的日程: ${count}`,
   },
   uk: {
     previous: "Назад",
     next: "Вперед",
     chooseDate: "Вибрати дату",
+    chooseView: "Вигляд",
     previousMonth: "Попередній місяць",
     nextMonth: "Наступний місяць",
     more: (count) => `ще ${count}`,
+    earlier: (count) => `Події вище: ${count}`,
+    later: (count) => `Події нижче: ${count}`,
   },
   pt: {
     previous: "Anterior",
     next: "Próximo",
     chooseDate: "Escolher data",
+    chooseView: "Visualização",
     previousMonth: "Mês anterior",
     nextMonth: "Próximo mês",
     more: (count) => `+${count} mais`,
+    earlier: (count) => `Eventos anteriores: ${count}`,
+    later: (count) => `Eventos posteriores: ${count}`,
   },
   pl: {
     previous: "Poprzedni",
     next: "Następny",
     chooseDate: "Wybierz datę",
+    chooseView: "Widok",
     previousMonth: "Poprzedni miesiąc",
     nextMonth: "Następny miesiąc",
     more: (count) => `+${count} więcej`,
+    earlier: (count) => `Wcześniejsze wydarzenia: ${count}`,
+    later: (count) => `Późniejsze wydarzenia: ${count}`,
   },
   tr: {
     previous: "Önceki",
     next: "Sonraki",
     chooseDate: "Tarih seç",
+    chooseView: "Görünüm",
     previousMonth: "Önceki ay",
     nextMonth: "Sonraki ay",
     more: (count) => `+${count} daha`,
+    earlier: (count) => `Önceki etkinlikler: ${count}`,
+    later: (count) => `Sonraki etkinlikler: ${count}`,
   },
   ja: {
     previous: "前へ",
     next: "次へ",
     chooseDate: "日付を選択",
+    chooseView: "表示",
     previousMonth: "前月",
     nextMonth: "翌月",
     more: (count) => `他 ${count} 件`,
+    earlier: (count) => `前の予定: ${count}`,
+    later: (count) => `後の予定: ${count}`,
   },
   ko: {
     previous: "이전",
     next: "다음",
     chooseDate: "날짜 선택",
+    chooseView: "보기",
     previousMonth: "이전 달",
     nextMonth: "다음 달",
     more: (count) => `${count}개 더보기`,
+    earlier: (count) => `이전 일정: ${count}`,
+    later: (count) => `이후 일정: ${count}`,
   },
 };
 
