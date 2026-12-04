@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "typecheck": "pnpm --filter \"@weekwise/docs^...\" build && astro sync && tsc --noEmit --runExternalCode"
   },
   "dependencies": {
     "@astrojs/react": "catalog:",
@@ -24,7 +25,10 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@astrojs/ts-content-mapper": "catalog:",
     "@types/react": "catalog:",
-    "@types/react-dom": "catalog:"
+    "@types/react-dom": "catalog:",
+    "astro-expressive-code": "catalog:",
+    "typescript": "catalog:"
   }
 }
