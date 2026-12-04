@@ -1,0 +1,27 @@
+---
+title: Without a framework
+description: The DOM package with per-event colors.
+sidebar:
+  order: 5
+---
+
+import Example from "../../../components/Example.astro";
+import DomDemo from "../../../components/DomDemo.astro";
+
+`@weekwise/dom` with `eventClassName` coloring events by category. Focus an event and press
+<kbd>Delete</kbd> to remove it.
+
+<Example hint="drag, resize, draw; Delete removes a focused event">
+  <DomDemo height={560} />
+</Example>
+
+```ts
+createCalendar(element, {
+  // …
+  eventClassName: (event) => `event--${event.color}`,
+  onEventDelete(event) {
+    events = events.filter((e) => e.id !== event.id);
+    calendar.update({ items: events });
+  },
+});
+```

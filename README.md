@@ -219,6 +219,7 @@ This is a [pnpm](https://pnpm.io) workspace.
 pnpm install
 pnpm dev          # React component playground (Ladle)
 pnpm dev:dom      # DOM demo page
+pnpm dev:docs     # the weekwise.dev site (builds the packages first)
 pnpm test         # unit tests in every package (Vitest)
 pnpm test:e2e     # end-to-end tests (Playwright)
 pnpm build        # build every package
@@ -233,6 +234,8 @@ packages/
   dnd/                @weekwise/dnd
   react/              @weekwise/react
   dom/                @weekwise/dom
+apps/
+  docs/               weekwise.dev: Astro Starlight site with live examples
 ```
 
 - `pnpm install` sets up a pre-commit hook that lints the staged files
@@ -244,6 +247,16 @@ packages/
   first. A new workspace package needs an entry in both.
 - Logic shared by the UI packages goes into `@weekwise/core`, which stays free of
   frameworks and date libraries.
+
+## Documentation site
+
+`apps/docs` is the [weekwise.dev](https://weekwise.dev) site, built with
+[Starlight](https://starlight.astro.build). Its live examples import the packages from the
+workspace, so the site always shows the current code. Pages are MDX files in
+`apps/docs/src/content/docs`; demos are in `apps/docs/src/components/demos`.
+
+It is deployed by Cloudflare Pages from the repository: build command
+`pnpm --filter "@weekwise/docs..." build`, output directory `apps/docs/dist`.
 
 ## Publishing
 

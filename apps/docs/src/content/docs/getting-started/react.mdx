@@ -1,0 +1,92 @@
+---
+title: Quick start with React
+description: Render a week view with a few events, then let people drag them around.
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem, Aside, Steps } from "@astrojs/starlight/components";
+import Example from "../../../components/Example.astro";
+import WeekDemo from "../../../components/demos/WeekDemo";
+
+Render a week view with a few events, then let people drag them around.
+
+## 1. Install
+
+The calendar needs a date adapter. This guide uses date-fns; [the others](/guides/date-adapters/)
+work the same way.
+
+<Tabs syncKey="pm">
+  <TabItem label="npm">
+```sh
+npm install @weekwise/react @weekwise/adapter-date-fns date-fns
+```
+  </TabItem>
+  <TabItem label="pnpm">
+```sh
+pnpm add @weekwise/react @weekwise/adapter-date-fns date-fns
+```
+  </TabItem>
+  <TabItem label="yarn">
+```sh
+yarn add @weekwise/react @weekwise/adapter-date-fns date-fns
+```
+  </TabItem>
+</Tabs>
+
+## 2. Render the calendar
+
+Wrap the calendar in a `DateLocalizationProvider` with an adapter. Then tell the calendar how to
+read your events: a key and a start–end pair. The children render one event card.
+
+<Example>
+  <WeekDemo client:only="react" height={460} />
+</Example>
+
+```tsx
+import { useState } from "react";
+import Calendar, { DateLocalizationProvider } from "@weekwise/react";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import "@weekwise/react/styles.css";
+
+type Event = { id: string; title: string; start: Date; end: Date };
+
+export function Schedule({ initial }: { initial: Event[] }) {
+  const [events, setEvents] = useState(initial);
+
+  return (
+    <DateLocalizationProvider adapter={DateFnsAdapter}>
+      <Calendar
+        style={{ height: 600 }}
+        scrollable
+        items={events}
+        eventKeyResolver={(event) => event.id}
+        eventTimeFrameResolver={(event) => ({ start: event.start, end: event.end })}
+        onEventChange={(event, start, end) =>
+          setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, start, end } : e)))
+        }
+        onEventCreate={(start, end) =>
+          setEvents((prev) => [...prev, { id: crypto.randomUUID(), title: "New event", start, end }])
+        }
+      >
+        {(event) => <div>{event.title}</div>}
+      </Calendar>
+    </DateLocalizationProvider>
+  );
+}
+```
+
+<Aside type="tip">
+The calendar never changes your data. `onEventChange` tells you where the event went; you decide
+whether to keep it. If you don't apply the change, the event snaps back.
+</Aside>
+
+`adapter` accepts either a class (`DateFnsAdapter`) or a ready instance
+(`new DateFnsAdapter({ locale: fr })`). Create the instance outside the component, or memoize it,
+so the context value stays stable.
+
+## Next steps
+
+- [Rendering events](/guides/rendering-events/): style the cards, flatten the edges of multi-day events.
+- [Interactions](/guides/interactions/): what each gesture does and how to limit it.
+- [`@weekwise/react` reference](/reference/react/): every prop, and Next.js notes.

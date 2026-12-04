@@ -1,0 +1,97 @@
+---
+title: A calendar that works with your dates, not its own.
+description: Day, week and month calendar with drag, resize and click-to-create, for React or plain DOM. Plug in date-fns, Day.js, Luxon or Temporal.
+template: splash
+hero:
+  tagline: Day, week and month views with drag, resize and click-to-create. Plug in date-fns, Day.js, Luxon or Temporal, in any time zone.
+  actions:
+    - text: Get started
+      link: /getting-started/introduction/
+      variant: primary
+      icon: right-arrow
+    - text: Live examples
+      link: /examples/week-planner/
+      variant: minimal
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+<div class="ww-docs-grid not-content">
+  <div class="ww-docs-card">
+    <span class="ww-docs-card__mark">↔</span>
+    <h3>Drag, resize, create</h3>
+    <p>Move events between days, stretch them across midnight, or draw a new one on the timeline.</p>
+  </div>
+  <div class="ww-docs-card">
+    <span class="ww-docs-card__mark">fn</span>
+    <h3>Any date library</h3>
+    <p>Adapters for date-fns, Day.js, Luxon and Temporal. The calendar never reads a date on its own.</p>
+  </div>
+  <div class="ww-docs-card">
+    <span class="ww-docs-card__mark">TZ</span>
+    <h3>Time zones built in</h3>
+    <p>Show the calendar in any IANA zone: days start at its midnight, wherever the user is.</p>
+  </div>
+  <div class="ww-docs-card">
+    <span class="ww-docs-card__mark">▦</span>
+    <h3>Day, week, month</h3>
+    <p>Month rows fit as many lanes as they can and collapse the rest into “+N more”.</p>
+  </div>
+  <div class="ww-docs-card">
+    <span class="ww-docs-card__mark">{"{}"}</span>
+    <h3>Theme with CSS variables</h3>
+    <p>Colors, radius and the time column come from `--ww-*` variables, in a cascade layer your CSS overrides.</p>
+  </div>
+  <div class="ww-docs-card">
+    <span class="ww-docs-card__mark">TS</span>
+    <h3>Typed end to end</h3>
+    <p>Generic over your event type and your date type. SSR and the Next.js App Router work.</p>
+  </div>
+</div>
+
+## Same calendar, with or without React
+
+The layout logic lives in `@weekwise/core`. The React and DOM packages render it the same way and
+share one theme of CSS variables.
+
+<Tabs syncKey="framework">
+  <TabItem label="React">
+```tsx
+import Calendar, { DateLocalizationProvider } from "@weekwise/react";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import "@weekwise/react/styles.css";
+
+<DateLocalizationProvider adapter={DateFnsAdapter}>
+  <Calendar
+    items={events}
+    eventKeyResolver={(e) => e.id}
+    eventTimeFrameResolver={(e) => ({ start: e.start, end: e.end })}
+    onEventChange={move}
+  >
+    {(event) => <div>{event.title}</div>}
+  </Calendar>
+</DateLocalizationProvider>
+```
+  </TabItem>
+  <TabItem label="Vanilla DOM">
+```ts
+import { createCalendar } from "@weekwise/dom";
+import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import "@weekwise/dom/styles.css";
+
+const calendar = createCalendar(element, {
+  adapter: new DateFnsAdapter(),
+  items: events,
+  eventKeyResolver: (e) => e.id,
+  eventTimeFrameResolver: (e) => ({ start: e.start, end: e.end }),
+  renderEvent: (e) => e.title,
+  onEventChange: move,
+});
+```
+  </TabItem>
+</Tabs>
+
+<span class="ww-docs-pill">date-fns</span>
+<span class="ww-docs-pill">Day.js</span>
+<span class="ww-docs-pill">Luxon</span>
+<span class="ww-docs-pill">Temporal</span>

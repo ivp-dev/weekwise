@@ -1,0 +1,30 @@
+{
+  "name": "@weekwise/docs",
+  "private": true,
+  "type": "module",
+  "description": "weekwise.dev: documentation and live examples.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/react": "catalog:",
+    "@astrojs/starlight": "catalog:",
+    "@fontsource-variable/inter": "catalog:",
+    "@fontsource-variable/jetbrains-mono": "catalog:",
+    "@weekwise/adapter-date-fns": "workspace:^",
+    "@weekwise/adapter-luxon": "workspace:^",
+    "@weekwise/dom": "workspace:^",
+    "@weekwise/react": "workspace:^",
+    "astro": "catalog:",
+    "date-fns": "catalog:",
+    "luxon": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:"
+  }
+}

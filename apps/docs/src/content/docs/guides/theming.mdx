@@ -1,0 +1,62 @@
+---
+title: Theming
+description: Restyle the calendar with CSS variables, per-event classes or your own rules.
+sidebar:
+  order: 6
+---
+
+import Example from "../../../components/Example.astro";
+import ThemeDemo from "../../../components/demos/ThemeDemo";
+
+Import the package stylesheet, then adjust it at the level you need. Both UI packages use the
+same variables.
+
+## 1. Theme variables
+
+Set them on the container or `:root`:
+
+```css
+#calendar {
+  --ww-accent: #7c3aed;     /* today, focus rings, picker */
+  --ww-event-bg: #ede9fe;
+  --ww-event-border: #ddd6fe;
+  --ww-event-text: #4c1d95; /* also the dot of month-view events */
+  --ww-now: #f97316;        /* "now" line */
+  --ww-surface: #fff;       /* around the card; match your page */
+}
+```
+
+<Example hint="pick a theme">
+  <ThemeDemo client:only="react" />
+</Example>
+
+The date picker popover and drag previews, which render in `document.body`, pick the variables
+up from the calendar automatically. [All variables](/reference/css-variables/).
+
+## 2. Per event
+
+The content is yours to render (see [Rendering events](/guides/rendering-events/)); in the DOM
+package `eventClassName` adds classes that can set the variables for one event.
+
+## 3. Your own rules
+
+Every element of the DOM package has a stable `ww-` class (`.ww-event`, `.ww-month__day`,
+`.ww-toolbar__view--active`) and state attributes (`[data-today]`, `[data-outside]`,
+`[data-disabled]`, `[data-past]`). The built-in styles live in the `weekwise`
+[cascade layer](https://developer.mozilla.org/docs/Web/CSS/@layer), so any of your own CSS
+overrides them regardless of specificity:
+
+```css
+.ww-event {
+  border-radius: 8px;
+  font-weight: 600;
+}
+```
+
+If your site puts its own styles in cascade layers too (a CSS reset, a framework such as
+Starlight or Tailwind), declare the order before any stylesheet, so the calendar's layer comes
+after the reset:
+
+```html
+<style>@layer reset, weekwise;</style>
+```

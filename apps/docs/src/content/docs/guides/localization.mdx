@@ -1,0 +1,45 @@
+---
+title: Localization
+description: The adapter's locale localizes names, formats, the first day of the week and the interface.
+sidebar:
+  order: 3
+---
+
+import Example from "../../../components/Example.astro";
+import LocaleDemo from "../../../components/demos/LocaleDemo";
+
+One setting localizes everything: the adapter's locale. It drives month and weekday names,
+date and time formats, the first day of the week and the interface text.
+
+<Example hint="switch the language">
+  <LocaleDemo client:only="react" />
+</Example>
+
+```tsx
+import { ru } from "date-fns/locale/ru";
+
+<DateLocalizationProvider adapter={new DateFnsAdapter({ locale: ru })}>
+```
+
+The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data, so every
+locale gets them. The screen-reader labels of the navigation buttons and the "+3 more" label have
+built-in translations for English, Russian, Ukrainian, German, French, Spanish, Portuguese,
+Italian, Dutch, Polish, Turkish, Chinese, Japanese and Korean.
+
+Switching the adapter re-renders the calendar in the new language and keeps the visible period.
+
+## Changing single strings
+
+```tsx
+<DateLocalizationProvider adapter={ptAdapter} messages={{
+  today: "Hoje", day: "Dia", week: "Semana", month: "Mês",
+  previous: "Anterior", next: "Próximo", chooseDate: "Escolher data",
+  previousMonth: "Mês anterior", nextMonth: "Próximo mês",
+  more: (count) => `+${count} mais`,
+}}>
+```
+
+In the DOM package pass `messages` as an option: `calendar.update({ messages: { today: "Now" } })`.
+`useMessages()` returns the resolved strings for your own React components.
+
+The first day of the week comes from the locale; override it with `startWeek` (`0` is Sunday).

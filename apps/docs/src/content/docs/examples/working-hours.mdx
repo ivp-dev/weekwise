@@ -1,0 +1,25 @@
+---
+title: Working hours
+description: Only 08:00–18:00 on weekdays.
+sidebar:
+  order: 4
+---
+
+import Example from "../../../components/Example.astro";
+import BlockedTimeDemo from "../../../components/demos/BlockedTimeDemo";
+
+`timeFrame` hides the night and keeps edits inside the working day; `getIsDayDisabled` blocks
+weekends.
+
+<Example hint="try dropping an event on Saturday">
+  <BlockedTimeDemo client:only="react" />
+</Example>
+
+```tsx
+<Calendar
+  timeFrame={{ hourMin: 8, hourMax: 18 }}
+  hideMinMaxTime
+  getIsDayDisabled={(date) => date.getDay() === 0 || date.getDay() === 6}
+  {...props}
+/>
+```
