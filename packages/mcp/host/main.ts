@@ -1,0 +1,87 @@
+/**
+ * A minimal MCP Apps host to develop and test the calendar view: it loads the view into a
+ * sandboxed iframe like Claude or ChatGPT do, hands it a show_calendar result and shows the
+ * message the view sends as the user's next chat message.
+ *
+ *   pnpm --filter @weekwise/mcp dev:host
+ */
+import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
+
+import type { CalendarViewData } from "../src/calendar/data";
+import { getCalendarViewHtml } from "../src/calendar/html";
+
+/** What show_calendar returns for: busy Tuesday morning, two proposals that afternoon. */
+const data: CalendarViewData = {
+  title: "Design review with Anna",
+  timeZone: "Europe/Berlin",
+  locale: "en-GB",
+  view: "week",
+  date: "2026-12-08",
+  hours: { from: 8, to: 19 },
+  events: [
+    { id: "standup", title: "Standup", start: "2026-12-08T09:00:00+01:00", end: "2026-12-08T09:30:00+01:00" },
+    { id: "planning", title: "Planning", start: "2026-12-08T10:00:00+01:00", end: "2026-12-08T12:00:00+01:00" },
+    { id: "lunch", title: "Lunch", start: "2026-12-09T12:00:00+01:00", end: "2026-12-09T13:00:00+01:00" },
+  ],
+  proposals: [
+    {
+      id: "proposal-1",
+      start: "2026-12-08T14:00:00+01:00",
+      end: "2026-12-08T15:00:00+01:00",
+      label: "08/12/2026, 14:00 - 15:00",
+    },
+    {
+      id: "proposal-2",
+      start: "2026-12-09T15:00:00+01:00",
+      end: "2026-12-09T16:00:00+01:00",
+      label: "09/12/2026, 15:00 - 16:00",
+    },
+  ],
+};
+
+const chat = document.getElementById("chat");
+if (!chat) throw new Error("The host page needs #chat.");
+
+/** Messages the view sent, for the end-to-end tests. */
+const messages: string[] = [];
+Object.assign(window, { __messages: messages });
+
+const iframe = document.createElement("iframe");
+// as hosts do: scripts run, but the view gets no access to the host page
+iframe.sandbox.add("allow-scripts");
+iframe.srcdoc = getCalendarViewHtml();
+iframe.style.height = "640px";
+chat.append(iframe);
+
+const contentWindow = iframe.contentWindow;
+if (!contentWindow) throw new Error("The iframe has no window.");
+
+const bridge = new AppBridge(null, { name: "weekwise test host", version: "1.0.0" }, { openLinks: {}, logging: {} });
+
+bridge.oninitialized = () => {
+  void bridge.sendToolInput({ arguments: {} });
+  void bridge.sendToolResult({
+    content: [{ type: "text", text: "Showing the calendar." }],
+    structuredContent: { ...data },
+  });
+};
+
+// AppBridge handler setter, not a DOM event
+// oxlint-disable-next-line unicorn/prefer-add-event-listener
+bridge.onmessage = async ({ content }) => {
+  for (const block of content) {
+    if (block.type !== "text") continue;
+    messages.push(block.text);
+    const bubble = document.createElement("div");
+    bubble.className = "bubble bubble--user";
+    bubble.textContent = block.text;
+    chat.append(bubble);
+  }
+  return {};
+};
+
+bridge.onsizechange = ({ height }) => {
+  if (height) iframe.style.height = `${height}px`;
+};
+
+await bridge.connect(new PostMessageTransport(contentWindow, contentWindow));

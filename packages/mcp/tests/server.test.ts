@@ -15,7 +15,12 @@ describe("weekwise MCP server", () => {
   it("lists the tools with their JSON Schema", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["find_free_slots", "detect_conflicts", "resolve_datetime"]);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "find_free_slots",
+      "detect_conflicts",
+      "resolve_datetime",
+      "show_calendar",
+    ]);
     const slots = tools.find((tool) => tool.name === "find_free_slots");
     expect(slots?.inputSchema).toMatchObject({ type: "object", required: ["range", "duration"] });
     expect(slots?.annotations).toMatchObject({ readOnlyHint: true });

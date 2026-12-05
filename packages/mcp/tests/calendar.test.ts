@@ -1,0 +1,77 @@
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+
+import { createWeekwiseMcpServer } from "../src";
+import { CALENDAR_VIEW_URI } from "../src/calendar/tool";
+
+async function connect() {
+  const server = createWeekwiseMcpServer({ timeZone: "Europe/Berlin" });
+  const client = new Client({ name: "test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return client;
+}
+
+describe("show_calendar", () => {
+  it("links the tool to the calendar view", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((candidate) => candidate.name === "show_calendar");
+    expect(tool?._meta).toMatchObject({ ui: { resourceUri: CALENDAR_VIEW_URI } });
+  });
+
+  it("serves the view as one HTML document with the calendar inside", async () => {
+    const client = await connect();
+    const { contents } = await client.readResource({ uri: CALENDAR_VIEW_URI });
+    const [view] = contents;
+    expect(view).toMatchObject({ uri: CALENDAR_VIEW_URI, mimeType: "text/html;profile=mcp-app" });
+    const html = view && "text" in view ? view.text : "";
+    expect(html).toMatch(/^<!doctype html>/);
+    // the calendar's stylesheet and the bundled script, with no external resources
+    expect(html).toContain(".ww-event");
+    expect(html).toContain("<script>");
+    expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=/);
+  });
+
+  it("hands the view the events and proposals in the zone's ISO times", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "show_calendar",
+      arguments: {
+        title: "Design review",
+        events: [{ title: "Standup", start: "2026-12-08T09:00", end: "2026-12-08T09:15" }],
+        proposals: [{ start: "2026-12-08T13:00:00Z", end: "2026-12-08T14:00:00Z" }],
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({
+      title: "Design review",
+      timeZone: "Europe/Berlin",
+      locale: "en-GB",
+      view: "week",
+      date: "2026-12-08",
+      hours: { from: 7, to: 21 },
+      events: [
+        { id: "event-1", title: "Standup", start: "2026-12-08T09:00:00+01:00", end: "2026-12-08T09:15:00+01:00" },
+      ],
+      proposals: [
+        {
+          id: "proposal-1",
+          start: "2026-12-08T14:00:00+01:00",
+          end: "2026-12-08T15:00:00+01:00",
+          label: "08/12/2026, 14:00 - 15:00",
+        },
+      ],
+    });
+  });
+
+  it("tells the model what is wrong with the input", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "show_calendar",
+      arguments: { proposals: [{ start: "2026-12-08T15:00", end: "2026-12-08T14:00" }] },
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([{ type: "text", text: "proposals[0]: end must be later than start." }]);
+  });
+});

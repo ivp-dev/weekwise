@@ -15,7 +15,7 @@ export default defineConfig(({ command }) => ({
       formats: ["es"],
       fileName: (_, name) => `${name}.js`,
     },
-    rollupOptions: { external: [/^@weekwise\//, /^@modelcontextprotocol\//, /^node:/] },
+    rollupOptions: { external: [/^@weekwise\//, /^@modelcontextprotocol\//, /^zod(\/|$)/, /^node:/] },
     sourcemap: true,
   },
   test: {

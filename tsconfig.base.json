@@ -28,6 +28,7 @@
       "@weekwise/adapter-temporal": ["./packages/adapters/temporal/src/index.ts"],
       "@weekwise/dnd": ["./packages/dnd/src/index.ts"],
       "@weekwise/dnd/react": ["./packages/dnd/src/react/index.ts"],
+      "@weekwise/dom": ["./packages/dom/src/index.ts"],
       "@weekwise/agent-tools": ["./packages/agent-tools/src/index.ts"]
     }
   },

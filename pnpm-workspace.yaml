@@ -30,6 +30,7 @@ catalog:
   zod: ^4.6.7
   "@modelcontextprotocol/server": ^2.4.0
   "@modelcontextprotocol/client": ^2.4.0
+  "@modelcontextprotocol/ext-apps": ^2.0.4
   # tooling
   typescript: 7.1.0-beta
   vite: ^8.4.1

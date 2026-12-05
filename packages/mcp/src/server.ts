@@ -2,6 +2,8 @@ import { fromJsonSchema, McpServer, type CallToolResult, type jsonSchemaValidato
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import { AgentToolError, agentTools, assertZoneSettings, runAgentTool, type ZoneSettings } from "@weekwise/agent-tools";
 
+import { registerCalendarApp } from "./calendar/tool";
+
 export interface WeekwiseMcpServerOptions {
   /** IANA time zone of calls that name none. Defaults to the runtime's zone. */
   timeZone?: string;
@@ -62,6 +64,8 @@ export function createWeekwiseMcpServer(options: WeekwiseMcpServerOptions = {}):
       }
     );
   }
+
+  registerCalendarApp(server, options);
 
   return server;
 }

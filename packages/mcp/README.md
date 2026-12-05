@@ -42,9 +42,24 @@ A model can also pass `timeZone` and `locale` in each call.
 | `find_free_slots` | Times a meeting fits around everyone's busy time, optionally within working hours. |
 | `detect_conflicts` | Every pair of overlapping events, with the overlap. |
 | `resolve_datetime` | An exact ISO date-time from a relative or partial date. |
+| `show_calendar` | An interactive calendar in the conversation, where the user picks a time. |
 
 All are read-only and work offline: no calendar account is connected. The assistant passes
 in the events it already has, e.g. from a calendar connector.
+
+## Picking a time in the chat
+
+`show_calendar` is an [MCP App](https://modelcontextprotocol.io/docs/extensions/apps): in
+clients that support them it renders a weekwise calendar inside the conversation, with the
+user's events as busy time and the times the assistant proposes. The user drags, resizes or
+draws a time and confirms it; the choice arrives as their next message, with exact ISO times
+in the calendar's zone:
+
+> I choose 08/12/2026, 15:00 - 16:00 (2026-12-08T15:00:00+01:00 – 2026-12-08T16:00:00+01:00, Europe/Berlin).
+
+Clients without MCP Apps get a text summary of the call instead.
+
+To try the view without a client, `pnpm dev:host` serves it in a minimal host page.
 
 ## In your own server
 

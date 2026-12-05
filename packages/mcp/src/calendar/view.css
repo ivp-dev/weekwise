@@ -1,0 +1,94 @@
+/* Layout of the view around the calendar. Not layered: it wins over the calendar's own layer. */
+html,
+body {
+  margin: 0;
+  background: transparent;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  color: #18181b;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px;
+}
+
+.wwa-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wwa-hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #71717a;
+}
+
+.wwa-calendar {
+  height: 520px;
+}
+
+/* the calendar fills the stage and scrolls its hours inside it */
+.wwa-calendar > .ww-calendar {
+  height: 100%;
+}
+
+.wwa-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wwa-choice {
+  margin: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wwa-warning {
+  color: #b45309;
+}
+
+.wwa-confirm {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #4f46e5;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.wwa-confirm:disabled {
+  background: #a1a1aa;
+  cursor: default;
+}
+
+/* the user's real calendar: muted, it cannot be moved */
+.wwa-busy {
+  --ww-event-bg: #f4f4f5;
+  --ww-event-border: #d4d4d8;
+  --ww-event-text: #52525b;
+}
+
+.wwa-candidate {
+  --ww-event-bg: #eef2ff;
+  --ww-event-border: #a5b4fc;
+  --ww-event-text: #3730a3;
+  border-style: dashed;
+}
+
+.wwa-selected {
+  --ww-event-bg: #4f46e5;
+  --ww-event-border: #4338ca;
+  --ww-event-text: #fff;
+  border-style: solid;
+}
