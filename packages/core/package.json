@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Framework-agnostic core of the weekwise calendar: date adapter contract, types and layout utilities.",
   "type": "module",
   "main": "./dist/index.cjs",
