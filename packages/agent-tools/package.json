@@ -51,6 +51,7 @@
   "devDependencies": {
     "@weekwise/adapter-luxon": "workspace:^",
     "@weekwise/adapter-temporal": "workspace:^",
-    "luxon": "catalog:"
+    "luxon": "catalog:",
+    "temporal-polyfill": "catalog:"
   }
 }

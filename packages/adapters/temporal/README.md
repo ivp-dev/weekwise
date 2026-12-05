@@ -11,9 +11,15 @@ at its midnight and times are its wall-clock times, wherever the user is. It imp
 npm install @weekwise/adapter-temporal
 ```
 
-It uses the global `Temporal`. Where the runtime has none, load a polyfill first, e.g.
-`import "temporal-polyfill/global"`. For TypeScript, add `"ESNext.Temporal"` to `lib`
-(TypeScript 6+) or use the polyfill's global types.
+It uses the global `Temporal`, built into Node 26 and recent browsers. Where the runtime has
+none, install `temporal-polyfill` and import the adapter's polyfill entry once, before the
+adapter is used. It sets `Temporal` only where it is missing:
+
+```ts
+import "@weekwise/adapter-temporal/polyfill";
+```
+
+For TypeScript, add `"ESNext.Temporal"` to `lib` (TypeScript 6+).
 
 ## Usage
 

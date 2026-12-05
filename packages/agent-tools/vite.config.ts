@@ -17,5 +17,7 @@ export default defineConfig(({ command }) => ({
   test: {
     globals: true,
     include: ["tests/**/*.test.ts"],
+    // Temporal for the Temporal adapter on Node before 26
+    setupFiles: ["@weekwise/adapter-temporal/polyfill"],
   },
 }));

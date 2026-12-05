@@ -1,4 +1,4 @@
-import "./temporal";
+import "@weekwise/adapter-temporal/polyfill";
 import { fromJsonSchema, McpServer, type CallToolResult, type jsonSchemaValidator } from "@modelcontextprotocol/server";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import { AgentToolError, agentTools, assertZoneSettings, runAgentTool, type ZoneSettings } from "@weekwise/agent-tools";

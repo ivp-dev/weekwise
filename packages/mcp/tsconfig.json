@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Temporal is built into Node 26 and polyfilled before it (src/temporal.ts)
+    // Temporal is built into Node 26 and polyfilled before it (@weekwise/adapter-temporal/polyfill)
     "lib": ["ES2023", "ESNext.Temporal", "DOM", "DOM.Iterable"]
   }
 }

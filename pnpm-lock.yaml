@@ -431,6 +431,10 @@ importers:
       '@weekwise/core':
         specifier: workspace:^
         version: link:../../core
+    devDependencies:
+      temporal-polyfill:
+        specifier: 'catalog:'
+        version: 1.0.9
 
   packages/agent-tools:
     dependencies:
@@ -450,6 +454,9 @@ importers:
       luxon:
         specifier: 'catalog:'
         version: 3.7.2
+      temporal-polyfill:
+        specifier: 'catalog:'
+        version: 1.0.9
 
   packages/core:
     devDependencies:

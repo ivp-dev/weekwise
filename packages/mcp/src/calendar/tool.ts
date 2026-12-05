@@ -3,7 +3,7 @@
  * their events and the times the agent proposes. The user picks a time there and confirms it;
  * the view sends the choice to the conversation as the user's next message.
  */
-import "../temporal";
+import "@weekwise/adapter-temporal/polyfill";
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { fromJsonSchema, type jsonSchemaValidator } from "@modelcontextprotocol/server";
