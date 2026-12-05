@@ -11,6 +11,7 @@ catalogMode: strict
 catalog:
   oxlint: ^1.96.0
   oxlint-tsgolint: ^7.0.2009
+  prettier: ^3.10.2
   lint-staged: ^17.6.3
   simple-git-hooks: ^2.14.0
   # runtime
@@ -51,8 +52,8 @@ catalog:
   starlight-llms-txt: ^0.12.0
 
 allowBuilds:
-  '@parcel/watcher': false
-  '@swc/core': true
+  "@parcel/watcher": false
+  "@swc/core": true
   esbuild: true
   # hooks are installed by the root "prepare" script instead
   simple-git-hooks: false

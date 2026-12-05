@@ -8,10 +8,7 @@ import { getWindow } from "@weekwise/core";
 
 const defaultValue: ClientRect[] = [];
 
-export default function useScrollableAncestorsRects(
-  elements: Element[],
-  measure = getClientRect
-): ClientRect[] {
+export default function useScrollableAncestorsRects(elements: Element[], measure = getClientRect): ClientRect[] {
   const [rects, measureRects] = useReducer(reducer, defaultValue);
   const resizeObserver = useResizeObserver(measureRects);
 

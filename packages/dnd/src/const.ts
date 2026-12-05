@@ -53,3 +53,6 @@ export const DROP_OPERATION_TO_DROP_EFFECT: Record<DropOperation, DataTransfer["
   copy: "copy",
   link: "link",
 };
+
+/** How far a touch may drift while it holds for `touchDelay` before a drag, in pixels. */
+export const TOUCH_HOLD_TOLERANCE = 10;

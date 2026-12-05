@@ -1,6 +1,6 @@
 import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, PointerEvent } from "react";
+import type { DetailedHTMLProps, HTMLAttributes, PointerEvent, RefObject } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMergedRefs, useMove } from "../../hooks";
@@ -22,15 +22,13 @@ import styles from "./MonthView.module.css";
 /** Horizontal margin of a bar in its day (`.root__event`). */
 const BAR_INSET = 6;
 
-
-export type MonthViewEventProps = DetailedHTMLProps<
-  HTMLAttributes<HTMLDivElement>,
-  HTMLDivElement
-> & {
+export type MonthViewEventProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement> & {
   /** The event's bar in this week: its days and lane. */
   eventData: MonthBar<unknown, CalendarDate>;
   /** The days of the week row the bar is in. */
   weekDays: CalendarDate[];
+  /** The week row the bar lies in: where it is grabbed picks the day the drag moves. */
+  weekRef: RefObject<HTMLDivElement | null>;
   /** Whether the bar's edges stretch the event into other days. */
   resizable?: boolean;
   /** Resizing by the bar's edges, run by the view. */
@@ -57,6 +55,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     ref: forwardedRef,
     eventData,
     weekDays,
+    weekRef,
     resizable = false,
     resize,
     isResizeSource = false,
@@ -77,9 +76,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
   const { attributes, isDragging, overElement, register, setOverlayTransform } = useDragAndDrop(
     ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
       const isDragging = isActive(rootRef.current);
-      const [overElement] = isDragging
-        ? ([...droppable.dropTargets].pop() ?? [null])
-        : [null];
+      const [overElement] = isDragging ? ([...droppable.dropTargets].pop() ?? [null]) : [null];
 
       return {
         attributes: draggable.attributes,
@@ -98,13 +95,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     activeNode: () => rootRef.current,
     containerNode: () => viewportRef.current,
     modifiers: [
-      function overlayTransformModifier({
-        activeNodeRect,
-        containerNodeRect,
-        transform,
-        translate,
-        initialTranslate,
-      }) {
+      function overlayTransformModifier({ activeNodeRect, containerNodeRect, transform, translate, initialTranslate }) {
         if (!containerNodeRect || !activeNodeRect || !overDayRect) {
           return transform;
         }
@@ -136,7 +127,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   useEffect(() => {
     syncTransform(transform);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [syncTransform, ...Object.values(transform)]);
 
   const getDragItems = useEventCallback(() => {
@@ -173,7 +164,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    const week = e.currentTarget.parentElement;
+    const week = weekRef.current;
     if (!week) return;
     const rect = week.getBoundingClientRect();
     const column = Math.floor(((e.clientX - rect.left) / rect.width) * weekDays.length);
@@ -228,11 +219,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         />
       )}
       {resizable && eventData.isEnd && (
-        <div
-          {...resizeEndListeners}
-          data-edge="end"
-          className={cx(styles.root__resize, styles.root__resizeEnd)}
-        />
+        <div {...resizeEndListeners} data-edge="end" className={cx(styles.root__resize, styles.root__resizeEnd)} />
       )}
     </div>
   );

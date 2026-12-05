@@ -14,6 +14,8 @@
     "release": "pnpm build && pnpm typecheck && pnpm test && pnpm -r publish --access public",
     "lint": "oxlint --type-aware",
     "lint:fix": "oxlint --type-aware --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "prepare": "simple-git-hooks"
   },
   "devDependencies": {
@@ -23,6 +25,7 @@
     "lint-staged": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
     "simple-git-hooks": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
@@ -33,6 +36,10 @@
     "pre-commit": "pnpm exec lint-staged"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,mjs,cjs}": "oxlint --type-aware --fix"
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "oxlint --type-aware --fix",
+      "prettier --write"
+    ],
+    "*.{css,json,jsonc,yaml}": "prettier --write"
   }
 }

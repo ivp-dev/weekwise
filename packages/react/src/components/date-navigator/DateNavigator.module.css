@@ -52,7 +52,9 @@
   background-color: var(--ww-bg, #fff);
   color: var(--ww-text, #18181b);
   border-radius: 16px;
-  box-shadow: 0 0 0 1px var(--ww-control-border, #e4e4e1), 0 12px 32px rgba(24, 24, 27, 0.12);
+  box-shadow:
+    0 0 0 1px var(--ww-control-border, #e4e4e1),
+    0 12px 32px rgba(24, 24, 27, 0.12);
 }
 
 .popover :where(button) {

@@ -10,9 +10,7 @@ import { DateLocalizationProvider } from "../src/date-localization";
 const FIXED_DATE = new Date(2024, 4, 15); // Wednesday, May 15 2024
 
 function renderCalendar(ui: React.ReactElement) {
-  return renderToString(
-    <DateLocalizationProvider adapter={DateFnsAdapter}>{ui}</DateLocalizationProvider>
-  );
+  return renderToString(<DateLocalizationProvider adapter={DateFnsAdapter}>{ui}</DateLocalizationProvider>);
 }
 
 describe("server-side rendering", () => {

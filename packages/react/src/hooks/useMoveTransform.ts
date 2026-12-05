@@ -26,7 +26,7 @@ const UseMoveTransformActionTypes = {
   Stop: "stop",
 } as const;
 
-const defaultMoveTransformState: UseMoveTransformState<unknown> = {
+const defaultMoveTransformState: UseMoveTransformState = {
   isActive: false,
   initialTranslate: { x: 0, y: 0 },
   translate: { x: 0, y: 0 },
@@ -34,8 +34,7 @@ const defaultMoveTransformState: UseMoveTransformState<unknown> = {
   context: null,
 };
 
-type UseMoveTransformActionTypes =
-  (typeof UseMoveTransformActionTypes)[keyof typeof UseMoveTransformActionTypes];
+type UseMoveTransformActionTypes = (typeof UseMoveTransformActionTypes)[keyof typeof UseMoveTransformActionTypes];
 
 export default function useMoveTransform<Context = unknown>({
   autoScrollEnabled = true,
@@ -52,8 +51,7 @@ export default function useMoveTransform<Context = unknown>({
   },
 ] {
   const [state, dispatch] = useReducer(defaultMoveTransformReducer, defaultMoveTransformState);
-  const resolvedActiveNode =
-    typeof activeNode === "function" ? activeNode(state.context as Context) : activeNode;
+  const resolvedActiveNode = typeof activeNode === "function" ? activeNode(state.context as Context) : activeNode;
   const resolvedContainerNode =
     typeof containerNode === "function" ? containerNode(state.context as Context) : containerNode;
   // to get valid initial rect pass active node only if moving started
@@ -67,9 +65,7 @@ export default function useMoveTransform<Context = unknown>({
   const scrollAdjustment = useScrollOffsetsDelta(scrollOffsets);
 
   const actions = useMemo(() => {
-    const buildAction = <T extends UseMoveTransformActionTypes>(
-      type: T
-    ): ContextCallback<T, Context> => {
+    const buildAction = <T extends UseMoveTransformActionTypes>(type: T): ContextCallback<T, Context> => {
       return (coordinates: Coordinates, context?: Context) => {
         dispatch({ type: type, coordinates, context });
       };
@@ -132,10 +128,7 @@ export default function useMoveTransform<Context = unknown>({
   ];
 }
 
-function defaultMoveTransformReducer(
-  state: UseMoveTransformState,
-  action: UseMoveTransformActions
-) {
+function defaultMoveTransformReducer(state: UseMoveTransformState, action: UseMoveTransformActions) {
   const reducer: UseMoveTranformReducer = {
     [UseMoveTransformActionTypes.Start]: (state, { coordinates, context }) => {
       return {
@@ -174,7 +167,6 @@ type ContextCallback<
 > = Type extends typeof UseMoveTransformActionTypes.Start
   ? (newCoordinates: Coordinates, context?: Context) => void
   : (newCoordinates: Coordinates) => void;
-
 
 interface UseMoveTranformParams<Context> {
   modifiers?: MoveTransformModifier<Context>[];
@@ -269,7 +261,6 @@ interface UseMoveTransformState<Context = unknown> {
    */
   context: Context | null;
 }
-
 
 type UseMoveTransformActions =
   | {

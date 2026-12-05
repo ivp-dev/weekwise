@@ -21,9 +21,7 @@ export type DateLocalizationProviderProps<TDate = Date> = PropsWithChildren<{
   messages?: Partial<CalendarMessages>;
 }>;
 
-export default function DateLocalizationProvider<TDate = Date>(
-  props: DateLocalizationProviderProps<TDate>
-) {
+export default function DateLocalizationProvider<TDate = Date>(props: DateLocalizationProviderProps<TDate>) {
   const { adapter, messages, children } = props;
 
   const dateUtils = useMemo<DateAdapter<TDate>>(
@@ -31,10 +29,7 @@ export default function DateLocalizationProvider<TDate = Date>(
     [adapter]
   );
 
-  const resolvedMessages = useMemo(
-    () => resolveMessages(dateUtils.locale, messages),
-    [dateUtils.locale, messages]
-  );
+  const resolvedMessages = useMemo(() => resolveMessages(dateUtils.locale, messages), [dateUtils.locale, messages]);
 
   return (
     <DateLocalizationContext.Provider value={dateUtils as unknown as DateAdapter<CalendarDate>}>

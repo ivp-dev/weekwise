@@ -8,10 +8,7 @@ import { useCalendarContext } from "../contexts/CalendarContext";
 import { useDayWeekViewContext } from "../contexts/DayWeekViewContext";
 import type { MeasuredEventData } from "../components/day-week-view";
 
-export default function useCanResizeEvent(
-  eventDate: CalendarDate,
-  absRect: MeasuredEventData["rect"] | null
-) {
+export default function useCanResizeEvent(eventDate: CalendarDate, absRect: MeasuredEventData["rect"] | null) {
   const [canResize, setCanResize] = useState(true);
   const { preventOutBoundsChanges } = useCalendarContext();
   const { isBefore, isToday } = useCalendarDateUtils();
@@ -25,7 +22,7 @@ export default function useCanResizeEvent(
 
     // if event is before today and not today then we can't resize
     if (isBefore(eventDate) && !isToday(eventDate)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // oxlint-disable-next-line react-hooks/set-state-in-effect
       setCanResize(false);
     } else if (isToday(eventDate)) {
       // if is today then check if event is in time frame,

@@ -8,13 +8,9 @@ import {
   formatTimelineRange,
   getEventTimeFrameFromInfo,
   getTimelineRange,
+  TOUCH_HOLD_DELAY,
 } from "@weekwise/core";
-import {
-  useCalendarSize,
-  useCurrentRef,
-  useEventCallback,
-  useMergedRefs,
-} from "./hooks";
+import { useCalendarSize, useCurrentRef, useEventCallback, useMergedRefs } from "./hooks";
 
 import CalendarContext from "./contexts/CalendarContext";
 import ThemeSourceContext from "./contexts/ThemeSourceContext";
@@ -25,13 +21,7 @@ import useCalendarValue from "./hooks/useCalendarValue";
 import useNavigation from "./hooks/useNavigation";
 import { CalendarToolbar, DayWeekView, MonthView } from "./components";
 
-import type {
-  CalendarContextValue,
-  CalendarProps,
-  EventChangeInfo,
-  EventKey,
-  EventMap,
-} from "./Calendar.types";
+import type { CalendarContextValue, CalendarProps, EventChangeInfo, EventKey, EventMap } from "./Calendar.types";
 
 import styles from "./Calendar.module.css";
 
@@ -76,10 +66,7 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
   const dateUtils = useCalendarDateUtils();
   const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const handleRootRef = useMergedRefs(
-    rootRef,
-    forwardedRef,
-  );
+  const handleRootRef = useMergedRefs(rootRef, forwardedRef);
   const { viewValue, changeViewValue, view, changeView } = useCalendarValue({
     view: viewProp,
     defaultView: defaultViewProp,
@@ -93,12 +80,15 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
 
   const size = useCalendarSize(rootRef);
 
-  // pointer input: the page's cursors show while dragging, and every browser auto-scrolls alike
-  const dragAndDropApi = useRefWithInit(() => createDragAndDropApi({ input: "pointer" })).current;
+  // pointer input: the page's cursors show while dragging, and every browser auto-scrolls alike;
+  // and a touch drags an event after a long press, so a swipe still scrolls the calendar
+  const dragAndDropApi = useRefWithInit(() =>
+    createDragAndDropApi({ input: "pointer", touchDelay: TOUCH_HOLD_DELAY })
+  ).current;
 
   const eventMap = useMemo<EventMap<TValue, CalendarDate>>(
     () => buildEventMap(items, resolversRef.current, dateUtils, { hourMin, hideMinMaxTime }),
-    [dateUtils, hideMinMaxTime, hourMin, items, resolversRef],
+    [dateUtils, hideMinMaxTime, hourMin, items, resolversRef]
   );
 
   const { goBackward, goForward, goToday } = useNavigation({
@@ -109,20 +99,16 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
     viewValue,
   });
 
-  const handleOnEventChange = useEventCallback(
-    (eventKey: EventKey, date: CalendarDate, info: EventChangeInfo) => {
-      const item = eventMap.get(eventKey);
-      if (item) {
-        onEventChange?.(item.value, ...getEventTimeFrameFromInfo(dateUtils, date, info));
-      }
-    },
-  );
+  const handleOnEventChange = useEventCallback((eventKey: EventKey, date: CalendarDate, info: EventChangeInfo) => {
+    const item = eventMap.get(eventKey);
+    if (item) {
+      onEventChange?.(item.value, ...getEventTimeFrameFromInfo(dateUtils, date, info));
+    }
+  });
 
-  const handleOnEventCreate = useEventCallback(
-    (date: CalendarDate, info: EventChangeInfo) => {
-      onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info));
-    },
-  );
+  const handleOnEventCreate = useEventCallback((date: CalendarDate, info: EventChangeInfo) => {
+    onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info));
+  });
 
   const handleOnEventEdit = useEventCallback((eventKey: EventKey) => {
     const item = eventMap.get(eventKey);
@@ -138,17 +124,13 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
     }
   });
 
-  const pointerPreviewRendererRef = useCurrentRef(
-    (date: CalendarDate, start: number, duration: number) => {
-      const [from, to] = getTimelineRange(dateUtils, date, start, duration, {
-        hourMin,
-        hideMinMaxTime,
-      });
-      return pointerPreviewFormat
-        ? pointerPreviewFormat(from, to)
-        : formatTimelineRange(dateUtils, from, to);
-    },
-  );
+  const pointerPreviewRendererRef = useCurrentRef((date: CalendarDate, start: number, duration: number) => {
+    const [from, to] = getTimelineRange(dateUtils, date, start, duration, {
+      hourMin,
+      hideMinMaxTime,
+    });
+    return pointerPreviewFormat ? pointerPreviewFormat(from, to) : formatTimelineRange(dateUtils, from, to);
+  });
 
   const eventRendererRef = useCurrentRef(eventRenderer);
 
@@ -212,7 +194,7 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
       handleOnEventDelete,
       handleOnEventEdit,
       eventRendererRef,
-    ],
+    ]
   );
 
   return (
@@ -227,9 +209,7 @@ export default function Calendar<TValue, TDate = Date>(publicProps: CalendarProp
             <div className={styles.root__head}>
               <CalendarToolbar />
             </div>
-            <div className={styles.root__body}>
-              {view === "month" ? <MonthView /> : <DayWeekView />}
-            </div>
+            <div className={styles.root__body}>{view === "month" ? <MonthView /> : <DayWeekView />}</div>
           </ThemeSourceContext.Provider>
         </DragAndDropContext.Provider>
       </CalendarContext.Provider>

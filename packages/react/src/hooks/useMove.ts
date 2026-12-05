@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -12,13 +13,7 @@ import {
 
 import useGlobalListeners from "./useGlobalListeners";
 
-import type {
-  EventBase,
-  MoveData,
-  PointerCoordinates,
-  PointerType,
-  UseMoveParams,
-} from "./useMove.types";
+import type { EventBase, MoveData, PointerCoordinates, PointerType, UseMoveParams } from "./useMove.types";
 
 export default function useMove<Element extends HTMLElement = HTMLElement>(params: UseMoveParams) {
   const [{ state }] = useState<{ state: MoveData }>(() => ({
@@ -29,6 +24,8 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
       initialClientX: 0,
       initialClientY: 0,
       isDistanceReached: false,
+      holdTimer: null,
+      isTouchActive: false,
     },
   }));
 
@@ -37,7 +34,9 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
 
   const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
 
-  const listeners = useMemo<DOMAttributes<Element>>(() => {
+  useEffect(() => () => clearHold(state), [state]);
+
+  const { listeners, ref } = useMemo(() => {
     const attr: DOMAttributes<Element> = {};
 
     const stopEvent = (e: SyntheticEvent) => {
@@ -55,7 +54,7 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
       const { clientX, clientY } = coordinates;
       const { clientX: prevClientX, clientY: prevClientY } = state;
 
-      // eslint-disable-next-line react-hooks/immutability
+      // oxlint-disable-next-line react-hooks/immutability
       state.clientX = clientX;
       state.clientY = clientY;
 
@@ -88,10 +87,7 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
           const initialDeltaX = clientX - state.initialClientX;
           const initialDeltaY = clientY - state.initialClientY;
 
-          if (
-            !state.isDistanceReached &&
-            initialDeltaX ** 2 + initialDeltaY ** 2 >= distance ** 2
-          ) {
+          if (!state.isDistanceReached && initialDeltaX ** 2 + initialDeltaY ** 2 >= distance ** 2) {
             state.isDistanceReached = true;
           }
 
@@ -141,9 +137,7 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
       };
 
       const onTouchMove = (e: TouchEvent) => {
-        const touch = [...e.changedTouches].findIndex(
-          ({ identifier }) => identifier === state.activePointId
-        );
+        const touch = [...e.changedTouches].findIndex(({ identifier }) => identifier === state.activePointId);
         if (touch >= 0) {
           const trouchEvent = e.changedTouches[touch];
           // move
@@ -151,14 +145,12 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
         }
       };
       const onTouchEnd = (e: TouchEvent) => {
-        const touch = [...e.changedTouches].findIndex(
-          ({ identifier }) => identifier === state.activePointId
-        );
+        const touch = [...e.changedTouches].findIndex(({ identifier }) => identifier === state.activePointId);
         if (touch >= 0) {
           // end
           update(e.changedTouches[touch], null).end("touch", e);
 
-          addGlobalListener(window, "touchmove", onTouchMove);
+          removeGlobalListener(window, "touchmove", onTouchMove, false);
           removeGlobalListener(window, "touchend", onTouchEnd);
           removeGlobalListener(window, "touchcancel", onTouchEnd);
         }
@@ -179,36 +171,115 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
         } else update(touch, null);
       };
     } else {
+      const removePointerListeners = () => {
+        removeGlobalListener(window, "pointermove", onPointerMove, false);
+        removeGlobalListener(window, "pointerup", onPointerUp, false);
+        removeGlobalListener(window, "pointercancel", onPointerUp, false);
+      };
+
+      // a touch that has not held still for `touchDelay` yet: drop it and let the page scroll
+      const releaseHold = () => {
+        clearHold(state);
+        removePointerListeners();
+        update(state, null);
+      };
+
       const onPointerMove = (e: PointerEvent) => {
-        if (e.pointerId === state.activePointId) {
-          const pointerType = (e.pointerType || "mouse") as PointerType;
-          update(e).move(pointerType, e);
+        if (e.pointerId !== state.activePointId) {
+          return;
         }
+
+        if (state.holdTimer !== null) {
+          const deltaX = e.clientX - state.initialClientX;
+          const deltaY = e.clientY - state.initialClientY;
+
+          if (deltaX ** 2 + deltaY ** 2 > TOUCH_HOLD_TOLERANCE ** 2) {
+            releaseHold();
+          } else {
+            update(e);
+          }
+          return;
+        }
+
+        const pointerType = (e.pointerType || "mouse") as PointerType;
+        update(e).move(pointerType, e);
       };
 
       const onPointerUp = (e: PointerEvent) => {
-        if (e.pointerId === state.activePointId) {
-          const pointerType = (e.pointerType || "mouse") as PointerType;
-
-          update(e, null).end(pointerType, e);
-
-          removeGlobalListener(window, "pointermove", onPointerMove, false);
-          removeGlobalListener(window, "pointerup", onPointerUp, false);
-          removeGlobalListener(window, "pointercancel", onPointerUp, false);
+        if (e.pointerId !== state.activePointId) {
+          return;
         }
+
+        // lifted, or taken by the browser to scroll, before the hold: no gesture
+        if (state.holdTimer !== null) {
+          releaseHold();
+          return;
+        }
+
+        const pointerType = (e.pointerType || "mouse") as PointerType;
+
+        // oxlint-disable-next-line react-hooks/immutability
+        state.isTouchActive = false;
+        update(e, null).end(pointerType, e);
+        removePointerListeners();
+      };
+
+      const startPointer = (pointerType: PointerType, event: EventBase) => {
+        if (update(state).start(pointerType, event) === false) {
+          return false;
+        }
+
+        // oxlint-disable-next-line react-hooks/immutability
+        state.isTouchActive = pointerType === "touch";
+        return true;
       };
 
       attr.onPointerDown = (e: ReactPointerEvent) => {
-        if (e.button === 0 && state.activePointId === null) {
-          const pointerType = (e.pointerType || "mouse") as PointerType;
+        if (e.button !== 0 || state.activePointId !== null) {
+          return;
+        }
 
-          if (update(e, e.pointerId).start(pointerType, e) !== false) {
-            addGlobalListener(window, "pointermove", onPointerMove, false);
-            addGlobalListener(window, "pointerup", onPointerUp, false);
-            addGlobalListener(window, "pointercancel", onPointerUp, false);
+        const pointerType = (e.pointerType || "mouse") as PointerType;
+        const { touchDelay = 0 } = paramsRef.current;
 
-            stopEvent(e);
-          } else update(e, null);
+        update(e, e.pointerId);
+
+        if (pointerType === "touch" && touchDelay > 0) {
+          // until the hold the touch may still be a scroll: the gesture starts after `touchDelay`
+          // oxlint-disable-next-line react-hooks/immutability
+          state.initialClientX = e.clientX;
+          state.initialClientY = e.clientY;
+
+          const event = e.nativeEvent;
+          state.holdTimer = setTimeout(() => {
+            state.holdTimer = null;
+
+            if (!startPointer(pointerType, event)) {
+              releaseHold();
+              return;
+            }
+
+            // the hold has taken: a short buzz where it is supported (not iOS Safari)
+            if ("vibrate" in navigator) {
+              navigator.vibrate(HOLD_VIBRATION);
+            }
+          }, touchDelay);
+        } else if (!startPointer(pointerType, e)) {
+          update(e, null);
+          return;
+        }
+
+        addGlobalListener(window, "pointermove", onPointerMove, false);
+        addGlobalListener(window, "pointerup", onPointerUp, false);
+        addGlobalListener(window, "pointercancel", onPointerUp, false);
+
+        stopEvent(e);
+      };
+
+      // a long press opens the context menu on Android: not during a touch gesture
+      attr.onContextMenu = (e: ReactMouseEvent) => {
+        if (state.holdTimer !== null || state.isTouchActive) {
+          e.preventDefault();
         }
       };
     }
@@ -248,8 +319,42 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
       }
     };
 
-    return attr;
+    // a touch gesture follows the finger instead of scrolling: the listener has to be on the
+    // element before the touch starts, else iOS sends its moves as not cancelable
+    const preventTouchScroll = (e: Event) => {
+      if (state.isTouchActive && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const touch: { target: Element | null } = { target: null };
+    const ref = (node: Element | null) => {
+      if (touch.target) {
+        removeGlobalListener(touch.target, "touchmove", preventTouchScroll);
+      }
+
+      touch.target = node;
+
+      if (node) {
+        addGlobalListener(node, "touchmove", preventTouchScroll, { passive: false });
+      }
+    };
+
+    return { listeners: attr, ref };
   }, [addGlobalListener, removeGlobalListener, state]);
 
-  return { listeners };
+  return { listeners, ref };
+}
+
+/** Buzz when a touch hold starts a gesture, in milliseconds. */
+const HOLD_VIBRATION = 10;
+
+/** How far a touch may drift while it holds for `touchDelay`, in pixels. */
+const TOUCH_HOLD_TOLERANCE = 10;
+
+function clearHold(state: MoveData) {
+  if (state.holdTimer !== null) {
+    clearTimeout(state.holdTimer);
+    state.holdTimer = null;
+  }
 }

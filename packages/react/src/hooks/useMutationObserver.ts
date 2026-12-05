@@ -9,11 +9,7 @@ export function useMutationObserver(cb: MutationCallback, disabled = false) {
   cbRef.current = cb;
 
   const mutationObserver = useMemo(() => {
-    if (
-      disabled ||
-      typeof window === "undefined" ||
-      typeof window.MutationObserver === "undefined"
-    ) {
+    if (disabled || typeof window === "undefined" || typeof window.MutationObserver === "undefined") {
       return undefined;
     }
 

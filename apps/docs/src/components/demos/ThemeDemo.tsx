@@ -27,8 +27,7 @@ export default function ThemeDemo() {
       <DemoControls>
         {Object.keys(THEMES).map((name) => (
           <label key={name}>
-            <input type="radio" name="theme" checked={name === theme} onChange={() => setTheme(name as Theme)} />{" "}
-            {name}
+            <input type="radio" name="theme" checked={name === theme} onChange={() => setTheme(name as Theme)} /> {name}
           </label>
         ))}
       </DemoControls>

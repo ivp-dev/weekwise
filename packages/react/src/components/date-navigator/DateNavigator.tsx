@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
+import { useGlobalListeners } from "../../hooks";
 import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
@@ -32,6 +33,7 @@ export default function DateNavigator({
   const [open, setOpen] = useState(false);
   const [pickerMonth, setPickerMonth] = useState(() => getStartOfMonth(viewValue));
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
 
   const { refs, floatingStyles } = useFloating({
     placement: "bottom",
@@ -58,22 +60,16 @@ export default function DateNavigator({
       }
     };
 
-    document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [open, refs.floating]);
+    addGlobalListener(document, "pointerdown", handlePointerDown);
+    return () => removeGlobalListener(document, "pointerdown", handlePointerDown);
+  }, [addGlobalListener, open, refs.floating, removeGlobalListener]);
 
   const heading = useMemo(
-    () =>
-      renderHeading
-        ? renderHeading(viewValue, view)
-        : getViewHeading(dateUtils, view, viewValue, startWeek),
+    () => (renderHeading ? renderHeading(viewValue, view) : getViewHeading(dateUtils, view, viewValue, startWeek)),
     [dateUtils, renderHeading, startWeek, view, viewValue]
   );
 
-  const gridDays = useMemo(
-    () => getMonthGrid(dateUtils, pickerMonth, startWeek),
-    [dateUtils, pickerMonth, startWeek]
-  );
+  const gridDays = useMemo(() => getMonthGrid(dateUtils, pickerMonth, startWeek), [dateUtils, pickerMonth, startWeek]);
 
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
@@ -110,9 +106,7 @@ export default function DateNavigator({
         className={cx(className, styles.root__toggle)}
       >
         <span className={styles.root__toggleLabel}>{heading}</span>
-        <ChevronIcon
-          className={cx(styles.root__toggleIcon, { [styles.root__toggleIcon_open]: open })}
-        />
+        <ChevronIcon className={cx(styles.root__toggleIcon, { [styles.root__toggleIcon_open]: open })} />
       </button>
 
       {open && (
@@ -132,9 +126,7 @@ export default function DateNavigator({
               >
                 <ChevronIcon className={styles.popover__navBackward} />
               </button>
-              <div className={styles.popover__title}>
-                {formatMonthYear(dateUtils, pickerMonth)}
-              </div>
+              <div className={styles.popover__title}>{formatMonthYear(dateUtils, pickerMonth)}</div>
               <button
                 type="button"
                 aria-label={messages.nextMonth}

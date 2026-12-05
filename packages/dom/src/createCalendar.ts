@@ -142,9 +142,7 @@ export function createCalendar<TValue, TDate = Date>(
       eventMap: eventMap,
       isDayDisabled: (date) => options.getIsDayDisabled?.(date) ?? false,
       renderEventContent: (event: EventData<unknown, CalendarDate>) => {
-        const content = options.renderEvent
-          ? options.renderEvent(event.value as TValue, view)
-          : String(event.key);
+        const content = options.renderEvent ? options.renderEvent(event.value as TValue, view) : String(event.key);
         return typeof content === "string" ? document.createTextNode(content) : content;
       },
       eventClass: (base, event) => {
@@ -158,8 +156,7 @@ export function createCalendar<TValue, TDate = Date>(
           : formatTimelineRange(dateUtils, from, to);
       },
       changeEvent,
-      createEvent: (date, info) =>
-        options.onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info)),
+      createEvent: (date, info) => options.onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info)),
       editEvent: (key) => {
         const item = itemOf(key);
         if (item !== undefined) options.onEventEdit?.(item);
@@ -186,11 +183,7 @@ export function createCalendar<TValue, TDate = Date>(
     root.classList.toggle("ww-calendar--disabled", ctx.disabled);
     root.replaceChildren(
       h("div", { class: "ww-calendar__head" }, renderToolbar(ctx)),
-      h(
-        "div",
-        { class: "ww-calendar__body" },
-        view === "month" ? renderMonthView(ctx) : renderDayWeekView(ctx)
-      )
+      h("div", { class: "ww-calendar__body" }, view === "month" ? renderMonthView(ctx) : renderDayWeekView(ctx))
     );
 
     const scroller = root.querySelector("[data-ww-scroll]");

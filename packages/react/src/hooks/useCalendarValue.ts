@@ -6,16 +6,8 @@ import { getViewChangeTarget, mergeCallbacks, normalizeViewValue, transferDay } 
 import type { CalendarView, UseCalendarValueParams } from "../Calendar.types";
 
 export default function useCalendarValue<TDate>(params: UseCalendarValueParams<TDate>) {
-  const {
-    view,
-    defaultView,
-    startWeek,
-    viewValue,
-    defaultViewValue,
-    dateUtils,
-    onChangeView,
-    onChangeViewValue,
-  } = params;
+  const { view, defaultView, startWeek, viewValue, defaultViewValue, dateUtils, onChangeView, onChangeViewValue } =
+    params;
 
   const [controlledView, setControlledView] = useControlled<CalendarView>({
     controlled: view,
@@ -24,8 +16,7 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
   });
 
   const calculateViewValue = useCallback(
-    (view: CalendarView, viewValue?: TDate) =>
-      normalizeViewValue(dateUtils, view, viewValue, startWeek),
+    (view: CalendarView, viewValue?: TDate) => normalizeViewValue(dateUtils, view, viewValue, startWeek),
     [dateUtils, startWeek]
   );
 

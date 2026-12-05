@@ -20,22 +20,13 @@ test("switches between day, week and month views", async ({ page }) => {
   await openStory(page, "calendar--empty-week");
 
   await page.getByRole("button", { name: "Day", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true"
-  );
+  await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("button", { name: "Month", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true"
-  );
+  await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("button", { name: "Week", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true"
-  );
+  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
 test("renders events in the week view", async ({ page }) => {
@@ -54,9 +45,7 @@ test("navigates to the next week via the forward button", async ({ page }) => {
 
   await page.getByRole("button", { name: "Next" }).click();
 
-  await expect
-    .poll(async () => (await heading.textContent()) !== before)
-    .toBe(true);
+  await expect.poll(async () => (await heading.textContent()) !== before).toBe(true);
 });
 
 test("opens the date navigator and picks a day", async ({ page }) => {
@@ -163,7 +152,10 @@ test("draws a multi-day event as one bar in the month view and stretches it by i
   await expect(bar).toHaveAttribute("style", /--ww-span: 4/);
 });
 
-for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
+for (const [layout, width] of [
+  ["compact", 1280],
+  ["narrow", 800],
+] as const) {
   test(`draws an hour-long event over an hour of the ${layout} grid`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openStory(page, "calendar--empty-week");
@@ -193,8 +185,13 @@ for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
   });
 }
 
-for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
-  test(`puts the now line at the current time of the ${layout} grid, its label inside the time column`, async ({ page }) => {
+for (const [layout, width] of [
+  ["compact", 1280],
+  ["narrow", 800],
+] as const) {
+  test(`puts the now line at the current time of the ${layout} grid, its label inside the time column`, async ({
+    page,
+  }) => {
     await page.clock.setFixedTime(new Date(2024, 4, 15, 13, 9));
     await page.setViewportSize({ width, height: 900 });
     await openStory(page, "calendar--today");

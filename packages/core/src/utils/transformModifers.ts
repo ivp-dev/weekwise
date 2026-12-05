@@ -26,10 +26,7 @@ export const boundingResizableContainerModifier: MoveTransformModifier = ({
   return transform;
 };
 
-export const boundingDraggableContainerModifier: MoveTransformModifier = ({
-  transform,
-  containerNodeRect,
-}) => {
+export const boundingDraggableContainerModifier: MoveTransformModifier = ({ transform, containerNodeRect }) => {
   if (!containerNodeRect) {
     return transform;
   }

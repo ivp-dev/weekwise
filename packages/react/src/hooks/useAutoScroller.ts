@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/exhaustive-deps */
+/* oxlint-disable react-hooks/exhaustive-deps */
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import type { ClientRect, Coordinates } from "@weekwise/core";

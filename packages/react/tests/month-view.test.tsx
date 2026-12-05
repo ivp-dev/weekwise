@@ -211,9 +211,7 @@ describe("MonthView", () => {
     };
 
     const onEventChange = vi.fn();
-    const items = [
-      { id: "lunch", title: "Lunch", start: new Date(2024, 4, 14, 12), end: new Date(2024, 4, 14, 13) },
-    ];
+    const items = [{ id: "lunch", title: "Lunch", start: new Date(2024, 4, 14, 12), end: new Date(2024, 4, 14, 13) }];
     const { container } = renderWithLocalization(
       <Calendar
         view="month"
@@ -384,5 +382,4 @@ describe("MonthView", () => {
 
     expect(document.documentElement).not.toHaveClass("ww-cursor-grabbing");
   });
-
 });

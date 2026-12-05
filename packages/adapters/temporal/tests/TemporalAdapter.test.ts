@@ -42,7 +42,10 @@ describe("TemporalAdapter", () => {
     });
 
     it("lets patterns be overridden with tokens or Intl options", () => {
-      const custom = new TemporalAdapter({ timeZone: TZ, formats: { timeShort: "h:mm a", date: { dateStyle: "medium" } } });
+      const custom = new TemporalAdapter({
+        timeZone: TZ,
+        formats: { timeShort: "h:mm a", date: { dateStyle: "medium" } },
+      });
       expect(custom.format(DATE, "timeShort")).toBe("2:30 pm");
       expect(custom.format(DATE, "date")).toBe("15 May 2024");
     });
@@ -147,7 +150,9 @@ describe("TemporalAdapter", () => {
   describe("parse", () => {
     it("parses built-in localized patterns", () => {
       expect(adapter.parse("15/05/2024, 14:30", "dateTimeShort").equals(at(2024, 5, 15, 14, 30))).toBe(true);
-      expect(new TemporalAdapter({ locale: "de", timeZone: TZ }).parse("15.05.2024", "date").equals(at(2024, 5, 15))).toBe(true);
+      expect(
+        new TemporalAdapter({ locale: "de", timeZone: TZ }).parse("15.05.2024", "date").equals(at(2024, 5, 15))
+      ).toBe(true);
       const us = new TemporalAdapter({ locale: "en-US", timeZone: TZ });
       expect(us.parse("05/15/2024, 2:30 PM", "dateTimeShort").equals(at(2024, 5, 15, 14, 30))).toBe(true);
     });
@@ -155,7 +160,9 @@ describe("TemporalAdapter", () => {
     it("parses tokens, month names included", () => {
       expect(adapter.parse("15/05/2024", "dd/MM/yyyy").equals(at(2024, 5, 15))).toBe(true);
       expect(adapter.parse("May 15, 2024", "MMM d, yyyy").equals(at(2024, 5, 15))).toBe(true);
-      expect(new TemporalAdapter({ locale: "ru", timeZone: TZ }).parse("15 мая 2024", "d MMMM yyyy").equals(at(2024, 5, 15))).toBe(true);
+      expect(
+        new TemporalAdapter({ locale: "ru", timeZone: TZ }).parse("15 мая 2024", "d MMMM yyyy").equals(at(2024, 5, 15))
+      ).toBe(true);
     });
 
     it("tryParse and isMatch reject what does not match or does not exist", () => {
@@ -169,7 +176,15 @@ describe("TemporalAdapter", () => {
 
   describe("names", () => {
     it("weekday and month names", () => {
-      expect([0, 1, 2, 3, 4, 5, 6].map((day) => adapter.weekDayShortName(day))).toEqual(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+      expect([0, 1, 2, 3, 4, 5, 6].map((day) => adapter.weekDayShortName(day))).toEqual([
+        "Sun",
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+      ]);
       expect(adapter.monthShortName(at(2024, 12, 1))).toBe("Dec");
       expect(adapter.monthFullName(at(2024, 12, 1))).toBe("December");
     });

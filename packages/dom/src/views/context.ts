@@ -55,8 +55,7 @@ export interface ViewContext {
   onCleanup(fn: () => void): void;
 }
 
-export const clamp = (value: number, min: number, max: number) =>
-  Math.min(Math.max(value, min), max);
+export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /** Shared keyboard and double-click handling of event elements. */
 export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: ViewContext) {

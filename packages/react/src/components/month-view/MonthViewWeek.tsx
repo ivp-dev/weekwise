@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import type { EventKey, MonthBar, MonthWeekLayout, CalendarDate } from "@weekwise/core";
 
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
@@ -15,6 +17,8 @@ export interface MonthViewWeekProps {
   days: CalendarDate[];
   /** Index of the week's first day in the month grid. */
   firstDayIndex: number;
+  /** Ref for the cell of the day at an index in the month grid. */
+  cellRef: (index: number) => (node: HTMLDivElement | null) => void;
   /** Bars to draw: with the resized event's new range while it changes. */
   layout: MonthWeekLayout<unknown, CalendarDate>;
   /**
@@ -30,20 +34,23 @@ export interface MonthViewWeekProps {
 
 /** One week row: day cells, the bars of the events over them and "+N more" labels. */
 export default function MonthViewWeek(props: MonthViewWeekProps) {
-  const { days, firstDayIndex, layout, sourceBars, lanes, resizingKey, resize } = props;
+  const { days, firstDayIndex, cellRef, layout, sourceBars, lanes, resizingKey, resize } = props;
+  const weekRef = useRef<HTMLDivElement>(null);
 
   const { viewValue, eventRenderer, view, disabled } = useCalendarContext();
   const { getMonthDay, isSameMonth, isToday, toMillis } = useCalendarDateUtils();
   const messages = useMessages();
 
   const isResizing = resizingKey !== undefined;
-  const renderEvent = (bar: MonthBar<unknown, CalendarDate>) => eventRenderer.current?.(bar.value, view, { isStart: bar.isStart, isEnd: bar.isEnd });
+  const renderEvent = (bar: MonthBar<unknown, CalendarDate>) =>
+    eventRenderer.current?.(bar.value, view, { isStart: bar.isStart, isEnd: bar.isEnd });
 
   const renderBar = (bar: MonthBar<unknown, CalendarDate>, isResizeSource = false) => (
     <MonthViewEvent
       key={bar.key}
       eventData={bar}
       weekDays={days}
+      weekRef={weekRef}
       resizable={!disabled}
       resize={resize}
       isResizeSource={isResizeSource}
@@ -54,10 +61,11 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
   );
 
   return (
-    <div className={styles.root__week}>
+    <div ref={weekRef} className={styles.root__week}>
       {days.map((day, column) => (
         <MonthViewDay
           key={toMillis(day)}
+          ref={cellRef(firstDayIndex + column)}
           targetDate={day}
           data-day-index={firstDayIndex + column}
           data-is-outside={isSameMonth(day, viewValue) ? undefined : true}

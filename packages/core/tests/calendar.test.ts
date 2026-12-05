@@ -231,8 +231,7 @@ describe("now line edge cases", () => {
   it("does not let today's editable range start before the time frame", () => {
     at(new Date(2024, 4, 15, 7, 0));
     expect(getTimeFrame(dateUtils, new Date(2024, 4, 15), { hourMin: 8, hourMax: 20, hideMinMaxTime: false })).toEqual([
-      480,
-      1200,
+      480, 1200,
     ]);
   });
 
@@ -394,9 +393,7 @@ describe("events across midnight", () => {
   });
 
   it("shows the end's date in the preview label when it is another day", () => {
-    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 9), new Date(2024, 4, 13, 10))).not.toContain(
-      "14"
-    );
+    expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 9), new Date(2024, 4, 13, 10))).not.toContain("14");
     // an end at midnight belongs to the start's day
     expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 22), new Date(2024, 4, 14))).not.toContain("14");
     expect(formatTimelineRange(dateUtils, new Date(2024, 4, 13, 22), new Date(2024, 4, 14, 1))).toMatch(
@@ -457,7 +454,11 @@ describe("month week layout", () => {
   });
 
   it("counts the events that do not fit per day", () => {
-    const items = Array.from({ length: 4 }, (_, idx) => ({ id: `e${idx}`, start: at(15, 9 + idx), end: at(15, 10 + idx) }));
+    const items = Array.from({ length: 4 }, (_, idx) => ({
+      id: `e${idx}`,
+      start: at(15, 9 + idx),
+      end: at(15, 10 + idx),
+    }));
     items.push({ id: "long", start: at(13, 9), end: at(16, 9) });
     const { bars: visible, hidden } = layout(items, 3);
     expect(visible.map(({ key }) => key)).toEqual(["long", "e0", "e1"]);

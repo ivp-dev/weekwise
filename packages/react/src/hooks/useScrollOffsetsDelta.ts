@@ -5,17 +5,14 @@ import type { Coordinates } from "@weekwise/core";
 
 import { defaultCoordinates, subtract } from "@weekwise/core";
 
-export function useScrollOffsetsDelta(
-  scrollOffsets: Coordinates,
-  dependencies: DependencyList = emptyArray
-) {
+export function useScrollOffsetsDelta(scrollOffsets: Coordinates, dependencies: DependencyList = emptyArray) {
   const initialScrollOffsets = useRef<Coordinates | null>(null);
 
   useEffect(
     () => {
       initialScrollOffsets.current = null;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
     dependencies
   );
 
@@ -31,7 +28,5 @@ export function useScrollOffsetsDelta(
     }
   }, [scrollOffsets]);
 
-  return initialScrollOffsets.current
-    ? subtract(scrollOffsets, initialScrollOffsets.current)
-    : defaultCoordinates;
+  return initialScrollOffsets.current ? subtract(scrollOffsets, initialScrollOffsets.current) : defaultCoordinates;
 }

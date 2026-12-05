@@ -7,22 +7,24 @@ import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 import { DateLocalizationProvider } from "../src/date-localization";
 
 export function renderWithLocalization(ui: ReactElement): RenderResult {
-  return render(
-    <DateLocalizationProvider adapter={DateFnsAdapter}>{ui}</DateLocalizationProvider>
-  );
+  return render(<DateLocalizationProvider adapter={DateFnsAdapter}>{ui}</DateLocalizationProvider>);
 }
 
 export function LocalizationWrapper({ children }: { children: ReactNode }) {
-  return (
-    <DateLocalizationProvider adapter={DateFnsAdapter}>
-      {children}
-    </DateLocalizationProvider>
-  );
+  return <DateLocalizationProvider adapter={DateFnsAdapter}>{children}</DateLocalizationProvider>;
 }
 /** Dispatches a primary pointer event of the left button, as the calendar's pointer drags read it. */
 export function firePointer(target: EventTarget, type: string, clientX = 0, clientY = 0) {
   target.dispatchEvent(
-    new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, clientX, clientY })
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX,
+      clientY,
+    })
   );
 }
 

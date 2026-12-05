@@ -16,13 +16,7 @@ const defaultScrollIntent: ScrollIntent = {
   y: { [ScrollDirection.Backward]: false, [ScrollDirection.Forward]: false },
 };
 
-export default function useScrollIntent({
-  delta,
-  disabled,
-}: {
-  delta: Coordinates;
-  disabled: boolean;
-}): ScrollIntent {
+export default function useScrollIntent({ delta, disabled }: { delta: Coordinates; disabled: boolean }): ScrollIntent {
   const previousDelta = usePrevious(delta);
 
   return useComputed<ScrollIntent>(
@@ -40,13 +34,11 @@ export default function useScrollIntent({
       // Keep track of the user intent to scroll in each direction for both axis
       return {
         x: {
-          [ScrollDirection.Backward]:
-            previousIntent.x[ScrollDirection.Backward] || direction.x === -1,
+          [ScrollDirection.Backward]: previousIntent.x[ScrollDirection.Backward] || direction.x === -1,
           [ScrollDirection.Forward]: previousIntent.x[ScrollDirection.Forward] || direction.x === 1,
         },
         y: {
-          [ScrollDirection.Backward]:
-            previousIntent.y[ScrollDirection.Backward] || direction.y === -1,
+          [ScrollDirection.Backward]: previousIntent.y[ScrollDirection.Backward] || direction.y === -1,
           [ScrollDirection.Forward]: previousIntent.y[ScrollDirection.Forward] || direction.y === 1,
         },
       };

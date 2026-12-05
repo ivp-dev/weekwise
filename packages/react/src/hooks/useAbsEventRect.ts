@@ -6,13 +6,15 @@ import { getClientRect, round, subtract } from "@weekwise/core";
 
 export default function useAbsEventRect(
   rootRef: RefObject<HTMLDivElement | null>,
+  /** The element the event is positioned in. */
+  containerRef: RefObject<HTMLElement | null>,
   relativeRect: MeasuredEventData["rect"]
 ) {
   const [absEventRect, setAbsEventRect] = useState<MeasuredEventData["rect"] | null>(null);
 
   useIsomorphicLayoutEffect(() => {
     const rootEl = rootRef.current,
-      parentEl = rootRef.current?.parentElement;
+      parentEl = containerRef.current;
 
     if (rootEl && parentEl) {
       const { height, width, ...positions } = getClientRect(rootEl);
@@ -23,8 +25,8 @@ export default function useAbsEventRect(
         round(relativeRect, { height, width, x, y })
       );
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rootRef, ...Object.values(relativeRect)]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [rootRef, containerRef, ...Object.values(relativeRect)]);
 
   return absEventRect;
 }

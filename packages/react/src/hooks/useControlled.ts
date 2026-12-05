@@ -42,16 +42,10 @@ export default function useControlled<T>(
 export default function useControlled<T>(
   params: UseControlledWithInitialParams<T>
 ): [T, Dispatch<SetStateAction<T>>, boolean];
-export default function useControlled<T>(
-  params: UseControlledParams<T> | UseControlledWithInitialParams<T>
-) {
+export default function useControlled<T>(params: UseControlledParams<T> | UseControlledWithInitialParams<T>) {
   const { controlled, default: defaultValueProp } = params;
   const [valueState, setValueState] = useState(() => {
-    if (
-      defaultValueProp === undefined &&
-      "initialState" in params &&
-      params.initialState !== undefined
-    ) {
+    if (defaultValueProp === undefined && "initialState" in params && params.initialState !== undefined) {
       return params.initialState;
     }
     return defaultValueProp;
@@ -61,7 +55,7 @@ export default function useControlled<T>(
   const isControlled = useIsControlled(controlled);
 
   if (isDevEnvironment) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
+    // oxlint-disable-next-line react-hooks/rules-of-hooks
     useAssert(isControlled, controlled, defaultValue, defaultValueProp);
   }
 

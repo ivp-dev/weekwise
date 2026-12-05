@@ -548,3 +548,110 @@ describe("the native drag image", () => {
     root.remove();
   });
 });
+
+describe("createDragAndDropApi with a touch delay", () => {
+  const TOUCH_DELAY = 500;
+  let api: DragAndDropApi;
+  let root: HTMLElement;
+  let source: HTMLElement;
+  let unregisterRoot: () => void;
+
+  function pointer(target: EventTarget, type: string, clientX: number, clientY: number, pointerType = "touch") {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        isPrimary: true,
+        button: 0,
+        pointerType,
+        clientX,
+        clientY,
+      })
+    );
+  }
+
+  /** Dispatches a cancelable `touchmove` on the source: whether the page would scroll under it. */
+  function touchMoveScrolls() {
+    const event = new Event("touchmove", { bubbles: true, cancelable: true });
+    source.dispatchEvent(event);
+    return !event.defaultPrevented;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    api = createDragAndDropApi({ input: "pointer", touchDelay: TOUCH_DELAY });
+    root = document.createElement("div");
+    source = document.createElement("div");
+    root.append(source);
+    document.body.append(root);
+    unregisterRoot = api.getState().registerRootElement(root);
+  });
+
+  afterEach(() => {
+    unregisterRoot();
+    root.remove();
+    vi.useRealTimers();
+  });
+
+  function registerSource() {
+    const callbacks = { onDragStart: vi.fn(), onDragMove: vi.fn(), onDragEnd: vi.fn() };
+    api.getState().registerDragSource(source, { getItems: () => [{ event: "data" }], ...callbacks });
+    return callbacks;
+  }
+
+  it("starts a touch drag after the hold, under the finger, and stops the page scrolling", () => {
+    const { onDragStart, onDragMove, onDragEnd } = registerSource();
+
+    pointer(source, "pointerdown", 10, 10);
+    vi.advanceTimersByTime(TOUCH_DELAY - 1);
+    expect(api.getState().isDragging()).toBe(false);
+    expect(touchMoveScrolls()).toBe(true);
+
+    vi.advanceTimersByTime(1);
+    expect(api.getState().isDragging()).toBe(true);
+    expect(onDragStart).toHaveBeenCalledWith({ type: "dragstart", x: 10, y: 10 });
+    expect(onDragMove).toHaveBeenCalledWith({ type: "dragmove", x: 10, y: 10 });
+    expect(touchMoveScrolls()).toBe(false);
+
+    pointer(source, "pointermove", 10, 60);
+    expect(onDragMove).toHaveBeenLastCalledWith({ type: "dragmove", x: 10, y: 60 });
+
+    pointer(source, "pointerup", 10, 60);
+    expect(onDragEnd).toHaveBeenCalledTimes(1);
+    expect(touchMoveScrolls()).toBe(true);
+  });
+
+  it("leaves a touch that moves before the hold to the page", () => {
+    const { onDragStart } = registerSource();
+
+    pointer(source, "pointerdown", 10, 10);
+    pointer(source, "pointermove", 10, 40);
+    vi.advanceTimersByTime(TOUCH_DELAY);
+    pointer(source, "pointermove", 10, 80);
+    pointer(source, "pointerup", 10, 80);
+
+    expect(onDragStart).not.toHaveBeenCalled();
+    expect(api.getState().isDragging()).toBe(false);
+  });
+
+  it("ignores a touch lifted before the hold", () => {
+    const { onDragStart } = registerSource();
+
+    pointer(source, "pointerdown", 10, 10);
+    pointer(source, "pointerup", 10, 10);
+    vi.advanceTimersByTime(TOUCH_DELAY);
+
+    expect(onDragStart).not.toHaveBeenCalled();
+  });
+
+  it("drags a mouse past the threshold at once", () => {
+    const { onDragStart } = registerSource();
+
+    pointer(source, "pointerdown", 10, 10, "mouse");
+    pointer(source, "pointermove", 30, 10, "mouse");
+
+    expect(onDragStart).toHaveBeenCalledTimes(1);
+    pointer(source, "pointerup", 30, 10, "mouse");
+  });
+});

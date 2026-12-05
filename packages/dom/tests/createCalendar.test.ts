@@ -394,11 +394,7 @@ describe("pointer interactions", () => {
     mount({ onEventChange });
     // grab Review (Thu 14:00) and drop it on Saturday one hour later
     drag($(".ww-event[data-key='b'] .ww-event__content"), [350, 850], [550, 910]);
-    expect(onEventChange).toHaveBeenCalledWith(
-      ITEMS[1],
-      new Date(2024, 4, 18, 15, 0),
-      new Date(2024, 4, 18, 16, 0)
-    );
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], new Date(2024, 4, 18, 15, 0), new Date(2024, 4, 18, 16, 0));
   });
 
   it("cancels a move with Escape", () => {
@@ -424,11 +420,7 @@ describe("pointer interactions", () => {
     const onEventChange = vi.fn();
     mount({ view: "month", onEventChange });
     drag($(".ww-month__event[data-key='a']"), monthPoint("16"), monthPoint("22"));
-    expect(onEventChange).toHaveBeenCalledWith(
-      ITEMS[0],
-      new Date(2024, 4, 22, 9, 0),
-      new Date(2024, 4, 22, 9, 30)
-    );
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], new Date(2024, 4, 22, 9, 0), new Date(2024, 4, 22, 9, 30));
   });
 
   it("moves a multi-day event by the days it is dragged, from any of its days", () => {
@@ -461,11 +453,114 @@ describe("pointer interactions", () => {
   });
 });
 
+describe("touch", () => {
+  const HOLD = 500;
+
+  beforeEach(() => {
+    mockLayout();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(NOW);
+  });
+
+  function touch(type: string, target: EventTarget, x: number, y: number) {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: y,
+        pointerId: 1,
+        button: 0,
+        pointerType: "touch",
+      })
+    );
+  }
+
+  /** Whether a cancelable `touchmove` on `target` would scroll the page. */
+  function touchMoveScrolls(target: EventTarget) {
+    const event = new Event("touchmove", { bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return !event.defaultPrevented;
+  }
+
+  it("creates an event after a long press, showing the slot before the finger moves", () => {
+    const onEventCreate = vi.fn();
+    mount({ onEventCreate });
+    const drawer = $$(".ww-dayweek__drawer")[4];
+
+    touch("pointerdown", drawer, 450, 600);
+    vi.advanceTimersByTime(HOLD - 1);
+    expect($(".ww-dayweek__spotlight")).toBeNull();
+    expect(touchMoveScrolls(drawer)).toBe(true);
+
+    vi.advanceTimersByTime(1);
+    expect($(".ww-dayweek__spotlight")).not.toBeNull();
+    expect(touchMoveScrolls(drawer)).toBe(false);
+
+    touch("pointermove", document, 450, 720);
+    touch("pointerup", document, 450, 720);
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0));
+    expect(touchMoveScrolls(drawer)).toBe(true);
+  });
+
+  it("leaves a swipe to scroll, and takes the next touch", () => {
+    const onEventCreate = vi.fn();
+    mount({ onEventCreate });
+    const drawer = $$(".ww-dayweek__drawer")[4];
+
+    touch("pointerdown", drawer, 450, 600);
+    touch("pointermove", document, 450, 640);
+    vi.advanceTimersByTime(HOLD);
+    touch("pointerup", document, 450, 700);
+    expect(onEventCreate).not.toHaveBeenCalled();
+    expect($(".ww-dayweek__spotlight")).toBeNull();
+
+    touch("pointerdown", drawer, 450, 600);
+    vi.advanceTimersByTime(HOLD);
+    touch("pointermove", document, 450, 660);
+    touch("pointerup", document, 450, 660);
+    expect(onEventCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves an event after a long press", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange });
+    const content = $(".ww-event[data-key='b'] .ww-event__content");
+
+    touch("pointerdown", content, 350, 850);
+    vi.advanceTimersByTime(HOLD);
+    expect($(".ww-event--ghost")).not.toBeNull();
+
+    touch("pointermove", document, 550, 910);
+    touch("pointerup", document, 550, 910);
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], new Date(2024, 4, 18, 15, 0), new Date(2024, 4, 18, 16, 0));
+  });
+
+  it("resizes an event from its edge at once", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange });
+    const handle = $(".ww-event[data-key='b'] .ww-event__resize--bottom");
+
+    touch("pointerdown", handle, 350, 900);
+    touch("pointermove", document, 350, 930);
+    touch("pointermove", document, 350, 960);
+    touch("pointerup", document, 350, 960);
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), THU(16));
+  });
+});
+
 describe("compact layout", () => {
   /** Lays the calendar out `width` pixels wide. */
   const mockWidth = (width: number) =>
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      left: 0, top: 0, width, height: 600, right: width, bottom: 600, x: 0, y: 0,
+      left: 0,
+      top: 0,
+      width,
+      height: 600,
+      right: width,
+      bottom: 600,
+      x: 0,
+      y: 0,
     } as DOMRect);
 
   const viewportHeight = () => $(".ww-dayweek__viewport").style.height;
@@ -531,7 +626,14 @@ describe("compact layout", () => {
 describe("hidden events", () => {
   it("points to the events above and below the scrolled timeline", () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      left: 0, top: 0, width: 1200, height: 600, right: 1200, bottom: 600, x: 0, y: 0,
+      left: 0,
+      top: 0,
+      width: 1200,
+      height: 600,
+      right: 1200,
+      bottom: 600,
+      x: 0,
+      y: 0,
     } as DOMRect);
     // 1px a minute: 10:00–13:00 in view
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(180);

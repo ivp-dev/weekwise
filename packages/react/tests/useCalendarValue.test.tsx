@@ -17,9 +17,7 @@ describe("useCalendarValue", () => {
   });
 
   it("respects the defaultView prop", () => {
-    const { result } = renderHook(() =>
-      useCalendarValue({ dateUtils, startWeek: 1, defaultView: "month" })
-    );
+    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, defaultView: "month" }));
 
     expect(result.current.view).toBe("month");
   });
@@ -34,9 +32,7 @@ describe("useCalendarValue", () => {
 
   it("switches the view when uncontrolled", () => {
     const onChangeView = vi.fn();
-    const { result } = renderHook(() =>
-      useCalendarValue({ dateUtils, startWeek: 1, onChangeView })
-    );
+    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, onChangeView }));
 
     act(() => result.current.changeView("month"));
 
@@ -64,9 +60,7 @@ describe("useCalendarValue", () => {
 
   it("updates the view value when uncontrolled", () => {
     const onChangeViewValue = vi.fn();
-    const { result } = renderHook(() =>
-      useCalendarValue({ dateUtils, startWeek: 1, onChangeViewValue })
-    );
+    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, onChangeViewValue }));
 
     act(() => result.current.changeViewValue(new Date(2024, 5, 1), "month"));
 

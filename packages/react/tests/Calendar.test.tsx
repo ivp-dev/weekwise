@@ -31,9 +31,7 @@ describe("Calendar", () => {
   });
 
   it("renders the week view by default", () => {
-    const { container } = renderWithLocalization(
-      <Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>
-    );
+    const { container } = renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
 
     const weekdayHeaders = screen.getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/);
     expect(weekdayHeaders.length).toBe(7);
@@ -161,11 +159,7 @@ describe("Calendar", () => {
     // the displayed month follows the controlled value
     rerender(
       <DateLocalizationProvider adapter={DateFnsAdapter}>
-        <Calendar
-          view="month"
-          viewValue={new Date(2024, 5, 15)}
-          onChangeViewValue={onChangeViewValue}
-        >
+        <Calendar view="month" viewValue={new Date(2024, 5, 15)} onChangeViewValue={onChangeViewValue}>
           {() => null}
         </Calendar>
       </DateLocalizationProvider>

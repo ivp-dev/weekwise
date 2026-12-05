@@ -146,7 +146,13 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
     if (list) return;
     list = h(
       "div",
-      { id: listId, class: "ww-view-list", role: "listbox", "aria-label": ctx.messages.chooseView, onkeydown: handleListKey },
+      {
+        id: listId,
+        class: "ww-view-list",
+        role: "listbox",
+        "aria-label": ctx.messages.chooseView,
+        onkeydown: handleListKey,
+      },
       options
     );
     inheritTheme(toggle, list);
@@ -247,11 +253,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
           },
           chevron("ww-icon ww-icon--backward")
         ),
-        h(
-          "div",
-          { class: "ww-popover__title" },
-          formatMonthYear(dateUtils, pickerMonth)
-        ),
+        h("div", { class: "ww-popover__title" }, formatMonthYear(dateUtils, pickerMonth)),
         h(
           "button",
           {
@@ -268,9 +270,11 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
       h(
         "div",
         { class: "ww-popover__grid" },
-        days.slice(0, 7).map((day) =>
-          h("div", { class: "ww-popover__weekday" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day)))
-        ),
+        days
+          .slice(0, 7)
+          .map((day) =>
+            h("div", { class: "ww-popover__weekday" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day)))
+          ),
         days.map((day, index) => {
           const classes = ["ww-popover__day"];
           if (dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth)) classes.push("ww-popover__day--outside");

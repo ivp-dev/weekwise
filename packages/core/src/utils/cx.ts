@@ -1,11 +1,4 @@
-export type ClassValue =
-  | string
-  | number
-  | null
-  | undefined
-  | false
-  | ClassValue[]
-  | Record<string, unknown>;
+export type ClassValue = string | number | null | undefined | false | ClassValue[] | Record<string, unknown>;
 
 /**
  * Conditionally joins class names together. A lightweight replacement

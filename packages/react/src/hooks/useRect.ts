@@ -50,7 +50,7 @@ export default function useRect(
       return null;
     }
 
-    if (element.isConnected === false) {
+    if (!element.isConnected) {
       // Fallback to last rect we measured if the element is
       // no longer connected to the DOM.
       return currentRect ?? fallbackRect ?? null;

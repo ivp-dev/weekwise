@@ -1,5 +1,5 @@
 import type { CalendarDate } from "@weekwise/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import {
@@ -16,6 +16,9 @@ import {
 } from "@weekwise/core";
 
 import useDocumentCursor from "./useDocumentCursor";
+import useEventCallback from "./useEventCallback";
+import useGlobalListeners from "./useGlobalListeners";
+import useItemsLayout from "./useItemsLayout";
 
 const DAY = 24 * 60;
 
@@ -32,6 +35,15 @@ export interface ResizeState {
   blocked: boolean;
 }
 
+interface ResizeSession {
+  key: EventKey;
+  edge: ResizeEdge;
+  original: [number, number];
+  range: [number, number];
+  x: number;
+  y: number;
+}
+
 export interface EventResizeActions {
   start: (key: EventKey, edge: ResizeEdge, x: number, y: number) => void;
   move: (x: number, y: number) => void;
@@ -41,6 +53,8 @@ export interface EventResizeActions {
 interface UseEventResizeParams {
   days: CalendarDate[];
   viewportRef: RefObject<HTMLElement | null>;
+  /** The day columns by day index, where the pointer picks the day. */
+  columnsRef: { readonly current: readonly (HTMLElement | null)[] };
   dateUtils: DateAdapter<CalendarDate>;
   bounds: TimeBounds;
   timeStep: number;
@@ -57,16 +71,12 @@ interface UseEventResizeParams {
  * to midnight. The view draws the event from {@link ResizeState} while it changes.
  */
 export default function useEventResize(params: UseEventResizeParams) {
-  const { days, viewportRef, dateUtils, bounds, timeStep, preventOutBoundsChanges } = params;
+  const { days, viewportRef, columnsRef, dateUtils, bounds, timeStep, preventOutBoundsChanges } = params;
   const [state, setState] = useState<ResizeState | null>(null);
-  const session = useRef<{
-    key: EventKey;
-    edge: ResizeEdge;
-    original: [number, number];
-    range: [number, number];
-    x: number;
-    y: number;
-  } | null>(null);
+  const session = useRef<ResizeSession | null>(null);
+  const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
+  // the timeline and its day columns, measured once a resize starts
+  const layout = useItemsLayout(viewportRef, columnsRef);
 
   const paramsRef = useRef(params);
   paramsRef.current = params;
@@ -77,28 +87,19 @@ export default function useEventResize(params: UseEventResizeParams) {
   const update = useCallback(
     (x: number, y: number) => {
       const current = session.current;
-      const viewport = viewportRef.current;
+      const viewport = layout.container();
       if (!current || !viewport) return;
       current.x = x;
       current.y = y;
 
       const { disabled, getIsDayDisabled } = paramsRef.current;
-      const columns = [...viewport.querySelectorAll<HTMLElement>("[data-day-index]")];
-      const rect = viewport.getBoundingClientRect();
       const snap = (minute: number) => Math.round(minute / timeStep) * timeStep;
-      const minute = snap(Math.min(Math.max(((y - rect.top) / rect.height) * timelineMinutes, 0), timelineMinutes));
+      const minute = snap(
+        Math.min(Math.max(((y - viewport.top) / viewport.height) * timelineMinutes, 0), timelineMinutes)
+      );
 
       // The column under the pointer, or the nearest one.
-      let dayIndex = 0;
-      let bestDistance = Infinity;
-      columns.forEach((column) => {
-        const box = column.getBoundingClientRect();
-        const distance = x < box.left ? box.left - x : x > box.right ? x - box.right : 0;
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          dayIndex = Number(column.dataset.dayIndex);
-        }
-      });
+      const dayIndex = Math.max(layout.nearestIndex(x, y, "x"), 0);
 
       const next = resizeEventRange(
         { start: current.original[0], end: current.original[1] },
@@ -114,7 +115,10 @@ export default function useEventResize(params: UseEventResizeParams) {
           getFrame: (idx) => {
             if (!preventOutBoundsChanges) return [0, timelineMinutes];
             const [top, bottom] = getTimeFrame(dateUtils, days[idx], bounds);
-            return [Math.ceil(top / timeStep) * timeStep, Math.min(Math.ceil(bottom / timeStep) * timeStep, timelineMinutes)];
+            return [
+              Math.ceil(top / timeStep) * timeStep,
+              Math.min(Math.ceil(bottom / timeStep) * timeStep, timelineMinutes),
+            ];
           },
           canEditDay: (idx) =>
             !disabled &&
@@ -125,23 +129,33 @@ export default function useEventResize(params: UseEventResizeParams) {
       if (next) current.range = next;
       setState({ key: current.key, range: current.range, x, y, blocked: !next });
     },
-    [bounds, dateUtils, days, preventOutBoundsChanges, timeStep, timelineMinutes, viewportRef]
+    [bounds, dateUtils, days, layout, preventOutBoundsChanges, timeStep, timelineMinutes]
   );
+
+  // Auto-scroll moves the timeline under a still pointer: the layout follows, the time under the
+  // pointer changes. Stable, so `end` removes the listener `start` added.
+  const handleScroll = useEventCallback(() => {
+    const current = session.current;
+    if (current) update(current.x, current.y);
+  });
 
   const actions = useMemo<EventResizeActions>(
     () => ({
       start(key, edge, x, y) {
         const event = paramsRef.current.eventMap.get(key);
-        if (!event || !days[0]) return;
+        if (!event || !days[0] || !layout.measure()) return;
         const start = toDayMinutes(dateUtils, days[0], event.date);
         const original: [number, number] = [start, start + event.duration];
         session.current = { key, edge, original, range: original, x, y };
+        addGlobalListener(document, "scroll", handleScroll, true);
         setState({ key, range: original, x, y, blocked: false });
       },
       move: update,
       end() {
         const current = session.current;
         session.current = null;
+        removeGlobalListener(document, "scroll", handleScroll, true);
+        layout.release();
         setState(null);
         if (!current) return;
         const [start, end] = current.range;
@@ -153,17 +167,8 @@ export default function useEventResize(params: UseEventResizeParams) {
         });
       },
     }),
-    [dateUtils, days, update]
+    [addGlobalListener, dateUtils, days, handleScroll, layout, removeGlobalListener, update]
   );
-
-  // Auto-scroll moves the timeline under a still pointer: follow it.
-  const isActive = state !== null;
-  useEffect(() => {
-    if (!isActive) return;
-    const handleScroll = () => session.current && update(session.current.x, session.current.y);
-    document.addEventListener("scroll", handleScroll, true);
-    return () => document.removeEventListener("scroll", handleScroll, true);
-  }, [isActive, update]);
 
   // Over a place the edge cannot go: "not allowed" cursor on the whole page.
   useDocumentCursor(state?.blocked ? "not-allowed" : null);

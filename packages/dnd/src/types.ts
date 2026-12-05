@@ -184,9 +184,7 @@ type AnyData = Record<string, any>;
 
 export type DropTargetData<T = AnyData> = T & AnyData;
 
-export type DragAndDropSelector<DragAndDropSelection> = (
-  snapshot: DragAndDropState
-) => DragAndDropSelection;
+export type DragAndDropSelector<DragAndDropSelection> = (snapshot: DragAndDropState) => DragAndDropSelection;
 
 export type DragAndDropListener = (state: DragAndDropState, prevState: DragAndDropState) => void;
 
@@ -214,6 +212,12 @@ export type DragAndDropOptions = {
   input?: "native" | "pointer";
   /** Pixels the pointer moves before a pointer drag starts, so a click stays a click. Default 4. */
   pointerThreshold?: number;
+  /**
+   * Milliseconds a touch holds still on a drag source before a pointer drag starts, as a long
+   * press in mobile apps; moving earlier scrolls the page. Default `0`: a touch drags at once, so
+   * give such sources `touch-action: none`.
+   */
+  touchDelay?: number;
 };
 
 export type DragAndDropApi = {

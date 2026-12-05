@@ -132,9 +132,7 @@ describe("LuxonAdapter", () => {
 
   describe("parse", () => {
     it("parses strings using built-in and custom patterns", () => {
-      expect(adapter.parse("15/05/2024, 14:30", "dateTimeShort")).toEqual(
-        new Date(2024, 4, 15, 14, 30)
-      );
+      expect(adapter.parse("15/05/2024, 14:30", "dateTimeShort")).toEqual(new Date(2024, 4, 15, 14, 30));
       expect(adapter.parse("15/05/2024", "dd/MM/yyyy")).toEqual(new Date(2024, 4, 15));
     });
   });
@@ -181,12 +179,8 @@ describe("LuxonAdapter", () => {
     });
 
     it("getEndOfMonth returns the last moment of the month", () => {
-      expect(adapter.getEndOfMonth(new Date(2024, 1, 10))).toEqual(
-        new Date(2024, 1, 29, 23, 59, 59, 999)
-      );
-      expect(adapter.getEndOfMonth(new Date(2024, 0, 10))).toEqual(
-        new Date(2024, 0, 31, 23, 59, 59, 999)
-      );
+      expect(adapter.getEndOfMonth(new Date(2024, 1, 10))).toEqual(new Date(2024, 1, 29, 23, 59, 59, 999));
+      expect(adapter.getEndOfMonth(new Date(2024, 0, 10))).toEqual(new Date(2024, 0, 31, 23, 59, 59, 999));
     });
 
     it("getWeekDay returns the 0-6 day of the week", () => {
@@ -240,9 +234,7 @@ describe("LuxonAdapter", () => {
     });
 
     it("getDifferenceInMinutes returns the difference in whole minutes", () => {
-      expect(
-        adapter.getDifferenceInMinutes(new Date(2024, 4, 15, 10, 0), new Date(2024, 4, 15, 9, 0))
-      ).toBe(60);
+      expect(adapter.getDifferenceInMinutes(new Date(2024, 4, 15, 10, 0), new Date(2024, 4, 15, 9, 0))).toBe(60);
     });
   });
 
@@ -323,36 +315,22 @@ describe("LuxonAdapter", () => {
     });
 
     it("isSameHour", () => {
-      expect(adapter.isSameHour(new Date(2024, 4, 15, 10, 0), new Date(2024, 4, 15, 10, 59))).toBe(
-        true
-      );
-      expect(adapter.isSameHour(new Date(2024, 4, 15, 10, 0), new Date(2024, 4, 15, 11, 0))).toBe(
-        false
-      );
+      expect(adapter.isSameHour(new Date(2024, 4, 15, 10, 0), new Date(2024, 4, 15, 10, 59))).toBe(true);
+      expect(adapter.isSameHour(new Date(2024, 4, 15, 10, 0), new Date(2024, 4, 15, 11, 0))).toBe(false);
     });
 
     it("isSameMinute", () => {
-      expect(
-        adapter.isSameMinute(new Date(2024, 4, 15, 10, 30, 0), new Date(2024, 4, 15, 10, 30, 59))
-      ).toBe(true);
-      expect(
-        adapter.isSameMinute(new Date(2024, 4, 15, 10, 30, 0), new Date(2024, 4, 15, 10, 31, 0))
-      ).toBe(false);
+      expect(adapter.isSameMinute(new Date(2024, 4, 15, 10, 30, 0), new Date(2024, 4, 15, 10, 30, 59))).toBe(true);
+      expect(adapter.isSameMinute(new Date(2024, 4, 15, 10, 30, 0), new Date(2024, 4, 15, 10, 31, 0))).toBe(false);
     });
 
     it("isSameSecond", () => {
-      expect(
-        adapter.isSameSecond(new Date(2024, 4, 15, 10, 30, 45), new Date(2024, 4, 15, 10, 30, 45))
-      ).toBe(true);
-      expect(
-        adapter.isSameSecond(new Date(2024, 4, 15, 10, 30, 45), new Date(2024, 4, 15, 10, 30, 46))
-      ).toBe(false);
+      expect(adapter.isSameSecond(new Date(2024, 4, 15, 10, 30, 45), new Date(2024, 4, 15, 10, 30, 45))).toBe(true);
+      expect(adapter.isSameSecond(new Date(2024, 4, 15, 10, 30, 45), new Date(2024, 4, 15, 10, 30, 46))).toBe(false);
     });
 
     it("isSameDate", () => {
-      expect(adapter.isSameDate(new Date(2024, 4, 15, 10), new Date(2024, 4, 15, 23, 59))).toBe(
-        true
-      );
+      expect(adapter.isSameDate(new Date(2024, 4, 15, 10), new Date(2024, 4, 15, 23, 59))).toBe(true);
       expect(adapter.isSameDate(new Date(2024, 4, 15), new Date(2024, 4, 16))).toBe(false);
     });
 
@@ -384,9 +362,7 @@ describe("LuxonAdapter", () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date(2024, 4, 15, 14, 0, 0));
 
-      expect(adapter.formatDistanceToNow(new Date(2024, 4, 15, 13, 59, 55))).toBe(
-        "5 seconds ago"
-      );
+      expect(adapter.formatDistanceToNow(new Date(2024, 4, 15, 13, 59, 55))).toBe("5 seconds ago");
       expect(adapter.formatDistanceToNow(new Date(2024, 4, 15, 13, 0, 0))).toBe("1 hour ago");
     });
   });

@@ -1,9 +1,4 @@
-import type {
-  HTMLAttributes,
-  ReactNode,
-  RefAttributes,
-  RefObject,
-} from "react";
+import type { HTMLAttributes, ReactNode, RefAttributes, RefObject } from "react";
 
 import type {
   CalendarDate,
@@ -39,31 +34,30 @@ type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: numb
  */
 export type CalendarProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
   RefAttributes<HTMLDivElement> & {
-  disabled?: boolean;
-  hideMinMaxTime?: boolean;
-  timeFrame?: { hourMin?: number; hourMax?: number };
-  defaultView?: CalendarView;
-  view?: CalendarView;
-  viewValue?: TDate;
-  defaultViewValue?: TDate;
-  /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
-  startWeek?: WeekDay;
-  timeStep?: number;
-  items?: TValue[];
-  scrollable?: boolean;
-  getIsDayDisabled?: (date: TDate) => boolean;
-  eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
-  eventKeyResolver?: (item: TValue) => EventKey;
-  onEventChange?: (item: TValue, start: TDate, end: TDate) => void;
-  onEventCreate?: (start: TDate, end: TDate) => void;
-  onEventDelete?: (item: TValue) => void;
-  onEventEdit?: (item: TValue) => void;
-  children: EventRenderer<TValue>;
-  pointerPreviewFormat?: (from: TDate, to: TDate) => ReactNode;
-  onChangeView?: (view: CalendarView) => void;
-  onChangeViewValue?: (viewValue: TDate, currentView: CalendarView) => void;
-};
-
+    disabled?: boolean;
+    hideMinMaxTime?: boolean;
+    timeFrame?: { hourMin?: number; hourMax?: number };
+    defaultView?: CalendarView;
+    view?: CalendarView;
+    viewValue?: TDate;
+    defaultViewValue?: TDate;
+    /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
+    startWeek?: WeekDay;
+    timeStep?: number;
+    items?: TValue[];
+    scrollable?: boolean;
+    getIsDayDisabled?: (date: TDate) => boolean;
+    eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
+    eventKeyResolver?: (item: TValue) => EventKey;
+    onEventChange?: (item: TValue, start: TDate, end: TDate) => void;
+    onEventCreate?: (start: TDate, end: TDate) => void;
+    onEventDelete?: (item: TValue) => void;
+    onEventEdit?: (item: TValue) => void;
+    children: EventRenderer<TValue>;
+    pointerPreviewFormat?: (from: TDate, to: TDate) => ReactNode;
+    onChangeView?: (view: CalendarView) => void;
+    onChangeViewValue?: (viewValue: TDate, currentView: CalendarView) => void;
+  };
 
 export type CalendarState<TValue> = {
   rootProps: HTMLAttributes<HTMLDivElement>;

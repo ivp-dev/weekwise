@@ -10,9 +10,7 @@ const MAY_15_2024 = new Date(2024, 4, 15); // Wednesday, May 15 2024
 
 function setup(view: CalendarView, viewValue: Date = MAY_15_2024) {
   const changeViewValue = vi.fn();
-  const { result } = renderHook(() =>
-    useNavigation({ dateUtils, view, viewValue, startWeek: 1, changeViewValue })
-  );
+  const { result } = renderHook(() => useNavigation({ dateUtils, view, viewValue, startWeek: 1, changeViewValue }));
   return { changeViewValue, ...result };
 }
 
