@@ -10,6 +10,7 @@ import {
   arrangeEventsByDay,
   buildEventMap,
   buildTimeRows,
+  formatDateTimeLong,
   formatNowOffset,
   formatTimelineRange,
   fromDayMinutes,
@@ -287,6 +288,13 @@ describe("grids and labels", () => {
 
     expect(heading(new DateFnsAdapter({ locale: enUS }), "week", new Date(2024, 4, 13))).toBe("May 13 – 19, 2024");
     expect(heading(new DateFnsAdapter({ locale: zhCN }), "month", WED)).toBe("2024年5月");
+  });
+
+  it("formats a whole moment in the adapter's locale", () => {
+    const moment = new Date(2024, 4, 15, 9, 5);
+    // ICU may join the date and the time with "at" or a comma: compare the parts
+    expect(formatDateTimeLong(dateUtils, moment)).toMatch(/^Wednesday,? 15 May 2024.*09:05$/);
+    expect(formatDateTimeLong(new DateFnsAdapter({ locale: ru }), moment)).toMatch(/^среда, 15 мая 2024 г\..*09:05$/);
   });
 });
 
