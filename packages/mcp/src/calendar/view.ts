@@ -3,12 +3,19 @@
  * events and proposals with @weekwise/dom and sends the time the user confirms to the
  * conversation as their message.
  */
-import { App } from "@modelcontextprotocol/ext-apps";
+import {
+  App,
+  applyDocumentTheme,
+  applyHostFonts,
+  applyHostStyleVariables,
+  type McpUiHostContext,
+} from "@modelcontextprotocol/ext-apps";
 import { LuxonAdapter } from "@weekwise/adapter-luxon";
 import { formatTimelineRange } from "@weekwise/core";
 import { createCalendar, type CalendarInstance } from "@weekwise/dom";
 
 import { formatChoiceMessage, type CalendarViewData } from "./data";
+import { getViewStrings } from "./strings";
 import "@weekwise/dom/styles.css";
 import "./view.css";
 
@@ -38,8 +45,23 @@ app.ontoolresult = (result) => {
   render(result.structuredContent as unknown as CalendarViewData);
 };
 
+/** Follows the host's light or dark theme, colors and fonts. */
+function applyHostContext(context: McpUiHostContext | undefined): void {
+  // a host that names no theme: the system's, so that the frame matches the page around it
+  applyDocumentTheme(context?.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  if (context?.styles?.variables) applyHostStyleVariables(context.styles.variables);
+  if (context?.styles?.css?.fonts) applyHostFonts(context.styles.css.fonts);
+}
+
+applyHostContext(undefined);
+// the notification carries only what changed; the merged context is on the app
+app.onhostcontextchanged = () => applyHostContext(app.getHostContext());
+
 // an IIFE bundle: no top-level await
-app.connect().catch((error: unknown) => console.error("weekwise calendar: cannot connect to the host", error));
+app
+  .connect()
+  .then(() => applyHostContext(app.getHostContext()))
+  .catch((error: unknown) => console.error("weekwise calendar: cannot connect to the host", error));
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -58,6 +80,7 @@ function render(data: CalendarViewData): void {
 
   // the shown zone, not the viewer's: the agent gets its times back in the zone it sent
   const adapter = new LuxonAdapter({ timeZone: data.timeZone, locale: data.locale });
+  const t = getViewStrings(data.locale);
 
   let items: Item[] = [
     ...data.events.map((event): Item => ({
@@ -70,7 +93,7 @@ function render(data: CalendarViewData): void {
     ...data.proposals.map((proposal): Item => ({
       id: proposal.id,
       kind: "candidate",
-      title: "Proposed",
+      title: t.proposed,
       start: new Date(proposal.start),
       end: new Date(proposal.end),
     })),
@@ -81,17 +104,30 @@ function render(data: CalendarViewData): void {
 
   const header = element("header", "wwa-header");
   if (data.title) header.append(element("h1", "wwa-title", data.title));
-  header.append(
-    element("p", "wwa-hint", `Drag, resize or double-click a proposed time, or draw your own. ${data.timeZone}`)
-  );
+  header.append(element("p", "wwa-hint", `${t.hint} ${data.timeZone}`));
 
   const stage = element("div", "wwa-calendar");
   const footer = element("footer", "wwa-footer");
   const choice = element("p", "wwa-choice");
-  const confirm = element("button", "wwa-confirm", "Confirm");
+  const confirm = element("button", "wwa-confirm", t.confirm);
   confirm.type = "button";
   footer.append(choice, confirm);
   root.append(header, stage, footer);
+
+  const { from, to } = data.hours;
+  /** Busy time shown within the visible hours, so that a busy day or morning keeps its title in view. */
+  const clampToHours = (item: Item) => {
+    const firstDay = adapter.getStartOfDay(item.start);
+    const lastDay = adapter.getStartOfDay(adapter.addMinutes(item.end, -1));
+    const dayStart = adapter.setHours(firstDay, from);
+    const dayEnd = to === 24 ? adapter.addDays(lastDay, 1) : adapter.setHours(lastDay, to);
+    const start = item.start < dayStart && dayStart < item.end ? dayStart : item.start;
+    const end = item.end > dayEnd && dayEnd > start ? dayEnd : item.end;
+    return { start, end };
+  };
+  const isWholeDays = (item: Item) =>
+    adapter.isEqual(item.start, adapter.getStartOfDay(item.start)) &&
+    adapter.isEqual(item.end, adapter.getStartOfDay(item.end));
 
   const selected = () => items.find((item) => item.id === selectedId);
   const conflicts = (candidate: Item) =>
@@ -101,29 +137,63 @@ function render(data: CalendarViewData): void {
     calendar?.update({ items });
     const current = selected();
     if (!current) {
-      choice.textContent = "Pick a time in the calendar.";
+      choice.textContent = t.pickTime;
       confirm.disabled = true;
       return;
     }
     const overlap = conflicts(current);
     choice.textContent = formatTimelineRange(adapter, current.start, current.end);
     if (overlap.length > 0) {
-      choice.append(element("span", "wwa-warning", ` · overlaps ${overlap.map((item) => item.title).join(", ")}`));
+      choice.append(element("span", "wwa-warning", ` · ${t.overlaps(overlap.map((item) => item.title).join(", "))}`));
     }
     confirm.disabled = sent;
   };
+
+  /** The day the calendar shows: where it returns from the month view. */
+  let shownValue = adapter.parseISO(data.date);
 
   calendar = createCalendar<Item>(stage, {
     adapter,
     items,
     eventKeyResolver: (item) => item.id,
-    eventTimeFrameResolver: (item) => ({ start: item.start, end: item.end }),
-    renderEvent: (item) => item.title,
+    eventTimeFrameResolver: (item) =>
+      item.kind === "busy" ? clampToHours(item) : { start: item.start, end: item.end },
+    renderEvent: (item) => {
+      // as many lines as the event has room for: whole lines, never half a time
+      const minutes = adapter.getDifferenceInMinutes(item.end, item.start);
+      const lines = minutes < 60 ? " wwa-event--one-line" : minutes < 120 ? " wwa-event--two-lines" : "";
+      const content = element("span", `wwa-event${lines}`);
+      // a proposed time is told apart by its style: its time is what the user reads
+      if (item.kind === "busy") content.append(element("span", "wwa-event-title", item.title));
+      if (isWholeDays(item)) content.append(element("span", "wwa-event-time", t.allDay));
+      else {
+        content.append(
+          element("span", "wwa-event-time", adapter.format(item.start, "timeShort")),
+          element("span", "wwa-event-time", `–${adapter.format(item.end, "timeShort")}`)
+        );
+      }
+      return content;
+    },
     eventClassName: (item) =>
       item.kind === "busy" ? "wwa-busy" : item.id === selectedId ? "wwa-candidate wwa-selected" : "wwa-candidate",
     view: data.view,
-    viewValue: adapter.parseISO(data.date),
+    timeStep: data.timeStep,
+    viewValue: shownValue,
     timeFrame: { hourMin: data.hours.from, hourMax: data.hours.to },
+    // only the hours the agent chose: the rest of the day is not what the user picks from
+    hideMinMaxTime: true,
+    // days off: no time to draw or drop there
+    // the month view cannot pick a time of day: its double-click and stretching work in whole days
+    onChangeView: (view) => {
+      if (view !== "month") return;
+      // after the switch, before the page is painted: back to the week the user saw
+      const week = shownValue;
+      queueMicrotask(() => calendar?.update({ view: "week", viewValue: week }));
+    },
+    onChangeViewValue: (value, view) => {
+      if (view !== "month") shownValue = value;
+    },
+    getIsDayDisabled: (date) => !data.workingDays.includes(adapter.getWeekDay(date)),
     scrollable: true,
     onEventChange: (item, start, end) => {
       // busy time is the user's real calendar: it stays where it is
@@ -137,7 +207,7 @@ function render(data: CalendarViewData): void {
       if (sent) return;
       created += 1;
       const id = `own-${created}`;
-      items = [...items, { id, kind: "candidate", title: "Your time", start, end }];
+      items = [...items, { id, kind: "candidate", title: t.ownTime, start, end }];
       selectedId = id;
       refresh();
     },
@@ -158,13 +228,12 @@ function render(data: CalendarViewData): void {
     if (!current || sent) return;
     sent = true;
     confirm.disabled = true;
-    confirm.textContent = "Sent";
+    confirm.textContent = t.chosen;
+    // the choice is made: nothing to move any more
+    calendar?.update({ disabled: true });
     const message = formatChoiceMessage(
-      {
-        label: formatTimelineRange(adapter, current.start, current.end),
-        start: adapter.toISO(current.start),
-        end: adapter.toISO(current.end),
-      },
+      t.choice(formatTimelineRange(adapter, current.start, current.end)),
+      { start: adapter.toISO(current.start), end: adapter.toISO(current.end) },
       data.timeZone
     );
     void app.sendMessage({ role: "user", content: [{ type: "text", text: message }] });

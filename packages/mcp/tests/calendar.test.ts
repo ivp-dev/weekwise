@@ -41,6 +41,7 @@ describe("show_calendar", () => {
         title: "Design review",
         events: [{ title: "Standup", start: "2026-12-08T09:00", end: "2026-12-08T09:15" }],
         proposals: [{ start: "2026-12-08T13:00:00Z", end: "2026-12-08T14:00:00Z" }],
+        workingDays: [5, 1, 2, 3, 4, 1],
       },
     });
     expect(result.isError).toBeFalsy();
@@ -49,8 +50,10 @@ describe("show_calendar", () => {
       timeZone: "Europe/Berlin",
       locale: "en-GB",
       view: "week",
+      timeStep: 15,
       date: "2026-12-08",
       hours: { from: 7, to: 21 },
+      workingDays: [1, 2, 3, 4, 5],
       events: [
         { id: "event-1", title: "Standup", start: "2026-12-08T09:00:00+01:00", end: "2026-12-08T09:15:00+01:00" },
       ],

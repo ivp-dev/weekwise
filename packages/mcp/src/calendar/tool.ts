@@ -41,6 +41,10 @@ const showCalendarInput = z.strictObject({
     .default([])
     .describe("Times you propose, e.g. from find_free_slots. The first one starts selected."),
   view: z.enum(["day", "week"]).default("week"),
+  timeStep: z
+    .union([z.literal(5), z.literal(10), z.literal(15), z.literal(20), z.literal(30), z.literal(60)])
+    .default(15)
+    .describe("Minutes the times snap to when the user moves, resizes or draws them."),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected "YYYY-MM-DD".')
@@ -51,6 +55,14 @@ const showCalendarInput = z.strictObject({
     .refine((hours) => hours.from < hours.to, "hours.to must be later than hours.from.")
     .default({ from: 7, to: 21 })
     .describe("Visible hours of the day."),
+  workingDays: z
+    .array(z.number().int().min(0).max(6))
+    .min(1)
+    .optional()
+    .describe(
+      "Days the user can pick: 0 = Sunday … 6 = Saturday, e.g. [1, 2, 3, 4, 5] for Monday–Friday. The other " +
+        "days are shown disabled. Pass the same days as to find_free_slots. Defaults to every day."
+    ),
   ...zoneSettings,
 });
 
@@ -92,8 +104,10 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: { time
     timeZone: adapter.timeZone,
     locale: adapter.locale,
     view: options.view,
+    timeStep: options.timeStep,
     date,
     hours: options.hours,
+    workingDays: [...new Set(options.workingDays ?? [0, 1, 2, 3, 4, 5, 6])].toSorted((a, b) => a - b),
     events,
     proposals,
   };
@@ -127,8 +141,10 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
       description:
         "Shows the user an interactive calendar in the conversation with their events (as busy time) and the " +
         "times you propose. The user picks one of them, moves or resizes it, or draws another time, and confirms; " +
-        "their choice then arrives as their next message, with exact ISO times. Use it when the user should choose " +
-        "or confirm a time themselves, e.g. after find_free_slots. Do not book anything until the choice arrives.",
+        "their choice then arrives as their next message, with exact ISO times. Use it whenever the user should " +
+        "choose or confirm a time themselves, e.g. after find_free_slots, instead of drawing a calendar, table or " +
+        "widget of your own: this one is interactive and returns exact times. Pass `locale` in the language of the " +
+        "conversation. Do not book anything until the choice arrives.",
       inputSchema: fromJsonSchema(inputSchema, passThroughValidator),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       _meta: { ui: { resourceUri: CALENDAR_VIEW_URI } },
