@@ -526,15 +526,9 @@ importers:
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.2
-      '@weekwise/adapter-luxon':
-        specifier: workspace:^
-        version: link:../adapters/luxon
       '@weekwise/dom':
         specifier: workspace:^
         version: link:../dom
-      luxon:
-        specifier: 'catalog:'
-        version: 3.7.2
 
   packages/react:
     dependencies:

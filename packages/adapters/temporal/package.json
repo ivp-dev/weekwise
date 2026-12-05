@@ -25,7 +25,8 @@
   ],
   "sideEffects": [
     "./dist/polyfill.js",
-    "./dist/polyfill.cjs"
+    "./dist/polyfill.cjs",
+    "./src/polyfill.ts"
   ],
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json",

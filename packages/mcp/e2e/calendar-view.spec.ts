@@ -103,3 +103,15 @@ test("locks the calendar once the time is sent", async ({ page }) => {
   await view.getByRole("button", { name: "Confirm" }).click();
   await expect(view.locator(".ww-calendar--disabled")).toHaveCount(1);
 });
+
+test("brings Temporal where the browser has none", async ({ page }) => {
+  await page.goto("/?temporal=none");
+  const view = page.frameLocator("iframe");
+  // the built-in Temporal was removed before the view ran, and the view set the polyfill
+  await expect(view.locator("html")).toHaveJSProperty("ownerDocument.defaultView.__noTemporal", true);
+  await drag(page, view.locator(".ww-event.wwa-selected"), await hourHeight(page));
+  await view.getByRole("button", { name: "Confirm" }).click();
+  expect(await messages(page)).toEqual([
+    "I choose 08/12/2026, 15:00 - 16:00 (2026-12-08T15:00:00+01:00 – 2026-12-08T16:00:00+01:00, Europe/Berlin).",
+  ]);
+});

@@ -62,8 +62,6 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
-    "@weekwise/adapter-luxon": "workspace:^",
-    "@weekwise/dom": "workspace:^",
-    "luxon": "catalog:"
+    "@weekwise/dom": "workspace:^"
   }
 }

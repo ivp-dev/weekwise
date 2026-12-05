@@ -10,7 +10,8 @@ import {
   applyHostStyleVariables,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { LuxonAdapter } from "@weekwise/adapter-luxon";
+import "@weekwise/adapter-temporal/polyfill";
+import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import { formatTimelineRange } from "@weekwise/core";
 import { createCalendar, type CalendarInstance } from "@weekwise/dom";
 
@@ -24,8 +25,8 @@ interface Item {
   /** Busy time is shown but cannot be moved; candidates are what the user picks from. */
   kind: "busy" | "candidate";
   title: string;
-  start: Date;
-  end: Date;
+  start: Temporal.ZonedDateTime;
+  end: Temporal.ZonedDateTime;
 }
 
 function getRoot(): HTMLElement {
@@ -38,7 +39,7 @@ const root = getRoot();
 
 const app = new App({ name: "weekwise calendar", version: "1.0.0" });
 
-let calendar: CalendarInstance<Item> | undefined;
+let calendar: CalendarInstance<Item, Temporal.ZonedDateTime> | undefined;
 
 app.ontoolresult = (result) => {
   if (result.isError || !result.structuredContent) return;
@@ -79,7 +80,7 @@ function render(data: CalendarViewData): void {
   root.replaceChildren();
 
   // the shown zone, not the viewer's: the agent gets its times back in the zone it sent
-  const adapter = new LuxonAdapter({ timeZone: data.timeZone, locale: data.locale });
+  const adapter = new TemporalAdapter({ timeZone: data.timeZone, locale: data.locale });
   const t = getViewStrings(data.locale);
 
   let items: Item[] = [
@@ -87,15 +88,15 @@ function render(data: CalendarViewData): void {
       id: event.id,
       kind: "busy",
       title: event.title,
-      start: new Date(event.start),
-      end: new Date(event.end),
+      start: adapter.parseISO(event.start),
+      end: adapter.parseISO(event.end),
     })),
     ...data.proposals.map((proposal): Item => ({
       id: proposal.id,
       kind: "candidate",
       title: t.proposed,
-      start: new Date(proposal.start),
-      end: new Date(proposal.end),
+      start: adapter.parseISO(proposal.start),
+      end: adapter.parseISO(proposal.end),
     })),
   ];
   let selectedId: string | undefined = data.proposals[0]?.id;
@@ -121,8 +122,9 @@ function render(data: CalendarViewData): void {
     const lastDay = adapter.getStartOfDay(adapter.addMinutes(item.end, -1));
     const dayStart = adapter.setHours(firstDay, from);
     const dayEnd = to === 24 ? adapter.addDays(lastDay, 1) : adapter.setHours(lastDay, to);
-    const start = item.start < dayStart && dayStart < item.end ? dayStart : item.start;
-    const end = item.end > dayEnd && dayEnd > start ? dayEnd : item.end;
+    const start =
+      adapter.isBefore(item.start, dayStart) && adapter.isBefore(dayStart, item.end) ? dayStart : item.start;
+    const end = adapter.isAfter(item.end, dayEnd) && adapter.isAfter(dayEnd, start) ? dayEnd : item.end;
     return { start, end };
   };
   const isWholeDays = (item: Item) =>
@@ -131,7 +133,12 @@ function render(data: CalendarViewData): void {
 
   const selected = () => items.find((item) => item.id === selectedId);
   const conflicts = (candidate: Item) =>
-    items.filter((item) => item.kind === "busy" && item.start < candidate.end && candidate.start < item.end);
+    items.filter(
+      (item) =>
+        item.kind === "busy" &&
+        adapter.isBefore(item.start, candidate.end) &&
+        adapter.isBefore(candidate.start, item.end)
+    );
 
   const refresh = () => {
     calendar?.update({ items });
@@ -152,7 +159,7 @@ function render(data: CalendarViewData): void {
   /** The day the calendar shows: where it returns from the month view. */
   let shownValue = adapter.parseISO(data.date);
 
-  calendar = createCalendar<Item>(stage, {
+  calendar = createCalendar<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
     items,
     eventKeyResolver: (item) => item.id,
@@ -182,7 +189,6 @@ function render(data: CalendarViewData): void {
     timeFrame: { hourMin: data.hours.from, hourMax: data.hours.to },
     // only the hours the agent chose: the rest of the day is not what the user picks from
     hideMinMaxTime: true,
-    // days off: no time to draw or drop there
     // the month view cannot pick a time of day: its double-click and stretching work in whole days
     onChangeView: (view) => {
       if (view !== "month") return;
@@ -193,6 +199,7 @@ function render(data: CalendarViewData): void {
     onChangeViewValue: (value, view) => {
       if (view !== "month") shownValue = value;
     },
+    // days off: no time to draw or drop there
     getIsDayDisabled: (date) => !data.workingDays.includes(adapter.getWeekDay(date)),
     scrollable: true,
     onEventChange: (item, start, end) => {

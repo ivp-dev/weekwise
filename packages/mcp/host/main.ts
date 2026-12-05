@@ -10,7 +10,7 @@ import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/
 import type { CalendarViewData } from "../src/calendar/data";
 import { getCalendarViewHtml } from "../src/calendar/html";
 
-// ?theme=dark&locale=ru: the host's theme and the language the model asked for
+// ?theme=dark&locale=ru: the host's theme and the language the model asked for (and ?temporal=none below)
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "dark" ? "dark" : "light";
 
@@ -56,7 +56,14 @@ Object.assign(window, { __messages: messages });
 const iframe = document.createElement("iframe");
 // as hosts do: scripts run, but the view gets no access to the host page
 iframe.sandbox.add("allow-scripts");
-iframe.srcdoc = getCalendarViewHtml();
+// ?temporal=none: a browser without Temporal, where the view brings the polyfill
+const withoutTemporal = params.get("temporal") === "none";
+iframe.srcdoc = withoutTemporal
+  ? getCalendarViewHtml().replace(
+      "<head>",
+      "<head><script>delete globalThis.Temporal; window.__noTemporal = true;</script>"
+    )
+  : getCalendarViewHtml();
 iframe.style.height = "640px";
 chat.append(iframe);
 
