@@ -33,14 +33,18 @@ test("shows busy time and proposals, with the first proposal selected", async ({
   await expect(view.locator(".ww-event.wwa-busy", { hasText: "Planning" })).toHaveCount(1);
   await expect(view.locator(".ww-event.wwa-candidate")).toHaveCount(2);
   await expect(view.locator(".ww-event.wwa-selected")).toHaveCount(1);
-  await expect(view.locator(".wwa-choice")).toHaveText("08/12/2026, 14:00 - 15:00");
+  await expect(view.locator(".wwa-choice")).toHaveText("Tue 8 December · 14:00–15:00 · 1 hr");
+  // busy time shows its time first, then what it is
+  await expect(view.locator(".ww-event.wwa-busy", { hasText: "Planning" })).toContainText(
+    /\d{2}:\d{2}–\d{2}:\d{2}Planning/
+  );
 });
 
 test("sends the moved proposal to the chat in the calendar's zone", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");
   await drag(page, view.locator(".ww-event.wwa-selected"), await hourHeight(page));
-  await expect(view.locator(".wwa-choice")).toHaveText("08/12/2026, 15:00 - 16:00");
+  await expect(view.locator(".wwa-choice")).toHaveText("Tue 8 December · 15:00–16:00 · 1 hr");
 
   await view.getByRole("button", { name: "Confirm" }).click();
   await expect(view.getByRole("button", { name: "Chosen" })).toBeDisabled();
@@ -63,7 +67,7 @@ test("keeps busy time in place and warns when the choice overlaps it", async ({ 
 
   // 14:00 → 11:00, over the planning meeting
   await drag(page, view.locator(".ww-event.wwa-selected"), -3 * hour);
-  await expect(view.locator(".wwa-choice")).toContainText("11:00 - 12:00");
+  await expect(view.locator(".wwa-choice")).toContainText("11:00–12:00");
   await expect(view.locator(".wwa-warning")).toHaveText(" · overlaps Planning");
 });
 
