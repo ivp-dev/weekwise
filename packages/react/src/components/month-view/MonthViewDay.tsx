@@ -1,6 +1,6 @@
 import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, MouseEvent } from "react";
+import type { DetailedHTMLProps, HTMLAttributes, KeyboardEvent, MouseEvent } from "react";
 
 import { useCalendarDateUtils } from "../../date-localization";
 import type { TextDropItem } from "@weekwise/dnd";
@@ -19,6 +19,8 @@ export type MonthViewDayProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>
    * Date associated to the day cell
    */
   targetDate: CalendarDate;
+  /** Reports a click on the day; with it the cell is a button. */
+  onDayClick?: (date: CalendarDate) => void;
 };
 
 export interface MonthViewDropTargetData {
@@ -26,7 +28,16 @@ export interface MonthViewDropTargetData {
 }
 
 export default function MonthViewDay(props: MonthViewDayProps) {
-  const { ref: forwardedRef, targetDate, children, onDoubleClick, ...rootProps } = props;
+  const {
+    ref: forwardedRef,
+    targetDate,
+    onDayClick,
+    children,
+    onDoubleClick,
+    onClick,
+    onKeyDown,
+    ...rootProps
+  } = props;
 
   const { onEventChange, onEventCreate, getIsDayDisabled, disabled, eventMap } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
@@ -111,6 +122,20 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     });
   });
 
+  const handleClick = useEventCallback((event: MouseEvent<HTMLDivElement>) => {
+    onClick?.(event);
+    if (!event.defaultPrevented) onDayClick?.(targetDate);
+  });
+
+  const handleKeyDown = useEventCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+    // the cell itself, not something focusable inside it
+    if (!onDayClick || event.defaultPrevented || event.target !== event.currentTarget) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    onDayClick?.(targetDate);
+  });
+
   const handleRootRef = useMergedRefs(rootRef, forwardedRef);
 
   return (
@@ -118,6 +143,10 @@ export default function MonthViewDay(props: MonthViewDayProps) {
       {...rootProps}
       ref={handleRootRef}
       onDoubleClick={handleDoubleClick}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      // a day that opens on click is a button, for the keyboard too
+      {...(onDayClick && { role: "button", tabIndex: 0, "aria-label": dateUtils.format(targetDate, "dateLong") })}
       className={cx(rootProps.className, styles.root__day, {
         [styles.root__day_isOver]: isOver,
       })}

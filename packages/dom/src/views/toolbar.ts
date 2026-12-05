@@ -3,8 +3,6 @@ import { formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod, type Cal
 import { chevron, h, inheritTheme, placePopover } from "../dom";
 import type { ViewContext } from "./context";
 
-const VIEWS: CalendarView[] = ["day", "week", "month"];
-
 /** Navigation buttons, date picker and view switcher. */
 export function renderToolbar(ctx: ViewContext): HTMLElement {
   const navButton = (direction: "backward" | "forward") =>
@@ -30,25 +28,27 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
       h("button", { type: "button", class: "ww-toolbar__today", onclick: () => ctx.today() }, ctx.messages.today),
       navButton("forward")
     ),
-    h(
-      "div",
-      { class: "ww-toolbar__views", role: "tablist" },
-      VIEWS.map((view) =>
-        h(
-          "button",
-          {
-            type: "button",
-            role: "tab",
-            class: view === ctx.view ? "ww-toolbar__view ww-toolbar__view--active" : "ww-toolbar__view",
-            "aria-selected": String(view === ctx.view),
-            onclick: () => ctx.setView(view),
-          },
-          ctx.messages[view]
+    // a single view needs no switch
+    ctx.views.length > 1 &&
+      h(
+        "div",
+        { class: "ww-toolbar__views", role: "tablist" },
+        ctx.views.map((view) =>
+          h(
+            "button",
+            {
+              type: "button",
+              role: "tab",
+              class: view === ctx.view ? "ww-toolbar__view ww-toolbar__view--active" : "ww-toolbar__view",
+              "aria-selected": String(view === ctx.view),
+              onclick: () => ctx.setView(view),
+            },
+            ctx.messages[view]
+          )
         )
-      )
-    ),
+      ),
     // in place of the tabs in a narrow calendar
-    h("div", { class: "ww-toolbar__view-select" }, renderViewSelect(ctx))
+    ctx.views.length > 1 && h("div", { class: "ww-toolbar__view-select" }, renderViewSelect(ctx))
   );
 }
 
@@ -79,7 +79,8 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
     chevron("ww-icon ww-view-select__icon")
   );
 
-  const options = VIEWS.map((view) =>
+  const views = ctx.views;
+  const options = views.map((view) =>
     h(
       "div",
       {
@@ -99,7 +100,7 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
   const focus = (view: CalendarView) => {
     active = view;
     options.forEach((option, idx) => {
-      const isActive = VIEWS[idx] === view;
+      const isActive = views[idx] === view;
       option.classList.toggle("ww-view-list__option--active", isActive);
       if (isActive) option.focus();
     });
@@ -107,10 +108,10 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
 
   const handleListKey = (event: Event) => {
     const e = event as KeyboardEvent;
-    const index = VIEWS.indexOf(active);
+    const index = views.indexOf(active);
     const moveTo = (next: number) => {
       e.preventDefault();
-      focus(VIEWS[(next + VIEWS.length) % VIEWS.length] ?? active);
+      focus(views[(next + views.length) % views.length] ?? active);
     };
     switch (e.key) {
       case "ArrowDown":
@@ -120,7 +121,7 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
       case "Home":
         return moveTo(0);
       case "End":
-        return moveTo(VIEWS.length - 1);
+        return moveTo(views.length - 1);
       case "Enter":
       case " ":
         e.preventDefault();

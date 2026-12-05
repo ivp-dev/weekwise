@@ -1040,6 +1040,28 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* the user's content of a day, from renderMonthDay: under the day number */
+  .ww-month__day-content {
+    min-width: 0;
+    padding: 0 2px 4px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  /* a day that opens on click (onDayClick) */
+  .ww-month__day[role="button"] {
+    cursor: pointer;
+  }
+
+  .ww-month__day[role="button"]:hover {
+    background-color: var(--ww-accent-soft, #eef0ff);
+  }
+
+  .ww-month__day[role="button"]:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  }
+
   .ww-month__day[data-outside] .ww-month__day-number {
     color: var(--ww-muted, #63636b);
   }

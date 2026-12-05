@@ -3,7 +3,9 @@ import {
   getMonthLaneCount,
   getEventTimeFrameFromInfo,
   getMonthGrid,
+  getDayKey,
   getWeekdayNames,
+  groupEventsByDay,
   resizeEventDays,
   toDayMinutes,
   TOUCH_HOLD_DELAY,
@@ -45,6 +47,14 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
 
   const canEditDay = (date: CalendarDate) => !ctx.disabled && !ctx.isDayDisabled(date);
 
+  // the user's content in place of the bars: the events of each day, as the bars would show them
+  const dayEvents = ctx.renderMonthDay ? groupEventsByDay(ctx.eventMap, dateUtils) : undefined;
+  const dayContent = (day: CalendarDate) => {
+    if (!ctx.renderMonthDay || !dayEvents) return null;
+    const content = ctx.renderMonthDay(day, dayEvents.get(getDayKey(dateUtils, day)) ?? []);
+    return content && h("div", { class: "ww-month__day-content" }, content);
+  };
+
   const cells = days.map((day, idx) =>
     h(
       "div",
@@ -55,8 +65,11 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         "data-outside": !dateUtils.isSameMonth(day, ctx.viewValue),
         "data-today": dateUtils.isToday(day),
         "data-disabled": ctx.isDayDisabled(day),
+        // a day that opens on click is a button, for the keyboard too
+        ...(ctx.dayClick && { role: "button", tabindex: 0, "aria-label": dateUtils.format(day, "dateLong") }),
       },
-      h("span", { class: "ww-month__day-number" }, dateUtils.getMonthDay(day))
+      h("span", { class: "ww-month__day-number" }, dateUtils.getMonthDay(day)),
+      dayContent(day)
     )
   );
 
@@ -68,6 +81,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
 
   /** (Re)draws the bars and "+N more" labels of every week from `eventMap`. */
   const drawEvents = (eventMap: EventMap<unknown, CalendarDate>, resizingKey?: EventKey) => {
+    // the user's day content takes the place of the bars
+    if (ctx.renderMonthDay) return;
     drawn = { eventMap, resizingKey };
     root.style.setProperty("--ww-month-lanes", String(lanes));
     weeks.forEach((week, weekIndex) => {
@@ -289,6 +304,27 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       },
       TOUCH_HOLD_DELAY
     );
+  });
+
+  // A click on a day, outside its events, reports the day.
+  const clickedDay = (target: EventTarget | null) => {
+    const element = target as Element | null;
+    if (!ctx.dayClick || !element || element.closest(".ww-month__event")) return undefined;
+    const cell = element.closest<HTMLElement>(".ww-month__day");
+    return cell ? days[Number(cell.dataset.index)] : undefined;
+  };
+  body.addEventListener("click", (e) => {
+    const date = clickedDay(e.target);
+    if (date) ctx.dayClick?.(date);
+  });
+  body.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    // the cell itself, not an event inside it
+    if (!(e.target as Element).matches(".ww-month__day")) return;
+    const date = clickedDay(e.target);
+    if (!date) return;
+    e.preventDefault();
+    ctx.dayClick?.(date);
   });
 
   // Double-click an empty part of a day to create a one-hour event starting now.

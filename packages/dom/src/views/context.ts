@@ -19,6 +19,8 @@ import type {
 export interface ViewContext {
   dateUtils: DateAdapter<CalendarDate>;
   view: CalendarView;
+  /** The views offered, in the order of their tabs. */
+  views: readonly CalendarView[];
   viewValue: CalendarDate;
   startWeek: WeekDay;
   /** Interface strings in the adapter's language. */
@@ -36,6 +38,10 @@ export interface ViewContext {
   isDayDisabled(date: CalendarDate): boolean;
   /** Content of an event, as returned by the user's `renderEvent`. */
   renderEventContent(event: EventData<unknown, CalendarDate>): Node;
+  /** Content of a month day from the month view's `renderDay`; undefined without it. */
+  renderMonthDay?: (date: CalendarDate, events: EventData<unknown, CalendarDate>[]) => Node | null;
+  /** Reports a click on a month day; undefined without the month view's `onDayClick`. */
+  dayClick?: (date: CalendarDate) => void;
   /** Classes for an event element: `base` plus the user's `eventClassName`. */
   eventClass(base: string, event: EventData<unknown, CalendarDate>): string;
   /** Label for the pointer preview of a timeline range. */

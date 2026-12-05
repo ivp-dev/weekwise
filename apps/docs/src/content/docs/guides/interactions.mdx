@@ -19,13 +19,15 @@ This is the place for validation, server calls and undo.
 | Drag the top or bottom edge (day, week) | `onEventChange`: new start or end, into other days too |
 | Drag the left or right edge (month) | `onEventChange`: the event covers more or fewer days |
 | Double-click an empty month day | `onEventCreate`: one hour, starting now |
+| Click a month day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | `onDayClick(date)` of the month view, when given: see [Month view](/examples/month-view/#day-content-and-day-clicks) |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit(item)` (DOM package) |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` (DOM package) |
 | <kbd>Esc</kbd> during a drag | cancels it |
 
 ## Limiting edits
 
-Edits snap to `timeStep` minutes (15 by default).
+Edits snap to `timeStep` minutes (15 by default); a day or week view can have its own,
+`views: { week: { timeStep: 30 } }`.
 
 - `timeFrame: { hourMin, hourMax }` limits the visible hours and keeps edits inside them;
   `hideMinMaxTime` hides the hours outside.

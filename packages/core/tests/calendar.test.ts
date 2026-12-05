@@ -7,6 +7,10 @@ import { zhCN } from "date-fns/locale/zh-CN";
 
 import { DateFnsAdapter } from "../../adapters/date-fns/src";
 import {
+  ALL_VIEWS,
+  getViewList,
+  getViewTimeStep,
+  resolveView,
   arrangeEventsByDay,
   buildEventMap,
   buildTimeRows,
@@ -536,5 +540,40 @@ describe("getMonthLaneCount", () => {
     expect(getMonthLaneCount(96, 3)).toBe(1);
     expect(getMonthLaneCount(400, 3)).toBe(3);
     expect(getMonthLaneCount(40, 3)).toBe(0);
+  });
+});
+
+describe("resolveView", () => {
+  it("keeps an available view", () => {
+    expect(resolveView(ALL_VIEWS, "month")).toBe("month");
+    expect(resolveView(["day", "month"], "day")).toBe("day");
+  });
+
+  it("falls back to week, then to the first view", () => {
+    expect(resolveView(ALL_VIEWS, undefined)).toBe("week");
+    expect(resolveView(["day", "week"], "month")).toBe("week");
+    expect(resolveView(["month", "day"], "week")).toBe("month");
+  });
+
+  it("refuses an empty list", () => {
+    expect(() => resolveView([], "week")).toThrow("at least one view");
+  });
+});
+
+describe("getViewTimeStep", () => {
+  it("takes the view's own step, else the calendar's", () => {
+    const views = { day: { timeStep: 60 }, week: {} };
+    expect(getViewTimeStep(views, "day", 15)).toBe(60);
+    expect(getViewTimeStep(views, "week", 15)).toBe(15);
+    expect(getViewTimeStep(views, "month", 15)).toBe(15);
+  });
+});
+
+describe("getViewList", () => {
+  it("lists the views given in the order of the tabs, the same list for the same views", () => {
+    const list = getViewList((view) => view !== "day");
+    expect(list).toEqual(["week", "month"]);
+    expect(getViewList((view) => view === "month" || view === "week")).toBe(list);
+    expect(Object.isFrozen(list)).toBe(true);
   });
 });

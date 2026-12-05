@@ -1,14 +1,60 @@
-import type { CalendarMessages, CalendarView, DateAdapter, EventKey, WeekDay } from "@weekwise/core";
+import type {
+  CalendarMessages,
+  CalendarView,
+  DateAdapter,
+  EventKey,
+  MonthViewOptions as CoreMonthViewOptions,
+  DayWeekViewOptions,
+  ViewsOption,
+  WeekDay,
+} from "@weekwise/core";
+
+import type { ViewContext } from "./views/context";
 
 /** What an event renderer may return: text or a DOM node. */
 export type EventContent = string | Node;
 
+/** What the month view's `renderDay` may return: content, or nothing to leave the day plain. */
+export type MonthDayContent = EventContent | null | undefined;
+
+/** Options of the month view: see `views` in {@link CalendarOptions}, and `monthView()`. */
+export type MonthViewOptions<TValue, TDate = Date> = CoreMonthViewOptions<TValue, TDate, MonthDayContent>;
+
 /**
- * Options of {@link createCalendar}. `TDate` is the adapter's date type: `Date` for the
- * date-fns, Day.js and Luxon adapters, `Temporal.ZonedDateTime` for the Temporal one.
- * Every date the calendar takes or gives is of that type.
+ * A view for `createCalendarBase`: its name, its options and how it renders. Made by `dayView()`,
+ * `weekView()` and `monthView()`; `render` is not for you to call.
  */
-export interface CalendarOptions<TValue, TDate = Date> {
+export interface ViewDefinition<TName extends CalendarView, TOptions> {
+  readonly name: TName;
+  readonly options: TOptions;
+  /** Renders the view inside the calendar. */
+  readonly render: (ctx: ViewContext) => HTMLElement;
+}
+
+export type DayViewDefinition = ViewDefinition<"day", DayWeekViewOptions>;
+export type WeekViewDefinition = ViewDefinition<"week", DayWeekViewOptions>;
+export type MonthViewDefinition<TValue, TDate = Date> = ViewDefinition<"month", MonthViewOptions<TValue, TDate>>;
+
+/**
+ * The views of `createCalendarBase`: only the views given are offered, so only their code is in
+ * your bundle. The tabs always go day, week, month.
+ */
+export interface CalendarBaseViews<TValue, TDate = Date> {
+  day?: DayViewDefinition;
+  week?: WeekViewDefinition;
+  month?: MonthViewDefinition<TValue, TDate>;
+}
+
+/** The views offered: see `views` in {@link CalendarOptions}. */
+export type CalendarViews<TValue, TDate = Date> = ViewsOption<TValue, TDate, MonthDayContent>;
+
+/**
+ * Options of `createCalendarBase`, and of `createCalendar` but for `views`. `TDate` is the
+ * adapter's date type: `Date` for the date-fns, Day.js and Luxon adapters,
+ * `Temporal.ZonedDateTime` for the Temporal one. Every date the calendar takes or gives is of
+ * that type.
+ */
+export interface CalendarBaseOptions<TValue, TDate = Date> {
   /**
    * TDate adapter, e.g. `new DateFnsAdapter({ locale: ru })` from `@weekwise/adapter-date-fns`.
    * Its locale also selects the interface language: `update({ adapter })` switches both.
@@ -27,15 +73,24 @@ export interface CalendarOptions<TValue, TDate = Date> {
   eventKeyResolver?: (item: TValue) => EventKey;
   /** Renders an event's content. Defaults to the event key. */
   renderEvent?: (item: TValue, view: CalendarView) => EventContent;
+  /**
+   * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`:
+   * only those given are offered, and only their code is in your bundle. With one view the
+   * switch is hidden. The tabs always go day, week, month.
+   */
+  views: CalendarBaseViews<TValue, TDate>;
   /** Extra CSS class(es) for an event element, e.g. to color events by category. */
   eventClassName?: (item: TValue) => string | undefined;
-  /** Current view (defaults to `"week"`). */
+  /**
+   * Current view. Defaults to `"week"`; a view not offered by `views` shows as week, or as
+   * the first view offered without week.
+   */
   view?: CalendarView;
   /** Visible date (defaults to today). */
   viewValue?: TDate;
   /** First day of the week. Defaults to the adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
-  /** Minutes per timeline step (defaults to `15`). */
+  /** Minutes per timeline step (defaults to `15`); `views: { day: { timeStep } }` sets it for one view. */
   timeStep?: number;
   /** Visible hour range. When set, changes are constrained to the range. */
   timeFrame?: { hourMin?: number; hourMax?: number };
@@ -65,13 +120,26 @@ export interface CalendarOptions<TValue, TDate = Date> {
   onChangeViewValue?: (viewValue: TDate, view: CalendarView) => void;
 }
 
-export interface CalendarInstance<TValue, TDate = Date> {
+/**
+ * Options of {@link createCalendar}: those of `createCalendarBase`, with all three views built
+ * in. `TDate` is the adapter's date type: see {@link CalendarBaseOptions}.
+ */
+export interface CalendarOptions<TValue, TDate = Date> extends Omit<CalendarBaseOptions<TValue, TDate>, "views"> {
+  /**
+   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All three
+   * views are offered: to offer only some, use `createCalendarBase`.
+   */
+  views?: CalendarViews<TValue, TDate>;
+}
+
+/** A calendar made by `createCalendar` or, with `CalendarBaseOptions`, by `createCalendarBase`. */
+export interface CalendarInstance<TValue, TDate = Date, TOptions = CalendarOptions<TValue, TDate>> {
   /** Root element the calendar renders into. */
   readonly element: HTMLElement;
   readonly view: CalendarView;
   readonly viewValue: TDate;
   /** Merges new options and re-renders. Passing `view`/`viewValue` does not fire change callbacks. */
-  update(options: Partial<CalendarOptions<TValue, TDate>>): void;
+  update(options: Partial<TOptions>): void;
   setView(view: CalendarView): void;
   setViewValue(date: TDate): void;
   next(): void;
@@ -80,3 +148,10 @@ export interface CalendarInstance<TValue, TDate = Date> {
   /** Removes the calendar, its listeners and timers. */
   destroy(): void;
 }
+
+/** A calendar made by `createCalendarBase`. */
+export type CalendarBaseInstance<TValue, TDate = Date> = CalendarInstance<
+  TValue,
+  TDate,
+  CalendarBaseOptions<TValue, TDate>
+>;

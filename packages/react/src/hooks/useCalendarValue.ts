@@ -1,19 +1,37 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { useControlled, useCurrentRef, useEventCallback } from "../hooks";
-import { getViewChangeTarget, mergeCallbacks, normalizeViewValue, transferDay } from "@weekwise/core";
+import { getViewChangeTarget, isDevEnvironment, normalizeViewValue, resolveView, transferDay } from "@weekwise/core";
 
 import type { CalendarView, UseCalendarValueParams } from "../Calendar.types";
 
 export default function useCalendarValue<TDate>(params: UseCalendarValueParams<TDate>) {
-  const { view, defaultView, startWeek, viewValue, defaultViewValue, dateUtils, onChangeView, onChangeViewValue } =
-    params;
+  const {
+    views,
+    view,
+    defaultView,
+    startWeek,
+    viewValue,
+    defaultViewValue,
+    dateUtils,
+    onChangeView,
+    onChangeViewValue,
+  } = params;
 
-  const [controlledView, setControlledView] = useControlled<CalendarView>({
+  const [requestedView, setControlledView] = useControlled<CalendarView>({
     controlled: view,
     default: defaultView,
     initialState: "week",
   });
+  // a view that is not offered shows as week, or the first view offered
+  const controlledView = resolveView(views, requestedView);
+
+  const isViewOffered = view === undefined || views.includes(view);
+  useEffect(() => {
+    if (isDevEnvironment && !isViewOffered) {
+      console.warn(`Calendar: the ${view} view is not among the calendar's views; ${controlledView} is shown.`);
+    }
+  }, [controlledView, isViewOffered, view]);
 
   const calculateViewValue = useCallback(
     (view: CalendarView, viewValue?: TDate) => normalizeViewValue(dateUtils, view, viewValue, startWeek),
@@ -31,11 +49,11 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
     onChangeViewValue?.(newValue, view);
   });
 
-  const changeView = useEventCallback(
-    mergeCallbacks((newView: CalendarView) => {
-      setControlledView(newView);
-    }, onChangeView)
-  );
+  const changeView = useEventCallback((newView: CalendarView) => {
+    if (!views.includes(newView)) return;
+    setControlledView(newView);
+    onChangeView?.(newView);
+  });
 
   const currentViewValueRef = useCurrentRef(controlledViewValue);
   const previousViewRef = useRef(controlledView);

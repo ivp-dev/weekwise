@@ -8,7 +8,6 @@ export default defineConfig({
       formats: ["es", "cjs"],
       // Vite 6+ names library CSS after the package; keep the published "./styles.css" path
       cssFileName: "style",
-      fileName: (format) => (format === "es" ? "index.js" : "index.cjs"),
     },
     rollupOptions: {
       external: [
@@ -19,10 +18,25 @@ export default defineConfig({
         "use-sync-external-store/shim/with-selector",
         "@floating-ui/react-dom",
       ],
-      output: {
-        banner: '"use client";',
-        exports: "named",
-      },
+      output: [
+        {
+          // one file per module: a bundle that imports `CalendarBase` and some views leaves
+          // the other views out
+          format: "es",
+          preserveModules: true,
+          preserveModulesRoot: "src",
+          entryFileNames: "[name].js",
+          banner: '"use client";',
+          exports: "named",
+        },
+        {
+          // CommonJS is not tree-shaken anyway: one file
+          format: "cjs",
+          entryFileNames: "index.cjs",
+          banner: '"use client";',
+          exports: "named",
+        },
+      ],
     },
     cssCodeSplit: false,
     sourcemap: true,
