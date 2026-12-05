@@ -11,9 +11,23 @@ export default defineConfig(({ command }) => ({
       formats: ["es", "cjs"],
       // Vite 6+ names library CSS after the package; keep the published "./styles.css" path
       cssFileName: "style",
-      fileName: (format) => (format === "es" ? "index.js" : "index.cjs"),
     },
-    rollupOptions: { external: [/^@weekwise\//], output: { exports: "named" } },
+    rollupOptions: {
+      external: [/^@weekwise\//],
+      output: [
+        {
+          // one file per module: a bundle that imports `createCalendarBase` and some views
+          // leaves the other views out
+          format: "es",
+          preserveModules: true,
+          preserveModulesRoot: "src",
+          entryFileNames: "[name].js",
+          exports: "named",
+        },
+        // CommonJS is not tree-shaken anyway: one file
+        { format: "cjs", entryFileNames: "index.cjs", exports: "named" },
+      ],
+    },
     cssCodeSplit: false,
     sourcemap: true,
   },

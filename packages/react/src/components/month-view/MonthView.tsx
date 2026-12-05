@@ -1,10 +1,20 @@
 import { useMemo, useRef } from "react";
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
-import { arrangeMonthWeek, cx, getMonthGrid, getWeekdayNames, type CalendarDate, type MonthBar } from "@weekwise/core";
+import {
+  arrangeMonthWeek,
+  cx,
+  getDayKey,
+  getMonthGrid,
+  getWeekdayNames,
+  groupEventsByDay,
+  type CalendarDate,
+  type MonthBar,
+  type MonthWeekLayout,
+} from "@weekwise/core";
 
 import { useCalendarDateUtils } from "../../date-localization";
-import { useRefList, useToday } from "../../hooks";
+import { useCurrentRef, useEventCallback, useRefList, useToday } from "../../hooks";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 
@@ -17,16 +27,22 @@ import useMonthResize from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
 
-export type MonthViewProps = HTMLAttributes<HTMLDivElement>;
+export type MonthViewProps = HTMLAttributes<HTMLDivElement> & {
+  /** Content of a day in place of its event bars; without it the view draws a bar per event. */
+  renderDay?: (date: CalendarDate, items: unknown[]) => ReactNode;
+  /** A day was clicked, or Enter or Space was pressed on it, outside its events. */
+  onDayClick?: (date: CalendarDate) => void;
+};
 
 const NO_BARS: MonthBar<unknown, CalendarDate>[] = [];
+const NO_LAYOUT: MonthWeekLayout<unknown, CalendarDate> = { bars: NO_BARS, hidden: [0, 0, 0, 0, 0, 0, 0] };
 
 /**
  * Month grid: 6 weeks of day cells. An event is one bar across the days it covers in a
  * week; the bar's edges stretch it into other days.
  */
 export default function MonthView(props: MonthViewProps) {
-  const { className, style, ...rootProps } = props;
+  const { className, style, renderDay, onDayClick, ...rootProps } = props;
 
   const { viewValue, eventMap, startWeek, disabled, getIsDayDisabled, onEventChange } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
@@ -54,17 +70,34 @@ export default function MonthView(props: MonthViewProps) {
 
   const lanes = useMonthLanes(viewportRef, MAX_LANES);
 
+  // the renderer is read when drawn: a new function each render does not rebuild the layout
+  const dayRendererRef = useCurrentRef(renderDay);
+  const hasDayRenderer = Boolean(renderDay);
+  const handleDayClick = useEventCallback((date: CalendarDate) => onDayClick?.(date));
+
+  // the user's day content takes the place of the bars
   const layouts = useMemo(
-    () => weeks.map((week) => arrangeMonthWeek(eventMap, dateUtils, week, lanes)),
-    [dateUtils, eventMap, lanes, weeks]
+    () => weeks.map((week) => (hasDayRenderer ? NO_LAYOUT : arrangeMonthWeek(eventMap, dateUtils, week, lanes))),
+    [dateUtils, eventMap, hasDayRenderer, lanes, weeks]
   );
+  const dayEvents = useMemo(
+    () => (hasDayRenderer ? groupEventsByDay(eventMap, dateUtils) : undefined),
+    [dateUtils, eventMap, hasDayRenderer]
+  );
+  const renderDayContent = dayEvents
+    ? (day: CalendarDate) =>
+        dayRendererRef.current?.(
+          day,
+          (dayEvents.get(getDayKey(dateUtils, day)) ?? []).map((event) => event.value)
+        )
+    : undefined;
   // while an event is resized, the grid shows its new range
   const shownLayouts = useMemo(
     () =>
-      resize.eventMap === eventMap
+      resize.eventMap === eventMap || hasDayRenderer
         ? layouts
         : weeks.map((week) => arrangeMonthWeek(resize.eventMap, dateUtils, week, lanes)),
-    [dateUtils, eventMap, lanes, layouts, resize.eventMap, weeks]
+    [dateUtils, eventMap, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]
   );
 
   const contextValue = useMemo(() => ({ viewportRef }), []);
@@ -102,6 +135,8 @@ export default function MonthView(props: MonthViewProps) {
                 lanes={lanes}
                 resizingKey={resize.resizingKey}
                 resize={resize.actions}
+                renderDayContent={renderDayContent}
+                onDayClick={onDayClick ? handleDayClick : undefined}
               />
             ))}
           </div>

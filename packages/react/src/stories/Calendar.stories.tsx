@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { useState } from "react";
+import type { CSSProperties } from "react";
 
 import storyStyles from "./Calendar.stories.module.css";
 
@@ -37,244 +37,26 @@ import dayjsTr from "dayjs/locale/tr";
 import dayjsUk from "dayjs/locale/uk";
 import dayjsZhCN from "dayjs/locale/zh-cn";
 
-import Calendar from "./Calendar";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 import { DayjsAdapter, type DayjsLocale } from "@weekwise/adapter-dayjs";
 import { LuxonAdapter } from "@weekwise/adapter-luxon";
 import type { DateAdapter } from "@weekwise/core";
 
-import { DateLocalizationProvider } from "./date-localization";
-import type { CalendarView, EventPart } from "./Calendar.types";
-
-/**
- * Story with Ladle controls. Typed locally: importing `@ladle/react` pulls its untyped-for-us
- * .tsx sources into the typecheck.
- */
-type Story<TArgs> = ((args: TArgs) => ReactNode) & {
-  args?: Partial<TArgs>;
-  argTypes?: Partial<Record<keyof TArgs, { options?: unknown[]; control?: { type: string; [key: string]: unknown } }>>;
-};
-
-/** Logs calendar callbacks to the browser console. */
-function action(name: string) {
-  return (...args: unknown[]) => console.info(`[weekwise] ${name}`, ...args);
-}
-
-const COLORS = {
-  blue: { background: "#eef0ff", border: "#dadffb", dot: "#6366f1", text: "#3730a3" },
-  green: { background: "#e3f5f1", border: "#c9eae2", dot: "#14b8a6", text: "#115e59" },
-  amber: { background: "#fff3df", border: "#f8e2bc", dot: "#f59e0b", text: "#8a3b0b" },
-  rose: { background: "#fdebee", border: "#f8d3da", dot: "#f43f5e", text: "#9f1239" },
-  violet: { background: "#f3eeff", border: "#e4dafb", dot: "#8b5cf6", text: "#5b21b6" },
-};
-
-type EventColor = keyof typeof COLORS;
-
-const COLOR_NAMES = Object.keys(COLORS) as EventColor[];
-
-type Event = { id: string; title: string; start: Date; end: Date; color: EventColor };
-
-const events: Event[] = [
-  {
-    id: "1",
-    title: "Morning standup",
-    start: new Date(2024, 4, 13, 9),
-    end: new Date(2024, 4, 13, 9, 30),
-    color: "blue",
-  },
-  {
-    id: "2",
-    title: "Design review",
-    start: new Date(2024, 4, 14, 11),
-    end: new Date(2024, 4, 14, 12),
-    color: "violet",
-  },
-  { id: "3", title: "Lunch", start: new Date(2024, 4, 15, 12), end: new Date(2024, 4, 15, 13), color: "green" },
-  {
-    id: "4",
-    title: "Client call",
-    start: new Date(2024, 4, 16, 15),
-    end: new Date(2024, 4, 16, 15, 45),
-    color: "rose",
-  },
-  { id: "5", title: "Retro", start: new Date(2024, 4, 17, 10), end: new Date(2024, 4, 17, 11), color: "amber" },
-];
-
-function formatTime(date: Date) {
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-}
-
-const deleteButtonStyle: CSSProperties = {
-  flex: "none",
-  border: 0,
-  background: "none",
-  color: "inherit",
-  cursor: "pointer",
-  padding: 0,
-  fontSize: 14,
-  lineHeight: 1,
-  opacity: 0.6,
-};
-
-const ellipsisStyle: CSSProperties = {
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-
-/** Edges of a card: rounded where the event starts and ends, flat and dashed at midnight. */
-function cardEdges({ isStart, isEnd }: EventPart, radius = 8): CSSProperties {
-  return {
-    borderRadius: `${isStart ? radius : 0}px ${isStart ? radius : 0}px ${isEnd ? radius : 0}px ${isEnd ? radius : 0}px`,
-    borderTopStyle: isStart ? "solid" : "dashed",
-    borderBottomStyle: isEnd ? "solid" : "dashed",
-  };
-}
-
-function Demo({ children }: { children: ReactNode }) {
-  return (
-    <DateLocalizationProvider adapter={DateFnsAdapter}>
-      <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>{children}</div>
-    </DateLocalizationProvider>
-  );
-}
-
-type EditableCalendarProps = Omit<
-  ComponentProps<typeof Calendar<Event>>,
-  "items" | "children" | "eventTimeFrameResolver" | "eventKeyResolver"
-> & {
-  initialEvents?: Event[];
-  /** Replaces the default event content. */
-  renderEvent?: (item: Event, view: CalendarView, part: EventPart) => ReactNode;
-};
-
-/**
- * Calendar with local state:
- * - double click an empty slot to add an event
- * - drag or resize an event to update its time
- * - double click an event title to rename it, click × to delete it
- */
-const NO_EVENTS: Event[] = [];
-
-function EditableCalendar({ initialEvents = NO_EVENTS, renderEvent, ...props }: EditableCalendarProps) {
-  const [items, setItems] = useState(initialEvents);
-  const nextId = useRef(initialEvents.length + 1);
-
-  function createEvent(start: Date, end: Date) {
-    action("onEventCreate")({ start, end });
-    const id = String(nextId.current++);
-    const color = COLOR_NAMES[(Number(id) - 1) % COLOR_NAMES.length];
-    setItems((prev) => [...prev, { id, title: `New event ${id}`, start, end, color }]);
-  }
-
-  function changeEvent(item: Event, start: Date, end: Date) {
-    action("onEventChange")({ item, start, end });
-    setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end } : e)));
-  }
-
-  function editEvent(item: Event) {
-    action("onEventEdit")(item);
-    const title = window.prompt("Event title", item.title);
-    if (title) {
-      setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, title } : e)));
-    }
-  }
-
-  function deleteEvent(item: Event) {
-    action("onEventDelete")(item);
-    setItems((prev) => prev.filter((e) => e.id !== item.id));
-  }
-
-  return (
-    <Calendar
-      onChangeView={action("onChangeView")}
-      onChangeViewValue={action("onChangeViewValue")}
-      {...props}
-      items={items}
-      eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
-      eventKeyResolver={(item) => item.id}
-      onEventCreate={createEvent}
-      onEventChange={changeEvent}
-      onEventEdit={editEvent}
-      onEventDelete={deleteEvent}
-    >
-      {(item, view, part) => {
-        if (renderEvent) {
-          return renderEvent(item, view, part);
-        }
-
-        const color = COLORS[item.color];
-
-        const title = (
-          <span
-            style={{ ...ellipsisStyle, flex: 1, fontWeight: 600 }}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              editEvent(item);
-            }}
-          >
-            {item.title}
-          </span>
-        );
-
-        const deleteButton = (
-          <button
-            type="button"
-            aria-label={`Delete ${item.title}`}
-            draggable={false}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              deleteEvent(item);
-            }}
-            style={deleteButtonStyle}
-          >
-            ×
-          </button>
-        );
-
-        if (view === "month") {
-          return (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#18181b" }}>
-              <span
-                style={{
-                  flex: "none",
-                  width: 8,
-                  height: 8,
-                  borderRadius: "50%",
-                  background: color.dot,
-                }}
-              />
-              {title}
-              {deleteButton}
-            </div>
-          );
-        }
-
-        return (
-          <div
-            className={storyStyles.card}
-            style={{
-              borderStyle: "solid",
-              borderColor: color.border,
-              ...cardEdges(part),
-              background: color.background,
-              color: color.text,
-            }}
-          >
-            <div className={storyStyles.card__head}>
-              {title}
-              {deleteButton}
-            </div>
-            <div className={storyStyles.card__time}>
-              {formatTime(item.start)} – {formatTime(item.end)}
-            </div>
-          </div>
-        );
-      }}
-    </Calendar>
-  );
-}
+import { DateLocalizationProvider } from "../date-localization";
+import type { CalendarView, EventPart } from "../Calendar.types";
+import {
+  type Story,
+  action,
+  type EventColor,
+  COLOR_NAMES,
+  type Event,
+  events,
+  formatTime,
+  ellipsisStyle,
+  cardEdges,
+  Demo,
+  EditableCalendar,
+} from "./shared";
 
 export const Week = () => (
   <Demo>
@@ -291,6 +73,27 @@ export const Day = () => (
 export const Month = () => (
   <Demo>
     <EditableCalendar defaultView="month" defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
+  </Demo>
+);
+
+/**
+ * Options of the views: the week in 30-minute steps, and the month showing a count of events
+ * per day and reporting day clicks.
+ */
+export const ViewOptions = () => (
+  <Demo>
+    <EditableCalendar
+      defaultViewValue={new Date(2024, 4, 15)}
+      initialEvents={events}
+      views={{
+        week: { timeStep: 30 },
+        month: {
+          renderDay: (_date, dayItems) =>
+            dayItems.length > 0 ? `${dayItems.length} event${dayItems.length > 1 ? "s" : ""}` : null,
+          onDayClick: action("onDayClick"),
+        },
+      }}
+    />
   </Demo>
 );
 

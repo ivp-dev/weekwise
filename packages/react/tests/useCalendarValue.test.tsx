@@ -3,13 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import useCalendarValue from "../src/hooks/useCalendarValue";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
+import { ALL_VIEWS } from "@weekwise/core";
 
 const dateUtils = new DateFnsAdapter();
 const MAY_15_2024 = new Date(2024, 4, 15); // Wednesday, May 15 2024
 
 describe("useCalendarValue", () => {
   it("defaults to the week view when uncontrolled", () => {
-    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1 }));
+    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS }));
 
     expect(result.current.view).toBe("week");
     // the week view value is normalized to the start of the week (Monday)
@@ -17,14 +18,16 @@ describe("useCalendarValue", () => {
   });
 
   it("respects the defaultView prop", () => {
-    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, defaultView: "month" }));
+    const { result } = renderHook(() =>
+      useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, defaultView: "month" })
+    );
 
     expect(result.current.view).toBe("month");
   });
 
   it("respects the defaultViewValue prop", () => {
     const { result } = renderHook(() =>
-      useCalendarValue({ dateUtils, startWeek: 1, defaultView: "day", defaultViewValue: MAY_15_2024 })
+      useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, defaultView: "day", defaultViewValue: MAY_15_2024 })
     );
 
     expect(result.current.viewValue).toEqual(MAY_15_2024);
@@ -32,7 +35,7 @@ describe("useCalendarValue", () => {
 
   it("switches the view when uncontrolled", () => {
     const onChangeView = vi.fn();
-    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, onChangeView }));
+    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, onChangeView }));
 
     act(() => result.current.changeView("month"));
 
@@ -40,11 +43,38 @@ describe("useCalendarValue", () => {
     expect(onChangeView).toHaveBeenCalledWith("month");
   });
 
+  it("switches only to an offered view", () => {
+    const onChangeView = vi.fn();
+    const { result } = renderHook(() =>
+      useCalendarValue({ dateUtils, startWeek: 1, views: ["week", "month"], onChangeView })
+    );
+
+    act(() => result.current.changeView("day"));
+
+    expect(result.current.view).toBe("week");
+    expect(onChangeView).not.toHaveBeenCalled();
+  });
+
+  it("shows week, or the first view offered, in place of a view not offered", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { result, rerender } = renderHook(
+      ({ views }: { views: readonly ("day" | "week" | "month")[] }) =>
+        useCalendarValue({ dateUtils, startWeek: 1, views, view: "day" }),
+      { initialProps: { views: ["week", "month"] } }
+    );
+    expect(result.current.view).toBe("week");
+
+    rerender({ views: ["month"] });
+    expect(result.current.view).toBe("month");
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("keeps the controlled view until the prop changes", () => {
     const onChangeView = vi.fn();
     const { result, rerender } = renderHook(
       ({ view }: { view?: "day" | "week" | "month" }) =>
-        useCalendarValue({ dateUtils, startWeek: 1, view, onChangeView }),
+        useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, view, onChangeView }),
       { initialProps: { view: "week" } }
     );
 
@@ -60,7 +90,9 @@ describe("useCalendarValue", () => {
 
   it("updates the view value when uncontrolled", () => {
     const onChangeViewValue = vi.fn();
-    const { result } = renderHook(() => useCalendarValue({ dateUtils, startWeek: 1, onChangeViewValue }));
+    const { result } = renderHook(() =>
+      useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, onChangeViewValue })
+    );
 
     act(() => result.current.changeViewValue(new Date(2024, 5, 1), "month"));
 
@@ -72,7 +104,7 @@ describe("useCalendarValue", () => {
     const onChangeViewValue = vi.fn();
     const { result, rerender } = renderHook(
       ({ viewValue }: { viewValue?: Date }) =>
-        useCalendarValue({ dateUtils, startWeek: 1, viewValue, onChangeViewValue }),
+        useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, viewValue, onChangeViewValue }),
       { initialProps: { viewValue: MAY_15_2024 } }
     );
 
@@ -91,6 +123,7 @@ describe("useCalendarValue", () => {
       useCalendarValue({
         dateUtils,
         startWeek: 1,
+        views: ALL_VIEWS,
         defaultView: "day",
         defaultViewValue: MAY_15_2024,
         onChangeViewValue,
@@ -109,6 +142,7 @@ describe("useCalendarValue", () => {
       useCalendarValue({
         dateUtils,
         startWeek: 1,
+        views: ALL_VIEWS,
         defaultView: "day",
         defaultViewValue: MAY_15_2024,
         onChangeViewValue,

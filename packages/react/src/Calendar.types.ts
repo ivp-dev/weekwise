@@ -8,12 +8,15 @@ import type {
   EventChangeInfo,
   EventKey,
   EventMap,
+  MonthViewOptions as CoreMonthViewOptions,
+  ViewsOption,
   WeekDay,
 } from "@weekwise/core";
 
 import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
+import type { CalendarBaseViews } from "./views/types";
 
-export type { CalendarView, EventChangeInfo, EventData, EventKey, EventMap } from "@weekwise/core";
+export type { CalendarView, DayWeekViewOptions, EventChangeInfo, EventData, EventKey, EventMap } from "@weekwise/core";
 
 /**
  * Which part of an event a card shows. An event across midnight is drawn as one card per
@@ -26,13 +29,19 @@ export type EventPart = { isStart: boolean; isEnd: boolean };
 export type EventRenderer<TValue> = (data: TValue, view: CalendarView, part: EventPart) => ReactNode;
 type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: number) => ReactNode;
 
+/** Options of the month view: see `views` in {@link CalendarProps} and `monthView()`. */
+export type MonthViewOptions<TValue, TDate = Date> = CoreMonthViewOptions<TValue, TDate, ReactNode>;
+
+/** The views offered: see `views` in {@link CalendarProps}. */
+export type CalendarViews<TValue, TDate = Date> = ViewsOption<TValue, TDate, ReactNode>;
+
 /**
- * Props of {@link Calendar}. `TDate` is the date type of the adapter given to
+ * Props of `CalendarBase`, and of `Calendar` but for `views`. `TDate` is the date type of the adapter given to
  * `DateLocalizationProvider`: `Date` for the date-fns, Day.js and Luxon adapters,
  * `Temporal.ZonedDateTime` for the Temporal one. It is inferred from the props
  * (`viewValue`, `eventTimeFrameResolver`…) or can be given: `<Calendar<Event, Temporal.ZonedDateTime>>`.
  */
-export type CalendarProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
+export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
   RefAttributes<HTMLDivElement> & {
     disabled?: boolean;
     hideMinMaxTime?: boolean;
@@ -43,6 +52,7 @@ export type CalendarProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivEle
     defaultViewValue?: TDate;
     /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
     startWeek?: WeekDay;
+    /** Minutes per timeline step (defaults to `15`); `views={{ day: { timeStep } }}` sets it for one view. */
     timeStep?: number;
     items?: TValue[];
     scrollable?: boolean;
@@ -53,16 +63,37 @@ export type CalendarProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivEle
     onEventCreate?: (start: TDate, end: TDate) => void;
     onEventDelete?: (item: TValue) => void;
     onEventEdit?: (item: TValue) => void;
+    /** Renders an event's card, in every view: `{(event, view, part) => …}`. */
     children: EventRenderer<TValue>;
+    /**
+     * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`:
+     * only those given are offered, and only their code is in your bundle. With one view the
+     * switch is hidden. The tabs always go day, week, month.
+     */
+    views: CalendarBaseViews<TValue, TDate>;
     pointerPreviewFormat?: (from: TDate, to: TDate) => ReactNode;
     onChangeView?: (view: CalendarView) => void;
     onChangeViewValue?: (viewValue: TDate, currentView: CalendarView) => void;
   };
 
+/**
+ * Props of `Calendar`: those of `CalendarBase`, with all three views built in. `TDate` is the
+ * date type of the adapter: see {@link CalendarBaseProps}.
+ */
+export type CalendarProps<TValue, TDate = Date> = Omit<CalendarBaseProps<TValue, TDate>, "views"> & {
+  /**
+   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All three
+   * views are offered: to offer only some, use `CalendarBase`.
+   */
+  views?: CalendarViews<TValue, TDate>;
+};
+
 export type CalendarState<TValue> = {
   rootProps: HTMLAttributes<HTMLDivElement>;
   disabled: boolean;
   view: CalendarView;
+  /** The views the user can switch between, in the order of their tabs. */
+  views: readonly CalendarView[];
   timeStep: number;
   hideMinMaxTime: boolean;
   scrollable: boolean;
@@ -114,6 +145,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "viewValue"
   | "changeViewValue"
   | "view"
+  | "views"
   | "hourMin"
   | "hourMax"
   | "goBackward"
@@ -140,6 +172,8 @@ export type CalendarContextValues = {
 };
 
 export interface UseCalendarValueParams<TDate = CalendarDate> {
+  /** The views the user can switch between; not empty. */
+  views: readonly CalendarView[];
   view?: CalendarView;
   defaultView?: CalendarView;
   viewValue?: TDate;

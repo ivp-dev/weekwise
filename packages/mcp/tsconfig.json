@@ -1,5 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
+  // the base set, and the scripts that take the docs screenshot
+  "include": ["src", "tests", "e2e", "scripts", "*.ts"],
   "compilerOptions": {
     // Temporal is built into Node 26 and polyfilled before it (@weekwise/adapter-temporal/polyfill)
     "lib": ["ES2023", "ESNext.Temporal", "DOM", "DOM.Iterable"]

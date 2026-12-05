@@ -1,11 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { enUS } from "date-fns/locale/en-US";
 import { ru } from "date-fns/locale/ru";
 
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
-import { createCalendar, type CalendarInstance, type CalendarOptions } from "../src";
+import {
+  createCalendar,
+  createCalendarBase,
+  dayView,
+  monthView,
+  weekView,
+  type CalendarInstance,
+  type CalendarOptions,
+} from "../src";
 
 type Item = { id: string; title: string; start: Date; end: Date; kind?: string };
 
@@ -150,6 +158,43 @@ describe("rendering", () => {
     expect($$(".ww-month__day[data-outside]").length).toBeGreaterThan(0);
     expect($(".ww-month__day[data-today]").textContent).toBe("15");
     expect($$(".ww-month__event").map((el) => el.textContent)).toEqual(["Standup", "Review"]);
+  });
+
+  it("renders the user's content of a month day in place of its bars", () => {
+    const renderMonthDay = vi.fn((_date: Date, items: Item[]) =>
+      items.length > 0 ? items.map((item) => item.title).join(", ") : null
+    );
+    mount({ view: "month", views: { month: { renderDay: renderMonthDay } } });
+    expect($$(".ww-month__event")).toHaveLength(0);
+    expect($$(".ww-month__day-content").map((el) => el.textContent)).toEqual(["Standup, Review"]);
+    expect($(".ww-month__day-content").closest(".ww-month__day")?.textContent).toBe("16Standup, Review");
+    expect(renderMonthDay).toHaveBeenCalledTimes(42);
+  });
+
+  it("reports a clicked month day, by pointer and by keyboard", () => {
+    const onDayClick = vi.fn();
+    mount({ view: "month", views: { month: { onDayClick } } });
+    const day = (n: string) => {
+      const cell = $$(".ww-month__day").find((el) => el.querySelector(".ww-month__day-number")?.textContent === n);
+      if (!cell) throw new Error(`No month cell for day ${n}`);
+      return cell;
+    };
+    expect(day("20").getAttribute("role")).toBe("button");
+    expect(day("20").getAttribute("aria-label")).toBe("20 May 2024");
+
+    day("20").click();
+    expect(onDayClick).toHaveBeenLastCalledWith(new Date(2024, 4, 20));
+    day("21").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(onDayClick).toHaveBeenLastCalledWith(new Date(2024, 4, 21));
+
+    // a click on an event is the event's
+    $(".ww-month__event").click();
+    expect(onDayClick).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves month days plain without onDayClick", () => {
+    mount({ view: "month" });
+    expect($$(".ww-month__day[role]")).toHaveLength(0);
   });
 
   it("collapses more than three events in a month day", () => {
@@ -357,6 +402,13 @@ describe("pointer interactions", () => {
     // Friday (index 4), from 10:07 down to 11:20 → 10:00–11:30 with 15 min steps
     drag($$(".ww-dayweek__drawer")[4], [450, 607], [450, 680]);
     expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 11, 30));
+  });
+
+  it("snaps to the time step of the view", () => {
+    const onEventCreate = vi.fn();
+    mount({ onEventCreate, views: { week: { timeStep: 60 } } });
+    drag($$(".ww-dayweek__drawer")[4], [450, 607], [450, 680]);
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0));
   });
 
   it("does not create on a past day inside a time frame", () => {
@@ -620,6 +672,100 @@ describe("compact layout", () => {
       ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(document.querySelector(".ww-view-list")).toBeNull();
     expect(document.activeElement).toBe($(".ww-view-select"));
+  });
+});
+
+describe("views", () => {
+  const tabs = () => $$(".ww-toolbar__view").map((el) => el.textContent);
+
+  it("offers every view, with or without options", () => {
+    const instance = mount({ views: { week: { timeStep: 30 } } });
+    expect(tabs()).toEqual(["Day", "Week", "Month"]);
+    instance.update({ views: undefined });
+    expect(tabs()).toEqual(["Day", "Week", "Month"]);
+  });
+});
+
+describe("createCalendarBase", () => {
+  const tabs = () => $$(".ww-toolbar__view").map((el) => el.textContent);
+  const base = (views: Parameters<typeof createCalendarBase<Item>>[1]["views"]) =>
+    createCalendarBase<Item>(container, {
+      adapter: new DateFnsAdapter(),
+      items: ITEMS,
+      eventKeyResolver: (item) => item.id,
+      eventTimeFrameResolver: (item) => ({ start: item.start, end: item.end }),
+      renderEvent: (item) => item.title,
+      views,
+    });
+
+  it("offers only the views given", () => {
+    const instance = base({ week: weekView(), month: monthView() });
+    expect(tabs()).toEqual(["Week", "Month"]);
+    instance.setView("day");
+    expect(instance.view).toBe("week");
+    instance.destroy();
+  });
+
+  it("shows the first view in place of one not offered", () => {
+    const instance = base({ day: dayView(), month: monthView() });
+    expect(instance.view).toBe("day");
+    instance.destroy();
+  });
+
+  it("renders the month view with its options", () => {
+    const onDayClick = vi.fn();
+    const instance = base({
+      month: monthView<Item>({ renderDay: (_date, items) => (items.length ? String(items.length) : null), onDayClick }),
+    });
+    expect($$(".ww-toolbar__views")).toHaveLength(0);
+    expect($$(".ww-month__day-content").map((el) => el.textContent)).toEqual(["2"]);
+    $(".ww-month__day[role=button]").click();
+    expect(onDayClick).toHaveBeenCalledTimes(1);
+    instance.destroy();
+  });
+
+  it("takes the time step of a view", () => {
+    mockLayout();
+    const onEventCreate = vi.fn();
+    const instance = createCalendarBase<Item>(container, {
+      adapter: new DateFnsAdapter(),
+      views: { week: weekView({ timeStep: 60 }) },
+      onEventCreate,
+    });
+    drag($$(".ww-dayweek__drawer")[4], [450, 607], [450, 680]);
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0));
+    instance.destroy();
+  });
+
+  it("changes its views on update", () => {
+    const instance = base({ day: dayView(), week: weekView() });
+    instance.update({ views: { month: monthView() } });
+    expect(instance.view).toBe("month");
+    expect($$(".ww-toolbar__views")).toHaveLength(0);
+    instance.destroy();
+  });
+
+  it("gives the month view the event type of the calendar", () => {
+    const instance = createCalendarBase<Item>(container, {
+      adapter: new DateFnsAdapter(),
+      items: ITEMS,
+      eventKeyResolver: (item) => item.id,
+      eventTimeFrameResolver: (item) => ({ start: item.start, end: item.end }),
+      views: {
+        month: monthView({
+          renderDay: (_date, items) => {
+            expectTypeOf(items).toEqualTypeOf<Item[]>();
+            return items.map((item) => item.title).join() || null;
+          },
+        }),
+      },
+    });
+    expect($(".ww-month__day-content").textContent).toContain("Standup");
+    instance.destroy();
+  });
+
+  it("needs at least one view", () => {
+    expect(() => base({})).toThrow("at least one view");
   });
 });
 

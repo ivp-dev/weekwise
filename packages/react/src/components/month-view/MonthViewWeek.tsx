@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import type { ReactNode } from "react";
 
 import type { EventKey, MonthBar, MonthWeekLayout, CalendarDate } from "@weekwise/core";
 
@@ -30,11 +31,22 @@ export interface MonthViewWeekProps {
   lanes: number;
   resizingKey?: EventKey;
   resize: MonthResizeActions;
+  /** The user's content of a day, from `renderDay`, in place of the bars. */
+  renderDayContent?: (day: CalendarDate) => ReactNode;
+  /** Reports a click on a day; without it the day cells are not buttons. */
+  onDayClick?: (date: CalendarDate) => void;
+}
+
+/** The user's content of a day, under its number; nothing when the content is empty. */
+function MonthViewDayContent({ children }: { children: ReactNode }) {
+  if (children === null || children === undefined || children === false || children === "") return null;
+  return <div className={styles.root__dayContent}>{children}</div>;
 }
 
 /** One week row: day cells, the bars of the events over them and "+N more" labels. */
 export default function MonthViewWeek(props: MonthViewWeekProps) {
-  const { days, firstDayIndex, cellRef, layout, sourceBars, lanes, resizingKey, resize } = props;
+  const { days, firstDayIndex, cellRef, layout, sourceBars, lanes, resizingKey, resize, renderDayContent, onDayClick } =
+    props;
   const weekRef = useRef<HTMLDivElement>(null);
 
   const { viewValue, eventRenderer, view, disabled } = useCalendarContext();
@@ -67,12 +79,14 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
           key={toMillis(day)}
           ref={cellRef(firstDayIndex + column)}
           targetDate={day}
+          onDayClick={onDayClick}
           data-day-index={firstDayIndex + column}
           data-is-outside={isSameMonth(day, viewValue) ? undefined : true}
           data-is-today={isToday(day) ? true : undefined}
           style={cssVariables({ "--ww-column": column + 1 })}
         >
           <span className={styles.root__dayNumber}>{getMonthDay(day)}</span>
+          {renderDayContent && <MonthViewDayContent>{renderDayContent(day)}</MonthViewDayContent>}
         </MonthViewDay>
       ))}
       {/*

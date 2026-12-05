@@ -17,7 +17,56 @@ right edge to change the days it covers, double-click an empty day to add an eve
 </Example>
 
 ```tsx
-<Calendar defaultView="month" {...props}>
+<Calendar
+  defaultView="month"
+  {...props}
+>
   {(event, view) => (view === "month" ? <span>{event.title}</span> : <Card event={event} />)}
 </Calendar>
 ```
+
+## Day content and day clicks
+
+The month view takes its own options in `views`. `renderDay` draws a day in place of its event
+bars, e.g. a count, from the events that touch the day. `onDayClick` reports a click on a day
+(or <kbd>Enter</kbd> / <kbd>Space</kbd> on it) and makes the day cells buttons, e.g. to open the
+day in the week view.
+
+```tsx
+const [view, setView] = useState<CalendarView>("month");
+const [viewValue, setViewValue] = useState(new Date());
+
+<Calendar
+  {...props}
+  view={view}
+  onChangeView={setView}
+  viewValue={viewValue}
+  onChangeViewValue={setViewValue}
+  views={{
+    month: {
+      renderDay: (date, items) => (items.length ? `${items.length} events` : null),
+      onDayClick: (date) => {
+        setView("week");
+        setViewValue(date);
+      },
+    },
+  }}
+/>
+```
+
+In the DOM package the same options go to `createCalendar`:
+
+```ts
+const calendar = createCalendar(element, {
+  ...options,
+  views: {
+    month: {
+      renderDay: (date, items) => (items.length ? `${items.length} events` : null),
+      onDayClick: (date) => calendar.update({ view: "week", viewValue: date }),
+    },
+  },
+});
+```
+
+To offer only some views, e.g. week and month, use `CalendarBase` or `createCalendarBase` with
+`weekView()` and `monthView()`: see the React and DOM references.

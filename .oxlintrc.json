@@ -49,6 +49,7 @@
         "**/e2e/**",
         "**/*.test.{ts,tsx}",
         "**/*.stories.tsx",
+        "**/stories/**",
         "**/demo/**",
         "**/*.config.{ts,mjs}"
       ],

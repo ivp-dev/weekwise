@@ -71,6 +71,63 @@ describe("MonthView", () => {
     expect(onEventCreate).not.toHaveBeenCalled();
   });
 
+  it("renders the user's content of a day in place of its bars", () => {
+    const items = [
+      { id: "a", title: "Standup", start: new Date(2024, 4, 16, 9), end: new Date(2024, 4, 16, 9, 30) },
+      { id: "b", title: "Review", start: new Date(2024, 4, 16, 14), end: new Date(2024, 4, 16, 15) },
+    ];
+    const renderMonthDay = vi.fn((_date: Date, dayItems: typeof items) =>
+      dayItems.length > 0 ? <b>{dayItems.map((item) => item.title).join(", ")}</b> : null
+    );
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        views={{ month: { renderDay: renderMonthDay } }}
+      >
+        {(item) => <span>{item.title}</span>}
+      </Calendar>
+    );
+
+    expect(screen.queryByText("Standup")).not.toBeInTheDocument();
+    expect(getDayCell(container, 16)).toHaveTextContent("16Standup, Review");
+    expect(container.querySelectorAll('[class*="dayContent"]')).toHaveLength(1);
+  });
+
+  it("reports a clicked day, by pointer and by keyboard", () => {
+    const onDayClick = vi.fn();
+    const { container } = renderWithLocalization(
+      <Calendar view="month" defaultViewValue={FIXED_DATE} views={{ month: { onDayClick } }}>
+        {() => null}
+      </Calendar>
+    );
+    const day = (n: number) => {
+      const cell = getDayCell(container, n);
+      if (!cell) throw new Error(`No month cell for day ${n}`);
+      return cell;
+    };
+
+    expect(day(20)).toHaveAttribute("role", "button");
+    expect(day(20)).toHaveAttribute("aria-label", "20 May 2024");
+    fireEvent.click(day(20));
+    expect(onDayClick).toHaveBeenLastCalledWith(new Date(2024, 4, 20));
+    fireEvent.keyDown(day(21), { key: "Enter" });
+    expect(onDayClick).toHaveBeenLastCalledWith(new Date(2024, 4, 21));
+    expect(onDayClick).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves days plain without onDayClick", () => {
+    const { container } = renderWithLocalization(
+      <Calendar view="month" defaultViewValue={FIXED_DATE}>
+        {() => null}
+      </Calendar>
+    );
+    expect(container.querySelectorAll('[role="button"][class*="day"]')).toHaveLength(0);
+  });
+
   it("collapses overflow events into a +N more indicator", () => {
     const items = Array.from({ length: 4 }, (_, index) => ({
       id: `evt-${index + 1}`,

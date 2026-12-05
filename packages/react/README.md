@@ -152,11 +152,11 @@ minutes is 11px high in a compact calendar) with a container query:
 | Prop                        | Type                                          | Description                                                        |
 | --------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
 | `view`                      | `"day" \| "week" \| "month"`                  | Controlled current view.                                            |
-| `defaultView`               | `"day" \| "week" \| "month"`                  | Initial view (defaults to `"week"`).                                |
+| `defaultView`               | `"day" \| "week" \| "month"`                  | Initial view (defaults to `"week"`, or the first view offered without week). |
 | `viewValue`                 | `Date`                                        | Controlled visible date.                                            |
 | `defaultViewValue`          | `Date`                                        | Initial visible date (defaults to today).                           |
 | `startWeek`                 | `0 \| 1 \| ... \| 6`                          | First day of the week (defaults to the adapter's locale).           |
-| `timeStep`                  | `number`                                      | Minutes per timeline step (defaults to `15`).                       |
+| `timeStep`                  | `number`                                      | Minutes per timeline step (defaults to `15`); a view may have its own (see Views). |
 | `timeFrame`                 | `{ hourMin?: number; hourMax?: number }`      | Visible hour range. When set, changes are constrained to the range. |
 | `hideMinMaxTime`            | `boolean`                                     | Hides time outside the `timeFrame`.                                 |
 | `items`                     | `TValue[]`                                    | Event data.                                                         |
@@ -172,9 +172,72 @@ minutes is 11px high in a compact calendar) with a container query:
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
-| `children`                  | `(item, view, part) => ReactNode`             | Renders an event item. `part` (`{ isStart, isEnd }`) says whether the card continues from / into another day, to flatten its edges there. |
+| `children`                  | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd }`) says whether the card continues from / into another day, to flatten its edges there. |
+| `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
 
 Any other props are spread onto the root `div`.
+
+## Views
+
+`views` gives the views options. Here the week has 30-minute steps and the month shows a count
+of events per day:
+
+```tsx
+<Calendar
+  items={events}
+  views={{
+    week: { timeStep: 30 },
+    month: {
+      renderDay: (date, items) => (items.length ? `${items.length} events` : null),
+      onDayClick: (date) => openDay(date),
+    },
+  }}
+>
+  {(event) => event.title}
+</Calendar>
+```
+
+| Key     | Value                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------- |
+| `day`   | `{ timeStep }`: minutes per timeline step in this view, over the calendar's `timeStep`. |
+| `week`  | `{ timeStep }`, as for `day`.                                                                  |
+| `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
+
+All three views are offered. To offer only some, use `CalendarBase` (see Choosing views).
+
+`renderDay`'s items are of your event type, inferred from `items`. A new `views` object on each
+render is fine: nothing needs memoizing.
+
+## Choosing views
+
+`Calendar` offers all three views, and has all of them in your bundle. To offer only some, use
+`CalendarBase` with the views you import: it takes the same props, and `views` holds the views
+themselves.
+
+```tsx
+import { CalendarBase, monthView, weekView } from "@weekwise/react";
+
+<CalendarBase<Event>
+  items={events}
+  views={{
+    week: weekView({ timeStep: 30 }),
+    month: monthView({ renderDay: (date, items) => items.length }),
+  }}
+>
+  {(event) => event.title}
+</CalendarBase>;
+```
+
+Only the views given are offered: here week and month. With one view the switch is hidden. The
+tabs always go day, week, month. A `view` that is not offered shows as week, or as the first view
+offered without week.
+
+`dayView()` and `weekView()` take the day and week options, `monthView()` the month's. Give
+`CalendarBase` your event type, `<CalendarBase<Event>>`, and `renderDay`'s items are `Event[]`:
+TypeScript does not carry it into the view from `items`. Views made apart from the calendar take it
+from their type, `const views: CalendarBaseViews<Event> = { … }`. Leaving the month out saves about
+4 KB gzipped; a calendar with only the month, about 9 KB. `styles.css` still holds the styles of
+every view.
 
 ## Next.js
 

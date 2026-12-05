@@ -13,6 +13,79 @@ const NEST_AFTER_MINUTES = 30;
 
 export type CalendarView = "day" | "week" | "month";
 
+/** Every view, in the order of the view tabs: the views of a calendar that names none. */
+export const ALL_VIEWS: readonly CalendarView[] = Object.freeze(["day", "week", "month"]);
+
+/** Options of the day and week views. */
+export interface DayWeekViewOptions {
+  /** Minutes per timeline step in this view; defaults to the calendar's `timeStep`. */
+  timeStep?: number;
+}
+
+/** Options of the month view. `TContent` is what the UI package draws: a React node, a DOM node… */
+export interface MonthViewOptions<TValue, TDate, TContent> {
+  /**
+   * Renders a day in place of its event bars, e.g. a count of events. Gets the events that
+   * touch the day, those that span several days first, then by start. Without it the view
+   * draws a bar per event.
+   */
+  renderDay?: (date: TDate, items: TValue[]) => TContent;
+  /**
+   * A day was clicked, or Enter or Space was pressed on it, outside its events: e.g. to
+   * open the day. With it the day cells are buttons.
+   */
+  onDayClick?: (date: TDate) => void;
+}
+
+/** The options of each view of a calendar that offers all three. */
+export interface ViewsOption<TValue, TDate, TContent> {
+  day?: DayWeekViewOptions;
+  week?: DayWeekViewOptions;
+  month?: MonthViewOptions<TValue, TDate, TContent>;
+}
+
+/** One list per set of views (seven at most): the same views give the same list. */
+const viewLists = new Map<string, readonly CalendarView[]>([[ALL_VIEWS.join(","), ALL_VIEWS]]);
+
+/**
+ * The views given, in the order of the tabs, as one list per set of views: the same views give
+ * the same frozen list, which can be compared by identity, e.g. in hook deps.
+ */
+export function getViewList(has: (view: CalendarView) => boolean): readonly CalendarView[] {
+  return internViews(ALL_VIEWS.filter(has));
+}
+
+function internViews(names: CalendarView[]): readonly CalendarView[] {
+  const key = names.join(",");
+  let list = viewLists.get(key);
+  if (!list) {
+    list = Object.freeze(names);
+    viewLists.set(key, list);
+  }
+  return list;
+}
+
+/** Minutes per timeline step in a view: the view's own `timeStep`, else the calendar's. */
+export function getViewTimeStep(
+  views: { day?: DayWeekViewOptions; week?: DayWeekViewOptions },
+  view: CalendarView,
+  timeStep: number
+): number {
+  return (view === "month" ? undefined : views[view]?.timeStep) ?? timeStep;
+}
+
+/**
+ * The view to show among the available ones: `view` if it is one of them, else week if
+ * available, else the first. `views` must not be empty.
+ */
+export function resolveView(views: readonly CalendarView[], view: CalendarView | undefined): CalendarView {
+  if (view !== undefined && views.includes(view)) return view;
+  if (views.includes("week")) return "week";
+  const [first] = views;
+  if (first === undefined) throw new Error("A calendar needs at least one view");
+  return first;
+}
+
 export type EventKey = string | number;
 
 export interface EventData<TValue = unknown, TDate = Date> {

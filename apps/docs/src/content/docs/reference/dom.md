@@ -22,11 +22,12 @@ const calendar = createCalendar<Event>(element, options);
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
 | `renderEvent` | `(item, view) => string \| Node` | Event content. Strings are inserted as text, never as HTML. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
-| `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`). |
+| `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
+| `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
 | `viewValue` | `Date` | Visible date (defaults to today). |
 | `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
 | `messages` | `Partial<CalendarMessages>` | Interface strings over the built-in translation (see Localization). |
-| `timeStep` | `number` | Minutes per timeline step (defaults to `15`). |
+| `timeStep` | `number` | Minutes per timeline step (defaults to `15`); a view may have its own (see Views). |
 | `timeFrame` | `{ hourMin?: number; hourMax?: number }` | Visible hour range. When set, edits stay inside it and cannot go into the past. |
 | `hideMinMaxTime` | `boolean` | Hides hours outside `timeFrame`. |
 | `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). |
@@ -40,6 +41,65 @@ const calendar = createCalendar<Event>(element, options);
 | `onEventDelete` | `(item) => void` | Delete was pressed on an event. |
 | `onChangeView` | `(view) => void` | The user switched the view. |
 | `onChangeViewValue` | `(date, view) => void` | The user navigated to another date. |
+
+## Views
+
+`views` gives the views options. Here the week has 30-minute steps and the month shows a count
+of events per day:
+
+```ts
+const calendar = createCalendar<Event>(element, {
+  adapter,
+  items: events,
+  views: {
+    week: { timeStep: 30 },
+    month: {
+      renderDay: (date, items) => (items.length ? `${items.length} events` : null),
+      onDayClick: (date) => calendar.update({ view: "week", viewValue: date }),
+    },
+  },
+});
+```
+
+| Key     | Value                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------- |
+| `day`   | `{ timeStep }`: minutes per timeline step in this view, over the calendar's `timeStep`. |
+| `week`  | `{ timeStep }`, as for `day`.                                                                  |
+| `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
+
+All three views are offered. To offer only some, use `createCalendarBase` (see Choosing views).
+
+`update({ views })` changes their options.
+
+## Choosing views
+
+`createCalendar` offers all three views, and has all of them in your bundle. To offer only some,
+use `createCalendarBase` with the views you import: it takes the same options, and `views` holds
+the views themselves.
+
+```ts
+import { createCalendarBase, monthView, weekView } from "@weekwise/dom";
+
+const calendar = createCalendarBase<Event>(element, {
+  adapter,
+  items: events,
+  views: {
+    week: weekView({ timeStep: 30 }),
+    month: monthView({ renderDay: (date, items) => String(items.length) }),
+  },
+});
+```
+
+Only the views given are offered: here week and month. With one view the switch is hidden. The
+tabs always go day, week, month. A `view` that is not offered shows as week, or as the first view
+offered without week. `update({ views })` changes them; when the view shown is no longer offered,
+it gives way the same way.
+
+`dayView()` and `weekView()` take the day and week options, `monthView()` the month's. With
+`createCalendarBase<Event>` the month view gets your event type: `renderDay`'s items are `Event[]`.
+Views made apart from it, e.g. for `update({ views })`, take it from their type, `const views:
+CalendarBaseViews<Event> = { … }`. Leaving the month out saves about 3 KB gzipped; a calendar with
+only the month, about 5 KB. `styles.css` still holds the styles of every view.
 
 ## Instance
 

@@ -13,16 +13,14 @@ import type { CalendarView } from "../../Calendar.types";
 
 import styles from "./ViewSelect.module.css";
 
-const VIEWS: readonly CalendarView[] = ["day", "week", "month"];
-
 export type ViewSelectProps = { className?: string };
 
 /**
- * The view (day, week, month) as one button with a list: the view tabs of a calendar too
+ * The view (among the calendar's views) as one button with a list: the view tabs of a calendar too
  * narrow for them.
  */
 export default function ViewSelect({ className }: ViewSelectProps) {
-  const { view, changeView } = useCalendarContext();
+  const { view, views, changeView } = useCalendarContext();
   const messages = useMessages();
   const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
   const id = useId();
@@ -79,10 +77,10 @@ export default function ViewSelect({ className }: ViewSelectProps) {
   };
 
   const handleListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = VIEWS.indexOf(active);
+    const index = views.indexOf(active);
     const moveTo = (next: number) => {
       event.preventDefault();
-      setActive(VIEWS[(next + VIEWS.length) % VIEWS.length] ?? active);
+      setActive(views[(next + views.length) % views.length] ?? active);
     };
 
     switch (event.key) {
@@ -93,7 +91,7 @@ export default function ViewSelect({ className }: ViewSelectProps) {
       case "Home":
         return moveTo(0);
       case "End":
-        return moveTo(VIEWS.length - 1);
+        return moveTo(views.length - 1);
       case "Enter":
       case " ":
         event.preventDefault();
@@ -136,7 +134,7 @@ export default function ViewSelect({ className }: ViewSelectProps) {
             className={styles.list}
             onKeyDown={handleListKeyDown}
           >
-            {VIEWS.map((option) => (
+            {views.map((option) => (
               <div
                 key={option}
                 ref={(element) => {
