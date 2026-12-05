@@ -129,6 +129,29 @@ describe("DateFnsAdapter", () => {
     });
   });
 
+  describe("toISO", () => {
+    /** Offset of the runtime's zone at `date`, as ISO 8601 writes it. */
+    const offsetOf = (date: Date) => {
+      const minutes = -date.getTimezoneOffset();
+      const pad = (value: number) => String(Math.floor(Math.abs(value))).padStart(2, "0");
+      return `${minutes < 0 ? "-" : "+"}${pad(minutes / 60)}:${pad(minutes % 60)}`;
+    };
+
+    it("writes the local time to the second, with the local offset", () => {
+      expect(adapter.toISO(DATE)).toBe(`2024-05-15T14:30:45${offsetOf(DATE)}`);
+      const winter = new Date(2024, 0, 15, 9, 5);
+      expect(adapter.toISO(winter.getTime())).toBe(`2024-01-15T09:05:00${offsetOf(winter)}`);
+    });
+
+    it("reads back as the same moment, without milliseconds", () => {
+      expect(new Date(adapter.toISO(DATE)).getTime()).toBe(DATE.getTime() - 123);
+    });
+
+    it("writes ISO fields whatever the locale", () => {
+      expect(new DateFnsAdapter({ locale: ru }).toISO(DATE)).toBe(adapter.toISO(DATE));
+    });
+  });
+
   describe("weekDayShortName", () => {
     it("maps week day numbers 0-6 to short names", () => {
       const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

@@ -3,6 +3,7 @@ export * from "./DateAdapter";
 export * from "./constants";
 export * from "./env";
 export * from "./utils";
+export * from "./dates";
 export * from "./calendar";
 export * from "./messages";
 export * from "./theme";

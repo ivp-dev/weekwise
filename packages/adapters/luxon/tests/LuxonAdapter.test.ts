@@ -150,6 +150,23 @@ describe("LuxonAdapter", () => {
     });
   });
 
+  describe("toISO", () => {
+    it("writes the time to the second with the offset of the adapter's zone", () => {
+      const moment = new Date(Date.UTC(2026, 11, 8, 14, 0, 30, 500));
+      expect(new LuxonAdapter({ timeZone: "Europe/Berlin" }).toISO(moment)).toBe("2026-12-08T15:00:30+01:00");
+      expect(new LuxonAdapter({ timeZone: "America/New_York" }).toISO(moment)).toBe("2026-12-08T09:00:30-05:00");
+      // summer time
+      expect(new LuxonAdapter({ timeZone: "Europe/Berlin" }).toISO("2026-07-08T15:00")).toBe(
+        "2026-07-08T15:00:00+02:00"
+      );
+    });
+
+    it("writes UTC as an offset and ISO digits whatever the locale", () => {
+      const utc = new LuxonAdapter({ timeZone: "UTC", locale: "ar-EG" });
+      expect(utc.toISO(Date.UTC(2026, 11, 8, 14))).toBe("2026-12-08T14:00:00+00:00");
+    });
+  });
+
   describe("weekDayShortName", () => {
     it("maps week day numbers 0-6 to short names", () => {
       const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

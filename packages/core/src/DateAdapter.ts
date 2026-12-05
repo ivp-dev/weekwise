@@ -75,6 +75,12 @@ export interface DateUtils<TDate = Date> {
   tryParse: (dateString: string, formatPattern?: DateFormatPattern | (string & {})) => TDate | null;
   parse: (dateString: string, formatPattern?: DateFormatPattern | (string & {})) => TDate;
   parseISO: (dateString: string) => TDate;
+  /**
+   * ISO 8601 to the second, with the offset of the adapter's time zone at that moment:
+   * `"2026-12-08T15:00:00+01:00"`; UTC is `"+00:00"`, not `"Z"`. It reads back the same
+   * moment with {@link parseISO} or any other ISO parser.
+   */
+  toISO: (date: DateInput<TDate>) => string;
   weekDayShortName: (value: number) => string;
   monthShortName: (value: DateInput<TDate>) => string;
   monthFullName: (value: DateInput<TDate>) => string;

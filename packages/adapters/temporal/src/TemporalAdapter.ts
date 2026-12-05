@@ -269,6 +269,10 @@ export default class TemporalAdapter implements DateAdapter<ZonedDateTime> {
     return this._z(date);
   }
 
+  public toISO(date: TemporalInput): string {
+    return this._z(date).toString({ smallestUnit: "second", timeZoneName: "never", calendarName: "never" });
+  }
+
   public weekDayShortName(value: number): string {
     // 7 January 2024 is a Sunday
     return this.format(

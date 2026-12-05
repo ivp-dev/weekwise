@@ -108,6 +108,18 @@ describe("TemporalAdapter", () => {
     });
   });
 
+  describe("toISO", () => {
+    it("writes the time to the second with the offset of the adapter's zone", () => {
+      expect(adapter.toISO(DATE)).toBe("2024-05-15T14:30:45+02:00");
+      expect(adapter.toISO("2026-12-08T15:00")).toBe("2026-12-08T15:00:00+01:00");
+      expect(adapter.withTimeZone("America/New_York").toISO(DATE)).toBe("2024-05-15T08:30:45-04:00");
+    });
+
+    it("writes UTC as an offset, without the zone's name", () => {
+      expect(adapter.withTimeZone("UTC").toISO(Date.UTC(2026, 11, 8, 14))).toBe("2026-12-08T14:00:00+00:00");
+    });
+  });
+
   describe("format", () => {
     it("formats built-in patterns", () => {
       expect(adapter.format(DATE, "dayNum")).toBe("15");
