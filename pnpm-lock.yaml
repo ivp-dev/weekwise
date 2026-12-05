@@ -269,6 +269,9 @@ catalogs:
     starlight-llms-txt:
       specifier: ^0.12.0
       version: 0.12.0
+    temporal-polyfill:
+      specifier: ^1.0.9
+      version: 1.0.9
     typescript:
       specifier: 7.1.0-beta
       version: 7.1.0-beta
@@ -503,6 +506,9 @@ importers:
       '@weekwise/core':
         specifier: workspace:^
         version: link:../core
+      temporal-polyfill:
+        specifier: 'catalog:'
+        version: 1.0.9
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4730,6 +4736,15 @@ packages:
   tagged-tag@1.0.0:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
+
+  temporal-polyfill@1.0.9:
+    resolution: {integrity: sha512-DPZZyb4Q8fwVUtWCN0Ugj4ZEHC0BfNHJxqRkNKpCSC9A0m7KowVRBz6mq8SjVvafMG+f7y8uioOICCNmj+j84Q==}
+
+  temporal-spec@1.0.1:
+    resolution: {integrity: sha512-wxVoanmDeavXie1vu2JaQ3WIc3JZnWAOYFBsJyATaVsXsycKYUflGsyBmrRSnoCpZJpwPyr38VpgSUlQ8CbFxg==}
+
+  temporal-utils@1.0.5:
+    resolution: {integrity: sha512-8gRTzLbYDO3e4riWZ+wbKQ70Q8A5j8EI7fpSPgni151f/dDg26mPwfin1d/xk0TssDGuPE3hNfUwWsZf9DZi3A==}
 
   tiny-inflate@1.0.3:
     resolution: {integrity: sha512-pkY1fj1cKHb2seWDy0B16HeWyczlJA9/WW3u3c4z/NiWDsO3DOU5D7nhTLE9CF0yXv/QZFY7sEJmj24dK+Rrqw==}
@@ -9571,6 +9586,15 @@ snapshots:
       sax: 1.6.1
 
   tagged-tag@1.0.0: {}
+
+  temporal-polyfill@1.0.9:
+    dependencies:
+      temporal-spec: 1.0.1
+      temporal-utils: 1.0.5
+
+  temporal-spec@1.0.1: {}
+
+  temporal-utils@1.0.5: {}
 
   tiny-inflate@1.0.3: {}
 

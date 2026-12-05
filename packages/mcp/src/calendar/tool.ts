@@ -3,11 +3,19 @@
  * their events and the times the agent proposes. The user picks a time there and confirms it;
  * the view sends the choice to the conversation as the user's next message.
  */
+import "../temporal";
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { fromJsonSchema, type jsonSchemaValidator } from "@modelcontextprotocol/server";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
-import { AgentToolError, assertZoneSettings, parseInput, parseIso, zoneSettings } from "@weekwise/agent-tools";
+import {
+  AgentToolError,
+  assertZoneSettings,
+  getTimeZone,
+  parseInput,
+  parseIso,
+  zoneSettings,
+} from "@weekwise/agent-tools";
 import { formatTimelineRange } from "@weekwise/core";
 import { z } from "zod";
 
@@ -101,7 +109,7 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: { time
 
   const data: CalendarViewData = {
     title: options.title,
-    timeZone: adapter.timeZone,
+    timeZone: getTimeZone(adapter),
     locale: adapter.locale,
     view: options.view,
     timeStep: options.timeStep,

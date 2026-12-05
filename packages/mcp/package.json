@@ -20,7 +20,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=26"
+    "node": ">=22"
   },
   "scripts": {
     "build:view": "vite build -c vite.view.config.ts",
@@ -56,13 +56,14 @@
     "@weekwise/adapter-temporal": "workspace:^",
     "@weekwise/agent-tools": "workspace:^",
     "@weekwise/core": "workspace:^",
+    "temporal-polyfill": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "catalog:",
+    "@playwright/test": "catalog:",
     "@weekwise/adapter-luxon": "workspace:^",
     "@weekwise/dom": "workspace:^",
-    "luxon": "catalog:",
-    "@playwright/test": "catalog:"
+    "luxon": "catalog:"
   }
 }

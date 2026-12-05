@@ -5,7 +5,7 @@ arithmetic: free slots, conflicts and dates like "next Friday at 3 pm" in any ti
 tools come from [`@weekwise/agent-tools`](https://github.com/ivp-dev/weekwise/tree/main/packages/agent-tools); this package runs them over stdio
 with the Temporal adapter.
 
-Needs Node.js 26 or later (built-in `Temporal`).
+Needs Node.js 22 or later: `Temporal` is built in from Node 26 and polyfilled before.
 
 ## Claude Code
 

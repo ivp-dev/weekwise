@@ -27,6 +27,7 @@ catalog:
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   "@types/use-sync-external-store": ^1.7.0
+  temporal-polyfill: ^1.0.9
   zod: ^4.6.7
   "@modelcontextprotocol/server": ^2.4.0
   "@modelcontextprotocol/client": ^2.4.0

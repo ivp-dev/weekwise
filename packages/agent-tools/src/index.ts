@@ -6,7 +6,7 @@ export { resolveDateTime } from "./resolve";
 export type { ResolvedDateTime } from "./resolve";
 export { agentTools, assertZoneSettings, isAgentToolName, runAgentTool } from "./tools";
 export type { AdapterFactory, AgentToolDefinition, AgentToolName, ZoneSettings } from "./tools";
-export { AgentToolError, parseIso } from "./iso";
+export { AgentToolError, getTimeZone, parseIso } from "./iso";
 export { parseInput } from "./validate";
 export { detectConflictsInput, findFreeSlotsInput, resolveDateTimeInput, zoneSettings } from "./schemas";
 export type { DetectConflictsInput, FindFreeSlotsInput, ResolveDateTimeInput } from "./schemas";
