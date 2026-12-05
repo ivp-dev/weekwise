@@ -86,6 +86,7 @@ export class MyAdapter implements DateAdapter<MyDate> {
   readonly timeZone = "Europe/Berlin"; // optional IANA zone; omit for the runtime's zone
   toMillis(date: MyDate | number | string) { /* epoch ms: keys, sorting, timers */ }
   fromMillis(millis: number): MyDate { /* the date at epoch ms */ }
+  toISO(date: MyDate | number | string) { /* "2026-12-08T15:00:00+01:00": to the second, the zone's offset */ }
   // implement every other method of the interface
 }
 ```
