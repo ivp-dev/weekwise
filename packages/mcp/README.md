@@ -61,7 +61,8 @@ in the calendar's zone:
 The opening is in the calendar's language. Some clients, such as Claude Desktop, put the message
 in the chat input for the user to send instead of sending it themselves.
 
-Clients without MCP Apps get a text summary of the call instead.
+Clients that announce no MCP Apps support in `initialize` are not offered `show_calendar` at all, so
+the model proposes the times in text instead of waiting for a choice the user cannot make.
 
 | Input | |
 | --- | --- |

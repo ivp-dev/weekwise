@@ -4,8 +4,13 @@
  * the view sends the choice to the conversation as the user's next message.
  */
 import "@weekwise/adapter-temporal/polyfill";
-import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
-import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import {
+  getUiCapability,
+  registerAppResource,
+  registerAppTool,
+  RESOURCE_MIME_TYPE,
+} from "@modelcontextprotocol/ext-apps/server";
+import type { CallToolResult, ClientCapabilities, McpServer } from "@modelcontextprotocol/server";
 import { fromJsonSchema, type jsonSchemaValidator } from "@modelcontextprotocol/server";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import {
@@ -127,8 +132,17 @@ const passThroughValidator: jsonSchemaValidator = {
   getValidator: () => (input) => ({ valid: true, data: input as never, errorMessage: undefined }),
 };
 
+/** Whether the client renders MCP Apps views, as it announced in `initialize`. */
+export function supportsCalendarApp(capabilities: ClientCapabilities | undefined): boolean {
+  return getUiCapability(capabilities)?.mimeTypes?.includes(RESOURCE_MIME_TYPE) ?? false;
+}
+
+/**
+ * Registers `show_calendar` and its view. A client that renders no MCP Apps never lists them:
+ * there the model would wait for a choice the user cannot make, so it offers the times in text.
+ */
 export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
-  registerAppResource(
+  const resource = registerAppResource(
     server,
     "weekwise calendar",
     CALENDAR_VIEW_URI,
@@ -141,7 +155,7 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
     io: "input",
   });
 
-  registerAppTool(
+  const tool = registerAppTool(
     server,
     "show_calendar",
     {
@@ -170,4 +184,12 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
       }
     }
   );
+
+  const { oninitialized } = server.server;
+  server.server.oninitialized = () => {
+    oninitialized?.();
+    if (supportsCalendarApp(server.server.getClientCapabilities())) return;
+    tool.disable();
+    resource.disable();
+  };
 }

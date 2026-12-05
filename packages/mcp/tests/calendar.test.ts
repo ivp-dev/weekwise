@@ -1,4 +1,5 @@
 import { Client } from "@modelcontextprotocol/client";
+import { EXTENSION_ID, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 
 import { createWeekwiseMcpServer } from "../src";
@@ -6,7 +7,10 @@ import { CALENDAR_VIEW_URI } from "../src/calendar/tool";
 
 async function connect() {
   const server = createWeekwiseMcpServer({ timeZone: "Europe/Berlin" });
-  const client = new Client({ name: "test", version: "1.0.0" });
+  const client = new Client(
+    { name: "test", version: "1.0.0" },
+    { capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } } } }
+  );
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return client;
