@@ -1,0 +1,142 @@
+/**
+ * Inputs of the tools as zod schemas: they validate what a model sends and are turned into
+ * the JSON Schema of each tool definition. Descriptions are written for the model.
+ */
+import { z } from "zod";
+
+const dateTime = z
+  .string()
+  .min(1)
+  .describe(
+    'ISO 8601 date-time. With an offset or Z ("2026-12-11T15:00:00+01:00") it is that instant; ' +
+      'without one ("2026-12-11T15:00") it is a wall-clock time in `timeZone`.'
+  );
+
+const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected 24-hour "HH:mm", e.g. "09:00".');
+
+const weekDay = z.number().int().min(0).max(6);
+
+/** Settings every tool adds to its function's input: they choose the date adapter. */
+export const zoneSettings = {
+  timeZone: z
+    .string()
+    .optional()
+    .describe(
+      'IANA time zone to work in, e.g. "Europe/Berlin". Days, working hours and wall-clock inputs ' +
+        "are read in it, and results are given in it. Defaults to the server's zone."
+    ),
+  locale: z
+    .string()
+    .optional()
+    .describe('BCP 47 locale of the human-readable labels in the result, e.g. "en-US", "de". Defaults to "en-GB".'),
+};
+
+export const timeRangeSchema = z.strictObject({
+  start: dateTime,
+  end: dateTime.describe("End of the range, exclusive. Same format as `start`."),
+});
+
+export const findFreeSlotsInput = z.strictObject({
+  range: timeRangeSchema.describe("Period to search in."),
+  duration: z
+    .number()
+    .int()
+    .min(1)
+    .max(7 * 24 * 60)
+    .describe("Length of the meeting in minutes."),
+  busy: z
+    .array(
+      z.strictObject({
+        start: dateTime,
+        end: dateTime,
+        id: z.string().optional().describe("Optional label, e.g. the event or person it comes from."),
+      })
+    )
+    .default([])
+    .describe("Busy time of every participant, all in one list. Overlaps are fine."),
+  workingHours: z
+    .strictObject({
+      start: timeOfDay.describe('Start of the working day, "HH:mm".'),
+      end: timeOfDay.describe('End of the working day, "HH:mm". Later than `start`.'),
+      days: z
+        .array(weekDay)
+        .min(1)
+        .optional()
+        .describe("Working days: 0 = Sunday … 6 = Saturday. Defaults to Monday–Friday."),
+    })
+    .refine((hours) => hours.start < hours.end, "workingHours.end must be later than workingHours.start.")
+    .optional()
+    .describe("Only look for slots inside these hours. Without it, any time of any day counts."),
+  buffer: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .default(0)
+    .describe("Minutes kept free before and after every busy period."),
+  step: z
+    .number()
+    .int()
+    .min(5)
+    .max(24 * 60)
+    .default(30)
+    .describe(
+      "Slots start at times of day that are multiples of this many minutes from midnight, e.g. 30 → 09:00, 09:30."
+    ),
+  limit: z.number().int().min(1).max(200).default(20).describe("Most slots to return, earliest first."),
+});
+
+export const detectConflictsInput = z.strictObject({
+  events: z
+    .array(
+      z.strictObject({
+        id: z.string().describe("Identifier the result refers to."),
+        start: dateTime,
+        end: dateTime,
+      })
+    )
+    .describe("Events to check against each other."),
+});
+
+export const resolveDateTimeInput = z.strictObject({
+  now: dateTime
+    .optional()
+    .describe("The current moment the request is relative to. Defaults to the real current time."),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected "YYYY-MM-DD".')
+    .optional()
+    .describe('A calendar day, "YYYY-MM-DD". Use it when the user named a date.'),
+  add: z
+    .strictObject({
+      years: z.number().int().optional(),
+      months: z.number().int().optional(),
+      weeks: z.number().int().optional(),
+      days: z.number().int().optional(),
+      hours: z.number().int().optional(),
+      minutes: z.number().int().optional(),
+    })
+    .optional()
+    .describe(
+      'Calendar arithmetic applied after `date`/`now`, e.g. { "weeks": 2 } for "in two weeks". Negative goes back.'
+    ),
+  weekday: weekDay
+    .optional()
+    .describe(
+      'Move to the next such weekday (0 = Sunday … 6 = Saturday) after the day reached so far, e.g. 5 for "next Friday". ' +
+        "Applied after `add`."
+    ),
+  includeToday: z
+    .boolean()
+    .default(false)
+    .describe("With `weekday`: whether the day reached so far counts when it already is that weekday."),
+  time: timeOfDay
+    .optional()
+    .describe(
+      'Wall-clock time to set, "HH:mm". Without it a `date` or `weekday` result is at 00:00, otherwise the time is kept.'
+    ),
+});
+
+export type FindFreeSlotsInput = z.input<typeof findFreeSlotsInput>;
+export type DetectConflictsInput = z.input<typeof detectConflictsInput>;
+export type ResolveDateTimeInput = z.input<typeof resolveDateTimeInput>;

@@ -67,6 +67,18 @@ export function formatTimelineRange<TDate>(dateUtils: DateAdapter<TDate>, from: 
   return `${format(from, "date")}, ${format(from, "timeShort")} - ${toDate}${format(to, "timeShort")}`;
 }
 
+/** A whole moment for people to confirm: "Friday 11 December 2026 at 15:00", "пятница, 11 декабря 2026 г. в 15:00". */
+export function formatDateTimeLong<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): string {
+  return intlFormat(dateUtils, {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(dateUtils.toMillis(date));
+}
+
 /** "December 2026", "декабрь 2026 г.", "2026年12月". */
 export function formatMonthYear<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): string {
   return intlFormat(dateUtils, { month: "long", year: "numeric" }).format(dateUtils.toMillis(date));

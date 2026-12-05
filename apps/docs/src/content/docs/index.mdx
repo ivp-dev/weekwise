@@ -95,3 +95,17 @@ const calendar = createCalendar(element, {
 <span class="ww-docs-pill">Day.js</span>
 <span class="ww-docs-pill">Luxon</span>
 <span class="ww-docs-pill">Temporal</span>
+
+## For AI agents
+
+Assistants get dates wrong. The weekwise [MCP server](/guides/ai-agents/) gives Claude and other
+MCP clients exact tools for free slots, conflicts and dates like "next Friday at 3 pm",
+in any time zone. In clients with MCP Apps it shows a weekwise calendar in the chat: the user
+moves the proposed time or draws their own, and the assistant gets it to the minute.
+
+```bash
+claude mcp add weekwise -- npx -y @weekwise/mcp --time-zone Europe/Berlin
+```
+
+Building your own agent? [`@weekwise/agent-tools`](/guides/ai-agents/#in-your-own-agent) has the
+same tools as JSON Schema definitions and plain functions.

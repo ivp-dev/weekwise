@@ -1,0 +1,56 @@
+{
+  "name": "@weekwise/agent-tools",
+  "version": "0.3.1",
+  "description": "Calendar tools for AI agents: free slots, conflicts and exact dates in any time zone, with JSON Schema tool definitions.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "keywords": [
+    "calendar",
+    "weekwise",
+    "scheduling",
+    "free-slots",
+    "llm",
+    "agent",
+    "tools"
+  ],
+  "license": "MIT",
+  "author": "Vadim Ilinchik",
+  "homepage": "https://weekwise.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivp-dev/weekwise.git",
+    "directory": "packages/agent-tools"
+  },
+  "bugs": {
+    "url": "https://github.com/ivp-dev/weekwise/issues"
+  },
+  "dependencies": {
+    "@weekwise/core": "workspace:^",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@weekwise/adapter-luxon": "workspace:^",
+    "@weekwise/adapter-temporal": "workspace:^",
+    "luxon": "catalog:"
+  }
+}
