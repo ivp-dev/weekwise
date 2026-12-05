@@ -1,0 +1,5 @@
+{
+  "extends": ["./tsconfig.json", "../../tsconfig.build.base.json"],
+  // the server is a Node program: its declarations reference Node's types
+  "compilerOptions": { "types": ["node"] }
+}
