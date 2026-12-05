@@ -131,6 +131,32 @@ function render(data: CalendarViewData): void {
     adapter.isEqual(item.start, adapter.getStartOfDay(item.start)) &&
     adapter.isEqual(item.end, adapter.getStartOfDay(item.end));
 
+  const dayFormat = new Intl.DateTimeFormat(data.locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    timeZone: data.timeZone,
+  });
+  const hoursFormat = new Intl.NumberFormat(data.locale, { style: "unit", unit: "hour", unitDisplay: "short" });
+  const minutesFormat = new Intl.NumberFormat(data.locale, { style: "unit", unit: "minute", unitDisplay: "short" });
+  /** "2 h 15 min", "2 ч 15 мин". */
+  const formatDuration = (minutes: number) =>
+    [
+      minutes >= 60 ? hoursFormat.format(Math.floor(minutes / 60)) : "",
+      minutes % 60 > 0 ? minutesFormat.format(minutes % 60) : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  /** "Fri 11 December · 09:30–11:45"; a time over midnight names both days. */
+  const formatChoice = (item: Item) => {
+    if (!adapter.isSameDay(item.start, adapter.addMinutes(item.end, -1))) {
+      return formatTimelineRange(adapter, item.start, item.end);
+    }
+    const day = dayFormat.format(adapter.toMillis(item.start));
+    const range = `${adapter.format(item.start, "timeShort")}–${adapter.format(item.end, "timeShort")}`;
+    return `${day.charAt(0).toLocaleUpperCase(data.locale)}${day.slice(1)} · ${range}`;
+  };
+
   const selected = () => items.find((item) => item.id === selectedId);
   const conflicts = (candidate: Item) =>
     items.filter(
@@ -149,7 +175,14 @@ function render(data: CalendarViewData): void {
       return;
     }
     const overlap = conflicts(current);
-    choice.textContent = formatTimelineRange(adapter, current.start, current.end);
+    choice.replaceChildren(
+      element("span", "wwa-choice-time", formatChoice(current)),
+      element(
+        "span",
+        "wwa-choice-duration",
+        ` · ${formatDuration(adapter.getDifferenceInMinutes(current.end, current.start))}`
+      )
+    );
     if (overlap.length > 0) {
       choice.append(element("span", "wwa-warning", ` · ${t.overlaps(overlap.map((item) => item.title).join(", "))}`));
     }
@@ -170,15 +203,20 @@ function render(data: CalendarViewData): void {
       const minutes = adapter.getDifferenceInMinutes(item.end, item.start);
       const lines = minutes < 60 ? " wwa-event--one-line" : minutes < 120 ? " wwa-event--two-lines" : "";
       const content = element("span", `wwa-event${lines}`);
-      // a proposed time is told apart by its style: its time is what the user reads
-      if (item.kind === "busy") content.append(element("span", "wwa-event-title", item.title));
       if (isWholeDays(item)) content.append(element("span", "wwa-event-time", t.allDay));
       else {
-        content.append(
-          element("span", "wwa-event-time", adapter.format(item.start, "timeShort")),
-          element("span", "wwa-event-time", `–${adapter.format(item.end, "timeShort")}`)
+        // start and end on one line; a narrow day puts the end under the start
+        const range = element("span", "wwa-event-range");
+        range.append(
+          element("span", "", adapter.format(item.start, "timeShort")),
+          element("span", "", `–${adapter.format(item.end, "timeShort")}`)
         );
+        content.append(range);
       }
+      // below the time: what the busy time is, or how long a proposed time lasts
+      if (item.kind === "busy") content.append(element("span", "wwa-event-detail", item.title));
+      else if (minutes >= 90 && !isWholeDays(item))
+        content.append(element("span", "wwa-event-detail", formatDuration(minutes)));
       return content;
     },
     eventClassName: (item) =>

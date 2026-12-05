@@ -120,6 +120,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.wwa-choice-time {
+  font-weight: 600;
+}
+
+.wwa-choice-duration {
+  color: var(--wwa-muted);
+}
+
 .wwa-warning {
   color: var(--wwa-warning);
 }
@@ -159,14 +167,14 @@ body {
   max-height: 2lh;
 }
 
-.wwa-event-title {
-  min-width: 0;
+/* start and end: what the user reads first, kept whole */
+.wwa-event-range {
+  display: flex;
+  flex-wrap: wrap;
   max-width: 100%;
-  margin-right: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .wwa-event-time {
@@ -174,19 +182,27 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.8;
+  font-weight: 600;
 }
 
-/* a proposed time shows its time only, in full strength */
-.wwa-candidate .wwa-event-time {
-  font-weight: 600;
-  opacity: 1;
+/* the busy time's title, or how long a proposed time lasts: on its own line */
+.wwa-event-detail {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
 }
 
 /* the user's real calendar: muted, it cannot be moved or resized */
 .wwa-busy .ww-event__resize {
   display: none;
+}
+
+/* hatched like the days off: time the user cannot take */
+.wwa-calendar .ww-event.wwa-busy {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
 }
 
 .wwa-busy {
