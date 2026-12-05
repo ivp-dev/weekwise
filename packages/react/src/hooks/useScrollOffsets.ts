@@ -3,13 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Coordinates } from "@weekwise/core";
 import { isNotNull } from "@weekwise/core";
 
-import {
-  add,
-  defaultCoordinates,
-  getScrollableElement,
-  getScrollCoordinates,
-  getScrollOffsets,
-} from "@weekwise/core";
+import { add, defaultCoordinates, getScrollableElement, getScrollCoordinates, getScrollOffsets } from "@weekwise/core";
 
 type ScrollCoordinates = Map<HTMLElement | Window, Coordinates>;
 
@@ -55,9 +49,7 @@ export default function useScrollOffsets(elements: Element[]): Coordinates {
 
           return null;
         })
-        .filter((entry): entry is [HTMLElement | (Window & typeof globalThis), Coordinates] =>
-          isNotNull(entry)
-        );
+        .filter((entry): entry is [HTMLElement | (Window & typeof globalThis), Coordinates] => isNotNull(entry));
 
       setScrollCoordinates(entries.length ? new Map(entries) : null);
 
@@ -82,10 +74,7 @@ export default function useScrollOffsets(elements: Element[]): Coordinates {
   return useMemo(() => {
     if (elements.length) {
       return scrollCoordinates
-        ? Array.from(scrollCoordinates.values()).reduce(
-            (acc, coordinates) => add(acc, coordinates),
-            defaultCoordinates
-          )
+        ? Array.from(scrollCoordinates.values()).reduce((acc, coordinates) => add(acc, coordinates), defaultCoordinates)
         : getScrollOffsets(elements);
     }
 

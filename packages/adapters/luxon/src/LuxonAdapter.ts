@@ -68,10 +68,18 @@ export default class LuxonAdapter implements DateAdapter {
     this.formatPatterns = { ...DEFAULT_FORMATS, ...options.formats };
 
     // The calendar destructures adapter methods (`const { format } = adapter`)
-    for (let proto = Object.getPrototypeOf(this); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+    for (
+      let proto = Object.getPrototypeOf(this);
+      proto && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto)
+    ) {
       for (const name of Object.getOwnPropertyNames(proto)) {
         const descriptor = Object.getOwnPropertyDescriptor(proto, name);
-        if (name !== "constructor" && typeof descriptor?.value === "function" && !Object.prototype.hasOwnProperty.call(this, name)) {
+        if (
+          name !== "constructor" &&
+          typeof descriptor?.value === "function" &&
+          !Object.prototype.hasOwnProperty.call(this, name)
+        ) {
           Object.defineProperty(this, name, { value: descriptor.value.bind(this), writable: true, configurable: true });
         }
       }
@@ -127,10 +135,7 @@ export default class LuxonAdapter implements DateAdapter {
     return new Date(millis);
   }
 
-  public format(
-    date: DateInput,
-    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
-  ) {
+  public format(date: DateInput, formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime) {
     const value = this._dt(date);
     if (!value.isValid) throw new RangeError("Invalid time value");
     return value.toFormat(this._resolve(formatOrPatternKey));
@@ -172,7 +177,10 @@ export default class LuxonAdapter implements DateAdapter {
 
   public weekDayShortName(value: number): string {
     // 7 January 2024 is a Sunday: built in the adapter's zone, where a local midnight can be the day before
-    return this.format(DateTime.fromObject({ year: 2024, month: 1, day: 7 + value, hour: 12 }, { zone: this._zone }).toJSDate(), "weekdayShort");
+    return this.format(
+      DateTime.fromObject({ year: 2024, month: 1, day: 7 + value, hour: 12 }, { zone: this._zone }).toJSDate(),
+      "weekdayShort"
+    );
   }
 
   public monthShortName(value: DateInput): string {
@@ -243,10 +251,7 @@ export default class LuxonAdapter implements DateAdapter {
   }
 
   public getEndOfWeek(date?: DateInput, weekStart: WeekDay = this.weekStartsOn): Date {
-    return this._dt(this.getStartOfWeek(date, weekStart))
-      .plus({ days: 6 })
-      .endOf("day")
-      .toJSDate();
+    return this._dt(this.getStartOfWeek(date, weekStart)).plus({ days: 6 }).endOf("day").toJSDate();
   }
 
   public getStartOfYearPeriod(date?: DateInput, period = 0) {
@@ -291,7 +296,9 @@ export default class LuxonAdapter implements DateAdapter {
   }
 
   public setMonths(date: DateInput, month: number): Date {
-    return this._dt(date).set({ month: month + 1 }).toJSDate();
+    return this._dt(date)
+      .set({ month: month + 1 })
+      .toJSDate();
   }
 
   public setMonthDay(date: DateInput, day: number): Date {
@@ -369,11 +376,7 @@ export default class LuxonAdapter implements DateAdapter {
     end?: DateInput
   ) {
     if (start && end) {
-      return (
-        isSame(date, start) ||
-        isSame(date, end) ||
-        (this.isAfter(date, start) && this.isBefore(date, end))
-      );
+      return isSame(date, start) || isSame(date, end) || (this.isAfter(date, start) && this.isBefore(date, end));
     }
     return (start && isSame(date, start)) || (end && isSame(date, end)) || false;
   }

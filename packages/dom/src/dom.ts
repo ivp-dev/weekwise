@@ -1,6 +1,5 @@
 import { THEME_PROPERTIES } from "@weekwise/core";
 
-
 type Child = Node | string | number | null | undefined | false;
 type AttrValue = string | number | boolean | null | undefined;
 type Attrs = Record<string, AttrValue | EventListener | Partial<Record<string, string | number>>>;
@@ -119,6 +118,34 @@ export function createPointerPreview(themeSource: Element) {
   };
 }
 
+// a touch has held and drives a gesture: the page must not scroll or open a menu
+let touchHeld = false;
+
+/**
+ * Stops the page scrolling under a touch gesture inside `element` once it has held (see
+ * `trackPointer`). Set up before any touch: iOS sends the moves of a touch that started without a
+ * non-passive `touchmove` listener as not cancelable.
+ */
+export function blockTouchScroll(element: HTMLElement) {
+  element.addEventListener(
+    "touchmove",
+    (e) => {
+      if (touchHeld && e.cancelable) e.preventDefault();
+    },
+    { passive: false }
+  );
+  // a long press opens the context menu on Android
+  element.addEventListener("contextmenu", (e) => {
+    if (touchHeld) e.preventDefault();
+  });
+}
+
+/** How far a touch may drift while it holds for the `touchDelay` of `trackPointer`, in pixels. */
+const TOUCH_HOLD_TOLERANCE = 10;
+
+/** Buzz when a touch hold starts a gesture, in milliseconds. */
+const HOLD_VIBRATION = 10;
+
 export type PointerSession = {
   onStart?: (e: PointerEvent) => boolean | void;
   onMove: (e: PointerEvent) => void;
@@ -129,14 +156,40 @@ export type PointerSession = {
 /**
  * Tracks a pointer gesture from `down`. The gesture only starts once the
  * pointer has moved `threshold` px; returning `false` from `onStart` aborts it.
- * Escape cancels an active gesture. Returns a function that aborts tracking.
+ * With a `touchDelay`, a touch starts it only after holding still that long, and
+ * at once, under the finger: moving earlier leaves the touch to scroll the page
+ * (the element needs `blockTouchScroll`). Escape cancels an active gesture.
+ * Returns the controls of the tracking.
  */
-export function trackPointer(down: PointerEvent, threshold: number, session: PointerSession) {
+export function trackPointer(down: PointerEvent, threshold: number, session: PointerSession, touchDelay = 0) {
   const doc = (down.target as Node | null)?.ownerDocument ?? document;
   let started = false;
+  let tracking = true;
   let last = down;
 
+  const handleHold = () => {
+    holdTimer = null;
+    if (session.onStart?.(down) === false) {
+      stop();
+      return;
+    }
+    started = true;
+    touchHeld = true;
+    // the hold has taken: a short buzz where it is supported (not iOS Safari)
+    if ("vibrate" in navigator) navigator.vibrate(HOLD_VIBRATION);
+    session.onMove(last);
+  };
+
+  let holdTimer: ReturnType<typeof setTimeout> | null =
+    down.pointerType === "touch" && touchDelay > 0 ? setTimeout(handleHold, touchDelay) : null;
+
   const stop = () => {
+    if (holdTimer !== null) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    touchHeld = false;
+    tracking = false;
     doc.removeEventListener("pointermove", handleMove);
     doc.removeEventListener("pointerup", handleUp);
     doc.removeEventListener("pointercancel", handleCancel);
@@ -146,6 +199,11 @@ export function trackPointer(down: PointerEvent, threshold: number, session: Poi
   const handleMove = (e: PointerEvent) => {
     if (e.pointerId !== down.pointerId) return;
     last = e;
+    if (holdTimer !== null) {
+      // moved before the hold: a scroll, not a gesture
+      if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > TOUCH_HOLD_TOLERANCE) stop();
+      return;
+    }
     if (!started) {
       if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < threshold) return;
       if (session.onStart?.(down) === false) {
@@ -185,6 +243,8 @@ export function trackPointer(down: PointerEvent, threshold: number, session: Poi
     abort: handleCancel,
     /** Re-runs `onMove` with the last pointer position (e.g. after auto-scroll). */
     refresh: () => started && session.onMove(last),
+    /** The pointer is still followed: a press that never became a gesture ends it too. */
+    isTracking: () => tracking,
   };
 }
 

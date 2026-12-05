@@ -8,6 +8,7 @@ import { useDragAndDrop } from "@weekwise/dnd/react";
 
 import type { CalendarDate } from "@weekwise/core";
 import { useCalendarContext } from "../../contexts/CalendarContext";
+import DayWeekDrawerContext from "../../contexts/DayWeekDrawerContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
 import useMoveTransform from "../../hooks/useMoveTransform";
 import useTimeOffset from "../../hooks/useTimeOffset";
@@ -18,6 +19,7 @@ import {
   formatNowOffset,
   getTimeStepEqualizerModifier,
   toDayMinutes,
+  TOUCH_HOLD_DELAY,
 } from "@weekwise/core";
 
 import PointerPopover from "../pointer-popover";
@@ -26,10 +28,7 @@ import type { CSSVarStyle } from "../../utils/css";
 
 import styles from "./DayWeekDrawer.module.css";
 
-export type DayWeekDrawerProps = DetailedHTMLProps<
-  HTMLAttributes<HTMLDivElement>,
-  HTMLDivElement
-> & {
+export type DayWeekDrawerProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement> & {
   /**
    * Associated to the drawer date
    */
@@ -49,8 +48,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
   // snap to a time step on screen, read pixels as minutes only for times.
   const stepPx = timeStep * pxPerMinute;
   const toMinutes = (px: number) => toTimelineMinutes(px, pxPerMinute, timeStep);
-  const getTimeFramePx = (date: CalendarDate) =>
-    getTimeFrame(date).map((x) => x * pxPerMinute) as [number, number];
+  const getTimeFramePx = (date: CalendarDate) => getTimeFrame(date).map((x) => x * pxPerMinute) as [number, number];
 
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -69,13 +67,14 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       isPast: isBefore(targetDate) && !isTodayFlag,
     };
     // `today` re-evaluates the flags when the date rolls over at midnight
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isBefore, isToday, targetDate, today]);
 
   const [{ isActive, transform }, actions, { scrollAdjustmentActiveNodeRect: resizingActiveNodeRect }] =
     useMoveTransform({
       activeNode: rootRef.current,
-      containerNode: rootRef.current?.parentElement,
+      // the drawer fills its day column
+      containerNode: rootRef.current,
       modifiers: [
         // here activeNodeRect is used as containerRect
         function resizeSpotlightModifier({ activeNodeRect, initialTranslate, translate, transform }) {
@@ -110,9 +109,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             return transform;
           }
 
-          const [bottomEdge, topEdge] = getTimeFrame(targetDate).map(
-            (x) => Math.ceil(x / timeStep) * stepPx
-          );
+          const [bottomEdge, topEdge] = getTimeFrame(targetDate).map((x) => Math.ceil(x / timeStep) * stepPx);
 
           // restrict top
           if (transform.top < bottomEdge) {
@@ -148,8 +145,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         const [eventData] = await Promise.all(
           e.items
             .filter(
-              (item): item is TextDropItem =>
-                item.kind === "text" && item.types.has("event") && "getText" in item
+              (item): item is TextDropItem => item.kind === "text" && item.types.has("event") && "getText" in item
             )
             .map(async (item) => {
               const data = await item.getText("event");
@@ -212,11 +208,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           const [top, bottom] = getTimeFrame(targetDate).map((x) => x * pxPerMinute);
 
           const transform = getTransform();
-          if (
-            transform.y < top ||
-            transform.y > bottom ||
-            (isToday && transform.height > bottom - top)
-          ) {
+          if (transform.y < top || transform.y > bottom || (isToday && transform.height > bottom - top)) {
             return "cancel";
           }
         }
@@ -244,8 +236,10 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     todayOrPast,
   ]);
 
-  const { listeners: moveListeners } = useMove({
+  const { listeners: moveListeners, ref: moveRef } = useMove({
     distance: Math.max(Math.min(5, timeStep), 1),
+    // a finger scrolls the calendar: a long press creates an event, as in mobile calendars
+    touchDelay: TOUCH_HOLD_DELAY,
     onMoveStart: (e) => {
       if (disabled) {
         return;
@@ -260,6 +254,11 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       }
 
       actions.start({ x: e.clientX, y: e.clientY });
+
+      // a long press has started: show the slot under the finger before it moves
+      if (e.pointerType === "touch") {
+        actions.move({ x: e.clientX, y: e.clientY });
+      }
     },
     onMove: (e) => {
       if (isActive) {
@@ -306,10 +305,9 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     },
   });
 
-  const handleRootRef = useMergedRefs(
-    rootRef,
-    forwardedRef
-  );
+  const drawerContextValue = useMemo(() => ({ drawerRef: rootRef, containerRef }), []);
+
+  const handleRootRef = useMergedRefs<HTMLDivElement>(rootRef, moveRef, forwardedRef);
 
   const timeOffsetTitle = formatNowOffset(dateUtils, timeOffset, { hourMin, hideMinMaxTime });
 
@@ -328,11 +326,13 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         [styles.root_isPast]: todayOrPast.isPast,
         [styles.root_offLimits]: offLimits,
       })}
-      style={{
-        ...rootProps.style,
-        // minutes on the timeline, in pixels: an hour row is shorter in a compact calendar
-        ["--offset"]: timeOffset * pxPerMinute,
-      } as CSSVarStyle}
+      style={
+        {
+          ...rootProps.style,
+          // minutes on the timeline, in pixels: an hour row is shorter in a compact calendar
+          ["--offset"]: timeOffset * pxPerMinute,
+        } as CSSVarStyle
+      }
     >
       {todayOrPast.isToday && !offLimits && (
         <Portal container={viewportRef.current}>
@@ -345,14 +345,12 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         </Portal>
       )}
       <div ref={containerRef} className={styles.root__container}>
-        {children}
+        <DayWeekDrawerContext.Provider value={drawerContextValue}>{children}</DayWeekDrawerContext.Provider>
       </div>
       {isActive && (
         <>
           <div className={styles.root__spotlight} style={transform ? { ...transform } : undefined} />
-          <PointerPopover coordinates={{ x: transform.x, y: transform.y }}>
-            {renderPreview()}
-          </PointerPopover>
+          <PointerPopover coordinates={{ x: transform.x, y: transform.y }}>{renderPreview()}</PointerPopover>
         </>
       )}
     </div>

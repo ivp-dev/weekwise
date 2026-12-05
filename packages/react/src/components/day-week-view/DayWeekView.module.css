@@ -21,7 +21,10 @@
   flex-shrink: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
+      var(--calendar-column-count, 1),
+      minmax(0, 1fr)
+    );
   background-color: var(--ww-bg, #fff);
   border-bottom: 1px solid var(--ww-border, #ededeb);
 }
@@ -44,7 +47,10 @@
 .root__viewport {
   position: relative;
   display: grid;
-  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
+      var(--calendar-column-count, 1),
+      minmax(0, 1fr)
+    );
   grid-template-rows: 1fr auto;
   overflow: hidden;
 }
@@ -196,7 +202,10 @@
   inset: 0;
   z-index: 9;
   display: grid;
-  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(var(--calendar-column-count, 1), minmax(0, 1fr));
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
+      var(--calendar-column-count, 1),
+      minmax(0, 1fr)
+    );
   pointer-events: none;
 }
 
@@ -229,7 +238,9 @@
   overflow: hidden;
   color: var(--ww-text, #18181b);
   background-color: var(--ww-bg, #fff);
-  box-shadow: 0 0 0 1px var(--ww-control-border, #e4e4e1), 0 1px 2px rgba(24, 24, 27, 0.06);
+  box-shadow:
+    0 0 0 1px var(--ww-control-border, #e4e4e1),
+    0 1px 2px rgba(24, 24, 27, 0.06);
   pointer-events: auto;
   transition: background-color 0.15s;
 }

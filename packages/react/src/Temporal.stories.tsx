@@ -76,7 +76,12 @@ const monthEventStyle: CSSProperties = {
 const logStyle: CSSProperties = { fontSize: 12, color: "#555", fontFamily: "ui-monospace, monospace" };
 
 /** A labelled `<select>` over a list of options. */
-function Picker<T extends string>(props: { label: string; value: T; options: readonly T[]; onChange: (value: T) => void }) {
+function Picker<T extends string>(props: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  onChange: (value: T) => void;
+}) {
   return (
     <label style={{ display: "inline-flex", gap: 8, marginRight: 16, marginBottom: 12 }}>
       {props.label}
@@ -105,7 +110,12 @@ type TemporalCalendarProps = Omit<
  * draw on the timeline to add a meeting, drag or resize one to move it,
  * double click it to rename it, Delete to remove it.
  */
-function TemporalCalendar({ adapter: options, initialMeetings = MEETINGS, showLog = true, ...props }: TemporalCalendarProps) {
+function TemporalCalendar({
+  adapter: options,
+  initialMeetings = MEETINGS,
+  showLog = true,
+  ...props
+}: TemporalCalendarProps) {
   const { locale, timeZone, formats } = options;
   const adapter = useMemo(() => new TemporalAdapter({ locale, timeZone, formats }), [locale, timeZone, formats]);
   const [items, setItems] = useState(initialMeetings);
@@ -206,7 +216,9 @@ export const SideBySide = () => (
               "now",
               "Right now (an hour from now)",
               Temporal.Now.zonedDateTimeISO("UTC").round({ smallestUnit: "minute", roundingMode: "floor" }),
-              Temporal.Now.zonedDateTimeISO("UTC").round({ smallestUnit: "minute", roundingMode: "floor" }).add({ hours: 1 }),
+              Temporal.Now.zonedDateTimeISO("UTC")
+                .round({ smallestUnit: "minute", roundingMode: "floor" })
+                .add({ hours: 1 })
             ),
           ]}
           scrollable
@@ -244,7 +256,13 @@ export const DaylightSaving = () => {
   return (
     <div style={pageStyle}>
       <Picker label="Change" value={change} options={Object.keys(DST_CHANGES) as DstChange[]} onChange={setChange} />
-      <TemporalCalendar key={change} adapter={{ timeZone: tz }} defaultView="day" defaultViewValue={at(12)} initialMeetings={meetings} />
+      <TemporalCalendar
+        key={change}
+        adapter={{ timeZone: tz }}
+        defaultView="day"
+        defaultViewValue={at(12)}
+        initialMeetings={meetings}
+      />
     </div>
   );
 };
@@ -299,7 +317,13 @@ type PlaygroundArgs = {
 /** Zone, locale and view as controls. */
 export const Playground: Story<PlaygroundArgs> = ({ timeZone, locale, view, hourMin, hourMax, ...args }) => (
   <div style={pageStyle}>
-    <TemporalCalendar key={view} adapter={{ timeZone, locale }} defaultView={view} timeFrame={{ hourMin, hourMax }} {...args} />
+    <TemporalCalendar
+      key={view}
+      adapter={{ timeZone, locale }}
+      defaultView={view}
+      timeFrame={{ hourMin, hourMax }}
+      {...args}
+    />
   </div>
 );
 

@@ -21,11 +21,20 @@ export interface MoveData extends PointerCoordinates {
   initialClientX: number;
   initialClientY: number;
   isDistanceReached: boolean;
+  /** Pending start of a touch that holds for `touchDelay`. */
+  holdTimer: ReturnType<typeof setTimeout> | null;
+  /** A touch gesture is under way: the page must not scroll under it. */
+  isTouchActive: boolean;
 }
 
 export interface UseMoveParams {
   /** The minimum distance in pixels that a move event should be considered. */
   distance?: number;
+  /**
+   * Milliseconds a touch holds still before the move starts. Moving earlier scrolls the page
+   * instead, as a long press does in mobile calendars. `0` (default) starts at once.
+   */
+  touchDelay?: number;
   /** Handler that is called when a move interaction starts. */
   onMoveStart: (e: MoveStartEvent) => boolean | void;
   /** Handler that is called when the element is moved. */

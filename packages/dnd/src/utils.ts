@@ -6,14 +6,7 @@ import {
   GENERIC_TYPE,
   NATIVE_DRAG_TYPES,
 } from "./const";
-import type {
-  DirectoryDropItem,
-  DragItem,
-  DropItem,
-  DropOperation,
-  FileDropItem,
-  TextDropItem,
-} from "./types";
+import type { DirectoryDropItem, DragItem, DropItem, DropOperation, FileDropItem, TextDropItem } from "./types";
 
 export function writeToDataTransfer(dataTransfer: DataTransfer | null, items: DragItem[]) {
   if (!dataTransfer) return;
@@ -205,9 +198,7 @@ function createDirectoryItem(entry: FileSystemEntry): DirectoryDropItem {
   };
 }
 
-async function* getEntries(
-  item: FileSystemDirectoryEntry
-): AsyncIterable<FileDropItem | DirectoryDropItem> {
+async function* getEntries(item: FileSystemDirectoryEntry): AsyncIterable<FileDropItem | DirectoryDropItem> {
   const reader = item.createReader();
 
   // We must call readEntries repeatedly because there may be a limit to the
@@ -317,8 +308,7 @@ let fallbackImage: HTMLImageElement | null = null;
 export function getFallbackImage() {
   if (!fallbackImage) {
     fallbackImage = new Image();
-    fallbackImage.src =
-      "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    fallbackImage.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   }
 
   return fallbackImage;

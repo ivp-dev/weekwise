@@ -91,5 +91,4 @@ type ListenerMetadata = {
 };
 
 type GeneralEventListener =
-  | EventListener
-  | (<K extends keyof DocumentEventMap>(this: Document, ev: DocumentEventMap[K]) => any);
+  EventListener | (<K extends keyof DocumentEventMap>(this: Document, ev: DocumentEventMap[K]) => any);

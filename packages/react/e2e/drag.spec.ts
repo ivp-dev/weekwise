@@ -34,10 +34,13 @@ async function grab(page: Page, event: Locator) {
 }
 
 const cursorAt = (page: Page, x: number, y: number) =>
-  page.evaluate(([x, y]) => {
-    const element = document.elementFromPoint(x, y);
-    return element ? getComputedStyle(element).cursor : null;
-  }, [x, y] as const);
+  page.evaluate(
+    ([x, y]) => {
+      const element = document.elementFromPoint(x, y);
+      return element ? getComputedStyle(element).cursor : null;
+    },
+    [x, y] as const
+  );
 
 test("auto-scrolls the timeline while an event is held at its bottom edge", async ({ page }) => {
   const timeline = await openScrollable(page);
@@ -49,6 +52,28 @@ test("auto-scrolls the timeline while an event is held at its bottom edge", asyn
 
   await expect.poll(() => timeline.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
   await page.mouse.up();
+});
+
+test("resizes an event to the time under the pointer while the timeline auto-scrolls", async ({ page }) => {
+  const timeline = await openScrollable(page);
+  const timelineBox = await boxOf(timeline);
+  const event = page.locator("[data-drag-source]", { hasText: "Morning standup" });
+  const box = await boxOf(event);
+  const x = box.x + box.width / 2;
+
+  // the bottom edge held at the bottom of the timeline: it scrolls under the still pointer
+  await page.mouse.move(x, box.y + box.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y + box.height + 20, { steps: 4 });
+  const pointerY = timelineBox.y + timelineBox.height - 5;
+  await page.mouse.move(x, pointerY, { steps: 10 });
+  await expect.poll(() => timeline.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+  await page.mouse.up();
+
+  // the edge follows the time under the pointer, not where it was before the scroll
+  const hour = (await boxOf(page.locator("[data-day-index]").first())).height / 24;
+  const after = await boxOf(event);
+  expect(Math.abs(after.y + after.height - pointerY)).toBeLessThan(hour / 2);
 });
 
 test("shows the drag cursors: grab, grabbing, not allowed outside the calendar", async ({ page }) => {
@@ -104,7 +129,10 @@ test("returns the event in place when it is released outside the calendar", asyn
   expect(await boxOf(event)).toEqual(before);
 });
 
-for (const [layout, width] of [["compact", 1280], ["narrow", 800]] as const) {
+for (const [layout, width] of [
+  ["compact", 1280],
+  ["narrow", 800],
+] as const) {
   test(`moves a 15-minute event of the ${layout} grid by its middle`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/?story=calendar--empty-week");

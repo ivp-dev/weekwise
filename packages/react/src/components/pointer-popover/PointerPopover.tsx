@@ -9,12 +9,7 @@ export type PointerPopoverProps = HTMLAttributes<HTMLSpanElement> & {
   coordinates?: Coordinates;
 };
 
-export default function PointerPopover({
-  coordinates,
-  className,
-  style,
-  ...props
-}: PointerPopoverProps) {
+export default function PointerPopover({ coordinates, className, style, ...props }: PointerPopoverProps) {
   return (
     <span
       tabIndex={-1}

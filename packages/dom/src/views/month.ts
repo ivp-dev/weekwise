@@ -6,6 +6,7 @@ import {
   getWeekdayNames,
   resizeEventDays,
   toDayMinutes,
+  TOUCH_HOLD_DELAY,
   type CalendarDate,
   type EventKey,
   type EventMap,
@@ -14,7 +15,7 @@ import {
 
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
 
-import { h, inheritTheme, setDragCursor, trackPointer } from "../dom";
+import { blockTouchScroll, h, inheritTheme, setDragCursor, trackPointer } from "../dom";
 import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
 
 /** Lanes of events under the day numbers; more events collapse into "+N more". */
@@ -93,9 +94,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
             resizable &&
               bar.isStart &&
               h("div", { class: "ww-month__resize ww-month__resize--start", "data-edge": "start" }),
-            resizable &&
-              bar.isEnd &&
-              h("div", { class: "ww-month__resize ww-month__resize--end", "data-edge": "end" })
+            resizable && bar.isEnd && h("div", { class: "ww-month__resize ww-month__resize--end", "data-edge": "end" })
           )
         );
       }
@@ -211,9 +210,11 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   };
 
   // Drag an event to another day, keeping its time; a multi-day event moves by as many
-  // days as it is dragged, by whichever of its days it was grabbed.
+  // days as it is dragged, by whichever of its days it was grabbed. A touch drags after a
+  // long press: a swipe scrolls the page.
+  blockTouchScroll(body);
   body.addEventListener("pointerdown", (down) => {
-    if (down.button !== 0 || ctx.disabled || session) return;
+    if (down.button !== 0 || ctx.disabled || session?.isTracking()) return;
     const element = (down.target as Element).closest<HTMLElement>(".ww-month__event");
     const event = element && ctx.eventMap.get(parseKey(element, ctx));
     if (!element || !event) return;
@@ -242,47 +243,52 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       session = null;
     };
 
-    session = trackPointer(down, 4, {
-      onStart: () => {
-        const rect = element.getBoundingClientRect();
-        const cellWidth = cells[sourceIndex]?.getBoundingClientRect().width ?? rect.width;
-        ghost = h(
-          "div",
-          { class: ctx.eventClass("ww-month__event ww-month__event--ghost", event), "aria-hidden": "true" },
-          ctx.renderEventContent(event)
-        );
-        ghost.style.width = `${Math.min(rect.width, cellWidth)}px`;
-        inheritTheme(element, ghost);
-        document.body.append(ghost);
-        element.classList.add("ww-month__event--dragging");
-        setDragCursor("grabbing");
+    session = trackPointer(
+      down,
+      4,
+      {
+        onStart: () => {
+          const rect = element.getBoundingClientRect();
+          const cellWidth = cells[sourceIndex]?.getBoundingClientRect().width ?? rect.width;
+          ghost = h(
+            "div",
+            { class: ctx.eventClass("ww-month__event ww-month__event--ghost", event), "aria-hidden": "true" },
+            ctx.renderEventContent(event)
+          );
+          ghost.style.width = `${Math.min(rect.width, cellWidth)}px`;
+          inheritTheme(element, ghost);
+          document.body.append(ghost);
+          element.classList.add("ww-month__event--dragging");
+          setDragCursor("grabbing");
+        },
+        onMove: (e) => {
+          if (ghost) {
+            ghost.style.left = `${e.clientX + 8}px`;
+            ghost.style.top = `${e.clientY + 8}px`;
+          }
+          const index = cellIndexAt(e.clientX, e.clientY);
+          targetIndex = index >= 0 && canEditDay(days[index]) ? index : -1;
+          setOver(targetIndex >= 0 ? cells[targetIndex] : null);
+          ghost?.classList.toggle("ww-month__event--blocked", targetIndex < 0);
+          setDragCursor(targetIndex >= 0 ? "grabbing" : "not-allowed");
+        },
+        onEnd: () => {
+          cleanup();
+          const target = days[targetIndex];
+          const source = days[sourceIndex];
+          const shift = target && source ? toDayMinutes(dateUtils, source, target) / (24 * 60) : 0;
+          if (shift !== 0) {
+            ctx.changeEvent(event.key, dateUtils.addDays(dateUtils.getStartOfDay(event.date), shift), {
+              from: dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date),
+              duration: event.duration,
+            });
+          }
+          ctx.refresh();
+        },
+        onCancel: cleanup,
       },
-      onMove: (e) => {
-        if (ghost) {
-          ghost.style.left = `${e.clientX + 8}px`;
-          ghost.style.top = `${e.clientY + 8}px`;
-        }
-        const index = cellIndexAt(e.clientX, e.clientY);
-        targetIndex = index >= 0 && canEditDay(days[index]) ? index : -1;
-        setOver(targetIndex >= 0 ? cells[targetIndex] : null);
-        ghost?.classList.toggle("ww-month__event--blocked", targetIndex < 0);
-        setDragCursor(targetIndex >= 0 ? "grabbing" : "not-allowed");
-      },
-      onEnd: () => {
-        cleanup();
-        const target = days[targetIndex];
-        const source = days[sourceIndex];
-        const shift = target && source ? toDayMinutes(dateUtils, source, target) / (24 * 60) : 0;
-        if (shift !== 0) {
-          ctx.changeEvent(event.key, dateUtils.addDays(dateUtils.getStartOfDay(event.date), shift), {
-            from: dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date),
-            duration: event.duration,
-          });
-        }
-        ctx.refresh();
-      },
-      onCancel: cleanup,
-    });
+      TOUCH_HOLD_DELAY
+    );
   });
 
   // Double-click an empty part of a day to create a one-hour event starting now.

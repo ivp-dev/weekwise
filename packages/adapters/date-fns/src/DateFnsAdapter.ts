@@ -109,10 +109,18 @@ export default class DateFnsAdapter implements DateAdapter {
     this.formatPatterns = { ...DEFAULT_FORMATS, ...options.formats };
 
     // The calendar destructures adapter methods (`const { format } = adapter`)
-    for (let proto = Object.getPrototypeOf(this); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+    for (
+      let proto = Object.getPrototypeOf(this);
+      proto && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto)
+    ) {
       for (const name of Object.getOwnPropertyNames(proto)) {
         const descriptor = Object.getOwnPropertyDescriptor(proto, name);
-        if (name !== "constructor" && typeof descriptor?.value === "function" && !Object.prototype.hasOwnProperty.call(this, name)) {
+        if (
+          name !== "constructor" &&
+          typeof descriptor?.value === "function" &&
+          !Object.prototype.hasOwnProperty.call(this, name)
+        ) {
           Object.defineProperty(this, name, { value: descriptor.value.bind(this), writable: true, configurable: true });
         }
       }
@@ -269,10 +277,7 @@ export default class DateFnsAdapter implements DateAdapter {
     return yearStart;
   }
 
-  public getDifferenceInMinutes(
-    left: string | number | Date,
-    right: string | number | Date = new Date()
-  ): number {
+  public getDifferenceInMinutes(left: string | number | Date, right: string | number | Date = new Date()): number {
     return differenceInMinutes(left, right);
   }
 
@@ -328,17 +333,11 @@ export default class DateFnsAdapter implements DateAdapter {
     return setMilliseconds(date, millisecond);
   }
 
-  public isBefore(
-    date1: Date | number | string,
-    date2: Date | number | string = new Date()
-  ): boolean {
+  public isBefore(date1: Date | number | string, date2: Date | number | string = new Date()): boolean {
     return isBefore(date1, date2);
   }
 
-  public isAfter(
-    date1: Date | number | string,
-    date2: Date | number | string = new Date()
-  ): boolean {
+  public isAfter(date1: Date | number | string, date2: Date | number | string = new Date()): boolean {
     return isAfter(date1, date2);
   }
 
@@ -359,45 +358,27 @@ export default class DateFnsAdapter implements DateAdapter {
     return isToday(date);
   }
 
-  public isSameMonth(
-    left: Date | number | string,
-    right: Date | number | string = new Date()
-  ): boolean {
+  public isSameMonth(left: Date | number | string, right: Date | number | string = new Date()): boolean {
     return isSameMonth(left, right);
   }
 
-  public isSameDay(
-    left: Date | number | string,
-    right: Date | number | string = new Date()
-  ): boolean {
+  public isSameDay(left: Date | number | string, right: Date | number | string = new Date()): boolean {
     return isSameDay(left, right);
   }
 
-  public isSameYear(
-    left: Date | number | string,
-    right: Date | number | string = new Date()
-  ): boolean {
+  public isSameYear(left: Date | number | string, right: Date | number | string = new Date()): boolean {
     return isSameYear(left, right);
   }
 
-  public isSameHour(
-    left: Date | number | string,
-    right: Date | number | string = new Date()
-  ): boolean {
+  public isSameHour(left: Date | number | string, right: Date | number | string = new Date()): boolean {
     return isSameHour(left, right);
   }
 
-  public isSameMinute(
-    left: Date | number | string,
-    right: Date | number | string = new Date()
-  ): boolean {
+  public isSameMinute(left: Date | number | string, right: Date | number | string = new Date()): boolean {
     return isSameMinute(left, right);
   }
 
-  public isSameSecond(
-    left: Date | number | string,
-    right: Date | number | string = new Date()
-  ): boolean {
+  public isSameSecond(left: Date | number | string, right: Date | number | string = new Date()): boolean {
     return isSameSecond(left, right);
   }
 
@@ -408,9 +389,7 @@ export default class DateFnsAdapter implements DateAdapter {
     end?: Date | number | string
   ) {
     if (start && end) {
-      return (
-        isSame(date, start) || isSame(date, end) || (isAfter(date, start) && isBefore(date, end))
-      );
+      return isSame(date, start) || isSame(date, end) || (isAfter(date, start) && isBefore(date, end));
     }
     return (start && isSame(date, start)) || (end && isSame(date, end)) || false;
   }
@@ -420,10 +399,7 @@ export default class DateFnsAdapter implements DateAdapter {
   }
 
   public isSameDateTime(left: Date | number | string, right: Date | number | string = new Date()) {
-    return (
-      this.isSameDate(left, right) &&
-      [isSameHour, isSameMinute, isSameSecond].every((fn) => fn(left, right))
-    );
+    return this.isSameDate(left, right) && [isSameHour, isSameMinute, isSameSecond].every((fn) => fn(left, right));
   }
 
   public isEqual(left: Date | number | string, right: Date | number | string = new Date()) {

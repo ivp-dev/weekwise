@@ -16,9 +16,7 @@ describe("cx", () => {
   });
 
   it("appends keys of truthy object entries", () => {
-    expect(cx("base", { active: true, disabled: false, hidden: null })).toBe(
-      "base active"
-    );
+    expect(cx("base", { active: true, disabled: false, hidden: null })).toBe("base active");
   });
 
   it("handles nested arrays", () => {
@@ -27,9 +25,7 @@ describe("cx", () => {
 
   it("handles arrays with conditionals and objects", () => {
     const active = true;
-    expect(cx("a", [active && "active", "b"], { hovered: false, selected: true })).toBe(
-      "a active b selected"
-    );
+    expect(cx("a", [active && "active", "b"], { hovered: false, selected: true })).toBe("a active b selected");
   });
 
   it("returns an empty string for no usable inputs", () => {

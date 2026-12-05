@@ -16,11 +16,7 @@ export default function getScrollableAncestors(element: Node | null, limit?: num
       return scrollParents;
     }
 
-    if (
-      isDocument(node) &&
-      isNotNull(node.scrollingElement) &&
-      !scrollParents.includes(node.scrollingElement)
-    ) {
+    if (isDocument(node) && isNotNull(node.scrollingElement) && !scrollParents.includes(node.scrollingElement)) {
       scrollParents.push(node.scrollingElement);
 
       return scrollParents;

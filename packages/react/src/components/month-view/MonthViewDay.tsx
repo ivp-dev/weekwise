@@ -53,8 +53,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
         const [dragItem] = await Promise.all(
           e.items
             .filter(
-              (item): item is TextDropItem =>
-                item.kind === "text" && item.types.has("event") && "getText" in item
+              (item): item is TextDropItem => item.kind === "text" && item.types.has("event") && "getText" in item
             )
             .map(async (item) => {
               const data = await item.getText("event");
@@ -89,17 +88,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
         return allowedOperations[0];
       },
     });
-  }, [
-    dateUtils,
-    disabled,
-    eventMap,
-    getHours,
-    getIsDayDisabled,
-    getMinutes,
-    onEventChange,
-    register,
-    targetDate,
-  ]);
+  }, [dateUtils, disabled, eventMap, getHours, getIsDayDisabled, getMinutes, onEventChange, register, targetDate]);
 
   const handleDoubleClick = useEventCallback((event: MouseEvent<HTMLDivElement>) => {
     onDoubleClick?.(event);
@@ -122,10 +111,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     });
   });
 
-  const handleRootRef = useMergedRefs(
-    rootRef,
-    forwardedRef
-  );
+  const handleRootRef = useMergedRefs(rootRef, forwardedRef);
 
   return (
     <div

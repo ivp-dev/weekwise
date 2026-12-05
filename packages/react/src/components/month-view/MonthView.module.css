@@ -136,8 +136,10 @@
   line-height: 16px;
   color: var(--ww-text, #18181b);
   cursor: grab;
-  /* a drag follows the pointer: a touch drags the event instead of scrolling */
-  touch-action: none;
+  /* a long press drags the event: no text selection or callout under the finger */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .root__event:hover {
@@ -183,6 +185,8 @@
   bottom: 0;
   width: 6px;
   cursor: ew-resize;
+  /* an edge stretches the event at once: a touch on it does not scroll */
+  touch-action: none;
 }
 
 .root__resizeStart {

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-
 /**
  * Helper hook to handle previous comparison of controlled/uncontrolled
  * Prints an error when isControlled value switches between subsequent renders

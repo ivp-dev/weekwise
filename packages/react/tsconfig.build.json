@@ -9,11 +9,6 @@
     "outDir": "dist",
     "rootDir": "src"
   },
-  "include": [
-    "src",
-    "src/global.d.ts"
-  ],
-  "exclude": [
-    "src/**/*.stories.tsx"
-  ]
+  "include": ["src", "src/global.d.ts"],
+  "exclude": ["src/**/*.stories.tsx"]
 }

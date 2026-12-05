@@ -1,5 +1,5 @@
 import { DragSourceWatcher, DragTypes, EnterLeaveCounter, ItemDragTypes } from "./classes";
-import { BITS_TO_EFFECT_ALLOWED, DROP_OPERATION, DROP_OPERATION_TO_DROP_EFFECT } from "./const";
+import { BITS_TO_EFFECT_ALLOWED, DROP_OPERATION, DROP_OPERATION_TO_DROP_EFFECT, TOUCH_HOLD_TOLERANCE } from "./const";
 import type {
   Coordinates,
   DragAndDropApi,
@@ -94,7 +94,7 @@ function resolveDropOperationForTypes(
 const createDragAndDropState = (
   getState: GetDragAndDropState,
   setState: SetDragAndDropState,
-  { input = "native", pointerThreshold = 4 }: DragAndDropOptions
+  { input = "native", pointerThreshold = 4, touchDelay = 0 }: DragAndDropOptions
 ): DragAndDropState => {
   function setDraggable(patch: Partial<DraggableState>) {
     setState(({ draggable }) => ({ draggable: { ...draggable, ...patch } }));
@@ -189,6 +189,8 @@ const createDragAndDropState = (
   const dropTargetOptions = new Map<HTMLElement, RegisterDropTargetOptions>();
   // Ends the pointer drag in progress, as a cancellation: at most one at a time.
   let abortPointerDrag: (() => void) | null = null;
+  // a touch has held and drags: the page must not scroll or open a menu
+  let touchHeld = false;
 
   /**
    * The drop targets under the point, innermost first, as a native event path. The topmost element
@@ -225,7 +227,8 @@ const createDragAndDropState = (
    * Follows a press on a drag source: the drag starts once the pointer has moved `pointerThreshold`
    * pixels, ends on release with a drop on the targets under the pointer, and is cancelled by
    * Escape or a cancelled pointer. A press another gesture took (its pointerdown default was
-   * prevented, e.g. a resize handle inside the source) never starts a drag.
+   * prevented, e.g. a resize handle inside the source) never starts a drag. With `touchDelay`, a
+   * touch starts the drag only after it holds still that long: moving earlier scrolls the page.
    */
   function trackPointerDrag(element: HTMLElement, options: RegisterDragSourceOptions, down: PointerEvent) {
     const doc = element.ownerDocument;
@@ -237,6 +240,7 @@ const createDragAndDropState = (
     let allowedBits: number = DROP_OPERATION.none;
     // the drop targets under the pointer, innermost first
     let targets: HTMLElement[] = [];
+    let holdTimer = down.pointerType === "touch" && touchDelay > 0 ? setTimeout(handleHold, touchDelay) : null;
 
     function update() {
       const next = dropTargetsAt(doc, point, pointerTarget);
@@ -327,6 +331,11 @@ const createDragAndDropState = (
     }
 
     function stop() {
+      if (holdTimer !== null) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      touchHeld = false;
       doc.removeEventListener("selectstart", preventSelection, true);
       doc.removeEventListener("pointermove", handleMove);
       doc.removeEventListener("pointerup", handleUp);
@@ -345,23 +354,46 @@ const createDragAndDropState = (
       point = pointOf(e);
       pointerTarget = e.target;
 
-      if (!started) {
-        if (Math.hypot(point.x - down.clientX, point.y - down.clientY) < pointerThreshold) return;
-
-        if (down.defaultPrevented) {
-          stop();
-          return;
-        }
-
-        started = true;
-        begin();
+      if (holdTimer !== null) {
+        // moved before the hold: a scroll, not a drag
+        if (Math.hypot(point.x - down.clientX, point.y - down.clientY) > TOUCH_HOLD_TOLERANCE) stop();
+        return;
       }
 
-      // no text selection or touch scrolling while dragging
+      if (!started) {
+        if (Math.hypot(point.x - down.clientX, point.y - down.clientY) < pointerThreshold) return;
+        if (!start()) return;
+      }
+
+      // no text selection while dragging (touch scrolling is stopped by the source's touchmove)
       e.preventDefault();
+      follow();
+    }
+
+    function start() {
+      if (down.defaultPrevented) {
+        stop();
+        return false;
+      }
+
+      started = true;
+      begin();
+      return true;
+    }
+
+    function follow() {
       update();
       setDraggable(point);
       options.onDragMove?.({ type: "dragmove", ...point });
+    }
+
+    // the touch held still: the drag starts under the finger, before it moves
+    function handleHold() {
+      holdTimer = null;
+      if (!start()) return;
+
+      touchHeld = true;
+      follow();
     }
 
     function handleUp(e: PointerEvent) {
@@ -414,6 +446,15 @@ const createDragAndDropState = (
       // an image or a link in the source would start a native drag and cancel the pointer
       dragstart(e) {
         e.preventDefault();
+      },
+      // A touch on the source scrolls the page until it has held for `touchDelay`. The listener is
+      // on the source before the touch starts, else iOS sends its moves as not cancelable.
+      touchmove(e) {
+        if (touchHeld && e.cancelable) e.preventDefault();
+      },
+      // a long press opens the context menu on Android
+      contextmenu(e) {
+        if (touchHeld) e.preventDefault();
       },
     });
   }
@@ -645,9 +686,7 @@ const createDragAndDropState = (
           }
 
           if (!dragSourceWatcher) {
-            throw new Error(
-              "A drag source must be inside the element registered with registerRootElement"
-            );
+            throw new Error("A drag source must be inside the element registered with registerRootElement");
           }
 
           const items = options.getItems();

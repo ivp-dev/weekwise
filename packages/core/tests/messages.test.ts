@@ -49,7 +49,17 @@ describe("resolveMessages", () => {
   });
 
   it("has every label in every built-in language", () => {
-    const labels = ["chooseDate", "chooseView", "earlier", "later", "more", "next", "nextMonth", "previous", "previousMonth"];
+    const labels = [
+      "chooseDate",
+      "chooseView",
+      "earlier",
+      "later",
+      "more",
+      "next",
+      "nextMonth",
+      "previous",
+      "previousMonth",
+    ];
     // English is the full fallback set, so it has the labels and more
     const { en, ...others } = builtInMessages;
     expect(Object.keys(en)).toEqual(expect.arrayContaining(labels));

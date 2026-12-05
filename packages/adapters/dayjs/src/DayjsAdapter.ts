@@ -86,10 +86,18 @@ export default class DayjsAdapter implements DateAdapter {
     this.formatPatterns = { ...DEFAULT_FORMATS, ...options.formats };
 
     // The calendar destructures adapter methods (`const { format } = adapter`)
-    for (let proto = Object.getPrototypeOf(this); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+    for (
+      let proto = Object.getPrototypeOf(this);
+      proto && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto)
+    ) {
       for (const name of Object.getOwnPropertyNames(proto)) {
         const descriptor = Object.getOwnPropertyDescriptor(proto, name);
-        if (name !== "constructor" && typeof descriptor?.value === "function" && !Object.prototype.hasOwnProperty.call(this, name)) {
+        if (
+          name !== "constructor" &&
+          typeof descriptor?.value === "function" &&
+          !Object.prototype.hasOwnProperty.call(this, name)
+        ) {
           Object.defineProperty(this, name, { value: descriptor.value.bind(this), writable: true, configurable: true });
         }
       }
@@ -132,10 +140,7 @@ export default class DayjsAdapter implements DateAdapter {
     return new Date(millis);
   }
 
-  public format(
-    date: DateInput,
-    formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime
-  ) {
+  public format(date: DateInput, formatOrPatternKey: DateFormatPattern | (string & {}) = this.formatPatterns.dateTime) {
     const value = this._d(date);
     if (!value.isValid()) throw new RangeError("Invalid time value");
     return value.format(this._resolve(formatOrPatternKey));
@@ -367,11 +372,7 @@ export default class DayjsAdapter implements DateAdapter {
     end?: DateInput
   ) {
     if (start && end) {
-      return (
-        isSame(date, start) ||
-        isSame(date, end) ||
-        (this.isAfter(date, start) && this.isBefore(date, end))
-      );
+      return isSame(date, start) || isSame(date, end) || (this.isAfter(date, start) && this.isBefore(date, end));
     }
     return (start && isSame(date, start)) || (end && isSame(date, end)) || false;
   }

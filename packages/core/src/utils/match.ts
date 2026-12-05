@@ -20,9 +20,7 @@ export default function match<TValue extends string | number = string, TReturnVa
   }
 
   const error = new Error(
-    `Tried to handle "${value}" but there is no handler defined. Only defined handlers are: ${Object.keys(
-      lookup
-    )
+    `Tried to handle "${value}" but there is no handler defined. Only defined handlers are: ${Object.keys(lookup)
       .map((key) => `"${key}"`)
       .join(", ")}.`
   );

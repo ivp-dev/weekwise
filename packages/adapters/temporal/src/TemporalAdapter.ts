@@ -14,12 +14,7 @@ type ZonedDateTime = Temporal.ZonedDateTime;
  * any other Temporal value or a legacy `Date` (see `TemporalAdapter#from`).
  */
 export type TemporalInput =
-  | CoreDateInput<ZonedDateTime>
-  | Temporal.Instant
-  | Temporal.PlainDateTime
-  | Temporal.PlainDate
-  | Date
-  | bigint;
+  CoreDateInput<ZonedDateTime> | Temporal.Instant | Temporal.PlainDateTime | Temporal.PlainDate | Date | bigint;
 
 /** Dates the adapter's methods take: the calendar's contract. `from()` reads the rest. */
 type DateInput = CoreDateInput<ZonedDateTime>;
@@ -114,10 +109,18 @@ export default class TemporalAdapter implements DateAdapter<ZonedDateTime> {
     this.formatPatterns = { ...defaultFormats(this.locale), ...options.formats };
 
     // The calendar destructures adapter methods (`const { format } = adapter`)
-    for (let proto = Object.getPrototypeOf(this); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+    for (
+      let proto = Object.getPrototypeOf(this);
+      proto && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto)
+    ) {
       for (const name of Object.getOwnPropertyNames(proto)) {
         const descriptor = Object.getOwnPropertyDescriptor(proto, name);
-        if (name !== "constructor" && typeof descriptor?.value === "function" && !Object.prototype.hasOwnProperty.call(this, name)) {
+        if (
+          name !== "constructor" &&
+          typeof descriptor?.value === "function" &&
+          !Object.prototype.hasOwnProperty.call(this, name)
+        ) {
           Object.defineProperty(this, name, { value: descriptor.value.bind(this), writable: true, configurable: true });
         }
       }
@@ -196,7 +199,13 @@ export default class TemporalAdapter implements DateAdapter<ZonedDateTime> {
     formatOrPatternKey: DateFormatPattern | (string & {}) | Intl.DateTimeFormatOptions = "dateTime"
   ) {
     const value = this._z(date);
-    return formatPattern(this.locale, this.timeZone, this._resolve(formatOrPatternKey), value.epochMilliseconds, this._fields(value));
+    return formatPattern(
+      this.locale,
+      this.timeZone,
+      this._resolve(formatOrPatternKey),
+      value.epochMilliseconds,
+      this._fields(value)
+    );
   }
 
   /** "in 3 days", "1 hour ago": the largest whole unit, in the adapter's locale. */
@@ -262,7 +271,10 @@ export default class TemporalAdapter implements DateAdapter<ZonedDateTime> {
 
   public weekDayShortName(value: number): string {
     // 7 January 2024 is a Sunday
-    return this.format(Temporal.PlainDate.from({ year: 2024, month: 1, day: 7 + value }).toZonedDateTime(this.timeZone), "weekdayShort");
+    return this.format(
+      Temporal.PlainDate.from({ year: 2024, month: 1, day: 7 + value }).toZonedDateTime(this.timeZone),
+      "weekdayShort"
+    );
   }
 
   public monthShortName(value: DateInput): string {
@@ -459,11 +471,7 @@ export default class TemporalAdapter implements DateAdapter<ZonedDateTime> {
     end?: DateInput
   ) {
     if (start && end) {
-      return (
-        isSame(date, start) ||
-        isSame(date, end) ||
-        (this.isAfter(date, start) && this.isBefore(date, end))
-      );
+      return isSame(date, start) || isSame(date, end) || (this.isAfter(date, start) && this.isBefore(date, end));
     }
     return (start && isSame(date, start)) || (end && isSame(date, end)) || false;
   }

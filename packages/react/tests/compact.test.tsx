@@ -16,7 +16,14 @@ const items = [
 /** Lays every element out `width` pixels wide: the calendar's container decides its size. */
 function mockWidth(width: number) {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-    left: 0, top: 0, width, height: 600, right: width, bottom: 600, x: 0, y: 0,
+    left: 0,
+    top: 0,
+    width,
+    height: 600,
+    right: width,
+    bottom: 600,
+    x: 0,
+    y: 0,
     toJSON: () => ({}),
   });
 }

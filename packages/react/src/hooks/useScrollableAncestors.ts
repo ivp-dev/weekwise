@@ -15,7 +15,7 @@ export function useScrollableAncestors(node: HTMLElement | null, limit?: number)
 
       return getScrollableAncestors(node, limit);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
     [node, limit]
   );
 

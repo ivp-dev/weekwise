@@ -22,7 +22,8 @@
 
 export type TemporalFormat = string | Intl.DateTimeFormatOptions;
 
-type Field = "year" | "month" | "day" | "weekday" | "hour" | "hour12" | "minute" | "second" | "millisecond" | "dayPeriod";
+type Field =
+  "year" | "month" | "day" | "weekday" | "hour" | "hour12" | "minute" | "second" | "millisecond" | "dayPeriod";
 
 type Segment =
   | { kind: "literal"; text: string }
@@ -79,7 +80,10 @@ function tokenSegment(token: string): Segment {
         kind: "field",
         field: "month",
         width: 0,
-        text: token[0] === "M" ? { month: n === 3 ? "short" : "long", day: "numeric" } : { month: n === 3 ? "short" : "long" },
+        text:
+          token[0] === "M"
+            ? { month: n === 3 ? "short" : "long", day: "numeric" }
+            : { month: n === 3 ? "short" : "long" },
       };
     case "d":
       return { kind: "field", field: "day", width: n === 2 ? 2 : 0 };
@@ -174,7 +178,13 @@ function compile(locale: string, pattern: TemporalFormat): Segment[] {
 }
 
 /** The text of a field written as a word, taken from `Intl` for the date at `millis`. */
-function fieldText(locale: string, timeZone: string, options: Intl.DateTimeFormatOptions, field: Field, millis: number) {
+function fieldText(
+  locale: string,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions,
+  field: Field,
+  millis: number
+) {
   const type = field === "hour12" ? "hour" : field;
   const parts = intlFormatter(locale, timeZone, options).formatToParts(millis);
   return parts.find((part) => part.type === type)?.value ?? "";
@@ -262,10 +272,7 @@ export function parsePattern(locale: string, pattern: TemporalFormat, text: stri
   for (const segment of segments) {
     if (segment.kind === "literal") {
       // spaces are interchangeable: Intl writes narrow no-break spaces before "PM"
-      source += segment.text
-        .split(/\s+/)
-        .map(escape)
-        .join("\\s+");
+      source += segment.text.split(/\s+/).map(escape).join("\\s+");
       continue;
     }
     if (segment.text) {

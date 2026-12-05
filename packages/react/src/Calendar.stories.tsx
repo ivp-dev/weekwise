@@ -3,7 +3,6 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import storyStyles from "./Calendar.stories.module.css";
 
-
 import { de } from "date-fns/locale/de";
 import { enGB } from "date-fns/locale/en-GB";
 import { enUS } from "date-fns/locale/en-US";
@@ -76,10 +75,28 @@ const COLOR_NAMES = Object.keys(COLORS) as EventColor[];
 type Event = { id: string; title: string; start: Date; end: Date; color: EventColor };
 
 const events: Event[] = [
-  { id: "1", title: "Morning standup", start: new Date(2024, 4, 13, 9), end: new Date(2024, 4, 13, 9, 30), color: "blue" },
-  { id: "2", title: "Design review", start: new Date(2024, 4, 14, 11), end: new Date(2024, 4, 14, 12), color: "violet" },
+  {
+    id: "1",
+    title: "Morning standup",
+    start: new Date(2024, 4, 13, 9),
+    end: new Date(2024, 4, 13, 9, 30),
+    color: "blue",
+  },
+  {
+    id: "2",
+    title: "Design review",
+    start: new Date(2024, 4, 14, 11),
+    end: new Date(2024, 4, 14, 12),
+    color: "violet",
+  },
   { id: "3", title: "Lunch", start: new Date(2024, 4, 15, 12), end: new Date(2024, 4, 15, 13), color: "green" },
-  { id: "4", title: "Client call", start: new Date(2024, 4, 16, 15), end: new Date(2024, 4, 16, 15, 45), color: "rose" },
+  {
+    id: "4",
+    title: "Client call",
+    start: new Date(2024, 4, 16, 15),
+    end: new Date(2024, 4, 16, 15, 45),
+    color: "rose",
+  },
   { id: "5", title: "Retro", start: new Date(2024, 4, 17, 10), end: new Date(2024, 4, 17, 11), color: "amber" },
 ];
 
@@ -267,21 +284,13 @@ export const Week = () => (
 
 export const Day = () => (
   <Demo>
-    <EditableCalendar
-      defaultView="day"
-      defaultViewValue={new Date(2024, 4, 15)}
-      initialEvents={events}
-    />
+    <EditableCalendar defaultView="day" defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
   </Demo>
 );
 
 export const Month = () => (
   <Demo>
-    <EditableCalendar
-      defaultView="month"
-      defaultViewValue={new Date(2024, 4, 15)}
-      initialEvents={events}
-    />
+    <EditableCalendar defaultView="month" defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
   </Demo>
 );
 
@@ -342,9 +351,7 @@ const LIBRARIES: Record<Library, (locales: LanguageLocales) => DateAdapter> = {
 const ADAPTERS = Object.fromEntries(
   Object.entries(LIBRARIES).map(([library, create]) => [
     library,
-    Object.fromEntries(
-      Object.entries(LANGUAGES).map(([name, locales]) => [name, create(locales)])
-    ),
+    Object.fromEntries(Object.entries(LANGUAGES).map(([name, locales]) => [name, create(locales)])),
   ])
 ) as Record<Library, Record<LanguageName, DateAdapter>>;
 
@@ -605,7 +612,12 @@ export const BusyMonth = () => {
 
   return (
     <Demo>
-      <EditableCalendar style={{ height: 1000 }} defaultView="month" defaultViewValue={MAY_15} initialEvents={initialEvents} />
+      <EditableCalendar
+        style={{ height: 1000 }}
+        defaultView="month"
+        defaultViewValue={MAY_15}
+        initialEvents={initialEvents}
+      />
     </Demo>
   );
 };
@@ -681,11 +693,7 @@ function formatPreview(from: Date, to: Date) {
 /** `pointerPreviewFormat` customizes the label shown while dragging, resizing or creating. */
 export const CustomPreviewFormat = () => (
   <Demo>
-    <EditableCalendar
-      defaultViewValue={MAY_15}
-      initialEvents={events}
-      pointerPreviewFormat={formatPreview}
-    />
+    <EditableCalendar defaultViewValue={MAY_15} initialEvents={events} pointerPreviewFormat={formatPreview} />
   </Demo>
 );
 

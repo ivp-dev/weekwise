@@ -47,10 +47,7 @@ export class DragTypes implements IDragTypes {
   }
 
   has(type: string | symbol) {
-    if (
-      this._includesUnknownTypes ||
-      (type === DIRECTORY_DRAG_TYPE && this._types.has(GENERIC_TYPE))
-    ) {
+    if (this._includesUnknownTypes || (type === DIRECTORY_DRAG_TYPE && this._types.has(GENERIC_TYPE))) {
       return true;
     }
 

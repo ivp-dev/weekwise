@@ -60,7 +60,9 @@ describe("calendar logic with Temporal dates", () => {
     const days = getVisibleDays(dateUtils, "week", at(5, 13));
     const groups = arrangeEventsByDay(eventMap, dateUtils, 24 * 60, days, { ...bounds });
 
-    expect(groups[0]?.events.map(({ key, start, duration }) => [key, start, duration])).toEqual([["night", 22 * 60, 120]]);
+    expect(groups[0]?.events.map(({ key, start, duration }) => [key, start, duration])).toEqual([
+      ["night", 22 * 60, 120],
+    ]);
     expect(groups[1]?.events.map(({ key, start, duration }) => [key, start, duration])).toEqual([
       ["night", 0, 120],
       ["day", 9 * 60, 90],

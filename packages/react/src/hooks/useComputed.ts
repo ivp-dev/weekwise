@@ -14,7 +14,7 @@ export default function useComputed<T>(cb: (prevValue: T | undefined) => T, deps
       return newValue;
     },
     // cbRef can be ignored because it will never change
-    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
     deps
   );
 }

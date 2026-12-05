@@ -3,8 +3,10 @@
   overflow: hidden;
   z-index: 2;
   cursor: grab;
-  /* a drag follows the pointer: a touch drags the event instead of scrolling */
-  touch-action: none;
+  /* a long press drags the event: no text selection or callout under the finger */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .root:hover:not(.root_isDragging) .root__resizeTop::before,
@@ -70,6 +72,8 @@
 
 .root__resizeTop,
 .root__resizeBottom {
+  /* an edge stretches the event at once: a touch on it does not scroll */
+  touch-action: none;
   position: absolute;
   /* at most a quarter of the event each: a short one keeps its middle to drag it by */
   height: min(0.5rem, 25%);

@@ -255,10 +255,7 @@ const resolvedCache = new Map<string, CalendarMessages>();
  * Interface strings for a locale, each from the first source that has it: `overrides`, the
  * built-in labels of `"pt-BR"`, then of `"pt"`, the strings generated from `Intl`, English.
  */
-export function resolveMessages(
-  locale: string,
-  overrides?: Partial<CalendarMessages>
-): CalendarMessages {
+export function resolveMessages(locale: string, overrides?: Partial<CalendarMessages>): CalendarMessages {
   const tag = locale.replace(/_/g, "-");
   let base = resolvedCache.get(tag);
 

@@ -1,11 +1,7 @@
 import type { Coordinates } from "../types";
 
 import defaultCoordinates from "./defaultCoordinates";
-import {
-  getScrollCoordinates,
-  getScrollXCoordinate,
-  getScrollYCoordinate,
-} from "./getScrollCoordinates";
+import { getScrollCoordinates, getScrollXCoordinate, getScrollYCoordinate } from "./getScrollCoordinates";
 
 export function getScrollOffsets(scrollableAncestors: Element[]): Coordinates {
   return scrollableAncestors.reduce<Coordinates>((acc, node) => {

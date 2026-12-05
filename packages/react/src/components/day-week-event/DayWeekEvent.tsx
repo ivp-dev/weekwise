@@ -7,13 +7,11 @@ import type { MoveEndEvent } from "../../hooks/useMove.types";
 import { cx, mergeCallbacks, omit } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
+import { useDayWeekDrawerContext } from "../../contexts/DayWeekDrawerContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
 import useAbsEventRect from "../../hooks/useAbsEventRect";
 import useCanResizeEvent from "../../hooks/useCanResizeEvent";
-import useMoveTransform, {
-  type MoveTransform,
-  type MoveTransformModifier,
-} from "../../hooks/useMoveTransform";
+import useMoveTransform, { type MoveTransform, type MoveTransformModifier } from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
 import {
   applyMoveTransformModifiers,
@@ -26,10 +24,7 @@ import { useCalendarDateUtils } from "../../date-localization";
 
 import styles from "./DayWeekEvent.module.css";
 
-export type DayWeekEventProps = DetailedHTMLProps<
-  HTMLAttributes<HTMLDivElement>,
-  HTMLDivElement
-> & {
+export type DayWeekEventProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement> & {
   eventData: MeasuredEventData;
 };
 
@@ -47,16 +42,15 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const { viewportRef, getTimeFrame, pxPerMinute, resize, resizing } = useDayWeekViewContext();
   // a time step on screen: the rows are shorter than 60px an hour in a compact calendar
   const stepPx = timeStep * pxPerMinute;
-  const absEventRect = useAbsEventRect(rootRef, eventData.rect);
+  const { drawerRef, containerRef } = useDayWeekDrawerContext();
+  const absEventRect = useAbsEventRect(rootRef, containerRef, eventData.rect);
   // The whole event's start: a part shown today may belong to an event from yesterday.
   const canResize = useCanResizeEvent(eventMap.get(eventData.key)?.date ?? eventData.date, absEventRect);
 
-  const { attributes, isDragging, overElement, overData, register, setOverlayTransform } =
-    useDragAndDrop(({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
+  const { attributes, isDragging, overElement, overData, register, setOverlayTransform } = useDragAndDrop(
+    ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
       const isDragging = isActive(rootRef.current);
-      const [overElement, overData] = isDragging
-        ? ([...droppable.dropTargets].pop() ?? [null, null])
-        : [null, null];
+      const [overElement, overData] = isDragging ? ([...droppable.dropTargets].pop() ?? [null, null]) : [null, null];
 
       return {
         attributes: draggable.attributes,
@@ -66,95 +60,85 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         register: registerDragSource,
         setOverlayTransform: setTransform,
       };
-    });
+    }
+  );
 
   const activeDrawerRect = useRect(isDragging ? overElement : null);
 
   const activeNodeResolver = (ctx: DayWeekEventTransformContext | null) => {
-    return ctx === "overlay"
-      ? rootRef.current
-      : ctx === "top"
-        ? topBarRef.current
-        : bottomBarRef.current;
+    return ctx === "overlay" ? rootRef.current : ctx === "top" ? topBarRef.current : bottomBarRef.current;
   };
 
   const containerNodeResolver = (ctx: DayWeekEventTransformContext | null) => {
-    return ctx === "overlay"
-      ? viewportRef.current
-      : // parent element is the drawer that has right padding
-        // so we need to take next the parent of the drawer to
-        // get full container width
-        (rootRef.current?.parentElement?.parentElement ?? null);
+    // the drawer, not the events' container in it: that one leaves a gap on the right
+    return ctx === "overlay" ? viewportRef.current : drawerRef.current;
   };
 
-  const [{ isActive, transform, context }, actions] =
-    useMoveTransform<DayWeekEventTransformContext>({
-      activeNode: activeNodeResolver,
-      containerNode: containerNodeResolver,
-      modifiers: [
-        function overlayTransformModifier({
-          activeNodeRect,
-          containerNodeRect,
-          context,
-          transform,
-          translate,
-          initialTranslate,
-        }) {
-          // if context is not overlay do nothing
-          if (context !== "overlay") {
-            return transform;
-          }
-
-          if (!containerNodeRect || !activeNodeRect || !activeDrawerRect) {
-            return transform;
-          }
-
-          transform.x = translate.x + initialTranslate.x - containerNodeRect.left;
-          transform.y = translate.y + initialTranslate.y - containerNodeRect.top;
-
-          transform.left = activeDrawerRect.left - containerNodeRect.left;
-          transform.width = activeDrawerRect.width;
-          transform.top = activeNodeRect.top - containerNodeRect.top;
-          transform.height = activeNodeRect.height;
-
-          let compensation: number;
-          if (translate.y > 0) {
-            compensation = stepPx - ((initialTranslate.y - activeNodeRect.top) % stepPx);
-            transform.top += Math.ceil((translate.y - compensation) / stepPx) * stepPx;
-          } else {
-            compensation = (initialTranslate.y - activeNodeRect.top) % stepPx;
-            transform.top += Math.floor((translate.y + compensation) / stepPx) * stepPx;
-          }
-
+  const [{ isActive, transform, context }, actions] = useMoveTransform<DayWeekEventTransformContext>({
+    activeNode: activeNodeResolver,
+    containerNode: containerNodeResolver,
+    modifiers: [
+      function overlayTransformModifier({
+        activeNodeRect,
+        containerNodeRect,
+        context,
+        transform,
+        translate,
+        initialTranslate,
+      }) {
+        // if context is not overlay do nothing
+        if (context !== "overlay") {
           return transform;
-        },
-        function boundingDragTimeFrameModifier({ transform, context }) {
-          if (!preventOutBoundsChanges) {
-            return transform;
-          }
+        }
 
-          if (context !== "overlay" || !overData) {
-            return transform;
-          }
-
-          const [top, bottom] = getTimeFrame(overData.date).map(
-            (x) => Math.ceil(x / timeStep) * stepPx
-          );
-          // top edge
-          if (transform.top < top) {
-            transform.top = top;
-          }
-
-          // bottom edge
-          if (transform.top + transform.height > bottom) {
-            transform.top = bottom - transform.height;
-          }
-
+        if (!containerNodeRect || !activeNodeRect || !activeDrawerRect) {
           return transform;
-        },
-        getEventTransformModifiers(stepPx),
-      ],
-    });
+        }
+
+        transform.x = translate.x + initialTranslate.x - containerNodeRect.left;
+        transform.y = translate.y + initialTranslate.y - containerNodeRect.top;
+
+        transform.left = activeDrawerRect.left - containerNodeRect.left;
+        transform.width = activeDrawerRect.width;
+        transform.top = activeNodeRect.top - containerNodeRect.top;
+        transform.height = activeNodeRect.height;
+
+        let compensation: number;
+        if (translate.y > 0) {
+          compensation = stepPx - ((initialTranslate.y - activeNodeRect.top) % stepPx);
+          transform.top += Math.ceil((translate.y - compensation) / stepPx) * stepPx;
+        } else {
+          compensation = (initialTranslate.y - activeNodeRect.top) % stepPx;
+          transform.top += Math.floor((translate.y + compensation) / stepPx) * stepPx;
+        }
+
+        return transform;
+      },
+      function boundingDragTimeFrameModifier({ transform, context }) {
+        if (!preventOutBoundsChanges) {
+          return transform;
+        }
+
+        if (context !== "overlay" || !overData) {
+          return transform;
+        }
+
+        const [top, bottom] = getTimeFrame(overData.date).map((x) => Math.ceil(x / timeStep) * stepPx);
+        // top edge
+        if (transform.top < top) {
+          transform.top = top;
+        }
+
+        // bottom edge
+        if (transform.top + transform.height > bottom) {
+          transform.top = bottom - transform.height;
+        }
+
+        return transform;
+      },
+      getEventTransformModifiers(stepPx),
+    ],
+  });
 
   // Resizing is computed by the view (it may reach into other days); the move transform
   // only keeps auto-scroll running while the pointer is near an edge.
@@ -181,10 +165,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const { listeners: resizeBottomListeners } = useMove(resizeListeners("bottom"));
   const { listeners: resizeTopListeners } = useMove(resizeListeners("top"));
 
-  const handleRootRef = useMergedRefs(
-    rootRef,
-    forwardedRef
-  );
+  const handleRootRef = useMergedRefs(rootRef, forwardedRef);
   const isDragginOverlay = isActive && isDragging && context === "overlay";
   // While resized, the view draws the event's new range; its own parts step aside.
   const isResizeSource = resizing?.key === eventData.key;
@@ -198,7 +179,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
   useEffect(() => {
     syncTransform(transform);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [syncTransform, ...Object.values(transform)]);
 
   useEffect(() => {
@@ -242,9 +223,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
     height: `${eventData.rect.height}%`,
   };
 
-  const handlePointerDown = useEventCallback(
-    mergeCallbacks(rootProps.onPointerDown, (e) => e.stopPropagation())
-  );
+  const handlePointerDown = useEventCallback(mergeCallbacks(rootProps.onPointerDown, (e) => e.stopPropagation()));
 
   return (
     <>
@@ -273,13 +252,9 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   );
 }
 
-function getEventTransformModifiers(
-  timeStep: number
-): MoveTransformModifier<DayWeekEventTransformContext> {
+function getEventTransformModifiers(timeStep: number): MoveTransformModifier<DayWeekEventTransformContext> {
   return (args) => {
-    const modifiers: MoveTransformModifier<DayWeekEventTransformContext>[] = [
-      getTimeStepEqualizerModifier(timeStep),
-    ];
+    const modifiers: MoveTransformModifier<DayWeekEventTransformContext>[] = [getTimeStepEqualizerModifier(timeStep)];
 
     if (args.context === "overlay") {
       modifiers.push(boundingDraggableContainerModifier);

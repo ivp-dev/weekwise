@@ -105,6 +105,7 @@ there is none. React is an optional peer dependency: the root entry point does n
 | --- | --- |
 | `input` | `"native"` (default): the browser's drag and drop. `"pointer"`: pointer events. |
 | `pointerThreshold` | Pixels the pointer moves before a pointer drag starts. Default `4`. |
+| `touchDelay` | Milliseconds a touch holds still before a pointer drag starts. Default `0`. |
 
 A **native** drag can leave the page and carry data to other apps, but the browser draws the
 cursor and the drag image, and each browser behaves its own way: CSS cursors do not apply
@@ -116,7 +117,10 @@ starts once the pointer moves `pointerThreshold` pixels, ends with a drop on rel
 cancelled by Escape. Drop targets are found under the pointer and get the same events and
 the same text items as with native input, so they need no change. A press another gesture
 took (its `pointerdown` default prevented, e.g. by a resize handle inside the source) does not
-start a drag. Give touch sources `touch-action: none` so a touch drags instead of scrolling.
+start a drag. With the default `touchDelay` of `0` a touch drags at once: give touch sources
+`touch-action: none` so it drags instead of scrolling. With a `touchDelay` (500 is a long press)
+a touch scrolls the page as usual and drags only after it holds still that long, as in mobile
+apps; the sources keep their touch scrolling.
 
 ### `registerDragSource(element, options)`
 

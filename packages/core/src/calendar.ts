@@ -179,9 +179,7 @@ export function buildEventMap<TValue, TDate>(
       const { start, end } = resolvers.eventTimeFrameResolver
         ? resolvers.eventTimeFrameResolver(item)
         : defaultTimeFrameResolver(dateUtils);
-      const key = resolvers.eventKeyResolver
-        ? resolvers.eventKeyResolver(item)
-        : (idx + 1).toString();
+      const key = resolvers.eventKeyResolver ? resolvers.eventKeyResolver(item) : (idx + 1).toString();
       const startMinutes = getMinutes(start);
       const startHours = getHours(start);
       const duration = getDifferenceInMinutes(end, start);
@@ -197,10 +195,7 @@ export function buildEventMap<TValue, TDate>(
 
 function addMinutesFromStart<TDate>(dateUtils: DateAdapter<TDate>, value: TDate, minutes: number) {
   const { addHours, addMinutes, setSeconds, setMilliseconds } = dateUtils;
-  return setMilliseconds(
-    setSeconds(addMinutes(addHours(value, Math.floor(minutes / 60)), minutes % 60), 0),
-    0
-  );
+  return setMilliseconds(setSeconds(addMinutes(addHours(value, Math.floor(minutes / 60)), minutes % 60), 0), 0);
 }
 
 /** Converts a change expressed in minutes into real start/end dates. */
@@ -239,10 +234,7 @@ export function getTimelineRange<TDate>(
 ): readonly [TDate, TDate] {
   const { addHours, addMinutes, getStartOfDay, setHours } = dateUtils;
   const minHour = bounds.hideMinMaxTime ? bounds.hourMin : 0;
-  const from = addMinutes(
-    addHours(setHours(getStartOfDay(date), minHour), Math.floor(start / 60)),
-    start % 60
-  );
+  const from = addMinutes(addHours(setHours(getStartOfDay(date), minHour), Math.floor(start / 60)), start % 60);
   const to = addMinutes(addHours(from, Math.floor(duration / 60)), duration % 60);
   return [from, to] as const;
 }
@@ -279,11 +271,7 @@ function timelineLength(bounds: TimeBounds) {
  * Editable range of a day in timeline minutes, `[top, bottom]`.
  * For today the top edge is the current time.
  */
-export function getTimeFrame<TDate>(
-  dateUtils: DateAdapter<TDate>,
-  date: TDate,
-  bounds: TimeBounds
-): [number, number] {
+export function getTimeFrame<TDate>(dateUtils: DateAdapter<TDate>, date: TDate, bounds: TimeBounds): [number, number] {
   const { hourMin, hourMax, hideMinMaxTime } = bounds;
   let top = hideMinMaxTime ? 0 : hourMin * 60;
   const bottom = hideMinMaxTime ? (hourMax - hourMin) * 60 : hourMax * 60;
@@ -340,17 +328,15 @@ export function buildTimeRows<TDate>(
     value: hour,
     steps: Array.from({ length: 60 / timeStep }, (_, idx) => {
       const minutes = hour * 60 + idx * timeStep;
-      return [
-        minutes,
-        "",
-        preventOutBoundsChanges && (minutes < hourMin * 60 || minutes >= hourMax * 60),
-      ] as [number, string, boolean];
+      return [minutes, "", preventOutBoundsChanges && (minutes < hourMin * 60 || minutes >= hourMax * 60)] as [
+        number,
+        string,
+        boolean,
+      ];
     }),
   }));
 
-  return hideMinMaxTime
-    ? rows.slice(Math.max(Math.floor(hourMin), 0), Math.min(hourMax, 24))
-    : rows;
+  return hideMinMaxTime ? rows.slice(Math.max(Math.floor(hourMin), 0), Math.min(hourMax, 24)) : rows;
 }
 
 const DAY_MINUTES = 24 * 60;
@@ -389,12 +375,7 @@ export interface EventSegment {
  * one part per day: the first day to midnight, whole days in between, the last day from
  * midnight. Parts outside the visible hours (`hideMinMaxTime`) are cut or left out.
  */
-export function splitIntoDays(
-  start: number,
-  end: number,
-  dayCount: number,
-  bounds: TimeBounds
-): EventSegment[] {
+export function splitIntoDays(start: number, end: number, dayCount: number, bounds: TimeBounds): EventSegment[] {
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
   const length = bounds.hideMinMaxTime ? (bounds.hourMax - bounds.hourMin) * 60 : DAY_MINUTES;
   const firstDay = Math.floor(start / DAY_MINUTES);

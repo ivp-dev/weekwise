@@ -4,7 +4,7 @@ import type { HTMLAttributes } from "react";
 import { arrangeMonthWeek, cx, getMonthGrid, getWeekdayNames, type CalendarDate, type MonthBar } from "@weekwise/core";
 
 import { useCalendarDateUtils } from "../../date-localization";
-import { useToday } from "../../hooks";
+import { useRefList, useToday } from "../../hooks";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 
@@ -28,24 +28,23 @@ const NO_BARS: MonthBar<unknown, CalendarDate>[] = [];
 export default function MonthView(props: MonthViewProps) {
   const { className, style, ...rootProps } = props;
 
-  const { viewValue, eventMap, startWeek, disabled, getIsDayDisabled, onEventChange } =
-    useCalendarContext();
+  const { viewValue, eventMap, startWeek, disabled, getIsDayDisabled, onEventChange } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   // re-render at midnight so the highlighted day follows the date
   useToday();
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  // the day cells by index in the grid: resizing an event picks its day among them
+  const cells = useRefList<HTMLDivElement>();
 
-  const days = useMemo(
-    () => getMonthGrid(dateUtils, viewValue, startWeek),
-    [dateUtils, startWeek, viewValue]
-  );
+  const days = useMemo(() => getMonthGrid(dateUtils, viewValue, startWeek), [dateUtils, startWeek, viewValue]);
   const weeks = useMemo(() => splitIntoWeeks(days), [days]);
   const weekdayNames = useMemo(() => getWeekdayNames(dateUtils, startWeek), [dateUtils, startWeek]);
 
   const resize = useMonthResize({
     days,
     viewportRef,
+    cellsRef: cells.elements,
     dateUtils,
     eventMap,
     disabled,
@@ -93,6 +92,7 @@ export default function MonthView(props: MonthViewProps) {
                 key={dateUtils.toMillis(week[0])}
                 days={week}
                 firstDayIndex={weekIndex * 7}
+                cellRef={cells.refAt}
                 layout={shownLayouts[weekIndex]}
                 sourceBars={
                   resize.resizingKey === undefined

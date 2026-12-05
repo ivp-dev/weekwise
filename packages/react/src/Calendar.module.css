@@ -29,7 +29,9 @@
   overflow: hidden;
   background: var(--ww-bg, #fff);
   border-radius: var(--ww-radius, 18px);
-  box-shadow: 0 0 0 1px var(--ww-border, #ededeb), 0 2px 6px rgba(24, 24, 27, 0.04);
+  box-shadow:
+    0 0 0 1px var(--ww-border, #ededeb),
+    0 2px 6px rgba(24, 24, 27, 0.04);
 }
 
 .root__body_readonly {

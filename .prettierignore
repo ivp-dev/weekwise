@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+# Markdown and MDX are formatted by hand: Prettier reflows tables and breaks MDX (JSX in prose)
+*.md
+*.mdx

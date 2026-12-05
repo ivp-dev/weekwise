@@ -13,6 +13,7 @@ import {
   splitIntoDays,
   timelineToChangeInfo,
   toDayMinutes,
+  TOUCH_HOLD_DELAY,
   type CalendarDate,
   type EventData as CoreEventData,
   type MeasuredEventData as CoreMeasuredEventData,
@@ -21,7 +22,15 @@ import {
 type EventData = CoreEventData<unknown, CalendarDate>;
 type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
 
-import { chevron, createAutoScroller, createPointerPreview, h, setDragCursor, trackPointer } from "../dom";
+import {
+  blockTouchScroll,
+  chevron,
+  createAutoScroller,
+  createPointerPreview,
+  h,
+  setDragCursor,
+  trackPointer,
+} from "../dom";
 import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context";
 
 /** Width of the time column when `--ww-time-column` is not set, per calendar size. */
@@ -70,7 +79,11 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
 
   /** Whether every visible day of a range can be edited. */
   const canCover = ([start, end]: [number, number]) => {
-    for (let idx = Math.max(Math.floor(start / DAY), 0); idx <= Math.min(Math.ceil(end / DAY) - 1, days.length - 1); idx++) {
+    for (
+      let idx = Math.max(Math.floor(start / DAY), 0);
+      idx <= Math.min(Math.ceil(end / DAY) - 1, days.length - 1);
+      idx++
+    ) {
       if (!canEditDay(days[idx])) return false;
     }
     return true;
@@ -160,7 +173,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       // Edges only where the event starts and ends, not at midnight between its days.
       resizable && event.isStart && h("div", { class: "ww-event__resize ww-event__resize--top", "data-edge": "top" }),
       h("div", { class: "ww-event__content" }, ctx.renderEventContent(event)),
-      resizable && event.isEnd && h("div", { class: "ww-event__resize ww-event__resize--bottom", "data-edge": "bottom" })
+      resizable &&
+        event.isEnd &&
+        h("div", { class: "ww-event__resize ww-event__resize--bottom", "data-edge": "bottom" })
     );
     return element;
   };
@@ -194,7 +209,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   );
 
   const body = h("div", { class: "ww-dayweek__body", "data-ww-scroll": true }, viewport);
-  const hiddenEvents = ctx.scrollable ? renderHiddenEvents(ctx, body, groups.map(({ events }) => events)) : null;
+  const hiddenEvents = ctx.scrollable
+    ? renderHiddenEvents(
+        ctx,
+        body,
+        groups.map(({ events }) => events)
+      )
+    : null;
   const main = h("div", { class: "ww-dayweek__main" }, body, hiddenEvents);
 
   const root = h(
@@ -231,10 +252,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     // re-aligns after throttling or sleep instead of drifting.
     let tick: ReturnType<typeof setTimeout>;
     const schedule = () => {
-      tick = setTimeout(() => {
-        updateNow();
-        schedule();
-      }, 60_000 - (Date.now() % 60_000) + 50);
+      tick = setTimeout(
+        () => {
+          updateNow();
+          schedule();
+        },
+        60_000 - (Date.now() % 60_000) + 50
+      );
     };
     schedule();
 
@@ -268,7 +292,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     for (const label of root.querySelectorAll<HTMLElement>(".ww-dayweek__time")) {
       range.selectNodeContents(label);
       const style = getComputedStyle(label);
-      const width = range.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const width =
+        range.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
       needed = Math.max(needed, width);
     }
     if (needed > base) root.style.setProperty("--ww-time-column", `${Math.ceil(needed)}px`);
@@ -369,38 +394,43 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     let top = anchor;
     let end = anchor + timeStep;
 
-    session = trackPointer(down, Math.max(Math.min(5, timeStep), 1), {
-      onStart: () => {
-        drawers[dayIndex].append(spotlight);
-      },
-      onMove: (e) => {
-        const minute = minuteAt(e.clientY);
-        if (minute >= anchor) {
-          top = anchor;
-          end = Math.max(snapUp(minute), anchor + timeStep);
-        } else {
-          top = snapDown(minute);
-          end = anchor + timeStep;
-        }
-        top = Math.max(top, frameTop);
-        end = Math.min(end, frameBottom);
-        if (end - top < timeStep) top = Math.max(end - timeStep, frameTop);
+    session = trackPointer(
+      down,
+      Math.max(Math.min(5, timeStep), 1),
+      {
+        onStart: () => {
+          drawers[dayIndex].append(spotlight);
+        },
+        onMove: (e) => {
+          const minute = minuteAt(e.clientY);
+          if (minute >= anchor) {
+            top = anchor;
+            end = Math.max(snapUp(minute), anchor + timeStep);
+          } else {
+            top = snapDown(minute);
+            end = anchor + timeStep;
+          }
+          top = Math.max(top, frameTop);
+          end = Math.min(end, frameBottom);
+          if (end - top < timeStep) top = Math.max(end - timeStep, frameTop);
 
-        spotlight.style.top = `${top * pxPerMinute}px`;
-        spotlight.style.height = `${(end - top) * pxPerMinute}px`;
-        preview.show(e.clientX, e.clientY, ctx.previewText(date, top, end - top));
-        autoScroll?.update(e.clientY);
+          spotlight.style.top = `${top * pxPerMinute}px`;
+          spotlight.style.height = `${(end - top) * pxPerMinute}px`;
+          preview.show(e.clientX, e.clientY, ctx.previewText(date, top, end - top));
+          autoScroll?.update(e.clientY);
+        },
+        onEnd: () => {
+          spotlight.remove();
+          finish();
+          if (end > top) ctx.createEvent(date, timelineToChangeInfo(top, end - top, bounds));
+        },
+        onCancel: () => {
+          spotlight.remove();
+          finish();
+        },
       },
-      onEnd: () => {
-        spotlight.remove();
-        finish();
-        if (end > top) ctx.createEvent(date, timelineToChangeInfo(top, end - top, bounds));
-      },
-      onCancel: () => {
-        spotlight.remove();
-        finish();
-      },
-    });
+      TOUCH_HOLD_DELAY
+    );
   };
 
   // Drag the top or bottom edge of an event, into other days too (like macOS Calendar):
@@ -467,55 +497,62 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     const ghosts = createGhosts(event, "ww-event--ghost");
     let target: [number, number] | null = null;
 
-    session = trackPointer(down, 4, {
-      onStart: () => {
-        parts.forEach((part) => part.classList.add("ww-event--dragging"));
-        setDragCursor("grabbing");
-      },
-      onMove: (e) => {
-        const index = columnIndexAt(e.clientX);
-        const date = days[index];
-        let range: [number, number];
-        let valid: boolean;
+    session = trackPointer(
+      down,
+      4,
+      {
+        onStart: () => {
+          parts.forEach((part) => part.classList.add("ww-event--dragging"));
+          setDragCursor("grabbing");
+        },
+        onMove: (e) => {
+          const index = columnIndexAt(e.clientX);
+          const date = days[index];
+          let range: [number, number];
+          let valid: boolean;
 
-        if (multiDay) {
-          // An event across midnight keeps its days, wherever its start lands.
-          const start = snap(index * DAY + offset + minuteAt(e.clientY) - grabOffset);
-          range = [start, start + duration];
-          valid = crossDays && canCover(range);
-        } else {
-          // A one-day event stays in the pointer's day, inside its editable range.
-          const [frameTop, frameBottom] = frameOf(date);
-          const top = clamp(snap(minuteAt(e.clientY) - grabOffset), frameTop, frameBottom - duration);
-          range = [index * DAY + offset + top, index * DAY + offset + top + duration];
-          valid = canEditDay(date) && frameBottom - frameTop >= duration;
-        }
-        target = valid ? range : null;
+          if (multiDay) {
+            // An event across midnight keeps its days, wherever its start lands.
+            const start = snap(index * DAY + offset + minuteAt(e.clientY) - grabOffset);
+            range = [start, start + duration];
+            valid = crossDays && canCover(range);
+          } else {
+            // A one-day event stays in the pointer's day, inside its editable range.
+            const [frameTop, frameBottom] = frameOf(date);
+            const top = clamp(snap(minuteAt(e.clientY) - grabOffset), frameTop, frameBottom - duration);
+            range = [index * DAY + offset + top, index * DAY + offset + top + duration];
+            valid = canEditDay(date) && frameBottom - frameTop >= duration;
+          }
+          target = valid ? range : null;
 
-        // Over a day or time the event cannot move to, the ghost stays, marked as blocked.
-        ghosts.draw(range, !valid);
-        setDragCursor(valid ? "grabbing" : "not-allowed");
-        if (valid) previewRange(e, range);
-        else preview.hide();
-        autoScroll?.update(e.clientY);
+          // Over a day or time the event cannot move to, the ghost stays, marked as blocked.
+          ghosts.draw(range, !valid);
+          setDragCursor(valid ? "grabbing" : "not-allowed");
+          if (valid) previewRange(e, range);
+          else preview.hide();
+          autoScroll?.update(e.clientY);
+        },
+        onEnd: () => {
+          ghosts.remove();
+          parts.forEach((part) => part.classList.remove("ww-event--dragging"));
+          finish();
+          if (target && target[0] !== original[0]) changeRange(event, target);
+          ctx.refresh();
+        },
+        onCancel: () => {
+          ghosts.remove();
+          parts.forEach((part) => part.classList.remove("ww-event--dragging"));
+          finish();
+        },
       },
-      onEnd: () => {
-        ghosts.remove();
-        parts.forEach((part) => part.classList.remove("ww-event--dragging"));
-        finish();
-        if (target && target[0] !== original[0]) changeRange(event, target);
-        ctx.refresh();
-      },
-      onCancel: () => {
-        ghosts.remove();
-        parts.forEach((part) => part.classList.remove("ww-event--dragging"));
-        finish();
-      },
-    });
+      TOUCH_HOLD_DELAY
+    );
   };
 
+  // a swipe scrolls the calendar; a long press creates or moves an event
+  blockTouchScroll(viewport);
   viewport.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || ctx.disabled || session) return;
+    if (e.button !== 0 || ctx.disabled || session?.isTracking()) return;
     const target = e.target as Element;
 
     const handle = target.closest<HTMLElement>(".ww-event__resize");
@@ -579,7 +616,9 @@ function renderHiddenEvents(ctx: ViewContext, scroller: HTMLElement, columns: Me
       },
       chevron("ww-icon ww-hidden-events__icon"),
       // a narrow column has room for a count only
-      events.length === 1 && ctx.size !== "narrow" ? formatNowOffset(ctx.dateUtils, nearest.start, ctx.bounds) : events.length
+      events.length === 1 && ctx.size !== "narrow"
+        ? formatNowOffset(ctx.dateUtils, nearest.start, ctx.bounds)
+        : events.length
     );
   };
 

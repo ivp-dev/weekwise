@@ -172,7 +172,8 @@ test("stretches an event into later days by the right edge of its bar in the mon
   if (!from || !to) throw new Error("No layout");
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 10 });
+  // into the target cell, which is in a later week when today is near the end of one
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
   await expect(page.locator(".ww-month__event--resizing")).not.toHaveCount(0);
   await page.mouse.up();
 

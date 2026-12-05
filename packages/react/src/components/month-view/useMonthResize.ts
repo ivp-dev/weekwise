@@ -11,9 +11,7 @@ import {
   type EventMap,
 } from "@weekwise/core";
 
-import { useEventCallback, useGlobalListeners, useStateRef } from "../../hooks";
-
-import { getNearestDayIndex } from "./MonthView.utils";
+import { useEventCallback, useGlobalListeners, useItemsLayout, useStateRef } from "../../hooks";
 
 export type MonthResizeEdge = "start" | "end";
 
@@ -33,9 +31,11 @@ export interface MonthResizeActions {
 }
 
 interface UseMonthResizeParams<TValue> {
-  /** Days of the month grid, in the order of the cells' `data-day-index`. */
+  /** Days of the month grid. */
   days: CalendarDate[];
   viewportRef: RefObject<HTMLElement | null>;
+  /** The day cells, in the order of `days`: the edge goes into the one nearest the pointer. */
+  cellsRef: { readonly current: readonly (HTMLElement | null)[] };
   dateUtils: DateAdapter<CalendarDate>;
   eventMap: EventMap<TValue, CalendarDate>;
   disabled: boolean;
@@ -48,16 +48,19 @@ interface UseMonthResizeParams<TValue> {
  * `eventMap` is the map to draw while it changes, with the event's new range.
  */
 export default function useMonthResize<TValue>(params: UseMonthResizeParams<TValue>) {
-  const { days, viewportRef, dateUtils, eventMap, disabled, getIsDayDisabled, onEventChange } = params;
+  const { days, viewportRef, cellsRef, dateUtils, eventMap, disabled, getIsDayDisabled, onEventChange } = params;
 
   const [session, setSession, sessionRef] = useStateRef<ResizeSession | null>(null);
   // Escape drops the change
   const { addGlobalListener, removeAllGlobalListeners } = useGlobalListeners();
+  // the grid and its day cells, measured once a resize starts
+  const layout = useItemsLayout(viewportRef, cellsRef);
 
   const end = useEventCallback((commit: boolean = true) => {
     const current = sessionRef.current;
     if (!current) return;
     removeAllGlobalListeners();
+    layout.release();
     setSession(null);
     if (commit && current.result) {
       onEventChange(current.key, current.result.date, current.result.info);
@@ -70,6 +73,7 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
 
   const start = useEventCallback((key: EventKey, edge: MonthResizeEdge) => {
     if (disabled || sessionRef.current) return;
+    layout.measure();
     setSession({ key, edge, result: null });
     addGlobalListener(document, "keydown", handleKeyDown, true);
   });
@@ -77,7 +81,7 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
   const move = useEventCallback((x: number, y: number) => {
     const current = sessionRef.current;
     const event = current && eventMap.get(current.key);
-    const target = days[getNearestDayIndex(viewportRef.current, x, y)];
+    const target = days[layout.nearestIndex(x, y)];
     // an edge does not go into a day that cannot be edited; the last valid range stays
     if (!current || !event || !target || getIsDayDisabled?.(target)) return;
     setSession({ ...current, result: resizeEventDays(dateUtils, event, current.edge, target) });

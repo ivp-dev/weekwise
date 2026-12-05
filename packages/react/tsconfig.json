@@ -1,26 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "vitest/globals",
-      "@testing-library/jest-dom",
-      "node"
-    ],
-    "lib": [
-      "ES2022",
-      "ES2021.Intl",
-      "ESNext.Temporal",
-      "DOM",
-      "DOM.Iterable"
-    ]
+    "types": ["vitest/globals", "@testing-library/jest-dom", "node"],
+    "lib": ["ES2022", "ES2021.Intl", "ESNext.Temporal", "DOM", "DOM.Iterable"]
   },
-  "include": [
-    "src",
-    "tests",
-    "e2e",
-    "vitest.setup.ts",
-    "playwright.config.ts",
-    "vite.config.ts",
-    "vite.lib.config.ts"
-  ]
+  "include": ["src", "tests", "e2e", "vitest.setup.ts", "playwright.config.ts", "vite.config.ts", "vite.lib.config.ts"]
 }
