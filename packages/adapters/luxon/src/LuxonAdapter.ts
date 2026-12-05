@@ -175,6 +175,13 @@ export default class LuxonAdapter implements DateAdapter {
     return DateTime.fromISO(date, { zone: this._zone }).toJSDate();
   }
 
+  public toISO(date: DateInput): string {
+    const iso = this._dt(date).startOf("second").toISO({ suppressMilliseconds: true });
+    if (iso === null) throw new RangeError("Invalid time value");
+    // Luxon writes UTC as "Z"; the contract always gives the offset
+    return iso.replace(/Z$/, "+00:00");
+  }
+
   public weekDayShortName(value: number): string {
     // 7 January 2024 is a Sunday: built in the adapter's zone, where a local midnight can be the day before
     return this.format(

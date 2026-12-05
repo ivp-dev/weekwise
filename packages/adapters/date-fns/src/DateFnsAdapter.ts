@@ -194,6 +194,11 @@ export default class DateFnsAdapter implements DateAdapter {
     return parseISO(date);
   }
 
+  public toISO(date: Date | number | string): string {
+    // no locale: ISO digits and fields whatever the adapter's locale
+    return format(date, "yyyy-MM-dd'T'HH:mm:ssxxx");
+  }
+
   public weekDayShortName(value: number): string {
     // 7 January 2024 is a Sunday
     return this.format(new Date(2024, 0, 7 + value), "weekdayShort");

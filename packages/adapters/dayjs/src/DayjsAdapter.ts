@@ -177,6 +177,13 @@ export default class DayjsAdapter implements DateAdapter {
     return dayjs(date).toDate();
   }
 
+  public toISO(date: DateInput): string {
+    const value = dayjs(date);
+    if (!value.isValid()) throw new RangeError("Invalid time value");
+    // no locale: ISO digits whatever the adapter's locale
+    return value.format("YYYY-MM-DDTHH:mm:ssZ");
+  }
+
   public weekDayShortName(value: number): string {
     // 7 January 2024 is a Sunday
     return this.format(new Date(2024, 0, 7 + value), "weekdayShort");
