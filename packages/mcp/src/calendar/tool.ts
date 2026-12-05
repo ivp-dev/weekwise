@@ -1,0 +1,173 @@
+/**
+ * `show_calendar`: shows the user a weekwise calendar in the conversation (an MCP App), with
+ * their events and the times the agent proposes. The user picks a time there and confirms it;
+ * the view sends the choice to the conversation as the user's next message.
+ */
+import "@weekwise/adapter-temporal/polyfill";
+import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import { fromJsonSchema, type jsonSchemaValidator } from "@modelcontextprotocol/server";
+import { TemporalAdapter } from "@weekwise/adapter-temporal";
+import {
+  AgentToolError,
+  assertZoneSettings,
+  getTimeZone,
+  parseInput,
+  parseIso,
+  zoneSettings,
+} from "@weekwise/agent-tools";
+import { formatTimelineRange } from "@weekwise/core";
+import { z } from "zod";
+
+import type { CalendarViewData } from "./data";
+import { getCalendarViewHtml } from "./html";
+
+export const CALENDAR_VIEW_URI = "ui://weekwise/calendar.html";
+
+const dateTime = z.string().min(1).describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
+
+const showCalendarInput = z.strictObject({
+  title: z
+    .string()
+    .max(120)
+    .optional()
+    .describe('Short heading above the calendar, e.g. "Pick a time for the design review".'),
+  events: z
+    .array(
+      z.strictObject({
+        id: z.string().optional(),
+        title: z.string().default("Busy"),
+        start: dateTime,
+        end: dateTime,
+      })
+    )
+    .default([])
+    .describe("The user's existing events in the shown period: shown as busy, not movable."),
+  proposals: z
+    .array(z.strictObject({ start: dateTime, end: dateTime }))
+    .max(20)
+    .default([])
+    .describe("Times you propose, e.g. from find_free_slots. The first one starts selected."),
+  view: z.enum(["day", "week"]).default("week"),
+  timeStep: z
+    .union([z.literal(5), z.literal(10), z.literal(15), z.literal(20), z.literal(30), z.literal(60)])
+    .default(15)
+    .describe("Minutes the times snap to when the user moves, resizes or draws them."),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected "YYYY-MM-DD".')
+    .optional()
+    .describe("Day to show. Defaults to the day of the first proposal, or today."),
+  hours: z
+    .strictObject({ from: z.number().int().min(0).max(23), to: z.number().int().min(1).max(24) })
+    .refine((hours) => hours.from < hours.to, "hours.to must be later than hours.from.")
+    .default({ from: 7, to: 21 })
+    .describe("Visible hours of the day."),
+  workingDays: z
+    .array(z.number().int().min(0).max(6))
+    .min(1)
+    .optional()
+    .describe(
+      "Days the user can pick: 0 = Sunday … 6 = Saturday, e.g. [1, 2, 3, 4, 5] for Monday–Friday. The other " +
+        "days are shown disabled. Pass the same days as to find_free_slots. Defaults to every day."
+    ),
+  ...zoneSettings,
+});
+
+type ShowCalendarInput = z.input<typeof showCalendarInput>;
+
+/** Validates the input and puts every time into ISO 8601 with the zone's offset. */
+export function buildCalendarViewData(input: ShowCalendarInput, defaults: { timeZone?: string; locale?: string }) {
+  const options = parseInput(showCalendarInput, input);
+  const settings = { timeZone: options.timeZone ?? defaults.timeZone, locale: options.locale ?? defaults.locale };
+  try {
+    assertZoneSettings(settings);
+  } catch {
+    throw new AgentToolError(`Unknown time zone "${settings.timeZone}" or locale "${settings.locale}".`);
+  }
+  const adapter = new TemporalAdapter(settings);
+
+  const range = (start: string, end: string, field: string) => {
+    const from = parseIso(adapter, start, `${field}.start`);
+    const to = parseIso(adapter, end, `${field}.end`);
+    if (!adapter.isAfter(to, from)) throw new AgentToolError(`${field}: end must be later than start.`);
+    return { from, to, start: adapter.toISO(from), end: adapter.toISO(to) };
+  };
+
+  const events = options.events.map((event, index) => {
+    const { start, end } = range(event.start, event.end, `events[${index}]`);
+    return { id: event.id ?? `event-${index + 1}`, title: event.title, start, end };
+  });
+  const proposals = options.proposals.map((proposal, index) => {
+    const { from, to, start, end } = range(proposal.start, proposal.end, `proposals[${index}]`);
+    return { id: `proposal-${index + 1}`, start, end, label: formatTimelineRange(adapter, from, to) };
+  });
+
+  const firstProposal = proposals[0];
+  const date =
+    options.date ?? (firstProposal ? firstProposal.start.slice(0, 10) : adapter.toISO(adapter.getNow()).slice(0, 10));
+
+  const data: CalendarViewData = {
+    title: options.title,
+    timeZone: getTimeZone(adapter),
+    locale: adapter.locale,
+    view: options.view,
+    timeStep: options.timeStep,
+    date,
+    hours: options.hours,
+    workingDays: [...new Set(options.workingDays ?? [0, 1, 2, 3, 4, 5, 6])].toSorted((a, b) => a - b),
+    events,
+    proposals,
+  };
+  return data;
+}
+
+/** Lets every input through: `buildCalendarViewData` validates it, with messages for the model. */
+const passThroughValidator: jsonSchemaValidator = {
+  getValidator: () => (input) => ({ valid: true, data: input as never, errorMessage: undefined }),
+};
+
+export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
+  registerAppResource(
+    server,
+    "weekwise calendar",
+    CALENDAR_VIEW_URI,
+    { description: "Interactive week calendar to pick a time in." },
+    () => ({ contents: [{ uri: CALENDAR_VIEW_URI, mimeType: RESOURCE_MIME_TYPE, text: getCalendarViewHtml() }] })
+  );
+
+  const { $schema: _, ...inputSchema }: Record<string, unknown> = z.toJSONSchema(showCalendarInput, {
+    target: "draft-2020-12",
+    io: "input",
+  });
+
+  registerAppTool(
+    server,
+    "show_calendar",
+    {
+      title: "Show calendar",
+      description:
+        "Shows the user an interactive calendar in the conversation with their events (as busy time) and the " +
+        "times you propose. The user picks one of them, moves or resizes it, or draws another time, and confirms; " +
+        "their choice then arrives as their next message, with exact ISO times. Use it whenever the user should " +
+        "choose or confirm a time themselves, e.g. after find_free_slots, instead of drawing a calendar, table or " +
+        "widget of your own: this one is interactive and returns exact times. Pass `locale` in the language of the " +
+        "conversation. Do not book anything until the choice arrives.",
+      inputSchema: fromJsonSchema(inputSchema, passThroughValidator),
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: CALENDAR_VIEW_URI } },
+    },
+    (input): CallToolResult => {
+      try {
+        const data = buildCalendarViewData(input as ShowCalendarInput, defaults);
+        const summary =
+          `Showing the user a ${data.view} calendar (${data.timeZone}) with ${data.events.length} event(s) ` +
+          `and ${data.proposals.length} proposed time(s). The user confirms a time in it; it arrives as their next message.`;
+        return { content: [{ type: "text", text: summary }], structuredContent: { ...data } };
+      } catch (error) {
+        if (error instanceof AgentToolError) return { content: [{ type: "text", text: error.message }], isError: true };
+        throw error;
+      }
+    }
+  );
+}

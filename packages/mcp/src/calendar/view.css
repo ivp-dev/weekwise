@@ -1,0 +1,210 @@
+/*
+ * Layout and colors of the view around the calendar. Not layered: it wins over the calendar's
+ * own layer. Colors follow the host: its theme sets data-theme on <html>, its style variables
+ * (--color-*, --font-sans) win over the fallbacks here.
+ */
+:root {
+  color-scheme: light;
+  --wwa-text: var(--color-text-primary, #18181b);
+  --wwa-muted: var(--color-text-secondary, #71717a);
+  --wwa-bg: var(--color-background-primary, #fff);
+  --wwa-surface: var(--color-background-secondary, #f4f4f2);
+  --wwa-border: var(--color-border-tertiary, #ededeb);
+  --wwa-accent: #4f46e5;
+  --wwa-accent-strong: #4338ca;
+  --wwa-accent-text: #fff;
+  --wwa-warning: var(--color-text-warning, #b45309);
+  --wwa-busy-bg: #f4f4f5;
+  --wwa-busy-border: #d4d4d8;
+  --wwa-busy-text: #52525b;
+  --wwa-candidate-bg: #eef2ff;
+  --wwa-candidate-border: #a5b4fc;
+  --wwa-candidate-text: #3730a3;
+  --wwa-disabled: #a1a1aa;
+  --wwa-blocked-stripe: rgba(0, 0, 0, 0.1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --wwa-text: var(--color-text-primary, #ececec);
+  --wwa-muted: var(--color-text-secondary, #a1a1aa);
+  --wwa-bg: var(--color-background-primary, #262624);
+  --wwa-surface: var(--color-background-secondary, #1f1f1e);
+  --wwa-border: var(--color-border-tertiary, #3a3a38);
+  --wwa-accent: #818cf8;
+  --wwa-accent-strong: #6366f1;
+  --wwa-accent-text: #11111b;
+  --wwa-warning: var(--color-text-warning, #fbbf24);
+  --wwa-busy-bg: #33332f;
+  --wwa-busy-border: #4a4a46;
+  --wwa-busy-text: #b4b4ae;
+  --wwa-candidate-bg: rgba(129, 140, 248, 0.14);
+  --wwa-candidate-border: rgba(129, 140, 248, 0.55);
+  --wwa-candidate-text: #c7d2fe;
+  --wwa-disabled: #52525b;
+  --wwa-blocked-stripe: rgba(255, 255, 255, 0.08);
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  color: var(--wwa-text);
+}
+
+/* room at the frame's edges: hosts round its corners and draw its border close */
+#app {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 8px 14px;
+}
+
+.wwa-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wwa-hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--wwa-muted);
+}
+
+/* the calendar's theme, from the view's colors */
+.wwa-calendar {
+  height: 520px;
+  --ww-accent: var(--wwa-accent);
+  --ww-accent-soft: var(--wwa-candidate-bg);
+  --ww-text: var(--wwa-text);
+  --ww-muted: var(--wwa-muted);
+  --ww-bg: var(--wwa-bg);
+  --ww-surface: var(--wwa-surface);
+  --ww-border: var(--wwa-border);
+  --ww-border-soft: var(--wwa-border);
+  --ww-control-border: var(--wwa-border);
+  --ww-bg-muted: var(--wwa-surface);
+  /* days off and past time: the card's own color, hatched below */
+  --ww-bg-blocked: var(--wwa-bg);
+  --ww-today-bg: var(--wwa-bg);
+  font-family: inherit;
+}
+
+/*
+ * Days off and past days are hatched: a darker or lighter tint reads as free time in one
+ * theme or the other, a hatch reads as unavailable in both.
+ */
+.wwa-calendar .ww-dayweek__drawer[data-disabled],
+.wwa-calendar .ww-dayweek__drawer[data-past],
+.wwa-calendar .ww-dayweek__elapsed {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
+}
+
+/* the calendar fills the stage and scrolls its hours inside it */
+.wwa-calendar > .ww-calendar {
+  height: 100%;
+}
+
+.wwa-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wwa-choice {
+  margin: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wwa-warning {
+  color: var(--wwa-warning);
+}
+
+.wwa-confirm {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--wwa-accent);
+  color: var(--wwa-accent-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.wwa-confirm:disabled {
+  background: var(--wwa-disabled);
+  cursor: default;
+}
+
+/*
+ * Title, start and end of an event, each kept whole: what does not fit wraps onto a line
+ * the event has no room for, and is hidden there.
+ */
+.wwa-event {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+}
+
+.wwa-event--one-line {
+  max-height: 1lh;
+}
+
+.wwa-event--two-lines {
+  max-height: 2lh;
+}
+
+.wwa-event-title {
+  min-width: 0;
+  max-width: 100%;
+  margin-right: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.wwa-event-time {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+/* a proposed time shows its time only, in full strength */
+.wwa-candidate .wwa-event-time {
+  font-weight: 600;
+  opacity: 1;
+}
+
+/* the user's real calendar: muted, it cannot be moved or resized */
+.wwa-busy .ww-event__resize {
+  display: none;
+}
+
+.wwa-busy {
+  --ww-event-bg: var(--wwa-busy-bg);
+  --ww-event-border: var(--wwa-busy-border);
+  --ww-event-text: var(--wwa-busy-text);
+}
+
+.wwa-candidate {
+  --ww-event-bg: var(--wwa-candidate-bg);
+  --ww-event-border: var(--wwa-candidate-border);
+  --ww-event-text: var(--wwa-candidate-text);
+  border-style: dashed;
+}
+
+.wwa-selected {
+  --ww-event-bg: var(--wwa-accent);
+  --ww-event-border: var(--wwa-accent-strong);
+  --ww-event-text: var(--wwa-accent-text);
+  border-style: solid;
+}

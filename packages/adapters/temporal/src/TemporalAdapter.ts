@@ -102,6 +102,11 @@ export default class TemporalAdapter implements DateAdapter<ZonedDateTime> {
   private readonly _formatOverrides: Partial<TemporalFormats>;
 
   constructor(options: TemporalAdapterOptions = {}) {
+    if (typeof globalThis.Temporal === "undefined") {
+      throw new TypeError(
+        'TemporalAdapter needs the global Temporal: built into Node 26 and recent browsers. Elsewhere, import "@weekwise/adapter-temporal/polyfill" first.'
+      );
+    }
     this.locale = options.locale ?? "en-GB";
     this.timeZone = options.timeZone ?? Temporal.Now.timeZoneId();
     this.weekStartsOn = firstDayOfWeek(this.locale);

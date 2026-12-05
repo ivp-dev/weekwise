@@ -1,0 +1,67 @@
+{
+  "name": "@weekwise/mcp",
+  "version": "0.3.1",
+  "description": "MCP server with weekwise calendar tools: free slots, conflicts and exact dates in any time zone.",
+  "type": "module",
+  "bin": {
+    "weekwise-mcp": "./dist/cli.js"
+  },
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:view": "vite build -c vite.view.config.ts",
+    "dev:host": "pnpm build:view && vite host --config vite.config.ts",
+    "build": "pnpm build:view && vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build:view && vitest run",
+    "test:e2e": "playwright test"
+  },
+  "keywords": [
+    "calendar",
+    "weekwise",
+    "mcp",
+    "model-context-protocol",
+    "scheduling",
+    "time-zone",
+    "agent"
+  ],
+  "license": "MIT",
+  "author": "Vadim Ilinchik",
+  "homepage": "https://weekwise.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivp-dev/weekwise.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/ivp-dev/weekwise/issues"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "catalog:",
+    "@modelcontextprotocol/server": "catalog:",
+    "@weekwise/adapter-temporal": "workspace:^",
+    "@weekwise/agent-tools": "workspace:^",
+    "@weekwise/core": "workspace:^",
+    "temporal-polyfill": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "catalog:",
+    "@playwright/test": "catalog:",
+    "@weekwise/dom": "workspace:^"
+  }
+}

@@ -11,6 +11,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./polyfill": {
+      "types": "./dist/polyfill.d.ts",
+      "import": "./dist/polyfill.js",
+      "require": "./dist/polyfill.cjs"
     }
   },
   "files": [
@@ -18,7 +23,11 @@
     "README.md",
     "LICENSE"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/polyfill.js",
+    "./dist/polyfill.cjs",
+    "./src/polyfill.ts"
+  ],
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
@@ -44,5 +53,16 @@
   },
   "dependencies": {
     "@weekwise/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "temporal-polyfill": "^1.0.9"
+  },
+  "peerDependenciesMeta": {
+    "temporal-polyfill": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "temporal-polyfill": "catalog:"
   }
 }

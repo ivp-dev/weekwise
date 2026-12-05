@@ -1,0 +1,86 @@
+# @weekwise/mcp
+
+An [MCP](https://modelcontextprotocol.io) server that gives AI assistants exact calendar
+arithmetic: free slots, conflicts and dates like "next Friday at 3 pm" in any time zone. The
+tools come from [`@weekwise/agent-tools`](https://github.com/ivp-dev/weekwise/tree/main/packages/agent-tools); this package runs them over stdio
+with the Temporal adapter.
+
+Needs Node.js 22 or later: `Temporal` is built in from Node 26, and comes from
+[`@weekwise/adapter-temporal/polyfill`](https://github.com/ivp-dev/weekwise/tree/main/packages/adapters/temporal) before.
+
+## Claude Code
+
+```bash
+claude mcp add weekwise -- npx -y @weekwise/mcp --time-zone Europe/Berlin
+```
+
+## Claude Desktop and other clients
+
+```json
+{
+  "mcpServers": {
+    "weekwise": {
+      "command": "npx",
+      "args": ["-y", "@weekwise/mcp", "--time-zone", "Europe/Berlin"]
+    }
+  }
+}
+```
+
+## Options
+
+| Option | Environment variable | |
+| --- | --- | --- |
+| `--time-zone` | `WEEKWISE_TIME_ZONE` | IANA time zone of calls that name none. Defaults to the system's. |
+| `--locale` | `WEEKWISE_LOCALE` | BCP 47 locale of the labels in results. Defaults to `en-GB`. |
+
+A model can also pass `timeZone` and `locale` in each call.
+
+## Tools
+
+| Tool | |
+| --- | --- |
+| `find_free_slots` | Times a meeting fits around everyone's busy time, optionally within working hours. |
+| `detect_conflicts` | Every pair of overlapping events, with the overlap. |
+| `resolve_datetime` | An exact ISO date-time from a relative or partial date. |
+| `show_calendar` | An interactive calendar in the conversation, where the user picks a time. |
+
+All are read-only and work offline: no calendar account is connected. The assistant passes
+in the events it already has, e.g. from a calendar connector.
+
+## Picking a time in the chat
+
+`show_calendar` is an [MCP App](https://modelcontextprotocol.io/docs/extensions/apps): in
+clients that support them it renders a weekwise calendar inside the conversation, with the
+user's events as busy time and the times the assistant proposes. The user drags, resizes or
+draws a time and confirms it; the choice becomes their next message, with exact ISO times
+in the calendar's zone:
+
+> I choose 08/12/2026, 15:00 - 16:00 (2026-12-08T15:00:00+01:00 – 2026-12-08T16:00:00+01:00, Europe/Berlin).
+
+The opening is in the calendar's language. Some clients, such as Claude Desktop, put the message
+in the chat input for the user to send instead of sending it themselves.
+
+Clients without MCP Apps get a text summary of the call instead.
+
+| Input | |
+| --- | --- |
+| `events` | The user's events in the period, shown as busy time that cannot be moved. |
+| `proposals` | Times the assistant proposes; the first starts selected. |
+| `title` | Heading above the calendar. |
+| `view`, `date` | `"week"` (default) or `"day"`, around a `"YYYY-MM-DD"` day. |
+| `hours` | Visible hours, `{ from: 7, to: 21 }` by default: times stay within them. |
+| `workingDays` | Days the user can pick, `0` = Sunday … `6` = Saturday; the others are disabled. |
+| `timeStep` | Minutes the times snap to, 15 by default. |
+| `timeZone`, `locale` | The zone of the times and the language of the calendar. |
+
+To try the view without a client, `pnpm dev:host` serves it in a minimal host page.
+
+## In your own server
+
+```ts
+import { createWeekwiseMcpServer } from "@weekwise/mcp";
+
+const server = createWeekwiseMcpServer({ timeZone: "Europe/Berlin" });
+await server.connect(transport);
+```

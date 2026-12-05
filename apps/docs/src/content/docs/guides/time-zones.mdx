@@ -48,9 +48,15 @@ Dates you give the calendar may be in any zone: a meeting at 09:00 in Berlin sho
 New York. Switching the adapter to another zone keeps the day the user sees. A day stays 24
 wall-clock hours long on daylight saving days.
 
-The adapter uses the global `Temporal`. Where the runtime has none, load a polyfill first, e.g.
-`import "temporal-polyfill/global"`. For TypeScript, add `"ESNext.Temporal"` to `lib`
-(TypeScript 6+) or use the polyfill's global types.
+The adapter uses the global `Temporal`, built into Node 26 and recent browsers. Where the runtime has
+none, install `temporal-polyfill` and import the adapter's polyfill entry once, before the
+adapter is used. It sets `Temporal` only where it is missing:
+
+```ts
+import "@weekwise/adapter-temporal/polyfill";
+```
+
+For TypeScript, add `"ESNext.Temporal"` to `lib` (TypeScript 6+).
 
 `withTimeZone(zone)` and `withLocale(locale)` return a copy with the other settings kept.
 `from(value)` reads an `Instant`, `PlainDateTime`, `PlainDate`, `Date` or epoch nanoseconds as a
