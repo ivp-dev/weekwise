@@ -1,5 +1,3 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["vitest/globals", "node"] },
-  "include": ["src", "tests", "vite.config.ts"]
+  "extends": "../../tsconfig.base.json"
 }

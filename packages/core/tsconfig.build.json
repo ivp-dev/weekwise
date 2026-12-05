@@ -1,12 +1,5 @@
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "paths": {},
-    "noEmit": false,
-    "declaration": true,
-    "emitDeclarationOnly": true,
-    "outDir": "dist",
-    "rootDir": "src"
-  },
-  "include": ["src"]
+  "extends": ["./tsconfig.json", "../../tsconfig.build.base.json"],
+  // env.ts reads process.env.NODE_ENV when there is a process
+  "compilerOptions": { "types": ["node"] }
 }

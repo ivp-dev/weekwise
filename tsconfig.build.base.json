@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // Declarations of a package's `src`, against the other packages' built `dist` (no `paths`).
+  // Extended after the package's tsconfig.json: ["./tsconfig.json", "../../tsconfig.build.base.json"]
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "paths": {},
+    "types": [],
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist"
+  },
+  "include": ["${configDir}/src"],
+  "exclude": ["${configDir}/src/**/*.stories.tsx"]
+}

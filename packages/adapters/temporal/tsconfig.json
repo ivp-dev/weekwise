@@ -1,8 +1,7 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022", "ES2021.Intl", "ESNext.Temporal", "DOM", "DOM.Iterable"],
-    "types": ["vitest/globals", "node"]
-  },
-  "include": ["src", "tests", "vite.config.ts"]
+    // Temporal is built into Node 26 and recent browsers; packages without it stay off its types
+    "lib": ["ES2023", "ESNext.Temporal", "DOM", "DOM.Iterable"]
+  }
 }
