@@ -153,6 +153,9 @@ export default function useEventResize(params: UseEventResizeParams) {
       move: update,
       end() {
         const current = session.current;
+        // Auto-scroll may have moved the timeline since the last scroll event (Safari sends them with
+        // the next frame): the range is taken from where the timeline is now.
+        if (current) update(current.x, current.y);
         session.current = null;
         removeGlobalListener(document, "scroll", handleScroll, true);
         layout.release();
