@@ -14,7 +14,7 @@ export default defineConfig(({ command }) => ({
       formats: ["es", "cjs"],
       fileName: (format, name) => `${name}.${format === "es" ? "js" : "cjs"}`,
     },
-    rollupOptions: { external: [/^@weekwise\//, /^temporal-polyfill(\/|$)/], output: { exports: "named" } },
+    rolldownOptions: { external: [/^@weekwise\//, /^temporal-polyfill(\/|$)/], output: { exports: "named" } },
     sourcemap: true,
   },
   test: {

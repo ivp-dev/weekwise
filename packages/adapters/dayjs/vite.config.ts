@@ -11,7 +11,7 @@ export default defineConfig(({ command }) => ({
       formats: ["es", "cjs"],
       fileName: (format) => (format === "es" ? "index.js" : "index.cjs"),
     },
-    rollupOptions: { external: ["dayjs", /^dayjs\//, /^@weekwise\//], output: { exports: "named" } },
+    rolldownOptions: { external: ["dayjs", /^dayjs\//, /^@weekwise\//], output: { exports: "named" } },
     sourcemap: true,
   },
   test: {

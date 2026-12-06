@@ -8,11 +8,11 @@ export default defineConfig(({ command }) => ({
   build: {
     lib: {
       entry: resolve(import.meta.dirname, "src/index.ts"),
-      formats: ["es", "cjs"],
+      // the formats come from the outputs below
       // Vite 6+ names library CSS after the package; keep the published "./styles.css" path
       cssFileName: "style",
     },
-    rollupOptions: {
+    rolldownOptions: {
       external: [/^@weekwise\//],
       output: [
         {
