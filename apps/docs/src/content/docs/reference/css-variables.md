@@ -6,30 +6,32 @@ sidebar:
 ---
 
 Both UI packages read the same variables. Set them on the calendar's container or on `:root`.
+The colours have a light and a dark default, picked by the page's `color-scheme`: see
+[Light and dark](/guides/theming/#light-and-dark).
 
-| Variable | Default | Used for |
-| --- | --- | --- |
-| `--ww-accent` | `#4f46e5` | Today, focus rings, the active date in the picker |
-| `--ww-accent-soft` | `#eef0ff` | Hover and drop-target tint |
-| `--ww-now` | `#d93d42` | Current time line |
-| `--ww-border` | `#ededeb` | Grid lines |
-| `--ww-border-soft` | `#f2f2f0` | Time-step lines inside an hour |
-| `--ww-control-border` | `#e4e4e1` | Outline of toolbar controls |
-| `--ww-muted` | `#63636b` | Secondary text |
-| `--ww-text` | `#18181b` | Text, the active view tab |
-| `--ww-bg` | `#fff` | The calendar card |
-| `--ww-surface` | `#f4f4f2` | Around the card, behind the toolbar |
-| `--ww-bg-muted` | `#fafaf8` | Days outside the month |
-| `--ww-bg-blocked` | `#fafaf8` | Past and disabled time |
-| `--ww-today-bg` | `#fafaff` | Today's column |
-| `--ww-event-bg` | `#eef0ff` | Event background (DOM package) |
-| `--ww-event-border` | `#dadffb` | Event border (DOM package) |
-| `--ww-event-text` | `#3730a3` | Event text (DOM package) |
-| `--ww-event-dot` | `--ww-event-text` | The dot of month-view events (DOM package) |
-| `--ww-spotlight` | `rgba(79, 70, 229, 0.08)` | Highlight under a dragged event |
-| `--ww-preview-bg` | `#18181b` | Drag, resize and create time label |
-| `--ww-preview-text` | `#fff` | Its text |
-| `--ww-time-column` | `64px` | Width of the hour column (`44px` in a compact calendar, `40px` in a narrow one) |
-| `--ww-radius` | `18px` | Corner radius of the card (`14px` in a compact calendar) |
+| Variable | Default | Dark | Used for |
+| --- | --- | --- | --- |
+| `--ww-accent` | `#4f46e5` | `#818cf8` | Today, focus rings, the active date in the picker |
+| `--ww-accent-soft` | `#eef0ff` | `#27284a` | Hover and drop-target tint |
+| `--ww-now` | `#d93d42` | `#f0575c` | Current time line |
+| `--ww-border` | `#ededeb` | `#2a2a2f` | Grid lines |
+| `--ww-border-soft` | `#f2f2f0` | `#232327` | Time-step lines inside an hour |
+| `--ww-control-border` | `#e4e4e1` | `#35353b` | Outline of toolbar controls |
+| `--ww-muted` | `#63636b` | `#a1a1aa` | Secondary text |
+| `--ww-text` | `#18181b` | `#f4f4f5` | Text, the active view tab |
+| `--ww-bg` | `#fff` | `#18181b` | The calendar card |
+| `--ww-surface` | `#f4f4f2` | `#0f0f11` | Around the card, behind the toolbar |
+| `--ww-bg-muted` | `#fafaf8` | `#1e1e22` | Days outside the month |
+| `--ww-bg-blocked` | `#fafaf8` | `#1e1e22` | Past and disabled time |
+| `--ww-today-bg` | `#fafaff` | `#1c1c2a` | Today's column |
+| `--ww-event-bg` | `#eef0ff` | `#27284a` | Event background (DOM package) |
+| `--ww-event-border` | `#dadffb` | `#3b3c70` | Event border (DOM package) |
+| `--ww-event-text` | `#3730a3` | `#c7d2fe` | Event text (DOM package) |
+| `--ww-event-dot` | `--ww-event-text` | `--ww-event-text` | The dot of month-view events (DOM package) |
+| `--ww-spotlight` | `rgba(79, 70, 229, 0.08)` | `rgba(129, 140, 248, 0.14)` | Highlight under a dragged event |
+| `--ww-preview-bg` | `#18181b` | `#f4f4f5` | Drag, resize and create time label |
+| `--ww-preview-text` | `#fff` | `#18181b` | Its text |
+| `--ww-time-column` | `64px` | — | Width of the hour column (`44px` in a compact calendar, `40px` in a narrow one) |
+| `--ww-radius` | `18px` | — | Corner radius of the card (`14px` in a compact calendar) |
 
 The hour column is wide enough for 12-hour locales; it grows by itself when a label does not fit.

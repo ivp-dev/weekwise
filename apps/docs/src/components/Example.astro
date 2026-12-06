@@ -49,12 +49,11 @@ const forLlms = isLlmsRender(Astro.url);
     font-weight: 500;
     text-decoration: none;
   }
-  /* the calendar has a light theme only: its stage stays light in dark mode too */
+  /* the calendar follows the site's theme through color-scheme, which Starlight sets */
   .ww-example__stage {
     padding: 1.25rem;
-    background: #f4f4f2;
-    color: #18181b;
-    color-scheme: light;
+    background: light-dark(#f4f4f2, #0f0f11);
+    color: light-dark(#18181b, #f4f4f5);
     font-family: var(--sl-font);
   }
   .ww-example__stage :global(.ww-demo-controls) {
@@ -67,9 +66,10 @@ const forLlms = isLlmsRender(Astro.url);
   .ww-example__stage :global(select) {
     font: inherit;
     padding: 0.3rem 0.5rem;
-    border: 1px solid #e4e4e1;
+    border: 1px solid light-dark(#e4e4e1, #35353b);
     border-radius: 8px;
-    background: #fff;
+    background: light-dark(#fff, #18181b);
+    color: inherit;
   }
   @media (max-width: 40rem) {
     .ww-example__stage {

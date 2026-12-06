@@ -22,6 +22,8 @@ Important notes for code generation:
 
 export default defineConfig({
   site: "https://weekwise.dev",
+  // light-dark() stays native: the calendar and the demos follow the site's color-scheme
+  vite: { build: { cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5", "ios17.5"] } },
   integrations: [
     starlight({
       title: "weekwise",

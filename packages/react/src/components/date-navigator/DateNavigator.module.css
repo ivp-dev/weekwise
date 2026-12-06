@@ -19,12 +19,12 @@
 
 .root__toggle:hover,
 .root__toggle[aria-expanded="true"] {
-  background-color: rgba(24, 24, 27, 0.06);
+  background-color: light-dark(rgba(24, 24, 27, 0.06), rgba(255, 255, 255, 0.08));
 }
 
 .root__toggle:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__toggleLabel {
@@ -36,7 +36,7 @@
 
 .root__toggleIcon {
   flex-shrink: 0;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   transition: transform 0.2s;
 }
 
@@ -49,11 +49,11 @@
   width: 304px;
   padding: 12px;
   box-sizing: border-box;
-  background-color: var(--ww-bg, #fff);
-  color: var(--ww-text, #18181b);
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
   border-radius: 16px;
   box-shadow:
-    0 0 0 1px var(--ww-control-border, #e4e4e1),
+    0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
     0 12px 32px rgba(24, 24, 27, 0.12);
 }
 
@@ -67,7 +67,7 @@
 
 .popover button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .popover__header {
@@ -84,12 +84,12 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
 }
 
 .popover__header button:hover {
-  background-color: var(--ww-surface, #f4f4f2);
-  color: var(--ww-text, #18181b);
+  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
 }
 
 .popover__title {
@@ -116,7 +116,7 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   padding: 6px 0;
 }
 
@@ -132,23 +132,23 @@
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--ww-text, #18181b);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
 }
 
 .popover__day:hover {
-  background-color: var(--ww-surface, #f4f4f2);
+  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
 }
 
 .popover__day_outside {
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   font-weight: 400;
 }
 
 .popover__day_selected,
 .popover__day_selected:hover {
   border-radius: 0;
-  background-color: var(--ww-accent-soft, #eef0ff);
-  color: var(--ww-accent, #4f46e5);
+  background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
+  color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .popover__day_rangeStart {
@@ -162,7 +162,7 @@
 }
 
 .popover__day_today {
-  color: var(--ww-accent, #4f46e5);
+  color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
   font-weight: 700;
 }
 

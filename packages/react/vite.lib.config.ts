@@ -38,6 +38,9 @@ export default defineConfig({
         },
       ],
     },
+    // browsers with light-dark(): an older target turns it into lightningcss's polyfill,
+    // which needs a color-scheme declared in the same stylesheet
+    cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5", "ios17.5"],
     cssCodeSplit: false,
     sourcemap: true,
   },

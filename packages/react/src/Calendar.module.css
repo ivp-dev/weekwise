@@ -1,4 +1,16 @@
 /* Theme: the same --ww-* custom properties as @weekwise/dom (see its styles.css). */
+
+/*
+ * light-dark() needs Safari 17.5, Chrome 123, Firefox 120. A bundler with an older CSS target
+ * rewrites it into var(--lightningcss-light, a) var(--lightningcss-dark, b): these defaults keep
+ * that light instead of invalid, and a page that declares color-scheme in its own (likewise
+ * rewritten) stylesheet sets them on :root, which wins over :where(:root).
+ */
+:global(:where(:root)) {
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
+}
+
 .root {
   display: flex;
   flex-direction: column;
@@ -7,8 +19,8 @@
   overflow: hidden;
   box-sizing: border-box;
   padding: 4px 12px 12px;
-  color: var(--ww-text, #18181b);
-  background: var(--ww-surface, #f4f4f2);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  background: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
 }
 
 :where(.root) :where(button) {
@@ -27,10 +39,10 @@
   flex: 1;
   position: relative;
   overflow: hidden;
-  background: var(--ww-bg, #fff);
+  background: var(--ww-bg, light-dark(#fff, #18181b));
   border-radius: var(--ww-radius, 18px);
   box-shadow:
-    0 0 0 1px var(--ww-border, #ededeb),
+    0 0 0 1px var(--ww-border, light-dark(#ededeb, #2a2a2f)),
     0 2px 6px rgba(24, 24, 27, 0.04);
 }
 

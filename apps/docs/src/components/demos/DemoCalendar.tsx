@@ -28,7 +28,7 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
 
   if (view === "month") {
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#18181b" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, color: "light-dark(#18181b, #f4f4f5)" }}>
         <span style={{ flex: "none", width: 8, height: 8, borderRadius: "50%", background: color.dot }} />
         <span style={{ ...ellipsis, fontWeight: 600 }}>{item.title}</span>
       </div>

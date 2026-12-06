@@ -9,11 +9,24 @@ import { DemoControls } from "./DemoControls";
 
 const adapter = new DateFnsAdapter();
 
+/** A value for the light theme and one for the dark, chosen by the page's color-scheme. */
+const ld = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
+
 const THEMES = {
   Indigo: {},
-  Teal: { "--ww-accent": "#0f766e", "--ww-accent-soft": "#e3f5f1", "--ww-today-bg": "#f6fbfa", "--ww-now": "#0f766e" },
-  Ember: { "--ww-accent": "#c2410c", "--ww-accent-soft": "#fff1e6", "--ww-today-bg": "#fffaf5", "--ww-now": "#c2410c" },
-  Square: { "--ww-radius": "0px", "--ww-surface": "#fff", "--ww-border": "#e4e4e7" },
+  Teal: {
+    "--ww-accent": ld("#0f766e", "#2dd4bf"),
+    "--ww-accent-soft": ld("#e3f5f1", "#12302b"),
+    "--ww-today-bg": ld("#f6fbfa", "#13201e"),
+    "--ww-now": ld("#0f766e", "#2dd4bf"),
+  },
+  Ember: {
+    "--ww-accent": ld("#c2410c", "#fb923c"),
+    "--ww-accent-soft": ld("#fff1e6", "#36200f"),
+    "--ww-today-bg": ld("#fffaf5", "#221a14"),
+    "--ww-now": ld("#c2410c", "#fb923c"),
+  },
+  Square: { "--ww-radius": "0px", "--ww-surface": ld("#fff", "#18181b"), "--ww-border": ld("#e4e4e7", "#2a2a2f") },
 };
 
 type Theme = keyof typeof THEMES;

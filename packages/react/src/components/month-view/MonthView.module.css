@@ -3,7 +3,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  background-color: var(--ww-bg, #fff);
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
   -webkit-user-select: none;
   user-select: none;
 }
@@ -13,8 +13,8 @@
   flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-bottom: 1px solid var(--ww-border, #ededeb);
-  background-color: var(--ww-bg, #fff);
+  border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
   z-index: 10;
 }
 
@@ -23,7 +23,7 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -56,7 +56,7 @@
 }
 
 .root__week:not(:last-child) {
-  border-bottom: 1px solid var(--ww-border, #ededeb);
+  border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
 }
 
 .root__day {
@@ -68,23 +68,23 @@
   padding: 8px 6px 0;
   display: flex;
   flex-direction: column;
-  background-color: var(--ww-bg, #fff);
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 .root__day + .root__day {
-  border-left: 1px solid var(--ww-border, #ededeb);
+  border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
 }
 
 .root__day[data-is-outside="true"] {
-  background-color: var(--ww-bg-muted, #fafaf8);
+  background-color: var(--ww-bg-muted, light-dark(#fafaf8, #1e1e22));
 }
 
 .root__day[data-is-today="true"] {
-  background-color: var(--ww-today-bg, #fafaff);
+  background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
 }
 
 .root__day_isOver {
-  background-color: var(--ww-accent-soft, #eef0ff);
+  background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
 }
 
 /* the drop target's frame: above the bars, which would cover a border of the cell */
@@ -94,7 +94,7 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__dayNumber {
@@ -106,7 +106,7 @@
   font-weight: 600;
   line-height: 28px;
   font-variant-numeric: tabular-nums;
-  color: var(--ww-text, #18181b);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
 }
 
 /* a day's number that opens the day */
@@ -123,11 +123,11 @@ button.root__dayNumber {
 }
 
 button.root__dayNumber:hover {
-  background-color: var(--ww-accent-soft, #eef0ff);
+  background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
 }
 
 button.root__dayNumber:focus-visible {
-  outline: 2px solid var(--ww-accent, #4f46e5);
+  outline: 2px solid var(--ww-accent, light-dark(#4f46e5, #818cf8));
   outline-offset: -2px;
 }
 
@@ -145,20 +145,20 @@ button.root__dayNumber:focus-visible {
 }
 
 .root__day[role="button"]:hover {
-  background-color: var(--ww-accent-soft, #eef0ff);
+  background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
 }
 
 .root__day[role="button"]:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__day[data-is-outside="true"] .root__dayNumber {
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
 }
 
 .root__day[data-is-today="true"] .root__dayNumber {
-  color: var(--ww-accent, #4f46e5);
+  color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
   font-weight: 700;
 }
 
@@ -178,7 +178,7 @@ button.root__dayNumber:focus-visible {
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
-  color: var(--ww-text, #18181b);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
   cursor: grab;
   /* a long press drags the event: no text selection or callout under the finger */
   -webkit-touch-callout: none;
@@ -187,18 +187,18 @@ button.root__dayNumber:focus-visible {
 }
 
 .root__event:hover {
-  background-color: var(--ww-event-bg, #eef0ff);
+  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
 }
 
 .root__event:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 /* an event across several days: one filled bar */
 .root__event_span {
-  background-color: var(--ww-event-bg, #eef0ff);
-  color: var(--ww-event-text, #3730a3);
+  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+  color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
 }
 
 /* a bar that continues from / into another week: flat, up to the grid's edge */
@@ -215,7 +215,7 @@ button.root__dayNumber:focus-visible {
 }
 
 .root__event_isResizing {
-  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__event_isResizeSource {
@@ -256,14 +256,14 @@ button.root__dayNumber:focus-visible {
   overflow: hidden;
   padding: 2px 8px;
   border-radius: 6px;
-  background-color: var(--ww-bg, #fff);
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
   box-shadow: 0 6px 16px rgba(24, 24, 27, 0.14);
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--ww-text, #18181b);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
 }
 
 /* tinted like an event, over the opaque background */
@@ -272,7 +272,7 @@ button.root__dayNumber:focus-visible {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-color: var(--ww-event-bg, #eef0ff);
+  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
   opacity: 0.6;
 }
 
@@ -287,6 +287,6 @@ button.root__dayNumber:focus-visible {
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   padding: 1px 8px;
 }

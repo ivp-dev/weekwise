@@ -50,7 +50,7 @@
 
 .root_isResizing {
   z-index: 3;
-  outline: 1.5px dashed var(--ww-accent, #4f46e5);
+  outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
   outline-offset: 1px;
   transition-duration: 0s;
 }
@@ -58,7 +58,7 @@
 /* inset: the event clips anything drawn outside it */
 .root__container:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 /* A size container named ww-event: event content can fit a short event with
@@ -106,8 +106,8 @@
 }
 
 .root__dragPreview {
-  background-color: var(--ww-event-bg, #eef0ff);
-  color: var(--ww-event-text, #3730a3);
+  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+  color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
   padding: 4px 8px;
   border-radius: 8px;
 }
