@@ -33,6 +33,17 @@ Clients that connect to MCP servers only by URL, such as claude.ai in the browse
 hosted server: `https://mcp.weekwise.dev` (Streamable HTTP, no sign-in). It stores nothing;
 with no `--time-zone`, the assistant passes the user's zone in each call, and UTC is the default. Each client IP may send 600 requests a minute; above that the server answers `429`.
 
+## MCP Registry
+
+`server.json` describes the server for the [MCP Registry](https://registry.modelcontextprotocol.io)
+as `io.github.ivp-dev/weekwise`: the npm package and the hosted URL. It is published after the npm
+release whose `package.json` has the same `mcpName` and version:
+
+```bash
+mcp-publisher login github
+mcp-publisher publish   # in packages/mcp
+```
+
 ## Options
 
 | Option | Environment variable | |
