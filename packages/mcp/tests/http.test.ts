@@ -5,7 +5,7 @@ import worker from "../src/worker";
 
 /** A client talking to `fetch` over Streamable HTTP, as a remote MCP client would. */
 async function connect(fetch: (request: Request) => Promise<Response>) {
-  const transport = new StreamableHTTPClientTransport(new URL("https://mcp.weekwise.test/mcp"), {
+  const transport = new StreamableHTTPClientTransport(new URL("https://mcp.weekwise.test/"), {
     fetch: (url, init) => fetch(new Request(url, init)),
   });
   const client = new Client({ name: "test", version: "1.0.0" });
@@ -37,27 +37,34 @@ describe("weekwise MCP over HTTP", () => {
 });
 
 describe("mcp.weekwise.dev worker", () => {
-  it("serves MCP at /mcp, with CORS", async () => {
+  it("serves MCP at the root, with CORS", async () => {
     const client = await connect(worker.fetch);
     const { contents } = await client.readResource({ uri: "ui://weekwise/calendar.html" });
     expect(contents[0]).toMatchObject({ mimeType: "text/html;profile=mcp-app" });
 
-    const preflight = await worker.fetch(new Request("https://mcp.weekwise.test/mcp", { method: "OPTIONS" }));
+    const preflight = await worker.fetch(new Request("https://mcp.weekwise.test/", { method: "OPTIONS" }));
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get("access-control-allow-headers")).toContain("mcp-protocol-version");
   });
 
-  it("points the root to the guide and answers 404 elsewhere", async () => {
-    const root = await worker.fetch(new Request("https://mcp.weekwise.test/"));
-    expect(root.status).toBe(302);
-    expect(root.headers.get("location")).toBe("https://weekwise.dev/guides/ai-agents/");
-    expect((await worker.fetch(new Request("https://mcp.weekwise.test/sse"))).status).toBe(404);
+  it("sends a browser to the guide and answers 404 on other paths", async () => {
+    const page = await worker.fetch(
+      new Request("https://mcp.weekwise.test/", { headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8" } })
+    );
+    expect(page.status).toBe(302);
+    expect(page.headers.get("location")).toBe("https://weekwise.dev/guides/ai-agents/");
+    // an MCP client's GET is for the server's event stream, not the guide
+    const stream = await worker.fetch(
+      new Request("https://mcp.weekwise.test/", { headers: { accept: "text/event-stream" } })
+    );
+    expect(stream.status).not.toBe(302);
+    expect((await worker.fetch(new Request("https://mcp.weekwise.test/mcp"))).status).toBe(404);
   });
 });
 
 describe("mcp.weekwise.dev rate limit", () => {
   const request = (ip?: string) =>
-    new Request("https://mcp.weekwise.test/mcp", {
+    new Request("https://mcp.weekwise.test/", {
       method: "POST",
       headers: {
         "content-type": "application/json",

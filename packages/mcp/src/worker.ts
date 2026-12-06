@@ -1,7 +1,7 @@
 /**
  * mcp.weekwise.dev: the weekwise tools over Streamable HTTP on a Cloudflare Worker, for clients
- * that connect to MCP servers by URL (claude.ai, ChatGPT). `/mcp` is the endpoint; the root
- * points to the guide. The tools only compute: nothing is stored and no key is needed.
+ * that connect to MCP servers by URL (claude.ai, ChatGPT). The root is the endpoint; a browser
+ * opening it goes to the guide. The tools only compute: nothing is stored and no key is needed.
  *
  * Each client IP has a request limit (`MCP_RATE_LIMIT` in wrangler.jsonc). claude.ai and ChatGPT
  * call from their own servers, so many of their users share an IP: the limit is generous, a guard
@@ -46,6 +46,12 @@ function tooManyRequests(): Response {
   return Response.json(body, { status: 429, headers: { ...CORS_HEADERS, "retry-after": String(RATE_LIMIT_PERIOD) } });
 }
 
+/** A person opening the address in a browser, not an MCP client: they get the guide. */
+function isBrowserPage(request: Request): boolean {
+  const accept = request.headers.get("accept") ?? "";
+  return request.method === "GET" && accept.includes("text/html") && !accept.includes("text/event-stream");
+}
+
 function withCors(response: Response): Response {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(CORS_HEADERS)) headers.set(name, value);
@@ -55,13 +61,12 @@ function withCors(response: Response): Response {
 export default {
   async fetch(request: Request, env: Env = {}): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (pathname === "/mcp") {
-      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-      const ip = request.headers.get("cf-connecting-ip");
-      if (ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success) return tooManyRequests();
-      return withCors(await handler.fetch(request));
-    }
-    if (pathname === "/" && request.method === "GET") return Response.redirect(GUIDE_URL, 302);
-    return new Response("Not found. The MCP endpoint is /mcp.", { status: 404 });
+    if (pathname !== "/")
+      return new Response("Not found. The MCP endpoint is https://mcp.weekwise.dev.", { status: 404 });
+    if (isBrowserPage(request)) return Response.redirect(GUIDE_URL, 302);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+    const ip = request.headers.get("cf-connecting-ip");
+    if (ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success) return tooManyRequests();
+    return withCors(await handler.fetch(request));
   },
 };
