@@ -51,14 +51,20 @@ describe("resolveMessages", () => {
   it("has every label in every built-in language", () => {
     const labels = [
       "chooseDate",
+      "chooseMonth",
       "chooseView",
+      "chooseYear",
       "earlier",
       "later",
       "more",
       "next",
       "nextMonth",
+      "nextYear",
+      "nextYears",
       "previous",
       "previousMonth",
+      "previousYear",
+      "previousYears",
     ];
     // English is the full fallback set, so it has the labels and more
     const { en, ...others } = builtInMessages;

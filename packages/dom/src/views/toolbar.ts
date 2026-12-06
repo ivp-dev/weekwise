@@ -1,4 +1,19 @@
-import { formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod, type CalendarView } from "@weekwise/core";
+import {
+  getDatePickerLabels,
+  getDatePickerModel,
+  getViewHeading,
+  moveDatePickerFocus,
+  openDatePicker,
+  pickDatePicker,
+  shiftDatePicker,
+  zoomInDatePicker,
+  zoomOutDatePicker,
+  type CalendarDate,
+  type CalendarView,
+  type DatePickerCell,
+  type DatePickerContext,
+  type DatePickerState,
+} from "@weekwise/core";
 
 import { chevron, h, inheritTheme, placePopover } from "../dom";
 import type { ViewContext } from "./context";
@@ -208,22 +223,40 @@ function check(): SVGSVGElement {
   return svg;
 }
 
-/** Heading button that opens a month picker popover. */
+/**
+ * Heading button that opens the date picker: days in the day and week views, months in the
+ * month view, years in the year view. The picker's rules are in `@weekwise/core`.
+ */
 function renderDateNavigator(ctx: ViewContext): HTMLElement {
-  const { dateUtils } = ctx;
+  const { dateUtils, messages } = ctx;
+  const pickerCtx: DatePickerContext<CalendarDate> = {
+    dateUtils,
+    view: ctx.view,
+    viewValue: ctx.viewValue,
+    selectedDate: ctx.selectedDate,
+    startWeek: ctx.startWeek,
+  };
   let popover: HTMLElement | null = null;
-  let pickerMonth = dateUtils.getStartOfMonth(ctx.viewValue);
+  let state = openDatePicker(pickerCtx);
 
   const toggle = h(
     "button",
     {
       type: "button",
       class: "ww-navigator__toggle",
-      "aria-label": ctx.messages.chooseDate,
+      "aria-label": messages.chooseDate,
       "aria-expanded": "false",
       "aria-haspopup": "dialog",
-      onclick: () => (popover ? close() : open()),
-      onkeydown: (e: Event) => (e as KeyboardEvent).key === "Escape" && close(),
+      onclick: () => (popover ? close(false) : open()),
+      onkeydown: (e: Event) => {
+        const { key } = e as KeyboardEvent;
+        if (key === "Escape") close(false);
+        // into the grid, as from a combobox
+        if (key === "ArrowDown" && !popover) {
+          e.preventDefault();
+          open(true);
+        }
+      },
     },
     h("span", { class: "ww-navigator__label" }, getViewHeading(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek)),
     chevron("ww-icon ww-navigator__icon")
@@ -231,106 +264,161 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
 
   const handleOutside = (e: PointerEvent) => {
     const target = e.target as Node;
-    if (!toggle.contains(target) && !popover?.contains(target)) close();
+    if (!toggle.contains(target) && !popover?.contains(target)) close(false);
   };
-  const handleKey = (e: KeyboardEvent) => e.key === "Escape" && close();
 
-  const renderPicker = () => {
-    if (!popover) return;
-    const days = getMonthGrid(dateUtils, pickerMonth, ctx.startWeek);
-    popover.replaceChildren(
-      h(
-        "div",
-        { class: "ww-popover__header" },
-        h(
-          "button",
-          {
-            type: "button",
-            "aria-label": ctx.messages.previousMonth,
-            onclick: () => {
-              pickerMonth = dateUtils.addMonths(pickerMonth, -1);
-              renderPicker();
-            },
-          },
-          chevron("ww-icon ww-icon--backward")
-        ),
-        h("div", { class: "ww-popover__title" }, formatMonthYear(dateUtils, pickerMonth)),
-        h(
-          "button",
-          {
-            type: "button",
-            "aria-label": ctx.messages.nextMonth,
-            onclick: () => {
-              pickerMonth = dateUtils.addMonths(pickerMonth, 1);
-              renderPicker();
-            },
-          },
-          chevron("ww-icon ww-icon--forward")
-        )
-      ),
-      h(
-        "div",
-        { class: "ww-popover__grid" },
-        days
-          .slice(0, 7)
-          .map((day) =>
-            h("div", { class: "ww-popover__weekday" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day)))
-          ),
-        days.map((day, index) => {
-          const classes = ["ww-popover__day"];
-          if (dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth)) classes.push("ww-popover__day--outside");
-          if (dateUtils.isToday(day)) classes.push("ww-popover__day--today");
-          // The open period as a band: a day in day view, a row in week view. Month and year views need none.
-          if ((ctx.view === "day" || ctx.view === "week") && isInViewPeriod(dateUtils, ctx.view, ctx.viewValue, day)) {
-            classes.push("ww-popover__day--selected");
-            if (ctx.view === "day" || index % 7 === 0) classes.push("ww-popover__day--range-start");
-            if (ctx.view === "day" || index % 7 === 6) classes.push("ww-popover__day--range-end");
-          }
-          return h(
-            "button",
-            {
-              type: "button",
-              class: classes.join(" "),
-              onclick: () => {
-                close();
-                ctx.setViewValue(day);
-              },
-            },
-            dateUtils.getMonthDay(day)
-          );
-        })
-      )
+  /** Shows `next`; with `focus`, the focused cell takes the focus (keyboard, or a cell replaced). */
+  const show = (next: DatePickerState<CalendarDate>, focus: boolean) => {
+    state = next;
+    renderPicker();
+    if (focus) body.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+  };
+
+  const pick = (date: CalendarDate) => {
+    const result = pickDatePicker(pickerCtx, state, date);
+    if (result.type === "zoom") return show(result.state, true);
+    close(true);
+    ctx.setViewValue(result.date);
+  };
+
+  const handleKey = (event: Event) => {
+    const e = event as KeyboardEvent;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      const zoomed = zoomInDatePicker(pickerCtx, state);
+      return zoomed ? show(zoomed, true) : close(true);
+    }
+    // only the grid moves its focus; the header buttons keep their keys
+    if (!(e.target as Element).closest(".ww-popover__cell")) return;
+    const moved = moveDatePickerFocus(pickerCtx, state, e.key, e.shiftKey);
+    if (moved) {
+      e.preventDefault();
+      show(moved, true);
+    }
+  };
+
+  const renderCell = (cell: DatePickerCell<CalendarDate>, kind: "day" | "unit") => {
+    const classes = ["ww-popover__cell", `ww-popover__${kind}`];
+    if (cell.isOutside) classes.push("ww-popover__cell--outside");
+    if (cell.isToday) classes.push("ww-popover__cell--today");
+    if (cell.isSelected) classes.push("ww-popover__cell--selected");
+    if (cell.isRangeStart) classes.push("ww-popover__cell--range-start");
+    if (cell.isRangeEnd) classes.push("ww-popover__cell--range-end");
+    return h(
+      "button",
+      {
+        type: "button",
+        class: classes.join(" "),
+        tabindex: cell.isFocused ? 0 : -1,
+        "aria-label": cell.ariaLabel,
+        "aria-pressed": String(cell.isSelected),
+        "aria-current": cell.isToday ? "date" : null,
+        onclick: () => pick(cell.date),
+      },
+      cell.label
     );
   };
+
+  // The header is made once and updated in place: a header button keeps the focus as the picker pages
+  const navButton = (direction: -1 | 1) =>
+    h(
+      "button",
+      {
+        type: "button",
+        class: "ww-popover__nav",
+        onclick: () => show(shiftDatePicker(pickerCtx, state, direction), false),
+      },
+      chevron(`ww-icon ww-icon--${direction < 0 ? "backward" : "forward"}`)
+    );
+  const prevButton = navButton(-1);
+  const nextButton = navButton(1);
+  const titleButton = h("button", {
+    type: "button",
+    class: "ww-popover__title",
+    "aria-live": "polite",
+    onclick: () => {
+      const zoomed = zoomOutDatePicker(pickerCtx, state);
+      if (zoomed) show(zoomed, false);
+    },
+  });
+  const body = h("div", null);
+
+  const setAttribute = (element: Element, name: string, value: string | null) => {
+    if (value === null) element.removeAttribute(name);
+    else element.setAttribute(name, value);
+  };
+
+  function renderPicker() {
+    const model = getDatePickerModel(pickerCtx, state);
+    const labels = getDatePickerLabels(messages, model.level);
+
+    prevButton.setAttribute("aria-label", labels.previous);
+    nextButton.setAttribute("aria-label", labels.next);
+    // not `disabled`: a disabled button drops the focus it has
+    setAttribute(titleButton, "aria-disabled", model.canZoomOut ? null : "true");
+    setAttribute(titleButton, "aria-label", labels.zoomOut ? `${model.title}, ${labels.zoomOut}` : null);
+    titleButton.replaceChildren(h("span", null, model.title));
+    if (model.canZoomOut) titleButton.append(chevron("ww-icon ww-popover__title-icon"));
+
+    body.replaceChildren(
+      model.level === "days"
+        ? h(
+            "div",
+            { class: model.isWeekPick ? "ww-popover__days ww-popover__days--week" : "ww-popover__days" },
+            h(
+              "div",
+              { class: "ww-popover__weekdays", "aria-hidden": "true" },
+              model.weekdays.map((name) => h("div", { class: "ww-popover__weekday" }, name))
+            ),
+            model.rows.map((row) =>
+              h(
+                "div",
+                { class: "ww-popover__week" },
+                row.map((cell) => renderCell(cell, "day"))
+              )
+            )
+          )
+        : h(
+            "div",
+            { class: "ww-popover__units" },
+            model.rows.flat().map((cell) => renderCell(cell, "unit"))
+          )
+    );
+  }
 
   const position = () => {
     if (popover) placePopover(toggle, popover);
   };
 
-  function open() {
-    pickerMonth = dateUtils.getStartOfMonth(ctx.viewValue);
-    popover = h("div", { class: "ww-popover", role: "dialog", "aria-label": ctx.messages.chooseDate });
+  function open(focus = false) {
+    popover = h("div", {
+      class: "ww-popover",
+      role: "dialog",
+      "aria-label": messages.chooseDate,
+      onkeydown: handleKey,
+    });
     inheritTheme(toggle, popover);
     document.body.append(popover);
-    renderPicker();
+    popover.append(h("div", { class: "ww-popover__header" }, prevButton, titleButton, nextButton), body);
+    show(openDatePicker(pickerCtx), focus);
     position();
     toggle.setAttribute("aria-expanded", "true");
     document.addEventListener("pointerdown", handleOutside);
-    document.addEventListener("keydown", handleKey);
     window.addEventListener("resize", position);
   }
 
-  function close() {
+  function close(returnFocus: boolean) {
     if (!popover) return;
     popover.remove();
     popover = null;
     toggle.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", handleOutside);
-    document.removeEventListener("keydown", handleKey);
     window.removeEventListener("resize", position);
+    if (returnFocus) toggle.focus({ preventScroll: true });
   }
 
-  ctx.onCleanup(close);
+  ctx.onCleanup(() => close(false));
 
   return h("div", { class: "ww-navigator" }, toggle);
 }

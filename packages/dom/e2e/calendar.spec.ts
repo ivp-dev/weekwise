@@ -46,8 +46,9 @@ test("navigates with the toolbar and the date picker", async ({ page }) => {
   await toggle.click();
   const dialog = page.getByRole("dialog", { name: "Choose date" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Previous month" }).click();
-  await dialog.locator(".ww-popover__day:not(.ww-popover__day--outside)", { hasText: /^15$/ }).click();
+  // the month view's picker shows the months: back by one from the keyboard
+  await dialog.locator('.ww-popover__cell[tabindex="0"]').press("ArrowLeft");
+  await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
   await expect(toggle).toHaveText(before!);
 });

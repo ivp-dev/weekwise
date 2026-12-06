@@ -1,0 +1,191 @@
+/*
+ * The date picker inside the date navigator's popover (DateNavigator.module.css). Its buttons'
+ * rules are under `.root`, to win over the popover's button reset whichever stylesheet loads first.
+ */
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+.root__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.root .root__nav {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+}
+
+.root__navBackward {
+  transform: rotate(90deg);
+}
+
+.root__navForward {
+  transform: rotate(-90deg);
+}
+
+/* zooms out: days → months → years */
+.root .root__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.root .root__title[aria-disabled="true"] {
+  cursor: default;
+}
+
+.root__titleIcon {
+  flex-shrink: 0;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+}
+
+/* Every level is as tall as the days, so the popover keeps its size when it zooms. */
+.root__days {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 254px;
+}
+
+.root__weekdays,
+.root__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.root__weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  padding: 6px 0;
+}
+
+.root__units {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  height: 254px;
+}
+
+.root .root__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border-radius: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+}
+
+.root .root__day {
+  height: 36px;
+  font-size: 13px;
+}
+
+.root .root__unit {
+  height: 100%;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .root .root__nav:hover {
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  }
+
+  .root__title:not([aria-disabled="true"]):hover,
+  .root__cell:hover {
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  }
+
+  /* in week view a day stands for its week: the whole row lights up */
+  .root__days_week .root__week:hover .root__day {
+    border-radius: 0;
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  }
+
+  .root__days_week .root__week:hover .root__day:first-child {
+    border-top-left-radius: 10px;
+    border-bottom-left-radius: 10px;
+  }
+
+  .root__days_week .root__week:hover .root__day:last-child {
+    border-top-right-radius: 10px;
+    border-bottom-right-radius: 10px;
+  }
+}
+
+.root .root__cell_outside {
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  font-weight: 400;
+}
+
+/* The open period is a band: a day, a week row, a month or a year. */
+.root .root__cell_selected,
+.root .root__days_week .root__week:hover .root__cell_selected {
+  border-radius: 0;
+  background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
+  color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  font-weight: 600;
+}
+
+.root .root__cell_rangeStart,
+.root .root__days_week .root__week:hover .root__cell_rangeStart {
+  border-top-left-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+
+.root .root__cell_rangeEnd,
+.root .root__days_week .root__week:hover .root__cell_rangeEnd {
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+
+.root .root__unit.root__cell_selected {
+  border-radius: 12px;
+}
+
+.root .root__cell_today {
+  color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  font-weight: 700;
+}
+
+.root__cell_today::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.root__unit.root__cell_today::after {
+  bottom: 9px;
+}

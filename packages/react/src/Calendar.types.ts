@@ -104,6 +104,8 @@ export type CalendarState<TValue> = {
   size: CalendarSize;
   startWeek: WeekDay;
   viewValue: CalendarDate;
+  /** The day the user last picked; it stays selected across views. */
+  selectedDate: CalendarDate;
   changeViewValue: (newValue: CalendarDate, currentView: CalendarView) => void;
   changeView: (newView: CalendarView) => void;
   goBackward: () => void;
@@ -146,6 +148,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "disabled"
   | "eventMap"
   | "viewValue"
+  | "selectedDate"
   | "changeViewValue"
   | "view"
   | "views"

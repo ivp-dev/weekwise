@@ -251,7 +251,7 @@ describe("Calendar", () => {
     const dialog = screen.getByRole("dialog", { name: "Choose date" });
     expect(dialog).toBeInTheDocument();
 
-    const dayButton = within(dialog).getByRole("button", { name: "20" });
+    const dayButton = within(dialog).getByText("20", { selector: "button" });
     fireEvent.click(dayButton);
 
     expect(onChangeViewValue).toHaveBeenCalled();
