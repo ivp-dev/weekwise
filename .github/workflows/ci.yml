@@ -34,6 +34,25 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  react18:
+    # the peers allow React 18 and 19, the workspace develops on 19: a React 19 API used by
+    # mistake (e.g. `ref` as a prop) breaks here
+    name: Test on React 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install with React 18
+        run: |
+          sed -i -E 's/^  (react|react-dom): .*/  \1: ^18.3.1/' pnpm-workspace.yaml
+          pnpm install --no-frozen-lockfile
+          node -e "const v = require('./packages/react/node_modules/react/package.json').version; console.log('React', v); if (!v.startsWith('18.')) process.exit(1)"
+      - run: pnpm --filter @weekwise/react --filter @weekwise/dnd test
+
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
