@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import Calendar from "../src/Calendar";
@@ -24,6 +25,28 @@ describe("Calendar views", () => {
     rerender(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} views={{ week: { timeStep: 30 } }} />);
     expect(tab("Day")).toBeInTheDocument();
     expect(tab("Month")).toBeInTheDocument();
+  });
+});
+
+describe("ref", () => {
+  it("reaches the root element of Calendar and CalendarBase, in React 18 too", () => {
+    const calendarRef = createRef<HTMLDivElement>();
+    const baseRef = createRef<HTMLDivElement>();
+    renderWithLocalization(
+      <>
+        <Calendar ref={calendarRef} defaultViewValue={FIXED_DATE} renderEvent={() => null} />
+        <CalendarBase
+          ref={baseRef}
+          defaultViewValue={FIXED_DATE}
+          renderEvent={() => null}
+          views={{ week: weekView() }}
+        />
+      </>
+    );
+    expect(calendarRef.current).toBeInstanceOf(HTMLDivElement);
+    expect(calendarRef.current?.className).toMatch(/root/);
+    expect(baseRef.current).toBeInstanceOf(HTMLDivElement);
+    expect(baseRef.current).not.toBe(calendarRef.current);
   });
 });
 

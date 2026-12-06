@@ -77,7 +77,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       {days.map((day, column) => (
         <MonthViewDay
           key={toMillis(day)}
-          ref={cellRef(firstDayIndex + column)}
+          elementRef={cellRef(firstDayIndex + column)}
           targetDate={day}
           onDayClick={onDayClick}
           data-day-index={firstDayIndex + column}

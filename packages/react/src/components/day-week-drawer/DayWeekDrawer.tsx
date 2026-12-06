@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes } from "react";
+import type { HTMLAttributes } from "react";
 
 import { useCalendarDateUtils } from "../../date-localization";
 import { useMergedRefs, useMove, useToday } from "../../hooks";
@@ -28,7 +28,7 @@ import type { CSSVarStyle } from "../../utils/css";
 
 import styles from "./DayWeekDrawer.module.css";
 
-export type DayWeekDrawerProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement> & {
+export type DayWeekDrawerProps = HTMLAttributes<HTMLDivElement> & {
   /**
    * Associated to the drawer date
    */
@@ -36,7 +36,7 @@ export type DayWeekDrawerProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement
 };
 
 export default function DayWeekDrawer(props: DayWeekDrawerProps) {
-  const { ref: forwardedRef, targetDate, children, ...rootProps } = props;
+  const { targetDate, children, ...rootProps } = props;
 
   const { onEventChange, onEventCreate, getIsDayDisabled, pointerPreviewRenderer, eventMap, ...options } =
     useCalendarContext();
@@ -307,7 +307,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
 
   const drawerContextValue = useMemo(() => ({ drawerRef: rootRef, containerRef }), []);
 
-  const handleRootRef = useMergedRefs<HTMLDivElement>(rootRef, moveRef, forwardedRef);
+  const handleRootRef = useMergedRefs<HTMLDivElement>(rootRef, moveRef);
 
   const timeOffsetTitle = formatNowOffset(dateUtils, timeOffset, { hourMin, hideMinMaxTime });
 

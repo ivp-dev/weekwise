@@ -1,3 +1,6 @@
+import { forwardRef } from "react";
+import type { ForwardedRef, ReactElement } from "react";
+
 import CalendarBase from "./CalendarBase";
 import type { CalendarProps } from "./Calendar.types";
 import { dayView, monthView, weekView } from "./views";
@@ -7,10 +10,14 @@ import { dayView, monthView, weekView } from "./views";
  * some views, and have only their code in your bundle, use `CalendarBase`.
  * Dates in its props and callbacks are of the adapter's type (`TDate`).
  */
-export default function Calendar<TValue, TDate = Date>({ views, ...props }: CalendarProps<TValue, TDate>) {
+function CalendarWithRef<TValue, TDate = Date>(
+  { views, ...props }: CalendarProps<TValue, TDate>,
+  ref: ForwardedRef<HTMLDivElement>
+) {
   return (
     <CalendarBase<TValue, TDate>
       {...props}
+      ref={ref}
       views={{
         day: dayView(views?.day),
         week: weekView(views?.week),
@@ -19,3 +26,10 @@ export default function Calendar<TValue, TDate = Date>({ views, ...props }: Cale
     />
   );
 }
+
+/** Through `forwardRef`, as `CalendarBase`: React 18 does not pass `ref` as a prop. */
+const Calendar = forwardRef(CalendarWithRef) as <TValue, TDate = Date>(
+  props: CalendarProps<TValue, TDate>
+) => ReactElement;
+
+export default Calendar;
