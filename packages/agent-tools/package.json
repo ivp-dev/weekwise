@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/agent-tools",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Calendar tools for AI agents: free slots, conflicts and exact dates in any time zone, with JSON Schema tool definitions.",
   "type": "module",
   "main": "./dist/index.cjs",
