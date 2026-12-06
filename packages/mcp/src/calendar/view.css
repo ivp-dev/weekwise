@@ -38,8 +38,9 @@
   --wwa-busy-bg: #33332f;
   --wwa-busy-border: #4a4a46;
   --wwa-busy-text: #b4b4ae;
-  --wwa-candidate-bg: rgba(129, 140, 248, 0.14);
-  --wwa-candidate-border: rgba(129, 140, 248, 0.55);
+  /* solid, mixed over the page: a proposal lying on another time hides it, as cards do */
+  --wwa-candidate-bg: color-mix(in srgb, #818cf8 16%, var(--wwa-bg));
+  --wwa-candidate-border: color-mix(in srgb, #818cf8 55%, var(--wwa-bg));
   --wwa-candidate-text: #c7d2fe;
   --wwa-disabled: #52525b;
   --wwa-blocked-stripe: rgba(255, 255, 255, 0.08);
