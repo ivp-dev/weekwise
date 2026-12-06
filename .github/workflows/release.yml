@@ -4,7 +4,8 @@ name: Release
 # version: bump them all, to the tag's version, even those that did not change.
 # Run it by pushing a tag (git tag v0.1.0 && git push --tags) or by hand from the Actions tab.
 # Requires the NPM_TOKEN repository secret (an npm "Automation" or granular token
-# with publish rights to the @weekwise scope).
+# with publish rights to the @weekwise scope). A tag also gets its GitHub release, with notes
+# generated from the merged pull requests: edit them on GitHub to write them up.
 
 on:
   push:
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # the GitHub release
   id-token: write # npm provenance
 
 jobs:
@@ -49,3 +50,14 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
+      - name: Create the GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        # one already written by hand for this tag stays as it is
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "The release $GITHUB_REF_NAME exists."
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
