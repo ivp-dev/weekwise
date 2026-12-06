@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/dnd",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Small framework-agnostic store over native HTML drag and drop or pointer events, with optional React bindings.",
   "type": "module",
   "main": "./dist/index.cjs",

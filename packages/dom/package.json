@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/dom",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Framework-free day, week and month calendar with drag-and-drop events, rendered with plain DOM.",
   "type": "module",
   "main": "./dist/index.cjs",
