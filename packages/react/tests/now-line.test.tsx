@@ -13,7 +13,7 @@ describe("now line", () => {
   it("shows the current time on today's column", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2024, 4, 15, 10, 0));
-    renderWithLocalization(<Calendar>{() => null}</Calendar>);
+    renderWithLocalization(<Calendar renderEvent={() => null} />);
     expect(nowLine()?.dataset.now).toBe("10:00");
   });
 
@@ -21,9 +21,7 @@ describe("now line", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2024, 4, 15, 22, 0));
     renderWithLocalization(
-      <Calendar timeFrame={{ hourMin: 8, hourMax: 20 }} hideMinMaxTime>
-        {() => null}
-      </Calendar>
+      <Calendar timeFrame={{ hourMin: 8, hourMax: 20 }} hideMinMaxTime renderEvent={() => null} />
     );
     expect(nowLine()).toBeNull();
   });
@@ -31,7 +29,7 @@ describe("now line", () => {
   it("moves to the next day at midnight", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2024, 4, 15, 23, 59, 30));
-    renderWithLocalization(<Calendar>{() => null}</Calendar>);
+    renderWithLocalization(<Calendar renderEvent={() => null} />);
     const todayHeader = () => document.querySelector("[data-is-today] span")?.textContent;
     expect(todayHeader()).toBe("15");
 

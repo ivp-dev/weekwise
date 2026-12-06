@@ -14,18 +14,14 @@ const tab = (name: string) => screen.queryByRole("button", { name });
 
 describe("Calendar views", () => {
   it("offers every view, with or without options", () => {
-    const { rerender } = render(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>, {
+    const { rerender } = render(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />, {
       wrapper: LocalizationWrapper,
     });
     expect(tab("Day")).toBeInTheDocument();
     expect(tab("Week")).toBeInTheDocument();
     expect(tab("Month")).toBeInTheDocument();
 
-    rerender(
-      <Calendar defaultViewValue={FIXED_DATE} views={{ week: { timeStep: 30 } }}>
-        {() => null}
-      </Calendar>
-    );
+    rerender(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} views={{ week: { timeStep: 30 } }} />);
     expect(tab("Day")).toBeInTheDocument();
     expect(tab("Month")).toBeInTheDocument();
   });
@@ -34,9 +30,11 @@ describe("Calendar views", () => {
 describe("CalendarBase", () => {
   it("offers only the views given", () => {
     const { container } = renderWithLocalization(
-      <CalendarBase defaultViewValue={FIXED_DATE} views={{ week: weekView(), month: monthView() }}>
-        {() => null}
-      </CalendarBase>
+      <CalendarBase
+        defaultViewValue={FIXED_DATE}
+        renderEvent={() => null}
+        views={{ week: weekView(), month: monthView() }}
+      />
     );
 
     const tabs = [...container.querySelectorAll('[class*="viewTab"]')].map((element) => element.textContent);
@@ -46,9 +44,11 @@ describe("CalendarBase", () => {
 
   it("shows the first view when week is not offered", () => {
     const { container } = renderWithLocalization(
-      <CalendarBase defaultViewValue={FIXED_DATE} views={{ day: dayView(), month: monthView() }}>
-        {() => null}
-      </CalendarBase>
+      <CalendarBase
+        defaultViewValue={FIXED_DATE}
+        renderEvent={() => null}
+        views={{ day: dayView(), month: monthView() }}
+      />
     );
 
     expect(tab("Day")).toHaveAttribute("aria-selected", "true");
@@ -58,9 +58,7 @@ describe("CalendarBase", () => {
 
   it("leaves a view no longer offered", () => {
     const ui = (views: CalendarBaseViews<unknown>) => (
-      <CalendarBase defaultViewValue={FIXED_DATE} views={views}>
-        {() => null}
-      </CalendarBase>
+      <CalendarBase defaultViewValue={FIXED_DATE} renderEvent={() => null} views={views} />
     );
     const { rerender } = render(ui({ week: weekView(), month: monthView() }), { wrapper: LocalizationWrapper });
     act(() => tab("Month")?.click());
@@ -74,9 +72,11 @@ describe("CalendarBase", () => {
   it("draws the month view with its options", () => {
     const onDayClick = vi.fn();
     const { container } = renderWithLocalization(
-      <CalendarBase defaultViewValue={FIXED_DATE} views={{ month: monthView({ renderDay: () => "x", onDayClick }) }}>
-        {() => null}
-      </CalendarBase>
+      <CalendarBase
+        defaultViewValue={FIXED_DATE}
+        renderEvent={() => null}
+        views={{ month: monthView({ renderDay: () => "x", onDayClick }) }}
+      />
     );
 
     // a single view: no switch, and the month grid with the day content
@@ -100,6 +100,7 @@ describe("CalendarBase", () => {
         items={items}
         eventTimeFrameResolver={(item) => item}
         eventKeyResolver={(item) => item.id}
+        renderEvent={(item) => item.title}
         views={{
           week: weekView(),
           month: monthView({
@@ -109,9 +110,7 @@ describe("CalendarBase", () => {
             },
           }),
         }}
-      >
-        {(item) => item.title}
-      </CalendarBase>
+      />
     );
 
     expect(container.querySelector('[data-day-index="16"]')).toHaveTextContent("Standup");
@@ -119,9 +118,11 @@ describe("CalendarBase", () => {
 
   it("keeps the timeline mounted between day and week", () => {
     const { container } = renderWithLocalization(
-      <CalendarBase defaultViewValue={FIXED_DATE} views={{ day: dayView(), week: weekView() }}>
-        {() => null}
-      </CalendarBase>
+      <CalendarBase
+        defaultViewValue={FIXED_DATE}
+        renderEvent={() => null}
+        views={{ day: dayView(), week: weekView() }}
+      />
     );
     const viewport = container.querySelector("[data-day-index]")?.parentElement?.closest("div");
     act(() => tab("Day")?.click());
@@ -132,11 +133,7 @@ describe("CalendarBase", () => {
   it("needs at least one view", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() =>
-      renderWithLocalization(
-        <CalendarBase defaultViewValue={FIXED_DATE} views={{}}>
-          {() => null}
-        </CalendarBase>
-      )
+      renderWithLocalization(<CalendarBase defaultViewValue={FIXED_DATE} renderEvent={() => null} views={{}} />)
     ).toThrow("at least one view");
     error.mockRestore();
   });

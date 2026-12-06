@@ -19,7 +19,7 @@ function eventsFixture() {
 
 describe("Calendar", () => {
   it("renders the toolbar with navigation and view controls", () => {
-    renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
+    renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
 
     expect(screen.getByRole("button", { name: "Previous" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
@@ -31,7 +31,7 @@ describe("Calendar", () => {
   });
 
   it("renders the week view by default", () => {
-    const { container } = renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
+    const { container } = renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
 
     const weekdayHeaders = screen.getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/);
     expect(weekdayHeaders.length).toBe(7);
@@ -40,9 +40,7 @@ describe("Calendar", () => {
 
   it("renders the day view when view is day", () => {
     const { container } = renderWithLocalization(
-      <Calendar view="day" defaultViewValue={FIXED_DATE}>
-        {() => null}
-      </Calendar>
+      <Calendar view="day" defaultViewValue={FIXED_DATE} renderEvent={() => null} />
     );
 
     // day view renders a single header cell
@@ -52,9 +50,7 @@ describe("Calendar", () => {
 
   it("renders the month view when view is month", () => {
     const { container } = renderWithLocalization(
-      <Calendar view="month" defaultViewValue={FIXED_DATE}>
-        {() => null}
-      </Calendar>
+      <Calendar view="month" defaultViewValue={FIXED_DATE} renderEvent={() => null} />
     );
 
     // month view renders a 7-column weekday header
@@ -71,9 +67,8 @@ describe("Calendar", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     expect(screen.getByText("Standup")).toBeInTheDocument();
@@ -88,9 +83,8 @@ describe("Calendar", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     expect(screen.getByText("Standup")).toBeInTheDocument();
@@ -100,9 +94,7 @@ describe("Calendar", () => {
   it("switches view when a view tab is clicked", () => {
     const onChangeView = vi.fn();
     renderWithLocalization(
-      <Calendar defaultViewValue={FIXED_DATE} onChangeView={onChangeView}>
-        {() => null}
-      </Calendar>
+      <Calendar defaultViewValue={FIXED_DATE} onChangeView={onChangeView} renderEvent={() => null} />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Month" }));
@@ -113,9 +105,7 @@ describe("Calendar", () => {
   it("supports a fully controlled view", () => {
     const onChangeView = vi.fn();
     const { container, rerender } = renderWithLocalization(
-      <Calendar view="week" viewValue={FIXED_DATE} onChangeView={onChangeView}>
-        {() => null}
-      </Calendar>
+      <Calendar view="week" viewValue={FIXED_DATE} onChangeView={onChangeView} renderEvent={() => null} />
     );
 
     // the controlled value is respected
@@ -130,9 +120,7 @@ describe("Calendar", () => {
 
     rerender(
       <DateLocalizationProvider adapter={DateFnsAdapter}>
-        <Calendar view="month" viewValue={FIXED_DATE} onChangeView={onChangeView}>
-          {() => null}
-        </Calendar>
+        <Calendar view="month" viewValue={FIXED_DATE} onChangeView={onChangeView} renderEvent={() => null} />
       </DateLocalizationProvider>
     );
 
@@ -143,9 +131,12 @@ describe("Calendar", () => {
   it("supports a fully controlled view value", () => {
     const onChangeViewValue = vi.fn();
     const { rerender } = renderWithLocalization(
-      <Calendar view="month" viewValue={new Date(2024, 4, 15)} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar
+        view="month"
+        viewValue={new Date(2024, 4, 15)}
+        onChangeViewValue={onChangeViewValue}
+        renderEvent={() => null}
+      />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -159,9 +150,12 @@ describe("Calendar", () => {
     // the displayed month follows the controlled value
     rerender(
       <DateLocalizationProvider adapter={DateFnsAdapter}>
-        <Calendar view="month" viewValue={new Date(2024, 5, 15)} onChangeViewValue={onChangeViewValue}>
-          {() => null}
-        </Calendar>
+        <Calendar
+          view="month"
+          viewValue={new Date(2024, 5, 15)}
+          onChangeViewValue={onChangeViewValue}
+          renderEvent={() => null}
+        />
       </DateLocalizationProvider>
     );
 
@@ -172,9 +166,7 @@ describe("Calendar", () => {
   it("moves forward one week when the next button is clicked", () => {
     const onChangeViewValue = vi.fn();
     const { rerender } = renderWithLocalization(
-      <Calendar viewValue={FIXED_DATE} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar viewValue={FIXED_DATE} onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -182,9 +174,7 @@ describe("Calendar", () => {
 
     rerender(
       <DateLocalizationProvider adapter={DateFnsAdapter}>
-        <Calendar viewValue={new Date(2024, 4, 22)} onChangeViewValue={onChangeViewValue}>
-          {() => null}
-        </Calendar>
+        <Calendar viewValue={new Date(2024, 4, 22)} onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
       </DateLocalizationProvider>
     );
 
@@ -196,9 +186,7 @@ describe("Calendar", () => {
   it("returns to the current week when Today is clicked", () => {
     const onChangeViewValue = vi.fn();
     renderWithLocalization(
-      <Calendar defaultViewValue={FIXED_DATE} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar defaultViewValue={FIXED_DATE} onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
@@ -208,9 +196,7 @@ describe("Calendar", () => {
   it("opens the date navigator popover and selects a day", () => {
     const onChangeViewValue = vi.fn();
     renderWithLocalization(
-      <Calendar defaultViewValue={FIXED_DATE} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar defaultViewValue={FIXED_DATE} onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
     );
 
     const toggle = screen.getByRole("button", { name: /Choose date/i });
@@ -227,9 +213,7 @@ describe("Calendar", () => {
 
   it("renders with a custom className on the root", () => {
     const { container } = renderWithLocalization(
-      <Calendar defaultViewValue={FIXED_DATE} className="my-calendar">
-        {() => null}
-      </Calendar>
+      <Calendar defaultViewValue={FIXED_DATE} className="my-calendar" renderEvent={() => null} />
     );
 
     const root = container.querySelector('[class*="root"]');
@@ -239,9 +223,7 @@ describe("Calendar", () => {
 
   it("applies the scrollable modifier class", () => {
     const { container } = renderWithLocalization(
-      <Calendar scrollable defaultViewValue={FIXED_DATE}>
-        {() => null}
-      </Calendar>
+      <Calendar scrollable defaultViewValue={FIXED_DATE} renderEvent={() => null} />
     );
 
     expect(container.querySelector('[class*="root_scrollable"]')).not.toBeNull();
@@ -249,9 +231,12 @@ describe("Calendar", () => {
 
   it("hides time rows outside the provided time frame", () => {
     const { container } = renderWithLocalization(
-      <Calendar hideMinMaxTime timeFrame={{ hourMin: 9, hourMax: 17 }} defaultViewValue={FIXED_DATE}>
-        {() => null}
-      </Calendar>
+      <Calendar
+        hideMinMaxTime
+        timeFrame={{ hourMin: 9, hourMax: 17 }}
+        defaultViewValue={FIXED_DATE}
+        renderEvent={() => null}
+      />
     );
 
     // 8 one-hour rows between 09:00 and 17:00
@@ -266,9 +251,8 @@ describe("Calendar", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     expect(screen.getByText("Custom")).toBeInTheDocument();
@@ -276,7 +260,7 @@ describe("Calendar", () => {
 
   it("renders items with the default resolvers", () => {
     const items = [{ id: "default-resolved", title: "Default", start: new Date(), end: new Date() }];
-    renderWithLocalization(<Calendar items={items}>{(item) => <span>{item.title}</span>}</Calendar>);
+    renderWithLocalization(<Calendar items={items} renderEvent={(item) => <span>{item.title}</span>} />);
 
     expect(screen.getByText("Default")).toBeInTheDocument();
   });
@@ -291,9 +275,8 @@ describe("Calendar", () => {
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
         onEventChange={onEventChange}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     const chip = getDragSource(container, "Standup");
@@ -317,9 +300,12 @@ describe("Calendar", () => {
   it("navigates between months in month view", () => {
     const onChangeViewValue = vi.fn();
     renderWithLocalization(
-      <Calendar view="month" viewValue={new Date(2024, 4, 15)} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar
+        view="month"
+        viewValue={new Date(2024, 4, 15)}
+        onChangeViewValue={onChangeViewValue}
+        renderEvent={() => null}
+      />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -332,9 +318,12 @@ describe("Calendar", () => {
   it("navigates to the previous month in month view", () => {
     const onChangeViewValue = vi.fn();
     renderWithLocalization(
-      <Calendar view="month" viewValue={new Date(2024, 4, 15)} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar
+        view="month"
+        viewValue={new Date(2024, 4, 15)}
+        onChangeViewValue={onChangeViewValue}
+        renderEvent={() => null}
+      />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Previous" }));

@@ -20,9 +20,8 @@ right edge to change the days it covers, double-click an empty day to add an eve
 <Calendar
   defaultView="month"
   {...props}
->
-  {(event, view) => (view === "month" ? <span>{event.title}</span> : <Card event={event} />)}
-</Calendar>
+  renderEvent={(event, view) => (view === "month" ? <span>{event.title}</span> : <Card event={event} />)}
+/>
 ```
 
 ## Day content and day clicks

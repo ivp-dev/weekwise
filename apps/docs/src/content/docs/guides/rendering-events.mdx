@@ -14,11 +14,12 @@ You render the content of each event yourself; the calendar positions it.
 
 ## React
 
-`children` is a function of the item, the view and the part of the event being drawn:
+`renderEvent` is a function of the item, the view and the part of the event being drawn:
 
 ```tsx
-<Calendar {...props}>
-  {(event, view, part) =>
+<Calendar
+  {...props}
+  renderEvent={(event, view, part) =>
     view === "month" ? (
       <span>{event.title}</span>
     ) : (
@@ -36,7 +37,7 @@ You render the content of each event yourself; the calendar positions it.
       </div>
     )
   }
-</Calendar>
+/>
 ```
 
 An event across midnight is drawn in every day it covers. `part.isStart` is `false` on the parts

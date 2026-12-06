@@ -15,25 +15,17 @@ function renderCalendar(ui: React.ReactElement) {
 
 describe("server-side rendering", () => {
   it("renders the week view without throwing", () => {
-    const html = renderCalendar(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
+    const html = renderCalendar(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
     expect(html.length).toBeGreaterThan(0);
   });
 
   it("renders the day view without throwing", () => {
-    const html = renderCalendar(
-      <Calendar view="day" defaultViewValue={FIXED_DATE}>
-        {() => null}
-      </Calendar>
-    );
+    const html = renderCalendar(<Calendar view="day" defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
     expect(html.length).toBeGreaterThan(0);
   });
 
   it("renders the month view without throwing", () => {
-    const html = renderCalendar(
-      <Calendar view="month" defaultViewValue={FIXED_DATE}>
-        {() => null}
-      </Calendar>
-    );
+    const html = renderCalendar(<Calendar view="month" defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
     expect(html.length).toBeGreaterThan(0);
   });
 
@@ -47,15 +39,14 @@ describe("server-side rendering", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
     expect(html).toContain("Standup");
   });
 
   it("renders the today timeline without throwing", () => {
-    const html = renderCalendar(<Calendar defaultViewValue={new Date()}>{() => null}</Calendar>);
+    const html = renderCalendar(<Calendar defaultViewValue={new Date()} renderEvent={() => null} />);
     expect(html.length).toBeGreaterThan(0);
   });
 });

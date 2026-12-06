@@ -96,7 +96,7 @@ function Picker<T extends string>(props: {
 
 type TemporalCalendarProps = Omit<
   CalendarProps<Meeting, ZonedDateTime>,
-  "items" | "children" | "eventTimeFrameResolver" | "eventKeyResolver"
+  "items" | "renderEvent" | "eventTimeFrameResolver" | "eventKeyResolver"
 > & {
   /** Adapter settings; a new value makes a new adapter. */
   adapter: TemporalAdapterOptions;
@@ -148,8 +148,7 @@ function TemporalCalendar({
           if (title) setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, title } : e)));
         }}
         onEventDelete={(item) => setItems((prev) => prev.filter((e) => e.id !== item.id))}
-      >
-        {(item, view, part) =>
+        renderEvent={(item, view, part) =>
           view === "month" ? (
             <div style={monthEventStyle}>
               {adapter.format(item.start, "timeShort")} {item.title}
@@ -163,7 +162,7 @@ function TemporalCalendar({
             </div>
           )
         }
-      </Calendar>
+      />
       {showLog && (
         <ul style={logStyle}>
           {log.map((line) => (

@@ -105,7 +105,7 @@ export function Demo({ children }: { children: ReactNode }) {
 
 export type EditableCalendarProps = Omit<
   ComponentProps<typeof Calendar<Event>>,
-  "items" | "children" | "eventTimeFrameResolver" | "eventKeyResolver"
+  "items" | "renderEvent" | "eventTimeFrameResolver" | "eventKeyResolver"
 > & {
   initialEvents?: Event[];
   /** Replaces the default event content. */
@@ -114,7 +114,7 @@ export type EditableCalendarProps = Omit<
 
 export type EditableCalendarBaseProps = Omit<
   ComponentProps<typeof CalendarBase<Event>>,
-  "items" | "children" | "eventTimeFrameResolver" | "eventKeyResolver"
+  "items" | "renderEvent" | "eventTimeFrameResolver" | "eventKeyResolver"
 > & {
   initialEvents?: Event[];
 };
@@ -167,7 +167,7 @@ export function useEditableEvents(
     onEventChange: changeEvent,
     onEventEdit: editEvent,
     onEventDelete: deleteEvent,
-    children: (item: Event, view: CalendarView, part: EventPart) => {
+    renderEvent: (item: Event, view: CalendarView, part: EventPart) => {
       if (renderEvent) {
         return renderEvent(item, view, part);
       }

@@ -38,14 +38,14 @@ afterEach(() => {
 describe("compact layout", () => {
   it("is regular in a wide container", () => {
     mockWidth(1200);
-    const { container } = renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
+    const { container } = renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
     expect(container.firstElementChild?.hasAttribute("data-ww-size")).toBe(false);
     expect(viewportHeight(container)).toBe(`${24 * 60}px`);
   });
 
   it("has shorter hours in a compact container", () => {
     mockWidth(760);
-    const { container } = renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
+    const { container } = renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
     expect(container.firstElementChild?.getAttribute("data-ww-size")).toBe("compact");
     expect(viewportHeight(container)).toBe(`${24 * 44}px`);
   });
@@ -54,9 +54,7 @@ describe("compact layout", () => {
     mockWidth(390);
     const onChangeView = vi.fn();
     const { container } = renderWithLocalization(
-      <Calendar defaultViewValue={FIXED_DATE} onChangeView={onChangeView}>
-        {() => null}
-      </Calendar>
+      <Calendar defaultViewValue={FIXED_DATE} onChangeView={onChangeView} renderEvent={() => null} />
     );
     expect(container.firstElementChild?.getAttribute("data-ww-size")).toBe("narrow");
     expect(viewportHeight(container)).toBe(`${24 * 40}px`);
@@ -82,7 +80,7 @@ describe("compact layout", () => {
 
   it("closes the view list with Escape and on a click outside", () => {
     mockWidth(390);
-    renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE}>{() => null}</Calendar>);
+    renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
     const toggle = screen.getByRole("button", { name: "View: Week" });
 
     fireEvent.click(toggle);
@@ -110,9 +108,8 @@ describe("hidden events", () => {
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
         scrollable
-      >
-        {(item) => item.title}
-      </Calendar>
+        renderEvent={(item) => item.title}
+      />
     );
     const scroller = container.querySelector<HTMLElement>('[class*="root__main"] > [class*="root__body"]');
     const scrollTo = vi.fn();
@@ -135,9 +132,8 @@ describe("hidden events", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => item.title}
-      </Calendar>
+        renderEvent={(item) => item.title}
+      />
     );
     expect(screen.queryByRole("button", { name: /events:/ })).toBeNull();
   });

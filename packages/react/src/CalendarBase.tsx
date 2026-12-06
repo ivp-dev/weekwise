@@ -42,7 +42,7 @@ export default function CalendarBase<TValue, TDate = Date>(publicProps: Calendar
   const {
     ref: forwardedRef,
     disabled = false,
-    children: eventRenderer,
+    renderEvent: eventRenderer,
     views: viewsProp,
     hideMinMaxTime = false,
     timeFrame,
