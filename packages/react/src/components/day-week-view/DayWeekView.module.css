@@ -3,7 +3,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  background-color: var(--ww-bg, #fff);
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
   -webkit-user-select: none;
   user-select: none;
 }
@@ -25,8 +25,8 @@
       var(--calendar-column-count, 1),
       minmax(0, 1fr)
     );
-  background-color: var(--ww-bg, #fff);
-  border-bottom: 1px solid var(--ww-border, #ededeb);
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
+  border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
 }
 
 /* the scrolled timeline and the buttons over it */
@@ -60,7 +60,7 @@
 }
 
 .root__column[data-is-today="true"] {
-  background-color: var(--ww-today-bg, #fafaff);
+  background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
 }
 
 .root__column::after {
@@ -72,7 +72,7 @@
   right: 0;
   pointer-events: none;
   z-index: 2;
-  background-color: var(--ww-border, #ededeb);
+  background-color: var(--ww-border, light-dark(#ededeb, #2a2a2f));
 }
 
 .root__column:first-of-type::after {
@@ -100,11 +100,11 @@
   right: 0;
   top: 0;
   bottom: 0;
-  background-color: var(--ww-border, #ededeb);
+  background-color: var(--ww-border, light-dark(#ededeb, #2a2a2f));
 }
 
 .root__headerCell[data-is-today="true"] {
-  background-color: var(--ww-today-bg, #fafaff);
+  background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
 }
 
 /* a day of the week that opens in the day view */
@@ -119,12 +119,12 @@
 }
 
 .root__headerCell_isButton:hover {
-  background-color: var(--ww-accent-soft, #eef0ff);
+  background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
 }
 
 .root__headerCell_isButton:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__headerCellDay {
@@ -144,7 +144,7 @@
 .root__headerCellName {
   font-size: 13px;
   font-weight: 600;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   text-transform: capitalize;
 }
 
@@ -156,7 +156,7 @@
 .root__headerCell[data-is-today="true"] .root__headerCellDay,
 .root__headerCell[data-is-today="true"] .root__headerCellName,
 .root__headerCell[data-is-today="true"] .root__headerCellToday {
-  color: var(--ww-accent, #4f46e5);
+  color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__headerCell[data-is-today="true"] .root__headerCellDay {
@@ -182,7 +182,7 @@
   right: 0;
   bottom: 0;
   height: 1px;
-  background-color: var(--ww-border, #ededeb);
+  background-color: var(--ww-border, light-dark(#ededeb, #2a2a2f));
 }
 
 .root__timeStep {
@@ -194,11 +194,11 @@
   position: absolute;
   width: 100%;
   bottom: 0;
-  border-bottom: 1px dashed var(--ww-border-soft, #f2f2f0);
+  border-bottom: 1px dashed var(--ww-border-soft, light-dark(#f2f2f0, #232327));
 }
 
 .root__timeStep_overTime {
-  background-color: var(--ww-bg-blocked, #fafaf8);
+  background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
 }
 
 .root__rowHeadTime {
@@ -210,7 +210,7 @@
   font-weight: 500;
   line-height: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   grid-row: 1 / -1;
   -webkit-user-select: none;
   user-select: none;
@@ -256,10 +256,10 @@
   line-height: 1;
   white-space: nowrap;
   overflow: hidden;
-  color: var(--ww-text, #18181b);
-  background-color: var(--ww-bg, #fff);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
   box-shadow:
-    0 0 0 1px var(--ww-control-border, #e4e4e1),
+    0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
     0 1px 2px rgba(24, 24, 27, 0.06);
   pointer-events: auto;
   transition: background-color 0.15s;
@@ -274,19 +274,19 @@
 }
 
 .root__hiddenEvents:hover {
-  background-color: var(--ww-surface, #f4f4f2);
+  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
 }
 
 .root__hiddenEvents:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__hiddenEventsIcon {
   flex-shrink: 0;
   width: 9px;
   height: auto;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
 }
 
 .root__hiddenEvents[data-direction="above"] .root__hiddenEventsIcon {
@@ -345,8 +345,8 @@
   border-radius: 12px;
   font-size: 13px;
   letter-spacing: 0;
-  color: var(--ww-bg, #fff);
-  background-color: var(--ww-accent, #4f46e5);
+  color: var(--ww-bg, light-dark(#fff, #18181b));
+  background-color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 :where([data-ww-size="narrow"]) .root__headerCellDay {

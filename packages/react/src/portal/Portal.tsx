@@ -34,7 +34,9 @@ function readTheme(source: Element | null | undefined): CSSProperties {
   for (const name of THEME_PROPERTIES) {
     const value = computed.getPropertyValue(name).trim();
     if (value) {
-      theme[name === "font-family" ? "fontFamily" : name] = value;
+      // a custom property keeps its name; a CSS property is camelCased, as React wants it
+      theme[name.startsWith("--") ? name : name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())] =
+        value;
     }
   }
   return theme;

@@ -15,9 +15,9 @@
   align-items: center;
   height: 44px;
   border-radius: 12px;
-  background: var(--ww-bg, #fff);
+  background: var(--ww-bg, light-dark(#fff, #18181b));
   box-shadow:
-    0 0 0 1px var(--ww-control-border, #e4e4e1),
+    0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
     0 1px 2px rgba(24, 24, 27, 0.05);
 }
 
@@ -30,23 +30,23 @@
   padding: 0 16px;
   font-size: 14px;
   font-weight: 600;
-  border-left: 1px solid var(--ww-border, #ededeb);
-  border-right: 1px solid var(--ww-border, #ededeb);
+  border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+  border-right: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   transition: background-color 0.15s;
 }
 
 .root__today:hover {
-  background-color: var(--ww-surface, #f4f4f2);
+  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
 }
 
 .root__today:disabled {
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   cursor: default;
 }
 
 .root__today:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__viewList {
@@ -60,27 +60,27 @@
   border-radius: 9px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--ww-muted, #63636b);
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   transition:
     color 0.1s,
     background-color 0.1s;
 }
 
 .root__viewTab:hover {
-  color: var(--ww-text, #18181b);
-  background-color: var(--ww-surface, #f4f4f2);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
 }
 
 .root__viewTab:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
 .root__viewTab_isActive,
 .root__viewTab_isActive:hover,
 .root__viewTab[aria-selected="true"] {
-  background-color: var(--ww-text, #18181b);
-  color: var(--ww-bg, #fff);
+  background-color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  color: var(--ww-bg, light-dark(#fff, #18181b));
   font-weight: 600;
 }
 

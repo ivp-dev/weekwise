@@ -12,7 +12,7 @@
 }
 
 .root_isDragging {
-  outline: 1.5px dashed var(--ww-accent, #4f46e5);
+  outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
   outline-offset: 1px;
   border-radius: 8px;
   transition-duration: 0s;
@@ -35,5 +35,5 @@
 
 .root_isBlocked {
   filter: grayscale(1);
-  outline-color: var(--ww-now, #d93d42);
+  outline-color: var(--ww-now, light-dark(#d93d42, #f0575c));
 }

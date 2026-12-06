@@ -1,6 +1,11 @@
 /*
  * weekwise DOM calendar styles.
  *
+ * Light and dark: the colours follow the `color-scheme` of the page (or of the calendar's
+ * container), through light-dark(). A page that declares `color-scheme: light dark` gets the
+ * dark colours in a dark browser; a page that declares nothing stays light. The values below
+ * are the light ones.
+ *
  * Theme: set any of these custom properties on the calendar's container (or :root):
  *   --ww-accent: #4f46e5;          today, focus rings, active date in the picker
  *   --ww-accent-soft: #eef0ff;     hover and drop-target tint
@@ -28,6 +33,17 @@
  * overrides them without specificity tricks.
  */
 @layer weekwise {
+  /*
+   * light-dark() needs Safari 17.5, Chrome 123, Firefox 120. A bundler with an older CSS target
+   * rewrites it into var(--lightningcss-light, a) var(--lightningcss-dark, b): these defaults keep
+   * that light instead of invalid, and a page that declares color-scheme in its own (likewise
+   * rewritten) stylesheet sets them on :root, which wins over :where(:root).
+   */
+  :where(:root) {
+    --lightningcss-light: initial;
+    --lightningcss-dark: ;
+  }
+
   .ww-calendar {
     display: flex;
     flex-direction: column;
@@ -36,8 +52,8 @@
     overflow: hidden;
     box-sizing: border-box;
     padding: 4px 12px 12px;
-    color: var(--ww-text, #18181b);
-    background: var(--ww-surface, #f4f4f2);
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    background: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
     font-family: inherit;
   }
 
@@ -59,10 +75,10 @@
     position: relative;
     overflow: hidden;
     display: flex;
-    background: var(--ww-bg, #fff);
+    background: var(--ww-bg, light-dark(#fff, #18181b));
     border-radius: var(--ww-radius, 18px);
     box-shadow:
-      0 0 0 1px var(--ww-border, #ededeb),
+      0 0 0 1px var(--ww-border, light-dark(#ededeb, #2a2a2f)),
       0 2px 6px rgba(24, 24, 27, 0.04);
   }
 
@@ -85,7 +101,7 @@
   .ww-calendar button:focus-visible,
   .ww-popover button:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   /* ------------------------------------------------------------- toolbar */
@@ -119,7 +135,7 @@
 
   .ww-calendar .ww-navigator__toggle:hover,
   .ww-calendar .ww-navigator__toggle[aria-expanded="true"] {
-    background-color: rgba(24, 24, 27, 0.06);
+    background-color: light-dark(rgba(24, 24, 27, 0.06), rgba(255, 255, 255, 0.08));
   }
 
   .ww-navigator__label {
@@ -131,7 +147,7 @@
 
   .ww-navigator__icon {
     flex-shrink: 0;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     transition: transform 0.2s;
   }
 
@@ -146,9 +162,9 @@
     align-items: center;
     height: 44px;
     border-radius: 12px;
-    background: var(--ww-bg, #fff);
+    background: var(--ww-bg, light-dark(#fff, #18181b));
     box-shadow:
-      0 0 0 1px var(--ww-control-border, #e4e4e1),
+      0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
       0 1px 2px rgba(24, 24, 27, 0.05);
   }
 
@@ -162,7 +178,7 @@
     justify-content: center;
     width: 44px;
     height: 44px;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     transition:
       background-color 0.15s,
       color 0.15s;
@@ -173,19 +189,19 @@
     padding: 0 16px;
     font-size: 14px;
     font-weight: 600;
-    border-left: 1px solid var(--ww-border, #ededeb);
-    border-right: 1px solid var(--ww-border, #ededeb);
+    border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+    border-right: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
     transition: background-color 0.15s;
   }
 
   .ww-calendar .ww-nav-btn:hover,
   .ww-calendar .ww-toolbar__today:hover {
-    background-color: var(--ww-surface, #f4f4f2);
-    color: var(--ww-text, #18181b);
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
   }
 
   .ww-calendar .ww-toolbar__nav button:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-toolbar__views {
@@ -199,21 +215,21 @@
     border-radius: 9px;
     font-size: 14px;
     font-weight: 500;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     transition:
       color 0.1s,
       background-color 0.1s;
   }
 
   .ww-calendar .ww-toolbar__view:hover {
-    color: var(--ww-text, #18181b);
-    background-color: var(--ww-surface, #f4f4f2);
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
   }
 
   .ww-calendar .ww-toolbar__view--active,
   .ww-calendar .ww-toolbar__view--active:hover {
-    background-color: var(--ww-text, #18181b);
-    color: var(--ww-bg, #fff);
+    background-color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    color: var(--ww-bg, light-dark(#fff, #18181b));
     font-weight: 600;
   }
 
@@ -231,22 +247,22 @@
     border-radius: 9px;
     font-size: 12px;
     font-weight: 600;
-    background: var(--ww-bg, #fff);
+    background: var(--ww-bg, light-dark(#fff, #18181b));
     box-shadow:
-      0 0 0 1px var(--ww-control-border, #e4e4e1),
+      0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
       0 1px 2px rgba(24, 24, 27, 0.05);
     transition: background-color 0.15s;
   }
 
   .ww-calendar .ww-view-select:hover,
   .ww-calendar .ww-view-select[aria-expanded="true"] {
-    background-color: var(--ww-surface, #f4f4f2);
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
   }
 
   .ww-view-select__icon {
     width: 10px;
     height: auto;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     transition: transform 0.2s;
   }
 
@@ -260,11 +276,11 @@
     min-width: 140px;
     padding: 4px;
     box-sizing: border-box;
-    color: var(--ww-text, #18181b);
-    background-color: var(--ww-bg, #fff);
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    background-color: var(--ww-bg, light-dark(#fff, #18181b));
     border-radius: 12px;
     box-shadow:
-      0 0 0 1px var(--ww-control-border, #e4e4e1),
+      0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
       0 12px 32px rgba(24, 24, 27, 0.12);
   }
 
@@ -289,16 +305,16 @@
   }
 
   .ww-view-list__option--active {
-    background-color: var(--ww-surface, #f4f4f2);
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
   }
 
   .ww-view-list__option--active:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-view-list__check {
     flex-shrink: 0;
-    color: var(--ww-accent, #4f46e5);
+    color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   /* ------------------------------------------------------ date picker */
@@ -308,11 +324,11 @@
     width: 304px;
     padding: 12px;
     box-sizing: border-box;
-    background: var(--ww-bg, #fff);
-    color: var(--ww-text, #18181b);
+    background: var(--ww-bg, light-dark(#fff, #18181b));
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
     border-radius: 16px;
     box-shadow:
-      0 0 0 1px var(--ww-control-border, #e4e4e1),
+      0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
       0 12px 32px rgba(24, 24, 27, 0.12);
   }
 
@@ -338,12 +354,12 @@
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }
 
   .ww-popover__header button:hover {
-    background-color: var(--ww-surface, #f4f4f2);
-    color: var(--ww-text, #18181b);
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
   }
 
   .ww-popover__title {
@@ -362,7 +378,7 @@
     font-size: 11px;
     font-weight: 600;
     line-height: 16px;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     padding: 6px 0;
   }
 
@@ -377,18 +393,18 @@
   }
 
   .ww-popover__day:hover {
-    background-color: var(--ww-surface, #f4f4f2);
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
   }
 
   .ww-popover .ww-popover__day--outside {
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     font-weight: 400;
   }
 
   .ww-popover .ww-popover__day--selected {
     border-radius: 0;
-    background-color: var(--ww-accent-soft, #eef0ff);
-    color: var(--ww-accent, #4f46e5);
+    background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
+    color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-popover .ww-popover__day--range-start {
@@ -402,7 +418,7 @@
   }
 
   .ww-popover .ww-popover__day--today {
-    color: var(--ww-accent, #4f46e5);
+    color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
     font-weight: 700;
   }
 
@@ -439,7 +455,7 @@
 
   .ww-dayweek__head {
     flex: 0 0 auto;
-    border-bottom: 1px solid var(--ww-border, #ededeb);
+    border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-dayweek--scrollable .ww-dayweek__head {
@@ -456,13 +472,13 @@
     min-height: 64px;
     padding: 8px 14px;
     box-sizing: border-box;
-    border-left: 1px solid var(--ww-border, #ededeb);
+    border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
     white-space: nowrap;
     overflow: hidden;
   }
 
   .ww-dayweek__day-header[data-today] {
-    background-color: var(--ww-today-bg, #fafaff);
+    background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
   }
 
   /* a day of the week that opens in the day view */
@@ -479,12 +495,12 @@
   }
 
   button.ww-dayweek__day-header:hover {
-    background-color: var(--ww-accent-soft, #eef0ff);
+    background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
   }
 
   button.ww-dayweek__day-header:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-dayweek__day-number {
@@ -504,7 +520,7 @@
   .ww-dayweek__day-name {
     font-size: 13px;
     font-weight: 600;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     text-transform: capitalize;
   }
 
@@ -516,7 +532,7 @@
   .ww-dayweek__day-header[data-today] .ww-dayweek__day-number,
   .ww-dayweek__day-header[data-today] .ww-dayweek__day-name,
   .ww-dayweek__day-header[data-today] .ww-dayweek__day-today {
-    color: var(--ww-accent, #4f46e5);
+    color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-dayweek__day-header[data-today] .ww-dayweek__day-number {
@@ -586,10 +602,10 @@
     line-height: 1;
     white-space: nowrap;
     overflow: hidden;
-    color: var(--ww-text, #18181b);
-    background-color: var(--ww-bg, #fff);
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    background-color: var(--ww-bg, light-dark(#fff, #18181b));
     box-shadow:
-      0 0 0 1px var(--ww-control-border, #e4e4e1),
+      0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
       0 1px 2px rgba(24, 24, 27, 0.06);
     pointer-events: auto;
     transition: background-color 0.15s;
@@ -604,14 +620,14 @@
   }
 
   .ww-calendar .ww-hidden-events:hover {
-    background-color: var(--ww-surface, #f4f4f2);
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
   }
 
   .ww-hidden-events__icon {
     flex-shrink: 0;
     width: 9px;
     height: auto;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }
 
   .ww-hidden-events[data-direction="above"] .ww-hidden-events__icon {
@@ -629,7 +645,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    border-bottom: 1px solid var(--ww-border, #ededeb);
+    border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-dayweek__step {
@@ -638,11 +654,11 @@
   }
 
   .ww-dayweek__step:not(:last-child) {
-    border-bottom: 1px dashed var(--ww-border-soft, #f2f2f0);
+    border-bottom: 1px dashed var(--ww-border-soft, light-dark(#f2f2f0, #232327));
   }
 
   .ww-dayweek__step--out {
-    background-color: var(--ww-bg-blocked, #fafaf8);
+    background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
   }
 
   .ww-dayweek__time {
@@ -656,12 +672,12 @@
     font-weight: 500;
     line-height: 12px;
     font-variant-numeric: tabular-nums;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }
 
   .ww-dayweek__column {
     position: relative;
-    border-left: 1px solid var(--ww-border, #ededeb);
+    border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-dayweek__drawer {
@@ -674,12 +690,12 @@
   }
 
   .ww-dayweek__drawer[data-today] {
-    background-color: var(--ww-today-bg, #fafaff);
+    background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
   }
 
   .ww-dayweek__drawer[data-past],
   .ww-dayweek__drawer[data-disabled] {
-    background-color: var(--ww-bg-blocked, #fafaf8);
+    background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
   }
 
   .ww-dayweek__elapsed {
@@ -687,7 +703,7 @@
     top: 0;
     left: 0;
     right: 0;
-    background-color: var(--ww-bg-blocked, #fafaf8);
+    background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
     pointer-events: none;
   }
 
@@ -704,7 +720,7 @@
     width: 100%;
     z-index: 5;
     border-radius: 8px;
-    background-color: var(--ww-spotlight, rgba(79, 70, 229, 0.08));
+    background-color: var(--ww-spotlight, light-dark(rgba(79, 70, 229, 0.08), rgba(129, 140, 248, 0.14)));
     pointer-events: none;
   }
 
@@ -729,7 +745,7 @@
     margin-top: -0.5px;
     background-image: repeating-linear-gradient(
       to right,
-      color-mix(in srgb, var(--ww-now, #d93d42) 60%, transparent) 0 8px,
+      color-mix(in srgb, var(--ww-now, light-dark(#d93d42, #f0575c)) 60%, transparent) 0 8px,
       transparent 8px 12px
     );
   }
@@ -748,7 +764,7 @@
     white-space: nowrap;
     height: 18px;
     border-radius: 5px;
-    background: var(--ww-now, #d93d42);
+    background: var(--ww-now, light-dark(#d93d42, #f0575c));
     color: #fff;
     font-size: 11px;
     font-weight: 600;
@@ -761,7 +777,7 @@
     left: 0;
     right: 0;
     z-index: 4;
-    background-color: var(--ww-now, #d93d42);
+    background-color: var(--ww-now, light-dark(#d93d42, #f0575c));
   }
 
   .ww-now-marker::before {
@@ -772,7 +788,7 @@
     width: 10px;
     height: 10px;
     border-radius: 100%;
-    background: var(--ww-now, #d93d42);
+    background: var(--ww-now, light-dark(#d93d42, #f0575c));
   }
 
   .ww-dayweek__drawer[data-off-limits] .ww-now-marker,
@@ -787,9 +803,9 @@
     overflow: hidden;
     z-index: 2;
     border-radius: 8px;
-    border: 1px solid var(--ww-event-border, #dadffb);
-    background-color: var(--ww-event-bg, #eef0ff);
-    color: var(--ww-event-text, #3730a3);
+    border: 1px solid var(--ww-event-border, light-dark(#dadffb, #3b3c70));
+    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+    color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
     font-size: 12px;
     font-weight: 600;
     line-height: 16px;
@@ -799,7 +815,7 @@
     -webkit-user-select: none;
     user-select: none;
     /* a ring of the background: an event lying on another stands out from it */
-    box-shadow: 0 0 0 1px var(--ww-bg, #fff);
+    box-shadow: 0 0 0 1px var(--ww-bg, light-dark(#fff, #18181b));
     transition: box-shadow 0.15s;
     /* content can fit a short event: @container ww-event (max-height: ...) */
     container: ww-event / size;
@@ -807,14 +823,14 @@
 
   .ww-event:hover {
     box-shadow:
-      0 0 0 1px var(--ww-bg, #fff),
+      0 0 0 1px var(--ww-bg, light-dark(#fff, #18181b)),
       0 4px 12px rgba(24, 24, 27, 0.08);
   }
 
   .ww-event:focus-visible {
     outline: none;
     box-shadow:
-      0 0 0 2px var(--ww-accent, #4f46e5),
+      0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8)),
       0 6px 16px rgba(24, 24, 27, 0.12);
   }
 
@@ -907,7 +923,7 @@
   .ww-event--resizing,
   .ww-event--ghost {
     z-index: 3;
-    outline: 1.5px dashed var(--ww-accent, #4f46e5);
+    outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
     outline-offset: 1px;
   }
 
@@ -920,7 +936,7 @@
   .ww-event--blocked,
   .ww-month__event--blocked {
     filter: grayscale(1);
-    outline: 1.5px dashed var(--ww-now, #d93d42);
+    outline: 1.5px dashed var(--ww-now, light-dark(#d93d42, #f0575c));
     outline-offset: 1px;
   }
 
@@ -948,8 +964,8 @@
     z-index: 100;
     padding: 6px 10px;
     border-radius: 8px;
-    background-color: var(--ww-preview-bg, #18181b);
-    color: var(--ww-preview-text, #fff);
+    background-color: var(--ww-preview-bg, light-dark(#18181b, #f4f4f5));
+    color: var(--ww-preview-text, light-dark(#fff, #18181b));
     font-size: 12px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -973,7 +989,7 @@
   .ww-month__head {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    border-bottom: 1px solid var(--ww-border, #ededeb);
+    border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-month__weekday {
@@ -981,7 +997,7 @@
     font-size: 12px;
     font-weight: 600;
     line-height: 16px;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
@@ -1007,7 +1023,7 @@
   }
 
   .ww-month__week:not(:last-child) {
-    border-bottom: 1px solid var(--ww-border, #ededeb);
+    border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-month__day {
@@ -1022,23 +1038,23 @@
   }
 
   .ww-month__day + .ww-month__day {
-    border-left: 1px solid var(--ww-border, #ededeb);
+    border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-month__day[data-outside] {
-    background-color: var(--ww-bg-muted, #fafaf8);
+    background-color: var(--ww-bg-muted, light-dark(#fafaf8, #1e1e22));
   }
 
   .ww-month__day[data-disabled] {
-    background-color: var(--ww-bg-blocked, #fafaf8);
+    background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
   }
 
   .ww-month__day[data-today] {
-    background-color: var(--ww-today-bg, #fafaff);
+    background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
   }
 
   .ww-month__day--over {
-    background-color: var(--ww-accent-soft, #eef0ff);
+    background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
   }
 
   /* the drop target's frame: above the bars, which would cover a border of the cell */
@@ -1048,7 +1064,7 @@
     inset: 0;
     z-index: 2;
     pointer-events: none;
-    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-month__day-number {
@@ -1077,11 +1093,11 @@
   }
 
   button.ww-month__day-number:hover {
-    background-color: var(--ww-accent-soft, #eef0ff);
+    background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
   }
 
   button.ww-month__day-number:focus-visible {
-    outline: 2px solid var(--ww-accent, #4f46e5);
+    outline: 2px solid var(--ww-accent, light-dark(#4f46e5, #818cf8));
     outline-offset: -2px;
   }
 
@@ -1099,20 +1115,20 @@
   }
 
   .ww-month__day[role="button"]:hover {
-    background-color: var(--ww-accent-soft, #eef0ff);
+    background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
   }
 
   .ww-month__day[role="button"]:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-month__day[data-outside] .ww-month__day-number {
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }
 
   .ww-month__day[data-today] .ww-month__day-number {
-    color: var(--ww-accent, #4f46e5);
+    color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
     font-weight: 700;
   }
 
@@ -1129,7 +1145,7 @@
     white-space: nowrap;
     box-sizing: border-box;
     border-radius: 6px;
-    color: var(--ww-text, #18181b);
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
     padding: 2px 8px;
     font-size: 12px;
     font-weight: 600;
@@ -1149,22 +1165,22 @@
     height: 7px;
     margin-right: 6px;
     border-radius: 50%;
-    background: var(--ww-event-dot, var(--ww-event-text, #3730a3));
+    background: var(--ww-event-dot, var(--ww-event-text, light-dark(#3730a3, #c7d2fe)));
   }
 
   .ww-month__event:hover {
-    background-color: var(--ww-event-bg, #eef0ff);
+    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
   }
 
   .ww-month__event:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   /* an event across several days: one filled bar */
   .ww-month__event--span {
-    background-color: var(--ww-event-bg, #eef0ff);
-    color: var(--ww-event-text, #3730a3);
+    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+    color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
   }
 
   .ww-month__event--span::before {
@@ -1185,7 +1201,7 @@
   }
 
   .ww-month__event--resizing {
-    box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   /* edges that stretch the event into other days */
@@ -1216,7 +1232,7 @@
     z-index: 100;
     pointer-events: none;
     opacity: 0.95;
-    background-color: var(--ww-event-bg, #eef0ff);
+    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
     box-shadow: 0 8px 20px rgba(24, 24, 27, 0.12);
   }
 
@@ -1231,7 +1247,7 @@
     font-size: 12px;
     font-weight: 600;
     line-height: 16px;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     padding: 1px 8px;
   }
 
@@ -1242,7 +1258,7 @@
     overflow: auto;
     box-sizing: border-box;
     padding: 20px 24px 24px;
-    background-color: var(--ww-bg, #fff);
+    background-color: var(--ww-bg, light-dark(#fff, #18181b));
     -webkit-user-select: none;
     user-select: none;
   }
@@ -1267,7 +1283,7 @@
     font-size: 15px;
     font-weight: 600;
     line-height: 28px;
-    color: var(--ww-text, #18181b);
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
   }
 
   .ww-year__month-button {
@@ -1283,12 +1299,12 @@
   }
 
   .ww-year__month-button:hover {
-    background-color: var(--ww-surface, #f4f4f2);
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
   }
 
   .ww-year__month-button:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-year__grid {
@@ -1302,7 +1318,7 @@
     font-size: 11px;
     line-height: 20px;
     text-align: center;
-    color: var(--ww-muted, #63636b);
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }
 
   .ww-year__day {
@@ -1312,7 +1328,7 @@
     border: 0;
     background: transparent;
     font: inherit;
-    color: var(--ww-text, #18181b);
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1336,7 +1352,7 @@
   }
 
   .ww-year__day:not(:disabled):hover .ww-year__day-number {
-    background-color: var(--ww-accent-soft, #eef0ff);
+    background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
   }
 
   .ww-year__day:focus-visible {
@@ -1344,13 +1360,13 @@
   }
 
   .ww-year__day:focus-visible .ww-year__day-number {
-    box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-year__day[data-today] .ww-year__day-number {
-    color: var(--ww-accent, #4f46e5);
+    color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
     font-weight: 700;
-    box-shadow: inset 0 0 0 1.5px var(--ww-accent, #4f46e5);
+    box-shadow: inset 0 0 0 1.5px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   /* under the number: the dot of a day with events, or the user's mark from views.year.renderDay */
@@ -1368,7 +1384,7 @@
     width: 4px;
     height: 4px;
     border-radius: 2px;
-    background-color: var(--ww-accent, #4f46e5);
+    background-color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
     opacity: 0.4;
   }
 
@@ -1521,8 +1537,8 @@
     border-radius: 12px;
     font-size: 13px;
     letter-spacing: 0;
-    color: var(--ww-bg, #fff);
-    background-color: var(--ww-accent, #4f46e5);
+    color: var(--ww-bg, light-dark(#fff, #18181b));
+    background-color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
   .ww-calendar--narrow .ww-dayweek__day-number {

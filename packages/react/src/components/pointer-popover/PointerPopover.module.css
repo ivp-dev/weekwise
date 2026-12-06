@@ -3,8 +3,8 @@
   z-index: 100;
   padding: 6px 10px;
   border-radius: 8px;
-  background-color: var(--ww-preview-bg, #18181b);
-  color: var(--ww-preview-text, #fff);
+  background-color: var(--ww-preview-bg, light-dark(#18181b, #f4f4f5));
+  color: var(--ww-preview-text, light-dark(#fff, #18181b));
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

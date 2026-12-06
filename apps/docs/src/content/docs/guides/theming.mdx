@@ -33,6 +33,31 @@ Set them on the container or `:root`:
 The date picker popover and drag previews, which render in `document.body`, pick the variables
 up from the calendar automatically. [All variables](/reference/css-variables/).
 
+## Light and dark
+
+The calendar follows the `color-scheme` of the page around it. A page that declares
+`color-scheme: light dark` gets the dark colours when the browser is set to dark; a site with its
+own theme switch sets `color-scheme: dark` or `light` with it, as this one does. A page that
+declares nothing stays light, so a light app does not turn dark on a dark system.
+
+```css
+:root {
+  color-scheme: light dark; /* follow the browser */
+}
+#calendar {
+  color-scheme: dark; /* or always dark, whatever the page */
+}
+```
+
+Your theme variables win over both palettes; to give them a dark value too, use
+[`light-dark()`](https://developer.mozilla.org/docs/Web/CSS/color_value/light-dark):
+
+```css
+#calendar {
+  --ww-accent: light-dark(#7c3aed, #a78bfa);
+}
+```
+
 ## 2. Per event
 
 The content is yours to render (see [Rendering events](/guides/rendering-events/)); in the DOM

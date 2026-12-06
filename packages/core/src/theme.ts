@@ -1,7 +1,8 @@
 /**
  * Theme custom properties of the calendar. Elements rendered outside the calendar
  * (date picker, drag ghost, pointer preview) copy them from the calendar's root,
- * since they do not inherit them from `document.body`.
+ * since they do not inherit them from `document.body`. `color-scheme` comes too: the
+ * colours follow it (light or dark), and a calendar can set its own apart from the page.
  */
 export const THEME_PROPERTIES = [
   "--ww-accent",
@@ -26,4 +27,5 @@ export const THEME_PROPERTIES = [
   "--ww-preview-text",
   "--ww-radius",
   "font-family",
+  "color-scheme",
 ] as const;

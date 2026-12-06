@@ -1,10 +1,38 @@
 /** Demo data shared by the React and DOM examples. */
+/** A colour for the light theme and one for the dark, chosen by the page's color-scheme. */
+const ld = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
+
 export const COLORS = {
-  blue: { background: "#eef0ff", border: "#dadffb", dot: "#6366f1", text: "#3730a3" },
-  green: { background: "#e3f5f1", border: "#c9eae2", dot: "#14b8a6", text: "#115e59" },
-  amber: { background: "#fff3df", border: "#f8e2bc", dot: "#f59e0b", text: "#8a3b0b" },
-  rose: { background: "#fdebee", border: "#f8d3da", dot: "#f43f5e", text: "#9f1239" },
-  violet: { background: "#f3eeff", border: "#e4dafb", dot: "#8b5cf6", text: "#5b21b6" },
+  blue: {
+    background: ld("#eef0ff", "#27284a"),
+    border: ld("#dadffb", "#3b3c70"),
+    dot: "#6366f1",
+    text: ld("#3730a3", "#c7d2fe"),
+  },
+  green: {
+    background: ld("#e3f5f1", "#12302b"),
+    border: ld("#c9eae2", "#1f4a42"),
+    dot: "#14b8a6",
+    text: ld("#115e59", "#99f6e4"),
+  },
+  amber: {
+    background: ld("#fff3df", "#34260f"),
+    border: ld("#f8e2bc", "#55401c"),
+    dot: "#f59e0b",
+    text: ld("#8a3b0b", "#fde68a"),
+  },
+  rose: {
+    background: ld("#fdebee", "#3a1820"),
+    border: ld("#f8d3da", "#5c2733"),
+    dot: "#f43f5e",
+    text: ld("#9f1239", "#fecdd3"),
+  },
+  violet: {
+    background: ld("#f3eeff", "#2b2147"),
+    border: ld("#e4dafb", "#433470"),
+    dot: "#8b5cf6",
+    text: ld("#5b21b6", "#ddd6fe"),
+  },
 };
 
 export type EventColor = keyof typeof COLORS;
