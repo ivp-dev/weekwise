@@ -9,7 +9,6 @@ import { cx, mergeCallbacks, omit } from "@weekwise/core";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekDrawerContext } from "../../contexts/DayWeekDrawerContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
-import useAbsEventRect from "../../hooks/useAbsEventRect";
 import useCanResizeEvent from "../../hooks/useCanResizeEvent";
 import useMoveTransform, { type MoveTransform, type MoveTransformModifier } from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
@@ -42,10 +41,9 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const { viewportRef, getTimeFrame, pxPerMinute, resize, resizing } = useDayWeekViewContext();
   // a time step on screen: the rows are shorter than 60px an hour in a compact calendar
   const stepPx = timeStep * pxPerMinute;
-  const { drawerRef, containerRef } = useDayWeekDrawerContext();
-  const absEventRect = useAbsEventRect(rootRef, containerRef, eventData.rect);
+  const { drawerRef } = useDayWeekDrawerContext();
   // The whole event's start: a part shown today may belong to an event from yesterday.
-  const canResize = useCanResizeEvent(eventMap.get(eventData.key)?.date ?? eventData.date, absEventRect);
+  const canResize = useCanResizeEvent(eventMap.get(eventData.key) ?? eventData);
 
   const { attributes, isDragging, overElement, overData, register, setOverlayTransform } = useDragAndDrop(
     ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {

@@ -1,38 +1,24 @@
-import type { CalendarDate } from "@weekwise/core";
-import { useState } from "react";
+import { isPastDay, type CalendarDate, type EventData } from "@weekwise/core";
 
 import { useCalendarDateUtils } from "../date-localization";
-import { useIsomorphicLayoutEffect } from "../hooks";
 
 import { useCalendarContext } from "../contexts/CalendarContext";
 import { useDayWeekViewContext } from "../contexts/DayWeekViewContext";
-import type { MeasuredEventData } from "../components/day-week-view";
 
-export default function useCanResizeEvent(eventDate: CalendarDate, absRect: MeasuredEventData["rect"] | null) {
-  const [canResize, setCanResize] = useState(true);
+/** Whether an event (the whole one, not a day's part of it) can be resized. */
+export default function useCanResizeEvent(event: EventData<unknown, CalendarDate>) {
   const { preventOutBoundsChanges } = useCalendarContext();
-  const { isBefore, isToday } = useCalendarDateUtils();
+  const dateUtils = useCalendarDateUtils();
   const { getTimeFrame } = useDayWeekViewContext();
 
-  useIsomorphicLayoutEffect(() => {
-    // if preventOutBoundsChanges false then we can resize every event
-    if (!absRect || !preventOutBoundsChanges) {
-      return;
-    }
+  // without the limit every event can be resized
+  if (!preventOutBoundsChanges) return true;
+  // an event that starts in a past day cannot, one in a future day can
+  if (isPastDay(dateUtils, event.date)) return false;
+  if (!dateUtils.isToday(event.date)) return true;
 
-    // if event is before today and not today then we can't resize
-    if (isBefore(eventDate) && !isToday(eventDate)) {
-      // oxlint-disable-next-line react-hooks/set-state-in-effect
-      setCanResize(false);
-    } else if (isToday(eventDate)) {
-      // if is today then check if event is in time frame,
-      // between current time and and of the day
-      const { height, y } = absRect;
-      const bottomRect = height + y;
-      const [bottomEdge, topEdge] = getTimeFrame(eventDate);
-      setCanResize(bottomRect > bottomEdge && y < topEdge);
-    }
-  }, [eventDate, absRect, getTimeFrame, preventOutBoundsChanges, isBefore, isToday]);
-
-  return canResize;
+  // today: only an event that ends after the current time and starts inside the time frame
+  // (in timeline minutes, as the event's start and duration)
+  const [top, bottom] = getTimeFrame(event.date);
+  return event.start + event.duration > top && event.start < bottom;
 }

@@ -165,12 +165,14 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   // its options are the ones it was made with
   const ActiveView = activeView.component as ComponentType<{ options: unknown }>;
 
+  // a time frame keeps changes inside it, and out of the past
+  const preventOutBoundsChanges = Boolean(timeFrame);
   const contextValue = useMemo(
     () =>
       ({
         disabled,
         getIsDayDisabled,
-        preventOutBoundsChanges: Boolean(timeFrame),
+        preventOutBoundsChanges,
         changeView,
         changeViewValue,
         eventMap,
@@ -196,6 +198,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       }) satisfies CalendarContextValue<TValue>,
     [
       disabled,
+      preventOutBoundsChanges,
       pointerPreviewRendererRef,
       getIsDayDisabled,
       changeView,

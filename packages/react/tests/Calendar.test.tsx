@@ -102,6 +102,52 @@ describe("Calendar", () => {
     expect(onChangeView).toHaveBeenCalledWith("month");
   });
 
+  it("does not report the view value on mount", () => {
+    const onChangeViewValue = vi.fn();
+    renderWithLocalization(
+      <Calendar defaultViewValue={FIXED_DATE} onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
+    );
+
+    expect(onChangeViewValue).not.toHaveBeenCalled();
+  });
+
+  it("starts from the first day of the default value's week", () => {
+    const onChangeViewValue = vi.fn();
+    renderWithLocalization(
+      <Calendar
+        defaultViewValue={FIXED_DATE}
+        startWeek={1}
+        onChangeViewValue={onChangeViewValue}
+        renderEvent={() => null}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    // the week of Wednesday, May 15 starts on Monday, May 13: the next one on May 20
+    expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 20), "week");
+  });
+
+  it("re-anchors the value when the view is switched", () => {
+    const onChangeViewValue = vi.fn();
+    renderWithLocalization(
+      <Calendar
+        defaultViewValue={FIXED_DATE}
+        startWeek={1}
+        onChangeViewValue={onChangeViewValue}
+        renderEvent={() => null}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 1), "month");
+
+    fireEvent.click(screen.getByRole("button", { name: "Week" }));
+    // the week of May 1, which starts on Monday, April 29
+    expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 3, 29), "week");
+    expect(onChangeViewValue).toHaveBeenCalledTimes(2);
+  });
+
   it("supports a fully controlled view", () => {
     const onChangeView = vi.fn();
     const { container, rerender } = renderWithLocalization(
@@ -241,6 +287,59 @@ describe("Calendar", () => {
 
     // 8 one-hour rows between 09:00 and 17:00
     expect(container.querySelectorAll("time").length).toBe(8);
+  });
+
+  it("offers resizing a past event only without a time frame", () => {
+    // May 2024 is in the past
+    const props = {
+      defaultViewValue: FIXED_DATE,
+      items: eventsFixture(),
+      eventTimeFrameResolver: (item: ReturnType<typeof eventsFixture>[number]) => ({
+        start: item.start,
+        end: item.end,
+      }),
+      eventKeyResolver: (item: ReturnType<typeof eventsFixture>[number]) => item.id,
+      renderEvent: (item: ReturnType<typeof eventsFixture>[number]) => <span>{item.title}</span>,
+    };
+    const resizeEdges = () => container.querySelectorAll('[class*="root__resizeBottom"]');
+    const { container, rerender } = renderWithLocalization(
+      <Calendar {...props} timeFrame={{ hourMin: 0, hourMax: 24 }} />
+    );
+    expect(resizeEdges()).toHaveLength(0);
+
+    rerender(
+      <DateLocalizationProvider adapter={DateFnsAdapter}>
+        <Calendar {...props} />
+      </DateLocalizationProvider>
+    );
+    expect(resizeEdges()).toHaveLength(2);
+  });
+
+  it("offers resizing today's events only from the current time on", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2024, 4, 15, 12, 0));
+    const items = [
+      { id: "over", title: "Over", start: new Date(2024, 4, 15, 8), end: new Date(2024, 4, 15, 9) },
+      { id: "ahead", title: "Ahead", start: new Date(2024, 4, 15, 13), end: new Date(2024, 4, 15, 14) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        defaultViewValue={FIXED_DATE}
+        timeFrame={{ hourMin: 0, hourMax: 24 }}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    const resizeEdges = (title: string) =>
+      [...container.querySelectorAll("[data-drag-source]")]
+        .find((element) => element.textContent?.includes(title))
+        ?.querySelectorAll('[class*="root__resizeBottom"]').length;
+
+    expect(resizeEdges("Over")).toBe(0);
+    expect(resizeEdges("Ahead")).toBe(1);
+    vi.useRealTimers();
   });
 
   it("uses the custom event time frame resolver and key resolver", () => {

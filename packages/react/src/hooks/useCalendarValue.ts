@@ -1,9 +1,26 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 
-import { useControlled, useCurrentRef, useEventCallback } from "../hooks";
+import { useControlled, useEventCallback } from "../hooks";
 import { getViewChangeTarget, isDevEnvironment, normalizeViewValue, resolveView, transferDay } from "@weekwise/core";
+import type { DateUtils, WeekDay } from "@weekwise/core";
 
 import type { CalendarView, UseCalendarValueParams } from "../Calendar.types";
+
+/** The inputs a view value is anchored to. */
+type Anchor<TDate> = { view: CalendarView; startWeek: WeekDay; dateUtils: DateUtils<TDate> };
+
+/** Moves a view value anchored to `from` over to `to`. */
+function reanchor<TDate>(from: Anchor<TDate>, to: Anchor<TDate>, value: TDate): TDate {
+  // another adapter (e.g. another time zone): keep the day the user saw
+  const day = from.dateUtils === to.dateUtils ? value : transferDay(from.dateUtils, to.dateUtils, value);
+  // On a view switch, anchor on today / the middle of the week instead of the
+  // first visible day, so week → month does not jump to the previous month.
+  // A new first day of the week (e.g. another locale) re-anchors the same way:
+  // the old first day may belong to the previous week under the new one.
+  return from.view === to.view && from.startWeek === to.startWeek
+    ? normalizeViewValue(to.dateUtils, to.view, day, to.startWeek)
+    : getViewChangeTarget(to.dateUtils, from.view, to.view, day, to.startWeek);
+}
 
 export default function useCalendarValue<TDate>(params: UseCalendarValueParams<TDate>) {
   const {
@@ -33,65 +50,37 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
     }
   }, [controlledView, isViewOffered, view]);
 
-  const calculateViewValue = useCallback(
-    (view: CalendarView, viewValue?: TDate) => normalizeViewValue(dateUtils, view, viewValue, startWeek),
-    [dateUtils, startWeek]
-  );
-
   const [controlledViewValue, setControlledViewValue] = useControlled({
     controlled: viewValue,
-    default: defaultViewValue,
-    initialState: calculateViewValue(controlledView),
+    initialState: normalizeViewValue(dateUtils, controlledView, defaultViewValue, startWeek),
   });
 
+  // The inputs the value was last anchored to: when props change them, re-anchor
+  // during render, so the stale value is never shown.
+  const [anchoredTo, setAnchoredTo] = useState<Anchor<TDate>>({ view: controlledView, startWeek, dateUtils });
+  if (anchoredTo.view !== controlledView || anchoredTo.startWeek !== startWeek || anchoredTo.dateUtils !== dateUtils) {
+    const anchor = { view: controlledView, startWeek, dateUtils };
+    setAnchoredTo(anchor);
+    // a controlled value is the parent's to change
+    setControlledViewValue(reanchor(anchoredTo, anchor, controlledViewValue));
+  }
+
   const changeViewValue = useEventCallback((newValue: TDate, view: CalendarView) => {
-    setControlledViewValue(newValue);
-    onChangeViewValue?.(newValue, view);
+    // e.g. a day picked in the year view opens its week
+    const value = normalizeViewValue(dateUtils, view, newValue, startWeek);
+    setControlledViewValue(value);
+    onChangeViewValue?.(value, view);
   });
 
   const changeView = useEventCallback((newView: CalendarView) => {
     if (!views.includes(newView)) return;
     setControlledView(newView);
     onChangeView?.(newView);
+    if (newView === controlledView) return;
+    const anchor = { view: newView, startWeek, dateUtils };
+    setAnchoredTo(anchor);
+    changeViewValue(reanchor(anchoredTo, anchor, controlledViewValue), newView);
   });
-
-  const currentViewValueRef = useCurrentRef(controlledViewValue);
-  const previousViewRef = useRef(controlledView);
-  const previousStartWeekRef = useRef(startWeek);
-  const previousDateUtilsRef = useRef(dateUtils);
-  // the view value of the last render: one that changed with the view was chosen for it
-  const previousViewValueRef = useRef(controlledViewValue);
-  useEffect(() => {
-    const fromView = previousViewRef.current;
-    const startWeekChanged = previousStartWeekRef.current !== startWeek;
-    // another adapter (e.g. another time zone): keep the day the user saw
-    const previousDateUtils = previousDateUtilsRef.current;
-    const viewValue =
-      previousDateUtils === dateUtils
-        ? currentViewValueRef.current
-        : transferDay(previousDateUtils, dateUtils, currentViewValueRef.current);
-    // a day opened in another view (e.g. clicked in the year view) keeps its date
-    const valueChosenForView =
-      fromView !== controlledView &&
-      dateUtils.toMillis(currentViewValueRef.current) !== previousDateUtils.toMillis(previousViewValueRef.current);
-    previousViewRef.current = controlledView;
-    previousStartWeekRef.current = startWeek;
-    previousDateUtilsRef.current = dateUtils;
-    // On a view switch, anchor on today / the middle of the week instead of the
-    // first visible day, so week → month does not jump to the previous month.
-    // A new first day of the week (e.g. another locale) re-anchors the same way:
-    // the old first day may belong to the previous week under the new one.
-    const nextValue =
-      (fromView === controlledView && !startWeekChanged) || valueChosenForView
-        ? calculateViewValue(controlledView, viewValue)
-        : getViewChangeTarget(dateUtils, fromView, controlledView, viewValue, startWeek);
-    changeViewValue(nextValue, controlledView);
-  }, [calculateViewValue, changeViewValue, controlledView, currentViewValueRef, dateUtils, startWeek]);
-
-  // after the effect above: a view value changed alone is not chosen for a next view
-  useEffect(() => {
-    previousViewValueRef.current = controlledViewValue;
-  }, [controlledViewValue]);
 
   return {
     view: controlledView,

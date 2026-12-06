@@ -42,12 +42,6 @@ export default function DateNavigator({
   });
 
   useEffect(() => {
-    if (open) {
-      setPickerMonth(getStartOfMonth(viewValue));
-    }
-  }, [open, getStartOfMonth, viewValue]);
-
-  useEffect(() => {
     if (!open) {
       return;
     }
@@ -73,7 +67,9 @@ export default function DateNavigator({
 
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
-    setOpen((prev) => !prev);
+    // the picker opens on the month shown
+    if (!open) setPickerMonth(getStartOfMonth(viewValue));
+    setOpen(!open);
   };
 
   const handleToggleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {

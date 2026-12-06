@@ -57,4 +57,18 @@ describe("DateNavigator", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Next month" }));
     expect(within(dialog).getByText("June 2024")).toBeInTheDocument();
   });
+
+  it("opens again on the month shown, not the one browsed to", () => {
+    renderWithLocalization(<Calendar viewValue={new Date(2024, 4, 15)} renderEvent={() => null} />);
+    const toggle = screen.getByRole("button", { name: "Choose date" });
+
+    fireEvent.click(toggle);
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Choose date" })).getByRole("button", { name: "Next month" })
+    );
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+
+    expect(within(screen.getByRole("dialog", { name: "Choose date" })).getByText("May 2024")).toBeInTheDocument();
+  });
 });
