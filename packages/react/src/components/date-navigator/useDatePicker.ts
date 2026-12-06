@@ -12,7 +12,7 @@ import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { useCalendarDateUtils } from "../../date-localization";
-import { useEventCallback, useIsomorphicLayoutEffect, useRefList } from "../../hooks";
+import { useEventCallback, useIsomorphicLayoutEffect } from "../../hooks";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 
 export type UseDatePickerParams = {
@@ -39,16 +39,16 @@ export default function useDatePicker({ autoFocus, onCommit, onClose }: UseDateP
 
   const [state, setState] = useState(() => openDatePicker(pickerCtx));
   const model = useMemo(() => getDatePickerModel(pickerCtx, state), [pickerCtx, state]);
-  const cells = useRefList<HTMLButtonElement>();
+  /** The cell with the one tab stop of the grid: the only cell with a ref. */
+  const focusedCellRef = useRef<HTMLButtonElement | null>(null);
   // set with a state that must move the focus to its focused cell (keyboard, or the cell replaced)
   const focusRequest = useRef(autoFocus);
 
   useIsomorphicLayoutEffect(() => {
     if (!focusRequest.current) return;
     focusRequest.current = false;
-    const index = model.rows.flat().findIndex((cell) => cell.isFocused);
-    cells.elements.current[index]?.focus({ preventScroll: true });
-  }, [cells, model]);
+    focusedCellRef.current?.focus({ preventScroll: true });
+  }, [model]);
 
   const show = (next: DatePickerState<CalendarDate>, focus: boolean) => {
     focusRequest.current = focus;
@@ -86,5 +86,5 @@ export default function useDatePicker({ autoFocus, onCommit, onClose }: UseDateP
     show(moved, true);
   });
 
-  return { model, refAt: cells.refAt, pick, shift, zoomOut, handleKeyDown, handleGridKeyDown };
+  return { model, focusedCellRef, pick, shift, zoomOut, handleKeyDown, handleGridKeyDown };
 }
