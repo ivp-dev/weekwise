@@ -1,0 +1,14 @@
+// mcp.weekwise.dev: the weekwise tools over Streamable HTTP (src/worker.ts), built by
+// `pnpm --filter "@weekwise/mcp..." build:worker`. A Worker of its own, apart from the docs site.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "weekwise-mcp",
+  "main": "./build/worker/worker.js",
+  "compatibility_date": "2026-12-04",
+  // the bundle already holds every dependency
+  "no_bundle": true,
+  "routes": [{ "pattern": "mcp.weekwise.dev", "custom_domain": true }],
+  "observability": { "enabled": true },
+  // branches and pull requests are deployed as Worker Previews
+  "previews": {},
+}

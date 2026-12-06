@@ -1,0 +1,56 @@
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+
+import { createWeekwiseMcpHandler } from "../src";
+import worker from "../src/worker";
+
+/** A client talking to `fetch` over Streamable HTTP, as a remote MCP client would. */
+async function connect(fetch: (request: Request) => Promise<Response>) {
+  const transport = new StreamableHTTPClientTransport(new URL("https://mcp.weekwise.test/mcp"), {
+    fetch: (url, init) => fetch(new Request(url, init)),
+  });
+  const client = new Client({ name: "test", version: "1.0.0" });
+  await client.connect(transport);
+  return client;
+}
+
+describe("weekwise MCP over HTTP", () => {
+  it("serves the tools statelessly, show_calendar included", async () => {
+    const handler = createWeekwiseMcpHandler({ timeZone: "Europe/Berlin" });
+    const client = await connect(handler.fetch);
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "find_free_slots",
+      "detect_conflicts",
+      "resolve_datetime",
+      "show_calendar",
+    ]);
+    const result = await client.callTool({
+      name: "resolve_datetime",
+      arguments: { now: "2026-12-04T10:00", weekday: 5, time: "15:00" },
+    });
+    expect(result.structuredContent).toMatchObject({ iso: "2026-12-11T15:00:00+01:00" });
+  });
+
+  it("rejects a wrong default time zone at once", () => {
+    expect(() => createWeekwiseMcpHandler({ timeZone: "Mars/Olympus" })).toThrow("Invalid time zone");
+  });
+});
+
+describe("mcp.weekwise.dev worker", () => {
+  it("serves MCP at /mcp, with CORS", async () => {
+    const client = await connect(worker.fetch);
+    const { contents } = await client.readResource({ uri: "ui://weekwise/calendar.html" });
+    expect(contents[0]).toMatchObject({ mimeType: "text/html;profile=mcp-app" });
+
+    const preflight = await worker.fetch(new Request("https://mcp.weekwise.test/mcp", { method: "OPTIONS" }));
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-headers")).toContain("mcp-protocol-version");
+  });
+
+  it("points the root to the guide and answers 404 elsewhere", async () => {
+    const root = await worker.fetch(new Request("https://mcp.weekwise.test/"));
+    expect(root.status).toBe(302);
+    expect(root.headers.get("location")).toBe("https://weekwise.dev/guides/ai-agents/");
+    expect((await worker.fetch(new Request("https://mcp.weekwise.test/sse"))).status).toBe(404);
+  });
+});
