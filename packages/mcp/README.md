@@ -31,7 +31,7 @@ claude mcp add weekwise -- npx -y @weekwise/mcp --time-zone Europe/Berlin
 
 Clients that connect to MCP servers only by URL, such as claude.ai in the browser, can use the
 hosted server: `https://mcp.weekwise.dev/mcp` (Streamable HTTP, no sign-in). It stores nothing;
-with no `--time-zone`, the assistant passes the user's zone in each call, and UTC is the default.
+with no `--time-zone`, the assistant passes the user's zone in each call, and UTC is the default. Each client IP may send 600 requests a minute; above that the server answers `429`.
 
 ## Options
 

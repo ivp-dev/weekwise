@@ -2,6 +2,10 @@
  * mcp.weekwise.dev: the weekwise tools over Streamable HTTP on a Cloudflare Worker, for clients
  * that connect to MCP servers by URL (claude.ai, ChatGPT). `/mcp` is the endpoint; the root
  * points to the guide. The tools only compute: nothing is stored and no key is needed.
+ *
+ * Each client IP has a request limit (`MCP_RATE_LIMIT` in wrangler.jsonc). claude.ai and ChatGPT
+ * call from their own servers, so many of their users share an IP: the limit is generous, a guard
+ * against abuse rather than a quota per user.
  */
 import { createWeekwiseMcpHandler } from "./http";
 
@@ -19,6 +23,29 @@ const CORS_HEADERS = {
   "access-control-max-age": "86400",
 };
 
+/** The rate limiting binding of Workers, as far as the worker uses it. */
+export interface RateLimit {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+export interface Env {
+  /** Absent outside Cloudflare, e.g. in tests: then nothing is limited. */
+  MCP_RATE_LIMIT?: RateLimit;
+}
+
+/** Seconds of the limiter's period: a client over the limit tries again after it. */
+const RATE_LIMIT_PERIOD = 60;
+
+/** A JSON-RPC error with HTTP 429, so that both an MCP client and a person reading it see why. */
+function tooManyRequests(): Response {
+  const body = {
+    jsonrpc: "2.0",
+    id: null,
+    error: { code: -32000, message: `Too many requests to mcp.weekwise.dev; try again in ${RATE_LIMIT_PERIOD} s.` },
+  };
+  return Response.json(body, { status: 429, headers: { ...CORS_HEADERS, "retry-after": String(RATE_LIMIT_PERIOD) } });
+}
+
 function withCors(response: Response): Response {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(CORS_HEADERS)) headers.set(name, value);
@@ -26,10 +53,12 @@ function withCors(response: Response): Response {
 }
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: Env = {}): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/mcp") {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+      const ip = request.headers.get("cf-connecting-ip");
+      if (ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success) return tooManyRequests();
       return withCors(await handler.fetch(request));
     }
     if (pathname === "/" && request.method === "GET") return Response.redirect(GUIDE_URL, 302);
