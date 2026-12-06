@@ -25,7 +25,9 @@
   "scripts": {
     "build:view": "vite build -c vite.view.config.ts",
     "dev:host": "pnpm build:view && vite host --config vite.config.ts",
+    "dev:worker": "pnpm build:worker && wrangler dev",
     "build": "pnpm build:view && vite build && tsc -p tsconfig.build.json",
+    "build:worker": "pnpm build:view && vite build -c vite.worker.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build:view && vitest run",
     "test:e2e": "playwright test",

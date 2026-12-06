@@ -27,6 +27,12 @@ claude mcp add weekwise -- npx -y @weekwise/mcp --time-zone Europe/Berlin
 }
 ```
 
+## By URL
+
+Clients that connect to MCP servers only by URL, such as claude.ai in the browser, can use the
+hosted server: `https://mcp.weekwise.dev/mcp` (Streamable HTTP, no sign-in). It stores nothing;
+with no `--time-zone`, the assistant passes the user's zone in each call, and UTC is the default.
+
 ## Options
 
 | Option | Environment variable | |
@@ -63,7 +69,9 @@ The opening is in the calendar's language. Some clients, such as Claude Desktop,
 in the chat input for the user to send instead of sending it themselves.
 
 Clients that announce no MCP Apps support in `initialize` are not offered `show_calendar` at all, so
-the model proposes the times in text instead of waiting for a choice the user cannot make.
+the model proposes the times in text instead of waiting for a choice the user cannot make. Over
+HTTP each request reaches a fresh server that never saw `initialize`, so there `show_calendar` is
+offered to every client.
 
 | Input | |
 | --- | --- |
@@ -86,3 +94,16 @@ import { createWeekwiseMcpServer } from "@weekwise/mcp";
 const server = createWeekwiseMcpServer({ timeZone: "Europe/Berlin" });
 await server.connect(transport);
 ```
+
+Over HTTP, `createWeekwiseMcpHandler` gives a stateless web-standard handler, `{ fetch }`, for
+Cloudflare Workers, Deno or Bun (in Node, wrap it with `toNodeHandler` of `@modelcontextprotocol/node`):
+
+```ts
+import { createWeekwiseMcpHandler } from "@weekwise/mcp";
+
+const handler = createWeekwiseMcpHandler();
+export default { fetch: (request: Request) => handler.fetch(request) };
+```
+
+`src/worker.ts` is the Worker behind mcp.weekwise.dev: `pnpm dev:worker` runs it locally with
+wrangler, `pnpm build:worker` bundles it.

@@ -10,3 +10,4 @@ blob-report
 .vite
 *.local
 .astro
+.wrangler

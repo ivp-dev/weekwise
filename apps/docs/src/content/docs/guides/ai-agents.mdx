@@ -32,7 +32,8 @@ passes in the events it already has, for example from a calendar connector.
 ## MCP server
 
 The server runs on the user's machine and needs Node.js 22 or later.
-`--time-zone` is the zone of the calls that name none; it defaults to the system's.
+`--time-zone` is the zone of the calls that name none; it defaults to the system's. Clients that
+connect to MCP servers only by URL, such as claude.ai in the browser, use the hosted server.
 
 <Tabs>
   <TabItem label="Claude Code">
@@ -58,6 +59,15 @@ Edit Config, then restart the client:
 A client that does not see your Node.js version manager needs the full path to `node` in
 `command` instead.
   </TabItem>
+  <TabItem label="By URL">
+The same tools are hosted at `https://mcp.weekwise.dev/mcp` (Streamable HTTP, no sign-in). In
+claude.ai add it in Settings → Connectors → Add custom connector; other clients take the URL where
+they add a remote MCP server.
+
+It only computes: nothing is stored, and the events the assistant passes in are not kept. With no
+`--time-zone` to set, the assistant passes the user's zone in each call; without one the times are
+in UTC.
+  </TabItem>
 </Tabs>
 
 Then ask as usual, for example: _I need 45 minutes with Anna next week. I'm busy Monday 10–12 and
@@ -82,7 +92,9 @@ calendar's zone, so the assistant books what was chosen and nothing else:
 The calendar speaks the conversation's language, follows the client's light or dark theme, and
 shows only the hours and days the assistant asked for. Some clients put the message in the chat
 input for the user to send rather than sending it themselves. Clients without MCP Apps are not
-offered `show_calendar`, so there the assistant proposes the times in text.
+offered `show_calendar` by the local server, so there the assistant proposes the times in text. The
+hosted server answers each request apart and cannot tell, so it offers `show_calendar` to every
+client.
 
 | Input | |
 | --- | --- |
