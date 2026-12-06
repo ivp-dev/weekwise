@@ -3,7 +3,7 @@
  * and its UI packages share. Each works with any adapter and any date type.
  */
 import type { DateAdapter } from "./DateAdapter";
-import { addMinutesFromStart, DAY_MINUTES, intlFormat } from "./internal";
+import { atDayMinute, DAY_MINUTES, intlFormat } from "./internal";
 
 /**
  * The same calendar day under another adapter, at its midnight. A view value is a day, not a
@@ -40,8 +40,7 @@ export function toDayMinutes<TDate>(dateUtils: DateAdapter<TDate>, origin: TDate
 /** The date at wall-clock `minutes` from the start of `origin`'s day; see {@link toDayMinutes}. */
 export function fromDayMinutes<TDate>(dateUtils: DateAdapter<TDate>, origin: TDate, minutes: number): TDate {
   const days = Math.floor(minutes / DAY_MINUTES);
-  const day = dateUtils.getStartOfDay(dateUtils.addDays(origin, days));
-  return addMinutesFromStart(dateUtils, day, minutes - days * DAY_MINUTES);
+  return atDayMinute(dateUtils, dateUtils.addDays(origin, days), minutes - days * DAY_MINUTES);
 }
 
 /**

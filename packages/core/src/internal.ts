@@ -6,7 +6,18 @@ import type { DateAdapter } from "./DateAdapter";
 /** Wall-clock minutes in a day, whatever the day's length in elapsed time. */
 export const DAY_MINUTES = 24 * 60;
 
-/** `value` moved by `minutes` (as hours and minutes), at a whole minute. */
+/**
+ * The wall-clock time `minutes` (0 to a day) after the start of `day`, at a whole minute: 480
+ * is 08:00 even on a daylight saving day, when 8 hours of elapsed time read 07:00 or 09:00. A
+ * time the clocks skip moves past the gap, as the adapter sets it.
+ */
+export function atDayMinute<TDate>(dateUtils: DateAdapter<TDate>, day: TDate, minutes: number) {
+  const { getStartOfDay, setHours, setMinutes, setSeconds, setMilliseconds } = dateUtils;
+  const start = getStartOfDay(day);
+  return setMilliseconds(setSeconds(setMinutes(setHours(start, Math.floor(minutes / 60)), minutes % 60), 0), 0);
+}
+
+/** `value` moved by `minutes` (as hours and minutes) of elapsed time, at a whole minute. */
 export function addMinutesFromStart<TDate>(dateUtils: DateAdapter<TDate>, value: TDate, minutes: number) {
   const { addHours, addMinutes, setSeconds, setMilliseconds } = dateUtils;
   return setMilliseconds(setSeconds(addMinutes(addHours(value, Math.floor(minutes / 60)), minutes % 60), 0), 0);
