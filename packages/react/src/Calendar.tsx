@@ -3,11 +3,11 @@ import type { ForwardedRef, ReactElement } from "react";
 
 import CalendarBase from "./CalendarBase";
 import type { CalendarProps } from "./Calendar.types";
-import { dayView, monthView, weekView } from "./views";
+import { dayView, monthView, weekView, yearView } from "./views";
 
 /**
- * The calendar, with the day, week and month views; `views` gives them options. To offer only
- * some views, and have only their code in your bundle, use `CalendarBase`.
+ * The calendar, with the day, week, month and year views; `views` gives them options. To offer
+ * only some views, and have only their code in your bundle, use `CalendarBase`.
  * Dates in its props and callbacks are of the adapter's type (`TDate`).
  */
 function CalendarWithRef<TValue, TDate = Date>(
@@ -22,6 +22,7 @@ function CalendarWithRef<TValue, TDate = Date>(
         day: dayView(views?.day),
         week: weekView(views?.week),
         month: monthView(views?.month),
+        year: yearView(views?.year),
       }}
     />
   );

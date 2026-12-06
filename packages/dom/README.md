@@ -2,7 +2,7 @@
 
 📖 **[Documentation and live examples](https://weekwise.dev/reference/dom/)** on [weekwise.dev](https://weekwise.dev)
 
-Day, week and month calendar with drag-and-drop events, rendered with plain DOM.
+Day, week, month and year calendar with drag-and-drop events, rendered with plain DOM.
 No framework, and no date library of its own: you plug one in through an adapter.
 
 ## Installation
@@ -114,14 +114,15 @@ const calendar = createCalendar<Event>(element, {
 | `day`   | `{ timeStep }`: minutes per timeline step in this view, over the calendar's `timeStep`. |
 | `week`  | `{ timeStep }`, as for `day`.                                                                  |
 | `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
+| `year`  | `{ renderDay, onDayClick }`: see Year view. |
 
-Day, week and month are offered. To offer only some, or the year too, use `createCalendarBase` (see Choosing views).
+Every view is offered: day, week, month and year. To offer only some, use `createCalendarBase` (see Choosing views).
 
 `update({ views })` changes their options.
 
 ## Choosing views
 
-`createCalendar` offers day, week and month, and has all of them in your bundle. To offer only some,
+`createCalendar` offers day, week, month and year, and has all of them in your bundle. To offer only some,
 use `createCalendarBase` with the views you import: it takes the same options, and `views` holds
 the views themselves.
 
@@ -151,8 +152,9 @@ only the month, about 5 KB. `styles.css` still holds the styles of every view.
 
 ## Year view
 
-`yearView()` adds a year to `createCalendarBase`: the twelve months side by side, a dot on each day with
-events, stronger from three. `createCalendar` does not offer it.
+The twelve months side by side, a dot on each day with events, stronger from three.
+`createCalendar` offers it, with its options in `views.year`; with `createCalendarBase`,
+`yearView()` adds it:
 
 ```ts
 import { createCalendarBase, dayView, monthView, weekView, yearView } from "@weekwise/dom";

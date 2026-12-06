@@ -34,7 +34,7 @@ import styles from "./Calendar.module.css";
 /**
  * The calendar with the views you import: `views={{ week: weekView(), month: monthView() }}`.
  * Only the views given are offered, and only their code is in your bundle; `Calendar` is this
- * calendar with all three. Dates in its props and callbacks are of the adapter's type
+ * calendar with all four. Dates in its props and callbacks are of the adapter's type
  * (`TDate`); inside, they are opaque {@link CalendarDate}s that only the adapter reads or changes.
  */
 function CalendarBaseWithRef<TValue, TDate = Date>(

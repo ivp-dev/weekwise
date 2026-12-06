@@ -113,8 +113,18 @@ describe("YearView", () => {
     expect(container.querySelectorAll('[data-ww-day][tabindex="0"]')).toHaveLength(1);
   });
 
-  it("is not among the views of Calendar", () => {
-    renderWithLocalization(<Calendar defaultViewValue={FIXED_DATE} renderEvent={() => null} />);
-    expect(screen.queryByRole("button", { name: "Year" })).not.toBeInTheDocument();
+  it("is among the views of Calendar, with its options", () => {
+    const onDayClick = vi.fn();
+    renderWithLocalization(
+      <Calendar
+        defaultView="year"
+        defaultViewValue={FIXED_DATE}
+        renderEvent={() => null}
+        views={{ year: { onDayClick } }}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Year" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(day(new Date(2024, 4, 15)));
+    expect(onDayClick).toHaveBeenCalledWith(new Date(2024, 4, 15));
   });
 });
