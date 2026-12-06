@@ -5,6 +5,7 @@ import type { EventKey, MonthBar, MonthWeekLayout, CalendarDate } from "@weekwis
 
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useCalendarContext } from "../../contexts/CalendarContext";
+import useOpenDay from "../../hooks/useOpenDay";
 
 import { cssVariables } from "./MonthView.utils";
 import MonthViewDay from "./MonthViewDay";
@@ -50,7 +51,9 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
   const weekRef = useRef<HTMLDivElement>(null);
 
   const { viewValue, eventRenderer, view, disabled } = useCalendarContext();
-  const { getMonthDay, isSameMonth, isToday, toMillis } = useCalendarDateUtils();
+  const { format, getMonthDay, isSameMonth, isToday, toMillis } = useCalendarDateUtils();
+  // a day's number opens the day, else its week
+  const openDay = useOpenDay("month");
   const messages = useMessages();
 
   const isResizing = resizingKey !== undefined;
@@ -85,7 +88,19 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
           data-is-today={isToday(day) ? true : undefined}
           style={cssVariables({ "--ww-column": column + 1 })}
         >
-          <span className={styles.root__dayNumber}>{getMonthDay(day)}</span>
+          {/* in a cell that is a button itself (onDayClick), the number is plain text */}
+          {openDay && !onDayClick ? (
+            <button
+              type="button"
+              className={styles.root__dayNumber}
+              aria-label={format(day, "dateLong")}
+              onClick={() => openDay(day)}
+            >
+              {getMonthDay(day)}
+            </button>
+          ) : (
+            <span className={styles.root__dayNumber}>{getMonthDay(day)}</span>
+          )}
           {renderDayContent && <MonthViewDayContent>{renderDayContent(day)}</MonthViewDayContent>}
         </MonthViewDay>
       ))}

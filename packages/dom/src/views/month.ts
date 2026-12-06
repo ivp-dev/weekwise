@@ -4,6 +4,7 @@ import {
   getEventTimeFrameFromInfo,
   getMonthGrid,
   getDayKey,
+  getDayTarget,
   getWeekdayNames,
   groupEventsByDay,
   resizeEventDays,
@@ -46,6 +47,22 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const weekDays = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
 
   const canEditDay = (date: CalendarDate) => !ctx.disabled && !ctx.isDayDisabled(date);
+  // a day's number opens the day, else its week; in a cell that is a button itself
+  // (onDayClick) it is plain text
+  const dayTarget = ctx.dayClick ? undefined : getDayTarget(ctx.views, "month");
+  const dayNumber = (day: CalendarDate) =>
+    dayTarget
+      ? h(
+          "button",
+          {
+            type: "button",
+            class: "ww-month__day-number",
+            "aria-label": dateUtils.format(day, "dateLong"),
+            onclick: () => ctx.openView(dayTarget, day),
+          },
+          dateUtils.getMonthDay(day)
+        )
+      : h("span", { class: "ww-month__day-number" }, dateUtils.getMonthDay(day));
 
   // the user's content in place of the bars: the events of each day, as the bars would show them
   const dayEvents = ctx.renderMonthDay ? groupEventsByDay(ctx.eventMap, dateUtils) : undefined;
@@ -68,7 +85,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         // a day that opens on click is a button, for the keyboard too
         ...(ctx.dayClick && { role: "button", tabindex: 0, "aria-label": dateUtils.format(day, "dateLong") }),
       },
-      h("span", { class: "ww-month__day-number" }, dateUtils.getMonthDay(day)),
+      dayNumber(day),
       dayContent(day)
     )
   );

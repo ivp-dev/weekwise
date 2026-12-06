@@ -1,5 +1,6 @@
 import {
   arrangeEventsByDay,
+  getDayTarget,
   buildTimeRows,
   formatNowOffset,
   getHiddenEvents,
@@ -115,14 +116,25 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   };
 
   // ---------------------------------------------------------------- markup
+  const dayTarget = getDayTarget(ctx.views, ctx.view);
   const head = h(
     "div",
     { class: "ww-dayweek__head" },
     h("div", { class: "ww-dayweek__corner" }),
     days.map((day, idx) =>
       h(
-        "div",
-        { class: "ww-dayweek__day-header", "data-today": idx === todayIndex },
+        // a day of the week opens in the day view
+        dayTarget ? "button" : "div",
+        {
+          class: "ww-dayweek__day-header",
+          "data-today": idx === todayIndex,
+          ...(dayTarget && {
+            type: "button",
+            "aria-label": dateUtils.format(day, "dateLong"),
+            "aria-current": idx === todayIndex ? "date" : undefined,
+            onclick: () => ctx.openView(dayTarget, day),
+          }),
+        },
         h("span", { class: "ww-dayweek__day-number" }, dateUtils.getMonthDay(day)),
         h(
           "span",

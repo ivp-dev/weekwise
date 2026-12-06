@@ -128,7 +128,7 @@ describe("Calendar", () => {
     expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 20), "week");
   });
 
-  it("re-anchors the value when the view is switched", () => {
+  it("keeps the selected day when the view is switched", () => {
     const onChangeViewValue = vi.fn();
     renderWithLocalization(
       <Calendar
@@ -143,8 +143,8 @@ describe("Calendar", () => {
     expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 1), "month");
 
     fireEvent.click(screen.getByRole("button", { name: "Week" }));
-    // the week of May 1, which starts on Monday, April 29
-    expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 3, 29), "week");
+    // the week of May 15 again, which starts on Monday, May 13, not the week of May 1
+    expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 13), "week");
     expect(onChangeViewValue).toHaveBeenCalledTimes(2);
   });
 

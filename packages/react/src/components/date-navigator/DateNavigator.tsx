@@ -28,7 +28,7 @@ export default function DateNavigator({
   const { view, viewValue, changeViewValue, startWeek } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
-  const { getStartOfWeek, getStartOfMonth, addMonths } = dateUtils;
+  const { getStartOfMonth, addMonths } = dateUtils;
 
   const [open, setOpen] = useState(false);
   const [pickerMonth, setPickerMonth] = useState(() => getStartOfMonth(viewValue));
@@ -80,11 +80,8 @@ export default function DateNavigator({
   };
 
   const handleSelectDay = (day: CalendarDate) => {
-    if (view === "week") {
-      changeViewValue(getStartOfWeek(day, startWeek), view);
-    } else {
-      changeViewValue(day, view);
-    }
+    // the day itself, not its week's first: it stays selected in the other views
+    changeViewValue(day, view);
     setOpen(false);
   };
 

@@ -9,17 +9,22 @@ import type { CalendarView, UseCalendarValueParams } from "../Calendar.types";
 /** The inputs a view value is anchored to. */
 type Anchor<TDate> = { view: CalendarView; startWeek: WeekDay; dateUtils: DateUtils<TDate> };
 
-/** Moves a view value anchored to `from` over to `to`. */
-function reanchor<TDate>(from: Anchor<TDate>, to: Anchor<TDate>, value: TDate): TDate {
+/** A day anchored to `from`, under the adapter of `to`. */
+function transfer<TDate>(from: Anchor<TDate>, to: Anchor<TDate>, date: TDate): TDate {
   // another adapter (e.g. another time zone): keep the day the user saw
-  const day = from.dateUtils === to.dateUtils ? value : transferDay(from.dateUtils, to.dateUtils, value);
-  // On a view switch, anchor on today / the middle of the week instead of the
-  // first visible day, so week → month does not jump to the previous month.
-  // A new first day of the week (e.g. another locale) re-anchors the same way:
-  // the old first day may belong to the previous week under the new one.
+  return from.dateUtils === to.dateUtils ? date : transferDay(from.dateUtils, to.dateUtils, date);
+}
+
+/** Moves a view value anchored to `from` over to `to`; `selectedDate` is already under `to`. */
+function reanchor<TDate>(from: Anchor<TDate>, to: Anchor<TDate>, value: TDate, selectedDate: TDate): TDate {
+  const day = transfer(from, to, value);
+  // On a view switch, anchor on the selected day, else on today / the middle of the
+  // week instead of the first visible day, so week → month does not jump to the
+  // previous month. A new first day of the week (e.g. another locale) re-anchors the
+  // same way: the old first day may belong to the previous week under the new one.
   return from.view === to.view && from.startWeek === to.startWeek
     ? normalizeViewValue(to.dateUtils, to.view, day, to.startWeek)
-    : getViewChangeTarget(to.dateUtils, from.view, to.view, day, to.startWeek);
+    : getViewChangeTarget(to.dateUtils, from.view, to.view, day, to.startWeek, selectedDate);
 }
 
 export default function useCalendarValue<TDate>(params: UseCalendarValueParams<TDate>) {
@@ -55,21 +60,33 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
     initialState: normalizeViewValue(dateUtils, controlledView, defaultViewValue, startWeek),
   });
 
+  // The day the user last picked or moved to, as the view value would be without
+  // aligning it to the view: switching views keeps it, as the next view opens on it.
+  const [selectedDate, setSelectedDate] = useState(() => defaultViewValue ?? viewValue ?? dateUtils.getToday());
+
   // The inputs the value was last anchored to: when props change them, re-anchor
   // during render, so the stale value is never shown.
   const [anchoredTo, setAnchoredTo] = useState<Anchor<TDate>>({ view: controlledView, startWeek, dateUtils });
   if (anchoredTo.view !== controlledView || anchoredTo.startWeek !== startWeek || anchoredTo.dateUtils !== dateUtils) {
     const anchor = { view: controlledView, startWeek, dateUtils };
+    const selected = transfer(anchoredTo, anchor, selectedDate);
     setAnchoredTo(anchor);
+    setSelectedDate(selected);
     // a controlled value is the parent's to change
-    setControlledViewValue(reanchor(anchoredTo, anchor, controlledViewValue));
+    setControlledViewValue(reanchor(anchoredTo, anchor, controlledViewValue, selected));
   }
 
-  const changeViewValue = useEventCallback((newValue: TDate, view: CalendarView) => {
-    // e.g. a day picked in the year view opens its week
+  /** Shows the period of `view` at `newValue`, leaving the selected day as it is. */
+  const showViewValue = (newValue: TDate, view: CalendarView) => {
     const value = normalizeViewValue(dateUtils, view, newValue, startWeek);
     setControlledViewValue(value);
     onChangeViewValue?.(value, view);
+  };
+
+  const changeViewValue = useEventCallback((newValue: TDate, view: CalendarView) => {
+    // e.g. a day picked in the year view opens its week, and stays selected
+    setSelectedDate(newValue);
+    showViewValue(newValue, view);
   });
 
   const changeView = useEventCallback((newView: CalendarView) => {
@@ -79,12 +96,13 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
     if (newView === controlledView) return;
     const anchor = { view: newView, startWeek, dateUtils };
     setAnchoredTo(anchor);
-    changeViewValue(reanchor(anchoredTo, anchor, controlledViewValue), newView);
+    showViewValue(reanchor(anchoredTo, anchor, controlledViewValue, selectedDate), newView);
   });
 
   return {
     view: controlledView,
     viewValue: controlledViewValue,
+    selectedDate,
     changeViewValue,
     changeView,
   };

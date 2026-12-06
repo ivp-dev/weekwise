@@ -191,6 +191,8 @@ export interface UseNavigationParams<TDate = CalendarDate> {
   view: CalendarView;
   dateUtils: DateUtils<TDate>;
   viewValue: TDate;
+  /** The day the user last picked, moved by each step; the view value when out of its period. */
+  selectedDate?: TDate;
   startWeek: WeekDay;
   changeViewValue: (newValue: TDate, currentView: CalendarView) => void;
 }

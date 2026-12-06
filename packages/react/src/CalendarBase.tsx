@@ -81,7 +81,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   // the same list for the same views, though `views` is a new object each render
   const views = getViewList((name) => viewsProp[name] !== undefined);
 
-  const { viewValue, changeViewValue, view, changeView } = useCalendarValue({
+  const { viewValue, selectedDate, changeViewValue, view, changeView } = useCalendarValue({
     views,
     view: viewProp,
     defaultView: defaultViewProp,
@@ -114,6 +114,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     startWeek,
     view,
     viewValue,
+    selectedDate,
   });
 
   const handleOnEventChange = useEventCallback((eventKey: EventKey, date: CalendarDate, info: EventChangeInfo) => {
