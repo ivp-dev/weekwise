@@ -117,6 +117,54 @@ test("sums up each month day and opens a clicked day in the week", async ({ page
   await expect(view.locator(".wwa-hint")).toContainText("Drag, resize");
 });
 
+test("hides the times under the chosen one until it moves away", async ({ page }) => {
+  await page.goto("/");
+  const view = page.frameLocator("iframe");
+  const hour = await hourHeight(page);
+  const wednesday = view.locator(".ww-event.wwa-candidate", { hasText: "15:00–16:00" });
+  await wednesday.scrollIntoViewIfNeeded();
+  const box = await wednesday.boundingBox();
+  if (!box) throw new Error("The Wednesday proposal is not visible.");
+
+  // draw 14:30–15:30 on Wednesday, half over the proposal: the drawn time is chosen, alone in the day
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y - hour / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y, { steps: 5 });
+  // a little short of 15:30: the end snaps to the step the pointer is in
+  await page.mouse.move(x, box.y + hour / 2 - 4, { steps: 5 });
+  await page.mouse.up();
+  await expect(view.locator(".wwa-choice")).toContainText("14:30–15:30");
+  await expect(wednesday).toHaveCount(0);
+  const chosen = await view.locator(".ww-event.wwa-selected").boundingBox();
+  expect(chosen?.width).toBeGreaterThan(box.width * 0.9);
+
+  // moved away, it lets the proposal show again
+  await drag(page, view.locator(".ww-event.wwa-selected"), 2 * hour);
+  await expect(view.locator(".wwa-choice")).not.toContainText("14:30");
+  await expect(wednesday).toHaveCount(1);
+});
+
+test("marks the days with proposals in the year and opens a clicked day in the week", async ({ page }) => {
+  await page.goto("/");
+  const view = page.frameLocator("iframe");
+  await view.getByRole("tab", { name: "Year" }).click();
+  await expect(view.locator(".wwa-hint")).toContainText("Click a day");
+
+  const day = (n: number) => view.getByRole("button", { name: `${n} December 2026`, exact: true });
+  // scrolled to December, the month of the chosen time
+  await expect(view.locator(".ww-year__month", { hasText: "December" })).toBeInViewport();
+  // the chosen time's day has a strong dot, another proposal's day a dot, a busy day none
+  await expect(day(8).locator(".ww-year__dot--strong")).toHaveCount(1);
+  await expect(day(9).locator(".ww-year__dot")).toHaveCount(1);
+  await expect(day(9).locator(".ww-year__dot--strong")).toHaveCount(0);
+  await expect(day(10).locator(".ww-year__dot")).toHaveCount(0);
+
+  await day(9).click();
+  await expect(view.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
+  await expect(view.locator(".ww-event.wwa-candidate")).toHaveCount(2);
+});
+
 test("locks the calendar once the time is sent", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");

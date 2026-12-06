@@ -18,6 +18,7 @@ import {
   dayView,
   monthView,
   weekView,
+  yearView,
   type CalendarBaseInstance,
   type CalendarView,
 } from "@weekwise/dom";
@@ -113,9 +114,9 @@ function render(data: CalendarViewData): void {
   const header = element("header", "wwa-header");
   if (data.title) header.append(element("h1", "wwa-title", data.title));
   const hint = element("p", "wwa-hint");
-  /** The month view opens a day; the day and week views pick a time. */
+  /** The month and year views open a day; the day and week views pick a time. */
   const showHint = (view: CalendarView) => {
-    hint.textContent = `${view === "month" ? t.monthHint : t.hint} ${data.timeZone}`;
+    hint.textContent = `${view === "month" || view === "year" ? t.monthHint : t.hint} ${data.timeZone}`;
   };
   showHint(data.view);
   header.append(hint);
@@ -171,16 +172,20 @@ function render(data: CalendarViewData): void {
   };
 
   const selected = () => items.find((item) => item.id === selectedId);
-  const conflicts = (candidate: Item) =>
-    items.filter(
-      (item) =>
-        item.kind === "busy" &&
-        adapter.isBefore(item.start, candidate.end) &&
-        adapter.isBefore(candidate.start, item.end)
-    );
+  const overlaps = (a: Item, b: Item) => adapter.isBefore(a.start, b.end) && adapter.isBefore(b.start, a.end);
+  const conflicts = (candidate: Item) => items.filter((item) => item.kind === "busy" && overlaps(item, candidate));
+  /**
+   * The items to draw: the other times under the selected one wait hidden until it moves away.
+   * Side by side, a narrow chat column would leave each too thin for its time.
+   */
+  const shownItems = () => {
+    const current = selected();
+    if (!current) return items;
+    return items.filter((item) => item.kind === "busy" || item === current || !overlaps(item, current));
+  };
 
   const refresh = () => {
-    calendar?.update({ items });
+    calendar?.update({ items: shownItems() });
     const current = selected();
     if (!current) {
       choice.textContent = t.pickTime;
@@ -202,12 +207,16 @@ function render(data: CalendarViewData): void {
     confirm.disabled = sent;
   };
 
+  /** The times proposed in a day, those hidden under the selected one too. */
+  const dayProposals = (date: Temporal.ZonedDateTime) =>
+    items.filter((item) => item.kind === "candidate" && adapter.isSameDay(item.start, date));
+
   /**
    * A month day, in place of its events: how many times are proposed in it, the chosen one, and
    * when the user is busy. Too small to move times in: a click opens the day.
    */
   const renderMonthDay = (date: Temporal.ZonedDateTime, dayItems: Item[]) => {
-    const proposals = dayItems.filter((item) => item.kind === "candidate");
+    const proposals = dayProposals(date);
     const busy = dayItems.filter((item) => item.kind === "busy");
     const dayFrom = adapter.setHours(date, from);
     const dayTo = to === 24 ? adapter.addDays(date, 1) : adapter.setHours(date, to);
@@ -232,9 +241,41 @@ function render(data: CalendarViewData): void {
     return content;
   };
 
+  /** A year day: a dot where times are proposed, a strong one where the chosen time is. */
+  const renderYearDay = (date: Temporal.ZonedDateTime) => {
+    const proposals = dayProposals(date);
+    if (proposals.length === 0) return null;
+    const chosen = proposals.some((item) => item.id === selectedId);
+    return element("span", chosen ? "ww-year__dot ww-year__dot--strong" : "ww-year__dot");
+  };
+  /**
+   * Scrolls the year to the month of the chosen time, else of the day shown first: it opens on
+   * January, and in a chat frame December is far below.
+   */
+  const scrollYearToChoice = () => {
+    const target = adapter.getStartOfDay(selected()?.start ?? adapter.parseISO(data.date));
+    const day = stage.querySelector<HTMLElement>(`[data-ww-day="${adapter.toMillis(target)}"]`);
+    const month = day?.closest<HTMLElement>(".ww-year__month");
+    let scroller = month?.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!month || !scroller) return;
+    scroller.scrollTop += month.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  };
+  const onChangeView = (view: CalendarView) => {
+    showHint(view);
+    // after the year is drawn
+    if (view === "year") requestAnimationFrame(scrollYearToChoice);
+  };
+
+  /** A clicked month or year day opens in the view the times are picked in. */
+  const openDay = (date: Temporal.ZonedDateTime) => {
+    calendar?.update({ view: data.view, viewValue: date });
+    showHint(data.view);
+  };
+
   calendar = createCalendarBase<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
-    items,
+    items: shownItems(),
     eventKeyResolver: (item) => item.id,
     eventTimeFrameResolver: (item) =>
       item.kind === "busy" ? clampToHours(item) : { start: item.start, end: item.end },
@@ -267,20 +308,14 @@ function render(data: CalendarViewData): void {
     timeFrame: { hourMin: data.hours.from, hourMax: data.hours.to },
     // only the hours the agent chose: the rest of the day is not what the user picks from
     hideMinMaxTime: true,
-    // no year: a time is picked in a day or a week, and a month at most shows where they are
+    // times are picked in a day or a week; the month and the year show where they are
     views: {
       day: dayView(),
       week: weekView(),
-      month: monthView({
-        renderDay: renderMonthDay,
-        // a clicked month day opens in the view the times are picked in
-        onDayClick: (date) => {
-          calendar?.update({ view: data.view, viewValue: date });
-          showHint(data.view);
-        },
-      }),
+      month: monthView({ renderDay: renderMonthDay, onDayClick: openDay }),
+      year: yearView({ renderDay: renderYearDay, onDayClick: openDay }),
     },
-    onChangeView: showHint,
+    onChangeView,
     // days off: no time to draw or drop there
     getIsDayDisabled: (date) => !data.workingDays.includes(adapter.getWeekDay(date)),
     scrollable: true,
@@ -294,7 +329,7 @@ function render(data: CalendarViewData): void {
     },
     onEventCreate: (start, end) => {
       // a month day is a whole day, not a time to pick: a click on it opens the day instead
-      if (sent || calendar?.view === "month") return;
+      if (sent || calendar?.view === "month" || calendar?.view === "year") return;
       created += 1;
       const id = `own-${created}`;
       items = [...items, { id, kind: "candidate", title: t.ownTime, start, end }];
