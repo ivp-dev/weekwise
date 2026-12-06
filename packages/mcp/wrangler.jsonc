@@ -9,6 +9,9 @@
   "no_bundle": true,
   "routes": [{ "pattern": "mcp.weekwise.dev", "custom_domain": true }],
   "observability": { "enabled": true },
+  // requests per client IP and minute (src/worker.ts); 429 above. claude.ai and ChatGPT share
+  // IPs among their users, so it is high: a guard against abuse, not a quota per user
+  "ratelimits": [{ "name": "MCP_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],
   // branches and pull requests are deployed as Worker Previews, each on its own workers.dev URL
   "previews": {},
   "preview_urls": true,

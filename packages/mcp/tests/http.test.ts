@@ -54,3 +54,48 @@ describe("mcp.weekwise.dev worker", () => {
     expect((await worker.fetch(new Request("https://mcp.weekwise.test/sse"))).status).toBe(404);
   });
 });
+
+describe("mcp.weekwise.dev rate limit", () => {
+  const request = (ip?: string) =>
+    new Request("https://mcp.weekwise.test/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        ...(ip ? { "cf-connecting-ip": ip } : {}),
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+    });
+
+  /** A limiter that lets `allowed` requests through per key. */
+  function limiter(allowed: number) {
+    const counts = new Map<string, number>();
+    const limit = vi.fn(async ({ key }: { key: string }) => {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return { success: (counts.get(key) ?? 0) <= allowed };
+    });
+    return { limit };
+  }
+
+  it("answers 429 with a JSON-RPC error and Retry-After over the limit of an IP", async () => {
+    const env = { MCP_RATE_LIMIT: limiter(1) };
+    expect((await worker.fetch(request("203.0.113.1"), env)).status).not.toBe(429);
+
+    const limited = await worker.fetch(request("203.0.113.1"), env);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("60");
+    expect(limited.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await limited.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32000 } });
+
+    // another IP has its own count
+    expect((await worker.fetch(request("203.0.113.2"), env)).status).not.toBe(429);
+    expect(env.MCP_RATE_LIMIT.limit).toHaveBeenCalledWith({ key: "203.0.113.1" });
+  });
+
+  it("limits nothing without the binding or the client IP", async () => {
+    expect((await worker.fetch(request("203.0.113.1"))).status).not.toBe(429);
+    const env = { MCP_RATE_LIMIT: limiter(0) };
+    expect((await worker.fetch(request(), env)).status).not.toBe(429);
+    expect(env.MCP_RATE_LIMIT.limit).not.toHaveBeenCalled();
+  });
+});
