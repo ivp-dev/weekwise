@@ -9,6 +9,7 @@
   "no_bundle": true,
   "routes": [{ "pattern": "mcp.weekwise.dev", "custom_domain": true }],
   "observability": { "enabled": true },
-  // branches and pull requests are deployed as Worker Previews
+  // branches and pull requests are deployed as Worker Previews, each on its own workers.dev URL
   "previews": {},
+  "preview_urls": true,
 }
