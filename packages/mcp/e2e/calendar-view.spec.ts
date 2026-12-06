@@ -93,12 +93,28 @@ test("disables the days off", async ({ page }) => {
   await expect(view.locator(".ww-dayweek__drawer[data-disabled]")).toHaveCount(2);
 });
 
-test("stays in the week it showed when the month view is chosen", async ({ page }) => {
+test("sums up each month day and opens a clicked day in the week", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");
   await view.getByRole("tab", { name: "Month" }).click();
+  await expect(view.getByRole("tab", { name: "Month" })).toHaveAttribute("aria-selected", "true");
+  await expect(view.locator(".wwa-hint")).toContainText("Click a day");
+
+  // a day is a button named by its date, with onDayClick
+  const day = (n: number) => view.getByRole("button", { name: `${n} December 2026`, exact: true });
+  // no event bars: how many times are proposed, the chosen one, and when the user is busy
+  await expect(view.locator(".ww-month__event")).toHaveCount(0);
+  await expect(day(8)).toContainText("1 option");
+  await expect(day(8)).toContainText("chosen 14:00");
+  await expect(day(9)).toContainText("busy 12:00–13:00");
+  await expect(day(10)).toContainText("busy all day");
+
+  // the 17th: a Thursday, the week after the proposals
+  await day(17).click();
   await expect(view.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
-  await expect(view.locator(".ww-event.wwa-busy", { hasText: "Planning" })).toBeVisible();
+  await expect(view.locator(".ww-toolbar")).toContainText("14");
+  await expect(view.locator(".ww-event.wwa-candidate")).toHaveCount(0);
+  await expect(view.locator(".wwa-hint")).toContainText("Drag, resize");
 });
 
 test("locks the calendar once the time is sent", async ({ page }) => {

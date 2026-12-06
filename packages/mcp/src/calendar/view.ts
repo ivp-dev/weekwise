@@ -13,7 +13,7 @@ import {
 import "@weekwise/adapter-temporal/polyfill";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import { formatTimelineRange } from "@weekwise/core";
-import { createCalendar, type CalendarInstance } from "@weekwise/dom";
+import { createCalendar, type CalendarInstance, type CalendarView } from "@weekwise/dom";
 
 import { formatChoiceMessage, type CalendarViewData } from "./data";
 import { getViewStrings } from "./strings";
@@ -105,7 +105,13 @@ function render(data: CalendarViewData): void {
 
   const header = element("header", "wwa-header");
   if (data.title) header.append(element("h1", "wwa-title", data.title));
-  header.append(element("p", "wwa-hint", `${t.hint} ${data.timeZone}`));
+  const hint = element("p", "wwa-hint");
+  /** The month view opens a day; the day and week views pick a time. */
+  const showHint = (view: CalendarView) => {
+    hint.textContent = `${view === "month" ? t.monthHint : t.hint} ${data.timeZone}`;
+  };
+  showHint(data.view);
+  header.append(hint);
 
   const stage = element("div", "wwa-calendar");
   const footer = element("footer", "wwa-footer");
@@ -189,8 +195,35 @@ function render(data: CalendarViewData): void {
     confirm.disabled = sent;
   };
 
-  /** The day the calendar shows: where it returns from the month view. */
-  let shownValue = adapter.parseISO(data.date);
+  /**
+   * A month day, in place of its events: how many times are proposed in it, the chosen one, and
+   * when the user is busy. Too small to move times in: a click opens the day.
+   */
+  const renderMonthDay = (date: Temporal.ZonedDateTime, dayItems: Item[]) => {
+    const proposals = dayItems.filter((item) => item.kind === "candidate");
+    const busy = dayItems.filter((item) => item.kind === "busy");
+    const dayFrom = adapter.setHours(date, from);
+    const dayTo = to === 24 ? adapter.addDays(date, 1) : adapter.setHours(date, to);
+    // busy over all the hours shown, or whole days: the day has no time to offer
+    const busyAllDay = busy.some(
+      (item) => isWholeDays(item) || (!adapter.isAfter(item.start, dayFrom) && !adapter.isBefore(item.end, dayTo))
+    );
+    const chosen = proposals.find((item) => item.id === selectedId);
+    if (proposals.length === 0 && busy.length === 0) return null;
+
+    const content = element("span", "wwa-day");
+    if (proposals.length > 0) content.append(element("span", "wwa-day-count", t.proposals(proposals.length)));
+    if (chosen)
+      content.append(element("span", "wwa-day-chosen", t.chosenAt(adapter.format(chosen.start, "timeShort"))));
+    if (busyAllDay) content.append(element("span", "wwa-day-busy", t.busyAllDay));
+    else if (busy.length > 0) {
+      const first = busy.reduce((earliest, item) => (adapter.isBefore(item.start, earliest.start) ? item : earliest));
+      const range = `${adapter.format(first.start, "timeShort")}–${adapter.format(first.end, "timeShort")}`;
+      const more = busy.length > 1 ? ` +${busy.length - 1}` : "";
+      content.append(element("span", "wwa-day-busy", `${t.busyAt(range)}${more}`));
+    }
+    return content;
+  };
 
   calendar = createCalendar<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
@@ -223,20 +256,21 @@ function render(data: CalendarViewData): void {
       item.kind === "busy" ? "wwa-busy" : item.id === selectedId ? "wwa-candidate wwa-selected" : "wwa-candidate",
     view: data.view,
     timeStep: data.timeStep,
-    viewValue: shownValue,
+    viewValue: adapter.parseISO(data.date),
     timeFrame: { hourMin: data.hours.from, hourMax: data.hours.to },
     // only the hours the agent chose: the rest of the day is not what the user picks from
     hideMinMaxTime: true,
-    // the month view cannot pick a time of day: its double-click and stretching work in whole days
-    onChangeView: (view) => {
-      if (view !== "month") return;
-      // after the switch, before the page is painted: back to the week the user saw
-      const week = shownValue;
-      queueMicrotask(() => calendar?.update({ view: "week", viewValue: week }));
+    views: {
+      month: {
+        renderDay: renderMonthDay,
+        // a clicked month day opens in the view the times are picked in
+        onDayClick: (date) => {
+          calendar?.update({ view: data.view, viewValue: date });
+          showHint(data.view);
+        },
+      },
     },
-    onChangeViewValue: (value, view) => {
-      if (view !== "month") shownValue = value;
-    },
+    onChangeView: showHint,
     // days off: no time to draw or drop there
     getIsDayDisabled: (date) => !data.workingDays.includes(adapter.getWeekDay(date)),
     scrollable: true,
@@ -249,7 +283,8 @@ function render(data: CalendarViewData): void {
       refresh();
     },
     onEventCreate: (start, end) => {
-      if (sent) return;
+      // a month day is a whole day, not a time to pick: a click on it opens the day instead
+      if (sent || calendar?.view === "month") return;
       created += 1;
       const id = `own-${created}`;
       items = [...items, { id, kind: "candidate", title: t.ownTime, start, end }];
