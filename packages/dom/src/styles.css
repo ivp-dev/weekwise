@@ -465,6 +465,28 @@
     background-color: var(--ww-today-bg, #fafaff);
   }
 
+  /* a day of the week that opens in the day view */
+  button.ww-dayweek__day-header {
+    margin: 0;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    background: none;
+    cursor: pointer;
+  }
+
+  button.ww-dayweek__day-header:hover {
+    background-color: var(--ww-accent-soft, #eef0ff);
+  }
+
+  button.ww-dayweek__day-header:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  }
+
   .ww-dayweek__day-number {
     font-size: 26px;
     font-weight: 600;
@@ -1038,6 +1060,29 @@
     font-weight: 600;
     line-height: 28px;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* a day's number that opens the day */
+  button.ww-month__day-number {
+    margin: 2px 0 0 2px;
+    padding: 0 6px;
+    height: 26px;
+    line-height: 26px;
+    border: 0;
+    border-radius: 13px;
+    font-family: inherit;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+  }
+
+  button.ww-month__day-number:hover {
+    background-color: var(--ww-accent-soft, #eef0ff);
+  }
+
+  button.ww-month__day-number:focus-visible {
+    outline: 2px solid var(--ww-accent, #4f46e5);
+    outline-offset: -2px;
   }
 
   /* the user's content of a day, from views.month.renderDay: under the day number */

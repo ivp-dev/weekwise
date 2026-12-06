@@ -22,10 +22,19 @@ This is the place for validation, server calls and undo.
 | Click a month day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | `onDayClick(date)` of the month view, when given: see [Month view](/examples/month-view/#day-content-and-day-clicks) |
 | Click a year day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | opens it in the day view, else the week or month view; `onDayClick(date)` of the year view takes over: see [Year view](/examples/year-view/) |
 | Click a month's name in the year view | opens the month view |
+| Click a day's number in the month view | opens it in the day view, else the week view; with the month view's `onDayClick` the whole day is the button instead |
+| Click a day's header in the week view | opens it in the day view |
 | Arrow keys in the year view | move between days |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit(item)` (DOM package) |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` (DOM package) |
 | <kbd>Esc</kbd> during a drag | cancels it |
+
+## The selected day
+
+The day you last opened or picked stays selected while you switch views: a day opened from the
+year view comes back in the day view after a look at its month, and the week view shows its week.
+The arrows move it by the view's step, so the next month opens on the same day; Today selects
+today. `onChangeViewValue` still gets the first day of the period shown.
 
 ## Limiting edits
 

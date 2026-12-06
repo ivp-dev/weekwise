@@ -35,6 +35,8 @@ import {
   arrangeMonthWeek,
   getMonthLaneCount,
   formatMonthName,
+  getDayTarget,
+  getNavigationDay,
   getYearDayTarget,
   getYearFocusDay,
   getYearMonths,
@@ -76,6 +78,28 @@ describe("switching views", () => {
   afterEach(() => vi.useRealTimers());
 
   const weekOfToday = new Date(2026, 10, 30); // Mon 30 Nov – Sun 6 Dec
+
+  it("anchors on the selected day when the period shown holds it", () => {
+    const march = new Date(2026, 2, 1);
+    const wed18 = new Date(2026, 2, 18);
+    expect(getViewChangeTarget(dateUtils, "month", "day", march, 1, wed18)).toEqual(wed18);
+    expect(getViewChangeTarget(dateUtils, "month", "week", march, 1, wed18)).toEqual(new Date(2026, 2, 16));
+    expect(getViewChangeTarget(dateUtils, "year", "day", new Date(2026, 0, 1), 1, wed18)).toEqual(wed18);
+    // out of the period shown: today, else the period's start, as without one
+    expect(getViewChangeTarget(dateUtils, "month", "day", new Date(2026, 3, 1), 1, wed18)).toEqual(
+      new Date(2026, 3, 1)
+    );
+  });
+
+  it("moves the selected day by one view step", () => {
+    const wed18 = new Date(2026, 2, 18);
+    expect(getNavigationDay(dateUtils, "month", new Date(2026, 2, 1), wed18, 1)).toEqual(new Date(2026, 3, 18));
+    expect(getNavigationDay(dateUtils, "week", new Date(2026, 2, 16), wed18, -1)).toEqual(new Date(2026, 2, 11));
+    expect(getNavigationDay(dateUtils, "year", new Date(2026, 0, 1), wed18, 1)).toEqual(new Date(2027, 2, 18));
+    expect(getNavigationDay(dateUtils, "month", new Date(2026, 2, 1), wed18, 0)).toEqual(new Date(2026, 11, 3));
+    // out of the period shown: from the view value
+    expect(getNavigationDay(dateUtils, "month", new Date(2026, 5, 1), wed18, 1)).toEqual(new Date(2026, 6, 1));
+  });
 
   it("anchors on today when it is visible", () => {
     expect(getViewChangeTarget(dateUtils, "week", "month", weekOfToday, 1)).toEqual(new Date(2026, 11, 1));
@@ -623,5 +647,13 @@ describe("year view", () => {
     expect(getYearDayTarget(["week", "month", "year"])).toBe("week");
     expect(getYearDayTarget(["month", "year"])).toBe("month");
     expect(getYearDayTarget(["year"])).toBeUndefined();
+  });
+
+  it("opens a date in a view of a shorter period", () => {
+    expect(getDayTarget(ALL_VIEWS, "month")).toBe("day");
+    expect(getDayTarget(["week", "month"], "month")).toBe("week");
+    expect(getDayTarget(ALL_VIEWS, "week")).toBe("day");
+    expect(getDayTarget(["week", "month"], "week")).toBeUndefined();
+    expect(getDayTarget(ALL_VIEWS, "day")).toBeUndefined();
   });
 });

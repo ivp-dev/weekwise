@@ -5,7 +5,7 @@ import {
   formatTimelineRange,
   resolveMessages,
   getEventTimeFrameFromInfo,
-  getNavigationTarget,
+  getNavigationDay,
   getTimelineRange,
   getCalendarSize,
   getViewChangeTarget,
@@ -55,6 +55,9 @@ export function createCalendarBase<TValue, TDate = Date>(
   let names = namesOf(options.views);
   let view: CalendarView = resolveView(names, options.view);
   let viewValue = normalize(view, options.viewValue);
+  // The day the user last picked or moved to, as the view value would be without aligning it
+  // to the view: switching views keeps it, as the next view opens on it.
+  let selectedDate = options.viewValue ?? options.adapter.getToday();
   let eventMap: EventMap<TValue, CalendarDate> = new Map();
   let cleanups: (() => void)[] = [];
   let destroyed = false;
@@ -103,7 +106,7 @@ export function createCalendarBase<TValue, TDate = Date>(
 
   function setView(nextView: CalendarView) {
     if (destroyed || nextView === view || !names.includes(nextView)) return;
-    viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek());
+    viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek(), selectedDate);
     view = nextView;
     options.onChangeView?.(view);
     options.onChangeViewValue?.(viewValue, view);
@@ -112,6 +115,8 @@ export function createCalendarBase<TValue, TDate = Date>(
 
   function setViewValue(date: CalendarDate) {
     if (destroyed) return;
+    // e.g. a day picked in the date picker: it stays selected in the other views
+    selectedDate = date;
     viewValue = normalize(view, date);
     options.onChangeViewValue?.(viewValue, view);
     render();
@@ -121,14 +126,16 @@ export function createCalendarBase<TValue, TDate = Date>(
     if (destroyed || !names.includes(nextView)) return;
     const viewChanged = nextView !== view;
     view = nextView;
+    selectedDate = date;
     viewValue = normalize(view, date);
     if (viewChanged) options.onChangeView?.(view);
     options.onChangeViewValue?.(viewValue, view);
     render();
   }
 
-  function navigate(from: CalendarDate, direction: -1 | 0 | 1) {
-    setViewValue(getNavigationTarget(options.adapter, view, from, direction, startWeek()));
+  /** Moves by one view step, or to today (`direction` 0): the selected day moves with it. */
+  function navigate(direction: -1 | 0 | 1) {
+    setViewValue(getNavigationDay(options.adapter, view, viewValue, selectedDate, direction));
   }
 
   function render() {
@@ -214,9 +221,9 @@ export function createCalendarBase<TValue, TDate = Date>(
       setView,
       setViewValue,
       openView,
-      next: () => navigate(viewValue, 1),
-      prev: () => navigate(viewValue, -1),
-      today: () => navigate(dateUtils.getToday(), 0),
+      next: () => navigate(1),
+      prev: () => navigate(-1),
+      today: () => navigate(0),
       refresh: () => queueMicrotask(render),
       onCleanup: (fn) => void cleanups.push(fn),
     };
@@ -263,25 +270,29 @@ export function createCalendarBase<TValue, TDate = Date>(
       const previousAdapter = options.adapter;
       options = { ...options, ...partial };
       // another adapter (e.g. another time zone): keep the day the user saw
-      if (options.adapter !== previousAdapter) viewValue = transferDay(previousAdapter, options.adapter, viewValue);
+      if (options.adapter !== previousAdapter) {
+        viewValue = transferDay(previousAdapter, options.adapter, viewValue);
+        selectedDate = transferDay(previousAdapter, options.adapter, selectedDate);
+      }
       // a view no longer offered (or not offered at all) shows as week, or the first view
       if ("views" in partial) names = namesOf(options.views);
       const nextView = resolveView(names, partial.view ?? view);
       if (partial.viewValue !== undefined) {
+        selectedDate = partial.viewValue;
         viewValue = normalize(nextView, partial.viewValue);
       } else if (nextView !== view || startWeek() !== previousStartWeek) {
-        // anchor on today / mid-week: under a new first day of the week (e.g. another
-        // locale) the old first visible day may belong to the previous week
-        viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek());
+        // anchor on the selected day, else today / mid-week: under a new first day of the
+        // week (e.g. another locale) the old first visible day may belong to the previous week
+        viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek(), selectedDate);
       }
       view = nextView;
       render();
     },
     setView,
     setViewValue,
-    next: () => navigate(viewValue, 1),
-    prev: () => navigate(viewValue, -1),
-    today: () => navigate(options.adapter.getToday(), 0),
+    next: () => navigate(1),
+    prev: () => navigate(-1),
+    today: () => navigate(0),
     destroy() {
       if (destroyed) return;
       destroyed = true;

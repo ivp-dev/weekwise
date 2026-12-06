@@ -7,7 +7,6 @@ import {
   getDayKey,
   getMonthGrid,
   getWeekdayNames,
-  getYearDayTarget,
   getYearFocusDay,
   getYearMonths,
   groupEventsByDay,
@@ -17,6 +16,7 @@ import {
 
 import { useCalendarDateUtils } from "../../date-localization";
 import { useEventCallback, useToday } from "../../hooks";
+import useOpenDay from "../../hooks/useOpenDay";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 
 import styles from "./YearView.module.css";
@@ -59,15 +59,14 @@ export default function YearView(props: YearViewProps) {
   const focusedDay =
     focused && focused.year === toMillis(viewValue) ? focused.day : toMillis(getYearFocusDay(dateUtils, viewValue));
 
-  const dayTarget = getYearDayTarget(views);
+  const openDayView = useOpenDay("year");
   const canOpenMonth = views.includes("month");
 
   const openDay = useEventCallback((date: CalendarDate) => {
     if (onDayClick) {
       onDayClick(date);
-    } else if (dayTarget) {
-      changeView(dayTarget);
-      changeViewValue(date, dayTarget);
+    } else {
+      openDayView?.(date);
     }
   });
 
@@ -114,7 +113,7 @@ export default function YearView(props: YearViewProps) {
           aria-current={isToday(date) ? "date" : undefined}
           aria-label={dateUtils.format(date, "dateLong")}
           tabIndex={millis === focusedDay ? 0 : -1}
-          disabled={!onDayClick && !dayTarget}
+          disabled={!onDayClick && !openDayView}
           onClick={() => openDay(date)}
           onKeyDown={(event) => handleKeyDown(event, date)}
           onFocus={() => setFocused({ year: toMillis(viewValue), day: millis })}

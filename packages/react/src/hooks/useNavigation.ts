@@ -1,18 +1,19 @@
-import { getNavigationTarget } from "@weekwise/core";
+import { getNavigationDay } from "@weekwise/core";
 
 import { useEventCallback } from "../hooks";
 
 import type { UseNavigationParams } from "../Calendar.types";
 
 export default function useNavigation<TDate>(params: UseNavigationParams<TDate>) {
-  const { dateUtils, view, viewValue, changeViewValue, startWeek } = params;
+  const { dateUtils, view, viewValue, selectedDate = viewValue, changeViewValue } = params;
 
-  const navigate = (from: TDate, direction: 1 | 0 | -1) => () =>
-    changeViewValue(getNavigationTarget(dateUtils, view, from, direction, startWeek), view);
+  // the selected day moves by the step, so the next month opens on the same day
+  const navigate = (direction: 1 | 0 | -1) => () =>
+    changeViewValue(getNavigationDay(dateUtils, view, viewValue, selectedDate, direction), view);
 
   return {
-    goForward: useEventCallback(navigate(viewValue, 1)),
-    goBackward: useEventCallback(navigate(viewValue, -1)),
-    goToday: useEventCallback(navigate(dateUtils.getToday(), 0)),
+    goForward: useEventCallback(navigate(1)),
+    goBackward: useEventCallback(navigate(-1)),
+    goToday: useEventCallback(navigate(0)),
   };
 }

@@ -109,6 +109,28 @@
   color: var(--ww-text, #18181b);
 }
 
+/* a day's number that opens the day */
+button.root__dayNumber {
+  margin: 2px 0 0 2px;
+  padding: 0 6px;
+  height: 26px;
+  line-height: 26px;
+  border: 0;
+  border-radius: 13px;
+  font-family: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+button.root__dayNumber:hover {
+  background-color: var(--ww-accent-soft, #eef0ff);
+}
+
+button.root__dayNumber:focus-visible {
+  outline: 2px solid var(--ww-accent, #4f46e5);
+  outline-offset: -2px;
+}
+
 /* the user's content of a day, from views.month.renderDay: under the day number */
 .root__dayContent {
   min-width: 0;

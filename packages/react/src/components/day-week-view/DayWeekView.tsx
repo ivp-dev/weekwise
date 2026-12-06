@@ -5,6 +5,7 @@ import type { HTMLAttributes } from "react";
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useMergedRefs, useRefList, useScrollBarSize, useToday } from "../../hooks";
 import useEventResize from "../../hooks/useEventResize";
+import useOpenDay from "../../hooks/useOpenDay";
 
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -100,6 +101,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
   const messages = useMessages();
   const { getMonthDay, getWeekDay, isToday, weekDayShortName } = dateUtils;
   const today = useToday();
+  const openDay = useOpenDay(view);
 
   const rowHeight = rowHeightProp ?? ROW_HEIGHTS[size];
   const rootRef = useRef<HTMLDivElement>(null);
@@ -231,15 +233,35 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
           >
             <div className={headClassName}>
               <div className={headerCellClassName} />
-              {weekDays.map((weekDay) => (
-                <div key={weekDay.weekDayNumber} className={headerCellClassName} {...weekDay.attributes}>
-                  <span className={headerCellDayClassName}>{weekDay.day}</span>
-                  <span className={styles.root__headerCellLabel}>
-                    <span className={styles.root__headerCellName}>{weekDay.weekDayName}</span>
-                    {weekDay.isToday && <span className={styles.root__headerCellToday}>{messages.today}</span>}
-                  </span>
-                </div>
-              ))}
+              {weekDays.map((weekDay) => {
+                const content = (
+                  <>
+                    <span className={headerCellDayClassName}>{weekDay.day}</span>
+                    <span className={styles.root__headerCellLabel}>
+                      <span className={styles.root__headerCellName}>{weekDay.weekDayName}</span>
+                      {weekDay.isToday && <span className={styles.root__headerCellToday}>{messages.today}</span>}
+                    </span>
+                  </>
+                );
+                // a day of the week opens in the day view
+                return openDay ? (
+                  <button
+                    key={weekDay.weekDayNumber}
+                    type="button"
+                    className={cx(headerCellClassName, styles.root__headerCell_isButton)}
+                    aria-label={dateUtils.format(weekDay.targetDate, "dateLong")}
+                    aria-current={weekDay.isToday ? "date" : undefined}
+                    onClick={() => openDay(weekDay.targetDate)}
+                    {...weekDay.attributes}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div key={weekDay.weekDayNumber} className={headerCellClassName} {...weekDay.attributes}>
+                    {content}
+                  </div>
+                );
+              })}
             </div>
             <div className={styles.root__main}>
               <div ref={bodyRef} className={bodyClassName}>

@@ -52,9 +52,19 @@ export interface YearViewOptions<TValue, TDate, TContent> {
   onDayClick?: (date: TDate) => void;
 }
 
+/**
+ * The view a clicked date of `fromView` opens in, among the views offered: the day view, else the
+ * week view, else the month view, if it shows a shorter period than `fromView`. Undefined when
+ * there is none: a date in the day view opens nowhere.
+ */
+export function getDayTarget(views: readonly CalendarView[], fromView: CalendarView): CalendarView | undefined {
+  const shorter = ALL_VIEWS.slice(0, ALL_VIEWS.indexOf(fromView));
+  return shorter.find((view) => views.includes(view));
+}
+
 /** The view a clicked day of the year view opens in, among the views offered: day, week, then month. */
 export function getYearDayTarget(views: readonly CalendarView[]): CalendarView | undefined {
-  return (["day", "week", "month"] as const).find((view) => views.includes(view));
+  return getDayTarget(views, "year");
 }
 
 /** Days a key moves the focus by in the year view's days: a day sideways, a week up or down. */
@@ -225,25 +235,43 @@ export function isInViewPeriod<TDate>(
 /**
  * View value after switching from `fromView` to `toView`.
  *
- * Aligning the old value directly would drift: a week starting on 30 Nov would
- * open November in the month view. Instead the switch is anchored on today when
- * it is visible, otherwise on the middle of the week or the shown month/day.
+ * The switch is anchored on the selected day, the day the user last picked, when
+ * `fromView` shows it: switching views does not change it. Without one, aligning
+ * the old value directly would drift: a week starting on 30 Nov would open November
+ * in the month view. Instead the switch is anchored on today when it is visible,
+ * otherwise on the middle of the week or the shown month/day.
  */
 export function getViewChangeTarget<TDate>(
   dateUtils: DateAdapter<TDate>,
   fromView: CalendarView,
   toView: CalendarView,
   viewValue: TDate,
-  startWeek: WeekDay
+  startWeek: WeekDay,
+  selectedDate?: TDate
 ): TDate {
   const today = dateUtils.getToday();
   let anchor = viewValue;
-  if (isInViewPeriod(dateUtils, fromView, viewValue, today)) {
+  if (selectedDate !== undefined && isInViewPeriod(dateUtils, fromView, viewValue, selectedDate)) {
+    anchor = selectedDate;
+  } else if (isInViewPeriod(dateUtils, fromView, viewValue, today)) {
     anchor = today;
   } else if (fromView === "week") {
     anchor = dateUtils.addDays(dateUtils.getStartOfDay(viewValue), 3);
   }
   return normalizeViewValue(dateUtils, toView, anchor, startWeek);
+}
+
+/** `date` moved by one period of `view`: a day, a week, a month or a year; the day of the period stays. */
+export function shiftByView<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  view: CalendarView,
+  date: TDate,
+  direction: -1 | 0 | 1
+): TDate {
+  if (view === "day") return dateUtils.addDays(date, direction);
+  if (view === "week") return dateUtils.addDays(date, 7 * direction);
+  if (view === "year") return dateUtils.addYears(date, direction);
+  return dateUtils.addMonths(date, direction);
 }
 
 /**
@@ -257,16 +285,25 @@ export function getNavigationTarget<TDate>(
   direction: -1 | 0 | 1,
   startWeek: WeekDay
 ): TDate {
-  if (view === "day") {
-    return dateUtils.addDays(from, direction);
-  }
-  if (view === "week") {
-    return dateUtils.getStartOfWeek(dateUtils.addDays(from, 7 * direction), startWeek);
-  }
-  if (view === "year") {
-    return dateUtils.getStartOfYearPeriod(dateUtils.addYears(from, direction));
-  }
-  return dateUtils.getStartOfMonth(dateUtils.addMonths(from, direction));
+  return normalizeViewValue(dateUtils, view, shiftByView(dateUtils, view, from, direction), startWeek);
+}
+
+/**
+ * The selected day after navigating by one view step from the period at `viewValue`: the
+ * selected day moved by the step, so that the next week keeps its weekday and the next month
+ * its day; today for "Today" (`direction` 0). A selected day out of the period shown (e.g. a
+ * view value the parent changed) moves the view value instead.
+ */
+export function getNavigationDay<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  view: CalendarView,
+  viewValue: TDate,
+  selectedDate: TDate,
+  direction: -1 | 0 | 1
+): TDate {
+  if (direction === 0) return dateUtils.getToday();
+  const from = isInViewPeriod(dateUtils, view, viewValue, selectedDate) ? selectedDate : viewValue;
+  return shiftByView(dateUtils, view, from, direction);
 }
 
 /** Without a resolver every item is today from 01:00 to 02:00. */

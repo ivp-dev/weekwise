@@ -10,7 +10,8 @@ import Demo from "../../../components/Demo.astro";
 
 In the month view an event across several days is one bar. Each week row fits as many lanes as
 its height allows and collapses the rest into “+N more”. Drag a bar to move it, drag its left or
-right edge to change the days it covers, double-click an empty day to add an event.
+right edge to change the days it covers, double-click an empty day to add an event. A day's
+number opens the day in the day view, else the week view.
 
 <Example hint="resize the window: rows fit as many events as they can">
   <Demo name="week" view="month" height={640} />

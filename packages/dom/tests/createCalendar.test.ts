@@ -946,3 +946,61 @@ describe("year view", () => {
     expect($$(".ww-toolbar__view").map((el) => el.textContent)).toEqual(["Day", "Week", "Month"]);
   });
 });
+
+describe("the selected day", () => {
+  const allViews = () =>
+    createCalendarBase<Item>(container, {
+      adapter: new DateFnsAdapter(),
+      items: ITEMS,
+      eventKeyResolver: (item) => item.id,
+      eventTimeFrameResolver: (item) => ({ start: item.start, end: item.end }),
+      renderEvent: (item) => item.title,
+      view: "year",
+      startWeek: 1,
+      views: { day: dayView(), week: weekView(), month: monthView(), year: yearView() },
+    });
+  const dateLong = (date: Date) => new DateFnsAdapter().format(date, "dateLong");
+
+  it("stays when switching views: a day picked in the year opens again from the month", () => {
+    const instance = allViews();
+    $(`[data-ww-day="${new Date(2024, 2, 18).getTime()}"]`).click();
+    expect(instance.view).toBe("day");
+    expect(instance.viewValue).toEqual(new Date(2024, 2, 18));
+
+    instance.setView("month");
+    expect(instance.viewValue).toEqual(new Date(2024, 2, 1));
+    instance.setView("day");
+    expect(instance.viewValue).toEqual(new Date(2024, 2, 18));
+    instance.setView("week");
+    expect(instance.viewValue).toEqual(new Date(2024, 2, 18));
+    instance.setView("year");
+    instance.setView("day");
+    expect(instance.viewValue).toEqual(new Date(2024, 2, 18));
+    instance.destroy();
+  });
+
+  it("moves with the arrows: the next month keeps its day", () => {
+    const instance = allViews();
+    $(`[data-ww-day="${new Date(2024, 2, 18).getTime()}"]`).click();
+    instance.setView("month");
+    button("Next").click();
+    expect(instance.viewValue).toEqual(new Date(2024, 3, 1));
+    instance.setView("day");
+    expect(instance.viewValue).toEqual(new Date(2024, 3, 18));
+    instance.destroy();
+  });
+
+  it("opens in the day view from a day's number in the month view and its header in the week view", () => {
+    const instance = allViews();
+    instance.setView("month");
+    button(dateLong(new Date(2024, 4, 22))).click();
+    expect(instance.view).toBe("day");
+    expect(instance.viewValue).toEqual(new Date(2024, 4, 22));
+
+    instance.setView("week");
+    button(dateLong(new Date(2024, 4, 24))).click();
+    expect(instance.view).toBe("day");
+    expect(instance.viewValue).toEqual(new Date(2024, 4, 24));
+    instance.destroy();
+  });
+});
