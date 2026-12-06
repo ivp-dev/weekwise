@@ -11,9 +11,10 @@ import LocaleDemo from "./demos/LocaleDemo";
 import ThemeDemo from "./demos/ThemeDemo";
 import TimeZoneDemo from "./demos/TimeZoneDemo";
 import WeekDemo from "./demos/WeekDemo";
+import YearDemo from "./demos/YearDemo";
 
 interface Props {
-  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale";
+  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale" | "year";
   view?: CalendarView;
   height?: number;
 }
@@ -27,3 +28,4 @@ const skip = isLlmsRender(Astro.url);
 {!skip && name === "blocked-time" && <BlockedTimeDemo client:only="react" />}
 {!skip && name === "theme" && <ThemeDemo client:only="react" />}
 {!skip && name === "locale" && <LocaleDemo client:only="react" />}
+{!skip && name === "year" && <YearDemo client:only="react" height={height} />}

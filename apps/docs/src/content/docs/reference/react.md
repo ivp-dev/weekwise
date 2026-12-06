@@ -66,14 +66,14 @@ of events per day:
 | `week`  | `{ timeStep }`, as for `day`.                                                                  |
 | `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
 
-All three views are offered. To offer only some, use `CalendarBase` (see Choosing views).
+Day, week and month are offered. To offer only some, or the year too, use `CalendarBase` (see Choosing views).
 
 `renderDay`'s items are of your event type, inferred from `items`. A new `views` object on each
 render is fine: nothing needs memoizing.
 
 ## Choosing views
 
-`Calendar` offers all three views, and has all of them in your bundle. To offer only some, use
+`Calendar` offers day, week and month, and has all of them in your bundle. To offer only some, use
 `CalendarBase` with the views you import: it takes the same props, and `views` holds the views
 themselves.
 
