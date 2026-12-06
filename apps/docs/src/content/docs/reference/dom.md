@@ -67,13 +67,13 @@ const calendar = createCalendar<Event>(element, {
 | `week`  | `{ timeStep }`, as for `day`.                                                                  |
 | `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
 
-All three views are offered. To offer only some, use `createCalendarBase` (see Choosing views).
+Day, week and month are offered. To offer only some, or the year too, use `createCalendarBase` (see Choosing views).
 
 `update({ views })` changes their options.
 
 ## Choosing views
 
-`createCalendar` offers all three views, and has all of them in your bundle. To offer only some,
+`createCalendar` offers day, week and month, and has all of them in your bundle. To offer only some,
 use `createCalendarBase` with the views you import: it takes the same options, and `views` holds
 the views themselves.
 

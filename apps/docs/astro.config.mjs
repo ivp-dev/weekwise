@@ -25,7 +25,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "weekwise",
-      description: "Day, week and month calendar with drag-and-drop events, for React or plain DOM.",
+      description: "Day, week, month and year calendar with drag-and-drop events, for React or plain DOM.",
       logo: { src: "./src/assets/logo.svg" },
       favicon: "/favicon.svg",
       // Starlight's reset is layered too: the calendar's layer goes after it, or the reset wins

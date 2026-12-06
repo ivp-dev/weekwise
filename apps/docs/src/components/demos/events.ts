@@ -43,3 +43,34 @@ export function scrollToHour(root: HTMLElement, hour = 8): void {
     }
   });
 }
+
+const YEAR_TITLES: [string, EventColor][] = [
+  ["Planning", "blue"],
+  ["Workshop", "violet"],
+  ["Offsite", "green"],
+  ["Deadline", "rose"],
+  ["Review", "amber"],
+];
+
+/** Events over the current year, a few a week and some busy days, so the year view has something to mark. */
+export function yearEvents(): DemoEvent[] {
+  const events: DemoEvent[] = [];
+  const year = new Date().getFullYear();
+  const day = new Date(year, 0, 1);
+  let id = 1;
+  while (day.getFullYear() === year) {
+    const index = Math.floor((day.getTime() - new Date(year, 0, 1).getTime()) / 86_400_000);
+    // a fixed pattern, not random: the demo looks the same on every load
+    const count = index % 11 === 0 ? 3 : index % 3 === 0 ? 1 : index % 7 === 2 ? 2 : 0;
+    for (let n = 0; n < count; n++) {
+      const [title, color] = YEAR_TITLES[(index + n) % YEAR_TITLES.length] ?? ["Event", "blue"];
+      const start = new Date(day);
+      start.setHours(9 + n * 2, 0, 0, 0);
+      const end = new Date(start);
+      end.setHours(start.getHours() + 1);
+      events.push({ id: String(id++), title, start, end, color });
+    }
+    day.setDate(day.getDate() + 1);
+  }
+  return events;
+}

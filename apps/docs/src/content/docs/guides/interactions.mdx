@@ -20,6 +20,9 @@ This is the place for validation, server calls and undo.
 | Drag the left or right edge (month) | `onEventChange`: the event covers more or fewer days |
 | Double-click an empty month day | `onEventCreate`: one hour, starting now |
 | Click a month day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | `onDayClick(date)` of the month view, when given: see [Month view](/examples/month-view/#day-content-and-day-clicks) |
+| Click a year day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | opens it in the day view, else the week or month view; `onDayClick(date)` of the year view takes over: see [Year view](/examples/year-view/) |
+| Click a month's name in the year view | opens the month view |
+| Arrow keys in the year view | move between days |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit(item)` (DOM package) |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` (DOM package) |
 | <kbd>Esc</kbd> during a drag | cancels it |
