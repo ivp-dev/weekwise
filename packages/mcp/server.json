@@ -3,7 +3,7 @@
   "name": "io.github.ivp-dev/weekwise",
   "title": "weekwise calendar",
   "description": "Free slots, conflicts and exact dates in any time zone, and a calendar in the chat to pick a time.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "websiteUrl": "https://weekwise.dev/guides/ai-agents/",
   "repository": {
     "url": "https://github.com/ivp-dev/weekwise",
@@ -16,7 +16,7 @@
     {
       "registryType": "npm",
       "identifier": "@weekwise/mcp",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "environmentVariables": [
