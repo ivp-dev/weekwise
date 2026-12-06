@@ -11,7 +11,7 @@ export default defineConfig({
       formats: ["es", "cjs"],
       fileName: (format, name) => `${name}.${format === "es" ? "js" : "cjs"}`,
     },
-    rollupOptions: {
+    rolldownOptions: {
       external: ["react", "use-sync-external-store/shim/with-selector"],
       output: { exports: "named" },
     },
