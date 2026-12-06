@@ -63,8 +63,8 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     onEventCreate?: (start: TDate, end: TDate) => void;
     onEventDelete?: (item: TValue) => void;
     onEventEdit?: (item: TValue) => void;
-    /** Renders an event's card, in every view: `{(event, view, part) => …}`. */
-    children: EventRenderer<TValue>;
+    /** Renders an event's card, in every view. */
+    renderEvent: EventRenderer<TValue>;
     /**
      * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`:
      * only those given are offered, and only their code is in your bundle. With one view the

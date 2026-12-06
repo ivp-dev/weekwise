@@ -9,9 +9,7 @@ describe("DateNavigator", () => {
   it("selects the start of the week when a day is picked in week view", () => {
     const onChangeViewValue = vi.fn();
     renderWithLocalization(
-      <Calendar viewValue={new Date(2024, 4, 15)} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar viewValue={new Date(2024, 4, 15)} onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Choose date" }));
@@ -30,9 +28,12 @@ describe("DateNavigator", () => {
   it("selects the exact day when picked in day view", () => {
     const onChangeViewValue = vi.fn();
     renderWithLocalization(
-      <Calendar view="day" viewValue={new Date(2024, 4, 15)} onChangeViewValue={onChangeViewValue}>
-        {() => null}
-      </Calendar>
+      <Calendar
+        view="day"
+        viewValue={new Date(2024, 4, 15)}
+        onChangeViewValue={onChangeViewValue}
+        renderEvent={() => null}
+      />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Choose date" }));
@@ -46,7 +47,7 @@ describe("DateNavigator", () => {
   });
 
   it("navigates months inside the popover", () => {
-    renderWithLocalization(<Calendar viewValue={new Date(2024, 4, 15)}>{() => null}</Calendar>);
+    renderWithLocalization(<Calendar viewValue={new Date(2024, 4, 15)} renderEvent={() => null} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Choose date" }));
     const dialog = screen.getByRole("dialog", { name: "Choose date" });

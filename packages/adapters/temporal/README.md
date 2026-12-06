@@ -33,9 +33,8 @@ const adapter = new TemporalAdapter({ locale: "en-US", timeZone: "America/New_Yo
     items={meetings}
     eventTimeFrameResolver={(m) => ({ start: m.start, end: m.end })}
     onEventChange={(m, start, end) => save(m.id, start, end)}
-  >
-    {(m) => m.title}
-  </Calendar>
+    renderEvent={(m) => m.title}
+  />
 </DateLocalizationProvider>
 ```
 

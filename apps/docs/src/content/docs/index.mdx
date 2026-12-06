@@ -67,9 +67,8 @@ import "@weekwise/react/styles.css";
     eventKeyResolver={(e) => e.id}
     eventTimeFrameResolver={(e) => ({ start: e.start, end: e.end })}
     onEventChange={move}
-  >
-    {(event) => <div>{event.title}</div>}
-  </Calendar>
+    renderEvent={(event) => <div>{event.title}</div>}
+  />
 </DateLocalizationProvider>
 ```
   </TabItem>

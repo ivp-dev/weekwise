@@ -75,9 +75,8 @@ export function Schedule({ initial }: { initial: Event[] }) {
         onEventCreate={(start, end) =>
           setEvents((prev) => [...prev, { id: crypto.randomUUID(), title: "New event", start, end }])
         }
-      >
-        {(event) => <div>{event.title}</div>}
-      </Calendar>
+        renderEvent={(event) => <div>{event.title}</div>}
+      />
     </DateLocalizationProvider>
   );
 }
@@ -122,7 +121,7 @@ Full options, the instance API and styling: [`packages/dom`](packages/dom/README
 - `eventKeyResolver(item)` returns a unique, stable key;
 - `eventTimeFrameResolver(item)` returns `{ start: Date; end: Date }`.
 
-You render the content of each event yourself (`children` in React, `renderEvent` in the DOM
+You render the content of each event yourself (`renderEvent`, in React and in the DOM
 package); the calendar positions it.
 
 ### The calendar is controlled
@@ -172,9 +171,8 @@ const adapter = new TemporalAdapter({ locale: "en-US", timeZone: "America/New_Yo
     items={meetings}
     eventTimeFrameResolver={(m) => ({ start: m.start, end: m.end })} // Temporal.ZonedDateTime
     onEventChange={(m, start, end) => save(m.id, start, end)} // Temporal.ZonedDateTime too
-  >
-    {(m) => m.title}
-  </Calendar>
+    renderEvent={(m) => m.title}
+  />
 </DateLocalizationProvider>
 ```
 

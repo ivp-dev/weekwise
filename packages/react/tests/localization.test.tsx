@@ -21,7 +21,7 @@ const normalize = (text: string | null) => text?.replace(/\s+/g, " ");
 it("renders the interface and dates in the adapter's language", () => {
   render(
     <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: ru })}>
-      <Calendar defaultView="month">{() => null}</Calendar>
+      <Calendar defaultView="month" renderEvent={() => null} />
     </DateLocalizationProvider>
   );
 
@@ -35,7 +35,7 @@ it("renders the interface and dates in the adapter's language", () => {
 it("generates the interface words from Intl for a language without a built-in translation", () => {
   render(
     <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: fi })}>
-      <Calendar defaultView="month">{() => null}</Calendar>
+      <Calendar defaultView="month" renderEvent={() => null} />
     </DateLocalizationProvider>
   );
 
@@ -54,7 +54,7 @@ it("switches the language at runtime together with the dates", () => {
     setLanguage = set;
     return (
       <DateLocalizationProvider adapter={adapters[language]}>
-        <Calendar defaultView="week">{() => null}</Calendar>
+        <Calendar defaultView="week" renderEvent={() => null} />
       </DateLocalizationProvider>
     );
   }
@@ -73,7 +73,7 @@ it("switches the language at runtime together with the dates", () => {
 it("overrides single strings on top of the translation", () => {
   render(
     <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: ru })} messages={{ today: "Сейчас" }}>
-      <Calendar>{() => null}</Calendar>
+      <Calendar renderEvent={() => null} />
     </DateLocalizationProvider>
   );
 
@@ -85,7 +85,7 @@ it("starts the week on the locale's first day unless startWeek is set", () => {
   const onChangeViewValue = vi.fn();
   const { rerender } = render(
     <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: enUS })}>
-      <Calendar onChangeViewValue={onChangeViewValue}>{() => null}</Calendar>
+      <Calendar onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
     </DateLocalizationProvider>
   );
   // en-US weeks start on Sunday
@@ -93,7 +93,7 @@ it("starts the week on the locale's first day unless startWeek is set", () => {
 
   rerender(
     <DateLocalizationProvider adapter={new DateFnsAdapter({ locale: enUS })}>
-      <Calendar startWeek={1}>{() => null}</Calendar>
+      <Calendar startWeek={1} renderEvent={() => null} />
     </DateLocalizationProvider>
   );
   expect(normalize(screen.getByRole("button", { name: "Choose date" }).textContent)).toContain("Nov 30 – Dec 6, 2026");

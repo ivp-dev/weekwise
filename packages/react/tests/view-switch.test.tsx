@@ -11,7 +11,7 @@ it("keeps today in view when switching week → month → week across months", (
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 3, 10)); // Thu 3 Dec 2026, week starts Mon 30 Nov
   const onChangeViewValue = vi.fn();
-  renderWithLocalization(<Calendar onChangeViewValue={onChangeViewValue}>{() => null}</Calendar>);
+  renderWithLocalization(<Calendar onChangeViewValue={onChangeViewValue} renderEvent={() => null} />);
 
   act(() => screen.getByRole("button", { name: "Month" }).click());
   expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2026, 11, 1), "month");

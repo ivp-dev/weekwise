@@ -21,9 +21,7 @@ describe("MonthView", () => {
   it("creates a one-hour event when a day cell is double clicked", () => {
     const onEventCreate = vi.fn();
     const { container } = renderWithLocalization(
-      <Calendar view="month" defaultViewValue={FIXED_DATE} onEventCreate={onEventCreate}>
-        {() => null}
-      </Calendar>
+      <Calendar view="month" defaultViewValue={FIXED_DATE} onEventCreate={onEventCreate} renderEvent={() => null} />
     );
 
     const dayCell = getDayCell(container, 15);
@@ -47,9 +45,8 @@ describe("MonthView", () => {
         defaultViewValue={FIXED_DATE}
         onEventCreate={onEventCreate}
         getIsDayDisabled={(date) => date.getDate() === 15}
-      >
-        {() => null}
-      </Calendar>
+        renderEvent={() => null}
+      />
     );
 
     fireEvent.doubleClick(getDayCell(container, 15)!);
@@ -62,9 +59,13 @@ describe("MonthView", () => {
   it("does not create events when the calendar is disabled", () => {
     const onEventCreate = vi.fn();
     const { container } = renderWithLocalization(
-      <Calendar view="month" defaultViewValue={FIXED_DATE} disabled onEventCreate={onEventCreate}>
-        {() => null}
-      </Calendar>
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        disabled
+        onEventCreate={onEventCreate}
+        renderEvent={() => null}
+      />
     );
 
     fireEvent.doubleClick(getDayCell(container, 15)!);
@@ -86,10 +87,9 @@ describe("MonthView", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
+        renderEvent={(item) => <span>{item.title}</span>}
         views={{ month: { renderDay: renderMonthDay } }}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+      />
     );
 
     expect(screen.queryByText("Standup")).not.toBeInTheDocument();
@@ -100,9 +100,7 @@ describe("MonthView", () => {
   it("reports a clicked day, by pointer and by keyboard", () => {
     const onDayClick = vi.fn();
     const { container } = renderWithLocalization(
-      <Calendar view="month" defaultViewValue={FIXED_DATE} views={{ month: { onDayClick } }}>
-        {() => null}
-      </Calendar>
+      <Calendar view="month" defaultViewValue={FIXED_DATE} renderEvent={() => null} views={{ month: { onDayClick } }} />
     );
     const day = (n: number) => {
       const cell = getDayCell(container, n);
@@ -121,9 +119,7 @@ describe("MonthView", () => {
 
   it("leaves days plain without onDayClick", () => {
     const { container } = renderWithLocalization(
-      <Calendar view="month" defaultViewValue={FIXED_DATE}>
-        {() => null}
-      </Calendar>
+      <Calendar view="month" defaultViewValue={FIXED_DATE} renderEvent={() => null} />
     );
     expect(container.querySelectorAll('[role="button"][class*="day"]')).toHaveLength(0);
   });
@@ -143,9 +139,8 @@ describe("MonthView", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     expect(screen.getByText("Event 1")).toBeInTheDocument();
@@ -168,9 +163,8 @@ describe("MonthView", () => {
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
         onEventChange={onEventChange}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     const dayCell = getDayCell(container, 20);
@@ -216,9 +210,8 @@ describe("MonthView", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     const bar = (key: string) => {
@@ -277,9 +270,8 @@ describe("MonthView", () => {
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
         onEventChange={onEventChange}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     const handle = container.querySelector('[data-key="lunch"] [data-edge="end"]');
@@ -315,9 +307,8 @@ describe("MonthView", () => {
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
         onEventChange={onEventChange}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     // grabbed on the 16th, dropped on the 20th: four days later
@@ -341,9 +332,7 @@ describe("MonthView", () => {
   it("ignores drops that carry no event payload", async () => {
     const onEventChange = vi.fn();
     const { container } = renderWithLocalization(
-      <Calendar view="month" defaultViewValue={FIXED_DATE} onEventChange={onEventChange}>
-        {() => null}
-      </Calendar>
+      <Calendar view="month" defaultViewValue={FIXED_DATE} onEventChange={onEventChange} renderEvent={() => null} />
     );
 
     const dayCell = getDayCell(container, 15);
@@ -376,9 +365,8 @@ describe("MonthView", () => {
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
         onEventChange={onEventChange}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     const chip = getDragSource(container, "Standup");
@@ -410,9 +398,8 @@ describe("MonthView", () => {
         items={items}
         eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
         eventKeyResolver={(item) => item.id}
-      >
-        {(item) => <span>{item.title}</span>}
-      </Calendar>
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
     );
 
     expect(screen.getAllByText("Standup")).toHaveLength(1);

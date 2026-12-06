@@ -72,9 +72,8 @@ function App() {
             )
           );
         }}
-      >
-        {(event) => <div>{event.title}</div>}
-      </Calendar>
+        renderEvent={(event) => <div>{event.title}</div>}
+      />
     </DateLocalizationProvider>
   );
 }
@@ -109,7 +108,7 @@ function App() {
   const [language, setLanguage] = useState<keyof typeof adapters>("ru");
   return (
     <DateLocalizationProvider adapter={adapters[language]}>
-      <Calendar>{…}</Calendar>
+      <Calendar renderEvent={…} />
     </DateLocalizationProvider>
   );
 }
@@ -172,7 +171,7 @@ minutes is 11px high in a compact calendar) with a container query:
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
-| `children`                  | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd }`) says whether the card continues from / into another day, to flatten its edges there. |
+| `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd }`) says whether the card continues from / into another day, to flatten its edges there. |
 | `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
 
 Any other props are spread onto the root `div`.
@@ -185,6 +184,7 @@ of events per day:
 ```tsx
 <Calendar
   items={events}
+  renderEvent={(event) => event.title}
   views={{
     week: { timeStep: 30 },
     month: {
@@ -192,9 +192,7 @@ of events per day:
       onDayClick: (date) => openDay(date),
     },
   }}
->
-  {(event) => event.title}
-</Calendar>
+/>
 ```
 
 | Key     | Value                                                                                                     |
@@ -219,13 +217,12 @@ import { CalendarBase, monthView, weekView } from "@weekwise/react";
 
 <CalendarBase<Event>
   items={events}
+  renderEvent={(event) => event.title}
   views={{
     week: weekView({ timeStep: 30 }),
     month: monthView({ renderDay: (date, items) => items.length }),
   }}
->
-  {(event) => event.title}
-</CalendarBase>;
+/>;
 ```
 
 Only the views given are offered: here week and month. With one view the switch is hidden. The
@@ -244,7 +241,7 @@ every view.
 Works with the App Router (tested with Next.js 16 and React 19, including static
 prerendering). The package ships with a `"use client"` directive.
 
-Render the calendar from a **Client Component**: its `children` is a render
+Render the calendar from a **Client Component**: its `renderEvent` is a
 function and the `adapter` is a class, and neither can be passed from a Server
 Component.
 
@@ -258,7 +255,7 @@ import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 export default function Schedule() {
   return (
     <DateLocalizationProvider adapter={DateFnsAdapter}>
-      <Calendar>{(event) => <div>{event.title}</div>}</Calendar>
+      <Calendar renderEvent={(event) => <div>{event.title}</div>} />
     </DateLocalizationProvider>
   );
 }

@@ -60,7 +60,7 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
 
 export type DemoCalendarProps = Omit<
   ComponentProps<typeof Calendar<DemoEvent>>,
-  "items" | "children" | "eventTimeFrameResolver" | "eventKeyResolver"
+  "items" | "renderEvent" | "eventTimeFrameResolver" | "eventKeyResolver"
 > & {
   initialEvents?: DemoEvent[];
 };
@@ -92,8 +92,7 @@ export function DemoCalendar({ initialEvents, ...props }: DemoCalendarProps) {
         const color = COLOR_NAMES[Number(id) % COLOR_NAMES.length] ?? "blue";
         setItems((prev) => [...prev, { id, title: "New event", start, end, color }]);
       }}
-    >
-      {(item, view, part) => <EventCard item={item} view={view} part={part} />}
-    </Calendar>
+      renderEvent={(item, view, part) => <EventCard item={item} view={view} part={part} />}
+    />
   );
 }

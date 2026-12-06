@@ -24,7 +24,7 @@ it("hydrates server HTML rendered minutes earlier without mismatches", async () 
   vi.useFakeTimers({ toFake: ["Date"] });
   const ui = (
     <DateLocalizationProvider adapter={DateFnsAdapter}>
-      <Calendar>{() => null}</Calendar>
+      <Calendar renderEvent={() => null} />
     </DateLocalizationProvider>
   );
 
