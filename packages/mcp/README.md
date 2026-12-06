@@ -54,7 +54,8 @@ in the events it already has, e.g. from a calendar connector.
 clients that support them it renders a weekwise calendar inside the conversation, with the
 user's events as busy time and the times the assistant proposes. The user drags, resizes or
 draws a time and confirms it; the choice becomes their next message, with exact ISO times
-in the calendar's zone:
+in the calendar's zone. The month tab sums up each day (how many times are proposed, the
+chosen one, when the user is busy), and a click on a day opens it to pick a time:
 
 > I choose 08/12/2026, 15:00 - 16:00 (2026-12-08T15:00:00+01:00 – 2026-12-08T16:00:00+01:00, Europe/Berlin).
 

@@ -195,6 +195,42 @@ body {
   opacity: 0.8;
 }
 
+/* a month day, in place of its events: the proposed times, the chosen one, the busy time */
+.wwa-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.wwa-day-count {
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--wwa-candidate-bg);
+  color: var(--wwa-candidate-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wwa-day-chosen {
+  color: var(--wwa-accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wwa-day-busy {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wwa-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* the user's real calendar: muted, it cannot be moved or resized */
 .wwa-busy .ww-event__resize {
   display: none;

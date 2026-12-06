@@ -1040,7 +1040,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* the user's content of a day, from renderMonthDay: under the day number */
+  /* the user's content of a day, from views.month.renderDay: under the day number */
   .ww-month__day-content {
     min-width: 0;
     padding: 0 2px 4px;
