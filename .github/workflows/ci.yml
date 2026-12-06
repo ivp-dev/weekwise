@@ -1,9 +1,8 @@
 name: CI
 
-# Pull requests go into develop; develop goes into main for a release.
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
 
 concurrency:
