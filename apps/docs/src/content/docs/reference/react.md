@@ -91,7 +91,7 @@ import { CalendarBase, monthView, weekView } from "@weekwise/react";
 ```
 
 Only the views given are offered: here week and month. With one view the switch is hidden. The
-tabs always go day, week, month. A `view` that is not offered shows as week, or as the first view
+tabs always go day, week, month, year. A `view` that is not offered shows as week, or as the first view
 offered without week.
 
 `dayView()` and `weekView()` take the day and week options, `monthView()` the month's. Give
@@ -100,6 +100,30 @@ TypeScript does not carry it into the view from `items`. Views made apart from t
 from their type, `const views: CalendarBaseViews<Event> = { … }`. Leaving the month out saves about
 4 KB gzipped; a calendar with only the month, about 9 KB. `styles.css` still holds the styles of
 every view.
+
+## Year view
+
+`yearView()` adds a year to `CalendarBase`: the twelve months side by side, a dot on each day with
+events, stronger from three. `Calendar` does not offer it.
+
+```tsx
+import { CalendarBase, dayView, monthView, weekView, yearView } from "@weekwise/react";
+
+<CalendarBase<Event>
+  items={events}
+  renderEvent={(event) => event.title}
+  views={{ day: dayView(), week: weekView(), month: monthView(), year: yearView() }}
+/>;
+```
+
+A clicked day opens in the day view, else the week view, else the month view, whichever is
+offered; a month's name opens the month view. The toolbar goes a year back or forward. One day is in
+the tab order, today or 1 January; the arrow keys move between days.
+
+| Option       | Value                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `renderDay`  | `(date, items) => ReactNode`: the mark under a day's number in place of the dot, e.g. a count. Called for every day; gets the events that touch it. |
+| `onDayClick` | `(date) => void`: a day was clicked, or Enter or Space was pressed on it, in place of opening it.         |
 
 ## Next.js
 

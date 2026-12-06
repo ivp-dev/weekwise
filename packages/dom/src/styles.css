@@ -1190,6 +1190,147 @@
     padding: 1px 8px;
   }
 
+  /* ------------------------------------------------- year view */
+  .ww-year {
+    height: 100%;
+    width: 100%;
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 20px 24px 24px;
+    background-color: var(--ww-bg, #fff);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* as many months in a row as fit: four on a wide screen, one on a phone */
+  .ww-year__months {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 24px 40px;
+  }
+
+  .ww-year__month {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ww-year__month-title {
+    margin: 0;
+    height: 28px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 28px;
+    color: var(--ww-text, #18181b);
+  }
+
+  .ww-year__month-button {
+    margin-left: -6px;
+    padding: 0 6px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .ww-year__month-button:hover {
+    background-color: var(--ww-surface, #f4f4f2);
+  }
+
+  .ww-year__month-button:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ww-accent, #4f46e5);
+  }
+
+  .ww-year__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .ww-year__weekday {
+    height: 20px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 20px;
+    text-align: center;
+    color: var(--ww-muted, #63636b);
+  }
+
+  .ww-year__day {
+    min-width: 0;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: var(--ww-text, #18181b);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+  }
+
+  .ww-year__day:disabled {
+    cursor: default;
+  }
+
+  .ww-year__day-number {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 24px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ww-year__day:not(:disabled):hover .ww-year__day-number {
+    background-color: var(--ww-accent-soft, #eef0ff);
+  }
+
+  .ww-year__day:focus-visible {
+    outline: none;
+  }
+
+  .ww-year__day:focus-visible .ww-year__day-number {
+    box-shadow: 0 0 0 2px var(--ww-accent, #4f46e5);
+  }
+
+  .ww-year__day[data-today] .ww-year__day-number {
+    color: var(--ww-accent, #4f46e5);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1.5px var(--ww-accent, #4f46e5);
+  }
+
+  /* under the number: the dot of a day with events, or the user's mark from views.year.renderDay */
+  .ww-year__day-mark {
+    height: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+    font-size: 10px;
+    line-height: 10px;
+  }
+
+  .ww-year__dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--ww-accent, #4f46e5);
+    opacity: 0.4;
+  }
+
+  .ww-year__dot--strong {
+    opacity: 1;
+  }
+
   /* ------------------------------------------------- compact and narrow
  * `ww-calendar--compact` in a container up to 900px wide (a widget, a side panel),
  * plus `ww-calendar--narrow` up to 520px (a phone). */

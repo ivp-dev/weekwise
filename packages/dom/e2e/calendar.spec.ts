@@ -195,3 +195,24 @@ test("edits and deletes events from the keyboard", async ({ page }) => {
   expect((await log(page)).map((e) => e.type)).toEqual(["edit", "delete"]);
   await expect(event).toHaveCount(0);
 });
+
+test("shows the year and opens a clicked day in the day view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/?year&view=year");
+  await expect(page.locator(".ww-year__month")).toHaveCount(12);
+  // four months a row on a wide screen
+  const tops = await page
+    .locator(".ww-year__month")
+    .evaluateAll((months) => months.slice(0, 5).map((month) => Math.round(month.getBoundingClientRect().top)));
+  expect(new Set(tops.slice(0, 4)).size).toBe(1);
+  expect(tops[4]).toBeGreaterThan(tops[0]);
+  // the demo's events are around today
+  await expect(page.locator(".ww-year__day[data-today] .ww-year__dot")).toHaveCount(1);
+
+  const today = page.locator(".ww-year__day[data-today]");
+  await today.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: "Day", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".ww-event", { hasText: "Design review" })).toBeVisible();
+});

@@ -145,8 +145,9 @@ export default function DateNavigator({
               {gridDays.map((day, index) => {
                 const isOutsideMonth = dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth);
                 const isToday = dateUtils.isToday(day);
-                // Month view needs no band: the picker already shows that month.
-                const isSelected = view !== "month" && isInViewPeriod(dateUtils, view, viewValue, day);
+                // Month and year views need no band: the picker already shows that month.
+                const isSelected =
+                  (view === "day" || view === "week") && isInViewPeriod(dateUtils, view, viewValue, day);
                 const isRangeStart = isSelected && (view === "day" || index % 7 === 0);
                 const isRangeEnd = isSelected && (view === "day" || index % 7 === 6);
                 return (

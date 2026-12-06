@@ -1,13 +1,14 @@
 export { default } from "./Calendar";
 export { default as Calendar } from "./Calendar";
 export { default as CalendarBase } from "./CalendarBase";
-export { dayView, monthView, weekView } from "./views";
+export { dayView, monthView, weekView, yearView } from "./views";
 export type {
   CalendarBaseViews,
   DayViewDefinition,
   MonthViewDefinition,
   ViewDefinition,
   WeekViewDefinition,
+  YearViewDefinition,
 } from "./views";
 export * from "./Calendar.types";
 

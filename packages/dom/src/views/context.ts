@@ -42,6 +42,10 @@ export interface ViewContext {
   renderMonthDay?: (date: CalendarDate, events: EventData<unknown, CalendarDate>[]) => Node | null;
   /** Reports a click on a month day; undefined without the month view's `onDayClick`. */
   dayClick?: (date: CalendarDate) => void;
+  /** The mark of a year day from the year view's `renderDay`; undefined without it. */
+  renderYearDay?: (date: CalendarDate, events: EventData<unknown, CalendarDate>[]) => Node | null;
+  /** Reports a click on a year day; undefined without the year view's `onDayClick`. */
+  yearDayClick?: (date: CalendarDate) => void;
   /** Classes for an event element: `base` plus the user's `eventClassName`. */
   eventClass(base: string, event: EventData<unknown, CalendarDate>): string;
   /** Label for the pointer preview of a timeline range. */
@@ -52,6 +56,8 @@ export interface ViewContext {
   deleteEvent(key: EventKey): void;
   setView(view: CalendarView): void;
   setViewValue(date: CalendarDate): void;
+  /** Shows `date` in `view`, e.g. a day clicked in the year view. */
+  openView(view: CalendarView, date: CalendarDate): void;
   next(): void;
   prev(): void;
   today(): void;

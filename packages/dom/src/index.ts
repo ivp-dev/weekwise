@@ -5,6 +5,7 @@ export { createCalendarBase } from "./createCalendarBase";
 export { dayView } from "./views/dayView";
 export { weekView } from "./views/weekView";
 export { monthView } from "./views/monthView";
+export { yearView } from "./views/yearView";
 export type {
   CalendarBaseInstance,
   CalendarBaseOptions,
@@ -13,11 +14,13 @@ export type {
   CalendarOptions,
   DayViewDefinition,
   MonthViewDefinition,
+  YearViewDefinition,
   ViewDefinition,
   WeekViewDefinition,
   CalendarViews,
   EventContent,
   MonthDayContent,
   MonthViewOptions,
+  YearViewOptions,
 } from "./types";
 export type { CalendarView, DateAdapter, DayWeekViewOptions, EventKey, WeekDay } from "@weekwise/core";
