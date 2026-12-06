@@ -7,6 +7,7 @@ import {
   buildTimeRows,
   formatTimelineRange,
   getEventTimeFrameFromInfo,
+  getTimelineRange,
   getMonthGrid,
   getNavigationTarget,
   getViewChangeTarget,
@@ -103,5 +104,31 @@ describe("calendar logic with Temporal dates", () => {
     const eventMap = buildEventMap(items, resolvers, dateUtils, bounds);
     const [day] = arrangeEventsByDay(eventMap, dateUtils, 24 * 60, [at(3, 10)], bounds);
     expect(day?.events[0]?.start).toBe(9 * 60);
+  });
+
+  it("reports a drop at the wall-clock time of its row on daylight saving days", () => {
+    // 10 March 2024: clocks go forward, 3 November: back; 08:00 is 7 or 9 hours after midnight
+    for (const [month, day] of [
+      [3, 10],
+      [11, 3],
+    ] as const) {
+      const [start, end] = getEventTimeFrameFromInfo(dateUtils, at(month, day), { from: 8 * 60, duration: 60 });
+      expect(start.equals(at(month, day, 8))).toBe(true);
+      expect(end.equals(at(month, day, 9))).toBe(true);
+      // the preview label reads what the drop reports
+      const [from, to] = getTimelineRange(dateUtils, at(month, day), 8 * 60, 60, bounds);
+      expect(from.equals(start) && to.equals(end)).toBe(true);
+      // and an event dropped there is drawn at the same row
+      const eventMap = buildEventMap([{ id: "e", start, end }], resolvers, dateUtils, bounds);
+      const [column] = arrangeEventsByDay(eventMap, dateUtils, 24 * 60, [at(month, day)], bounds);
+      expect(column?.events[0]?.start).toBe(8 * 60);
+    }
+  });
+
+  it("keeps the duration in elapsed time across the change", () => {
+    // 2 hours from 01:00 on 10 March read 01:00–04:00: the layout draws 120 minutes
+    const [start, end] = getEventTimeFrameFromInfo(dateUtils, at(3, 10), { from: 60, duration: 120 });
+    expect(start.equals(at(3, 10, 1))).toBe(true);
+    expect(end.equals(at(3, 10, 4))).toBe(true);
   });
 });

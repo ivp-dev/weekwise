@@ -346,7 +346,8 @@ export function getEventTimeFrameFromInfo<TDate>(
   date: TDate,
   info: EventChangeInfo
 ): readonly [TDate, TDate] {
-  const start = addMinutesFromStart(dateUtils, dateUtils.getStartOfDay(date), info.from);
+  // the start at its row, a wall-clock time; the duration is elapsed time, as the layout draws it
+  const start = fromDayMinutes(dateUtils, date, info.from);
   const end = addMinutesFromStart(dateUtils, start, info.duration);
   return [start, end] as const;
 }
@@ -374,11 +375,8 @@ export function getTimelineRange<TDate>(
   duration: number,
   bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">
 ): readonly [TDate, TDate] {
-  const { addHours, addMinutes, getStartOfDay, setHours } = dateUtils;
-  const minHour = bounds.hideMinMaxTime ? bounds.hourMin : 0;
-  const from = addMinutes(addHours(setHours(getStartOfDay(date), minHour), Math.floor(start / 60)), start % 60);
-  const to = addMinutes(addHours(from, Math.floor(duration / 60)), duration % 60);
-  return [from, to] as const;
+  // as getEventTimeFrameFromInfo: the label reads what a drop would report
+  return getEventTimeFrameFromInfo(dateUtils, date, timelineToChangeInfo(start, duration, bounds));
 }
 
 /**
