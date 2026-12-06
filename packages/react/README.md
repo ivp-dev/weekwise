@@ -2,7 +2,7 @@
 
 📖 **[Documentation and live examples](https://weekwise.dev/reference/react/)** on [weekwise.dev](https://weekwise.dev)
 
-Day, week and month calendar for React with drag-and-drop event management.
+Day, week, month and year calendar for React with drag-and-drop event management.
 
 ## Features
 
@@ -200,15 +200,16 @@ of events per day:
 | `day`   | `{ timeStep }`: minutes per timeline step in this view, over the calendar's `timeStep`. |
 | `week`  | `{ timeStep }`, as for `day`.                                                                  |
 | `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
+| `year`  | `{ renderDay, onDayClick }`: see Year view. |
 
-Day, week and month are offered. To offer only some, or the year too, use `CalendarBase` (see Choosing views).
+Every view is offered: day, week, month and year. To offer only some, use `CalendarBase` (see Choosing views).
 
 `renderDay`'s items are of your event type, inferred from `items`. A new `views` object on each
 render is fine: nothing needs memoizing.
 
 ## Choosing views
 
-`Calendar` offers day, week and month, and has all of them in your bundle. To offer only some, use
+`Calendar` offers day, week, month and year, and has all of them in your bundle. To offer only some, use
 `CalendarBase` with the views you import: it takes the same props, and `views` holds the views
 themselves.
 
@@ -238,8 +239,8 @@ every view.
 
 ## Year view
 
-`yearView()` adds a year to `CalendarBase`: the twelve months side by side, a dot on each day with
-events, stronger from three. `Calendar` does not offer it.
+The twelve months side by side, a dot on each day with events, stronger from three. `Calendar`
+offers it, with its options in `views.year`; with `CalendarBase`, `yearView()` adds it:
 
 ```tsx
 import { CalendarBase, dayView, monthView, weekView, yearView } from "@weekwise/react";

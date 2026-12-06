@@ -80,9 +80,9 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   /** Renders an event's content. Defaults to the event key. */
   renderEvent?: (item: TValue, view: CalendarView) => EventContent;
   /**
-   * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`:
-   * only those given are offered, and only their code is in your bundle. With one view the
-   * switch is hidden. The tabs always go day, week, month.
+   * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
+   * `yearView()`: only those given are offered, and only their code is in your bundle. With one
+   * view the switch is hidden. The tabs always go day, week, month, year.
    */
   views: CalendarBaseViews<TValue, TDate>;
   /** Extra CSS class(es) for an event element, e.g. to color events by category. */
@@ -127,12 +127,12 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
 }
 
 /**
- * Options of {@link createCalendar}: those of `createCalendarBase`, with all three views built
+ * Options of {@link createCalendar}: those of `createCalendarBase`, with all four views built
  * in. `TDate` is the adapter's date type: see {@link CalendarBaseOptions}.
  */
 export interface CalendarOptions<TValue, TDate = Date> extends Omit<CalendarBaseOptions<TValue, TDate>, "views"> {
   /**
-   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All three
+   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All four
    * views are offered: to offer only some, use `createCalendarBase`.
    */
   views?: CalendarViews<TValue, TDate>;

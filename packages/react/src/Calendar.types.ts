@@ -69,9 +69,9 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     /** Renders an event's card, in every view. */
     renderEvent: EventRenderer<TValue>;
     /**
-     * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`:
-     * only those given are offered, and only their code is in your bundle. With one view the
-     * switch is hidden. The tabs always go day, week, month.
+     * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
+     * `yearView()`: only those given are offered, and only their code is in your bundle. With one
+     * view the switch is hidden. The tabs always go day, week, month, year.
      */
     views: CalendarBaseViews<TValue, TDate>;
     pointerPreviewFormat?: (from: TDate, to: TDate) => ReactNode;
@@ -80,12 +80,12 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
   };
 
 /**
- * Props of `Calendar`: those of `CalendarBase`, with all three views built in. `TDate` is the
+ * Props of `Calendar`: those of `CalendarBase`, with all four views built in. `TDate` is the
  * date type of the adapter: see {@link CalendarBaseProps}.
  */
 export type CalendarProps<TValue, TDate = Date> = Omit<CalendarBaseProps<TValue, TDate>, "views"> & {
   /**
-   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All three
+   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All four
    * views are offered: to offer only some, use `CalendarBase`.
    */
   views?: CalendarViews<TValue, TDate>;

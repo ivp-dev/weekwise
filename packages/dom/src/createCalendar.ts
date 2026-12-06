@@ -3,14 +3,20 @@ import type { CalendarBaseOptions, CalendarBaseViews, CalendarInstance, Calendar
 import { dayView } from "./views/dayView";
 import { monthView } from "./views/monthView";
 import { weekView } from "./views/weekView";
+import { yearView } from "./views/yearView";
 
 /** The views of `createCalendarBase` for the `views` of `createCalendar`. */
 function toBaseViews<TValue, TDate>(views: CalendarOptions<TValue, TDate>["views"]): CalendarBaseViews<TValue, TDate> {
-  return { day: dayView(views?.day), week: weekView(views?.week), month: monthView(views?.month) };
+  return {
+    day: dayView(views?.day),
+    week: weekView(views?.week),
+    month: monthView(views?.month),
+    year: yearView(views?.year),
+  };
 }
 
 /**
- * Renders a day/week/month calendar into `container`. `views` gives its views options. To offer
+ * Renders a day/week/month/year calendar into `container`. `views` gives its views options. To offer
  * only some views, and have only their code in your bundle, use `createCalendarBase`.
  *
  * ```ts

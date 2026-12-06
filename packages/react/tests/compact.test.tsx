@@ -65,7 +65,7 @@ describe("compact layout", () => {
 
     const list = screen.getByRole("listbox", { name: "View" });
     const options = within(list).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual(["Day", "Week", "Month"]);
+    expect(options.map((option) => option.textContent)).toEqual(["Day", "Week", "Month", "Year"]);
     expect(options[1]).toHaveAttribute("aria-selected", "true");
     expect(options[1]).toHaveFocus();
 

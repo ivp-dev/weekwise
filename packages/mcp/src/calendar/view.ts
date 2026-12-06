@@ -13,7 +13,14 @@ import {
 import "@weekwise/adapter-temporal/polyfill";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import { formatTimelineRange } from "@weekwise/core";
-import { createCalendar, type CalendarInstance, type CalendarView } from "@weekwise/dom";
+import {
+  createCalendarBase,
+  dayView,
+  monthView,
+  weekView,
+  type CalendarBaseInstance,
+  type CalendarView,
+} from "@weekwise/dom";
 
 import { formatChoiceMessage, type CalendarViewData } from "./data";
 import { getViewStrings } from "./strings";
@@ -39,7 +46,7 @@ const root = getRoot();
 
 const app = new App({ name: "weekwise calendar", version: "1.0.0" });
 
-let calendar: CalendarInstance<Item, Temporal.ZonedDateTime> | undefined;
+let calendar: CalendarBaseInstance<Item, Temporal.ZonedDateTime> | undefined;
 
 app.ontoolresult = (result) => {
   if (result.isError || !result.structuredContent) return;
@@ -225,7 +232,7 @@ function render(data: CalendarViewData): void {
     return content;
   };
 
-  calendar = createCalendar<Item, Temporal.ZonedDateTime>(stage, {
+  calendar = createCalendarBase<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
     items,
     eventKeyResolver: (item) => item.id,
@@ -260,15 +267,18 @@ function render(data: CalendarViewData): void {
     timeFrame: { hourMin: data.hours.from, hourMax: data.hours.to },
     // only the hours the agent chose: the rest of the day is not what the user picks from
     hideMinMaxTime: true,
+    // no year: a time is picked in a day or a week, and a month at most shows where they are
     views: {
-      month: {
+      day: dayView(),
+      week: weekView(),
+      month: monthView({
         renderDay: renderMonthDay,
         // a clicked month day opens in the view the times are picked in
         onDayClick: (date) => {
           calendar?.update({ view: data.view, viewValue: date });
           showHint(data.view);
         },
-      },
+      }),
     },
     onChangeView: showHint,
     // days off: no time to draw or drop there

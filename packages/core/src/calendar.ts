@@ -87,11 +87,12 @@ export function getYearMonths<TDate>(dateUtils: DateAdapter<TDate>, viewValue: T
   return Array.from({ length: 12 }, (_, idx) => dateUtils.addMonths(start, idx));
 }
 
-/** The options of each view of a calendar that offers day, week and month. */
+/** The options of each view of a calendar that offers every view: day, week, month and year. */
 export interface ViewsOption<TValue, TDate, TContent> {
   day?: DayWeekViewOptions;
   week?: DayWeekViewOptions;
   month?: MonthViewOptions<TValue, TDate, TContent>;
+  year?: YearViewOptions<TValue, TDate, TContent>;
 }
 
 /** One list per set of views (seven at most): the same views give the same list. */

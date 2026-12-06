@@ -17,8 +17,9 @@ One day is in the tab order, today or 1 January, and the arrow keys move between
   <Demo name="year" height={640} />
 </Example>
 
-`Calendar` and `createCalendar` keep day, week and month. The year comes with `CalendarBase` or
-`createCalendarBase` and `yearView()`, next to the other views you offer:
+`Calendar` and `createCalendar` offer the year with the other views; `views.year` takes its
+options. With `CalendarBase` or `createCalendarBase`, `yearView()` adds it next to the other
+views you offer:
 
 ```tsx
 import { CalendarBase, dayView, monthView, weekView, yearView } from "@weekwise/react";
