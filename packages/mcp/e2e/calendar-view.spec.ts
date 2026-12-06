@@ -117,8 +117,8 @@ test("sums up each month day and opens a clicked day in the week", async ({ page
   await expect(view.locator(".wwa-hint")).toContainText("Drag, resize");
 });
 
-test("hides the times under the chosen one until it moves away", async ({ page }) => {
-  await page.goto("/");
+test("lays a proposal starting later on the chosen time, opaque in the dark theme too", async ({ page }) => {
+  await page.goto("/?theme=dark");
   const view = page.frameLocator("iframe");
   const hour = await hourHeight(page);
   const wednesday = view.locator(".ww-event.wwa-candidate", { hasText: "15:00–16:00" });
@@ -126,7 +126,7 @@ test("hides the times under the chosen one until it moves away", async ({ page }
   const box = await wednesday.boundingBox();
   if (!box) throw new Error("The Wednesday proposal is not visible.");
 
-  // draw 14:30–15:30 on Wednesday, half over the proposal: the drawn time is chosen, alone in the day
+  // draw 14:30–15:30 on Wednesday, half over the proposal
   const x = box.x + box.width / 2;
   await page.mouse.move(x, box.y - hour / 2);
   await page.mouse.down();
@@ -135,14 +135,15 @@ test("hides the times under the chosen one until it moves away", async ({ page }
   await page.mouse.move(x, box.y + hour / 2 - 4, { steps: 5 });
   await page.mouse.up();
   await expect(view.locator(".wwa-choice")).toContainText("14:30–15:30");
-  await expect(wednesday).toHaveCount(0);
-  const chosen = await view.locator(".ww-event.wwa-selected").boundingBox();
-  expect(chosen?.width).toBeGreaterThan(box.width * 0.9);
 
-  // moved away, it lets the proposal show again
-  await drag(page, view.locator(".ww-event.wwa-selected"), 2 * hour);
-  await expect(view.locator(".wwa-choice")).not.toContainText("14:30");
+  // both stay: the proposal, starting half an hour later, lies on the chosen time, moved right
   await expect(wednesday).toHaveCount(1);
+  const chosen = await view.locator(".ww-event.wwa-selected").boundingBox();
+  const proposal = await wednesday.boundingBox();
+  expect(proposal && chosen && proposal.x).toBeGreaterThan(chosen?.x ?? 0);
+  // no see-through background: the chosen time's text does not show through it
+  const background = await wednesday.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(background).not.toMatch(/rgba|\/ 0?\.\d/);
 });
 
 test("marks the days with proposals in the year and opens a clicked day in the week", async ({ page }) => {

@@ -172,20 +172,16 @@ function render(data: CalendarViewData): void {
   };
 
   const selected = () => items.find((item) => item.id === selectedId);
-  const overlaps = (a: Item, b: Item) => adapter.isBefore(a.start, b.end) && adapter.isBefore(b.start, a.end);
-  const conflicts = (candidate: Item) => items.filter((item) => item.kind === "busy" && overlaps(item, candidate));
-  /**
-   * The items to draw: the other times under the selected one wait hidden until it moves away.
-   * Side by side, a narrow chat column would leave each too thin for its time.
-   */
-  const shownItems = () => {
-    const current = selected();
-    if (!current) return items;
-    return items.filter((item) => item.kind === "busy" || item === current || !overlaps(item, current));
-  };
+  const conflicts = (candidate: Item) =>
+    items.filter(
+      (item) =>
+        item.kind === "busy" &&
+        adapter.isBefore(item.start, candidate.end) &&
+        adapter.isBefore(candidate.start, item.end)
+    );
 
   const refresh = () => {
-    calendar?.update({ items: shownItems() });
+    calendar?.update({ items });
     const current = selected();
     if (!current) {
       choice.textContent = t.pickTime;
@@ -207,7 +203,7 @@ function render(data: CalendarViewData): void {
     confirm.disabled = sent;
   };
 
-  /** The times proposed in a day, those hidden under the selected one too. */
+  /** The times proposed in a day. */
   const dayProposals = (date: Temporal.ZonedDateTime) =>
     items.filter((item) => item.kind === "candidate" && adapter.isSameDay(item.start, date));
 
@@ -275,7 +271,7 @@ function render(data: CalendarViewData): void {
 
   calendar = createCalendarBase<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
-    items: shownItems(),
+    items,
     eventKeyResolver: (item) => item.id,
     eventTimeFrameResolver: (item) =>
       item.kind === "busy" ? clampToHours(item) : { start: item.start, end: item.end },
