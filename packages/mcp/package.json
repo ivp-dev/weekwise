@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/mcp",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MCP server with weekwise calendar tools: free slots, conflicts and exact dates in any time zone.",
   "type": "module",
   "bin": {
