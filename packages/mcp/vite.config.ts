@@ -8,8 +8,8 @@ export default defineConfig(({ command }) => ({
   resolve: { alias: command === "serve" ? workspaceAliases : {} },
   define: { WEEKWISE_MCP_VERSION: JSON.stringify(pkg.version) },
   build: {
-    // a Node program: no browser build, only ES modules
-    target: "node26",
+    // a Node program, from the oldest Node in "engines": no browser build, only ES modules
+    target: "node22",
     lib: {
       entry: { index: resolve(import.meta.dirname, "src/index.ts"), cli: resolve(import.meta.dirname, "src/cli.ts") },
       formats: ["es"],
