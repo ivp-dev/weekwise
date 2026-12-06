@@ -2,6 +2,7 @@
   "name": "@weekwise/mcp",
   "version": "0.6.0",
   "description": "MCP server with weekwise calendar tools: free slots, conflicts and exact dates in any time zone.",
+  "mcpName": "io.github.ivp-dev/weekwise",
   "type": "module",
   "bin": {
     "weekwise-mcp": "./dist/cli.js"

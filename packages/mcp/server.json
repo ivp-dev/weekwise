@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ivp-dev/weekwise",
+  "title": "weekwise calendar",
+  "description": "Free slots, conflicts and exact dates in any time zone, and a calendar in the chat to pick a time.",
+  "version": "0.6.0",
+  "websiteUrl": "https://weekwise.dev/guides/ai-agents/",
+  "repository": {
+    "url": "https://github.com/ivp-dev/weekwise",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "icons": [{ "src": "https://weekwise.dev/favicon.svg", "mimeType": "image/svg+xml" }],
+  "remotes": [{ "type": "streamable-http", "url": "https://mcp.weekwise.dev" }],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@weekwise/mcp",
+      "version": "0.6.0",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "WEEKWISE_TIME_ZONE",
+          "description": "IANA time zone of calls that name none, e.g. Europe/Berlin. Defaults to the system's.",
+          "format": "string"
+        },
+        {
+          "name": "WEEKWISE_LOCALE",
+          "description": "BCP 47 locale of the labels in results, e.g. de. Defaults to en-GB.",
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
