@@ -1,6 +1,6 @@
 import type { CalendarDate, CalendarView } from "@weekwise/core";
-import { useEffect, useMemo, useRef } from "react";
-import type { ComponentType } from "react";
+import { forwardRef, useEffect, useMemo, useRef } from "react";
+import type { ComponentType, ForwardedRef, ReactElement } from "react";
 
 import { useCalendarDateUtils } from "./date-localization";
 import {
@@ -37,10 +37,12 @@ import styles from "./Calendar.module.css";
  * calendar with all three. Dates in its props and callbacks are of the adapter's type
  * (`TDate`); inside, they are opaque {@link CalendarDate}s that only the adapter reads or changes.
  */
-export default function CalendarBase<TValue, TDate = Date>(publicProps: CalendarBaseProps<TValue, TDate>) {
+function CalendarBaseWithRef<TValue, TDate = Date>(
+  publicProps: CalendarBaseProps<TValue, TDate>,
+  forwardedRef: ForwardedRef<HTMLDivElement>
+) {
   const props = publicProps as CalendarBaseProps<TValue, CalendarDate>;
   const {
-    ref: forwardedRef,
     disabled = false,
     renderEvent: eventRenderer,
     views: viewsProp,
@@ -241,3 +243,13 @@ export default function CalendarBase<TValue, TDate = Date>(publicProps: Calendar
     </div>
   );
 }
+
+/**
+ * Through `forwardRef`: React 18 does not pass `ref` to a function component as a prop. The cast
+ * keeps the calendar generic, which `forwardRef` loses.
+ */
+const CalendarBase = forwardRef(CalendarBaseWithRef) as <TValue, TDate = Date>(
+  props: CalendarBaseProps<TValue, TDate>
+) => ReactElement;
+
+export default CalendarBase;

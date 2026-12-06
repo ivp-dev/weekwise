@@ -1,6 +1,6 @@
 import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, KeyboardEvent, MouseEvent } from "react";
+import type { HTMLAttributes, KeyboardEvent, MouseEvent, Ref } from "react";
 
 import { useCalendarDateUtils } from "../../date-localization";
 import type { TextDropItem } from "@weekwise/dnd";
@@ -14,7 +14,9 @@ import type { MonthViewDragItem } from "./MonthViewEvent";
 
 import styles from "./MonthView.module.css";
 
-export type MonthViewDayProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement> & {
+export type MonthViewDayProps = HTMLAttributes<HTMLDivElement> & {
+  /** The cell's element: a plain prop, as React 18 does not pass `ref` to a function component. */
+  elementRef?: Ref<HTMLDivElement>;
   /**
    * Date associated to the day cell
    */
@@ -28,16 +30,7 @@ export interface MonthViewDropTargetData {
 }
 
 export default function MonthViewDay(props: MonthViewDayProps) {
-  const {
-    ref: forwardedRef,
-    targetDate,
-    onDayClick,
-    children,
-    onDoubleClick,
-    onClick,
-    onKeyDown,
-    ...rootProps
-  } = props;
+  const { elementRef, targetDate, onDayClick, children, onDoubleClick, onClick, onKeyDown, ...rootProps } = props;
 
   const { onEventChange, onEventCreate, getIsDayDisabled, disabled, eventMap } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
@@ -136,7 +129,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     onDayClick?.(targetDate);
   });
 
-  const handleRootRef = useMergedRefs(rootRef, forwardedRef);
+  const handleRootRef = useMergedRefs(rootRef, elementRef);
 
   return (
     <div

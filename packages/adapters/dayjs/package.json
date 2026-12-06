@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/adapter-dayjs",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Day.js adapter for the weekwise calendar.",
   "type": "module",
   "main": "./dist/index.cjs",

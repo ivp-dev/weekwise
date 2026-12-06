@@ -1,9 +1,9 @@
 import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes, PointerEvent, RefObject } from "react";
+import type { HTMLAttributes, PointerEvent, RefObject } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
-import { useEventCallback, useMergedRefs, useMove } from "../../hooks";
+import { useEventCallback, useMove } from "../../hooks";
 import type { MoveTransform } from "../../hooks/useMoveTransform";
 import useMoveTransform from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
@@ -22,7 +22,7 @@ import styles from "./MonthView.module.css";
 /** Horizontal margin of a bar in its day (`.root__event`). */
 const BAR_INSET = 6;
 
-export type MonthViewEventProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement> & {
+export type MonthViewEventProps = HTMLAttributes<HTMLDivElement> & {
   /** The event's bar in this week: its days and lane. */
   eventData: MonthBar<unknown, CalendarDate>;
   /** The days of the week row the bar is in. */
@@ -52,7 +52,6 @@ export interface MonthViewDragItem extends Omit<EventData<unknown, CalendarDate>
 
 export default function MonthViewEvent(props: MonthViewEventProps) {
   const {
-    ref: forwardedRef,
     eventData,
     weekDays,
     weekRef,
@@ -183,8 +182,6 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
   const { listeners: resizeStartListeners } = useMove(resizeListeners("start"));
   const { listeners: resizeEndListeners } = useMove(resizeListeners("end"));
 
-  const handleRootRef = useMergedRefs(rootRef, forwardedRef);
-
   const multiDay = eventData.span > 1 || !eventData.isStart || !eventData.isEnd;
   const style = cssVariables(
     { "--ww-column": eventData.column + 1, "--ww-span": eventData.span, "--ww-row": eventData.lane + 2 },
@@ -195,7 +192,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     <div
       {...rootProps}
       {...(isAnyResizing ? null : attributes)}
-      ref={handleRootRef}
+      ref={rootRef}
       style={style}
       data-key={String(eventData.key)}
       data-continues-before={eventData.isStart ? undefined : ""}

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
-import type { DetailedHTMLProps, HTMLAttributes } from "react";
+import type { HTMLAttributes } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
-import { useEventCallback, useMergedRefs, useMove } from "../../hooks";
+import { useEventCallback, useMove } from "../../hooks";
 import type { MoveEndEvent } from "../../hooks/useMove.types";
 import { cx, mergeCallbacks, omit } from "@weekwise/core";
 
@@ -24,14 +24,14 @@ import { useCalendarDateUtils } from "../../date-localization";
 
 import styles from "./DayWeekEvent.module.css";
 
-export type DayWeekEventProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement> & {
+export type DayWeekEventProps = HTMLAttributes<HTMLDivElement> & {
   eventData: MeasuredEventData;
 };
 
 export type DayWeekEventTransformContext = "bottom" | "top" | "overlay";
 
 export default function DayWeekEvent(props: DayWeekEventProps) {
-  const { ref: forwardedRef, eventData, children, ...rootProps } = props;
+  const { eventData, children, ...rootProps } = props;
 
   const { eventMap, ...options } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
@@ -165,7 +165,6 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const { listeners: resizeBottomListeners } = useMove(resizeListeners("bottom"));
   const { listeners: resizeTopListeners } = useMove(resizeListeners("top"));
 
-  const handleRootRef = useMergedRefs(rootRef, forwardedRef);
   const isDragginOverlay = isActive && isDragging && context === "overlay";
   // While resized, the view draws the event's new range; its own parts step aside.
   const isResizeSource = resizing?.key === eventData.key;
@@ -230,7 +229,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
       <div
         {...rootProps}
         {...attributes}
-        ref={handleRootRef}
+        ref={rootRef}
         className={rootClassName}
         style={rootStyle}
         onPointerDown={handlePointerDown}
