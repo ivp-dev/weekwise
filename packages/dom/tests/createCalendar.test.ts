@@ -344,6 +344,69 @@ describe("navigation", () => {
     expect(instance.viewValue).toEqual(new Date(2024, 5, 10));
   });
 
+  it("opens the picker at the view's level: months, years", () => {
+    const instance = mount({ view: "month" });
+    button("Choose date").click();
+    const dialog = () => document.querySelector('[role="dialog"]')!;
+    expect(dialog().querySelector(".ww-popover__title")!.textContent).toBe("2024");
+    expect(button("May").getAttribute("aria-pressed")).toBe("true");
+    button("Aug").click();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(instance.viewValue).toEqual(new Date(2024, 7, 1));
+
+    instance.update({ view: "year" });
+    button("Choose date").click();
+    expect(dialog().querySelector(".ww-popover__title")!.getAttribute("aria-disabled")).toBe("true");
+    button("Next years").click();
+    expect(dialog().querySelector(".ww-popover__title")!.textContent).toBe("2028 – 2039");
+    button("2030").click();
+    expect(instance.viewValue).toEqual(new Date(2030, 0, 1));
+  });
+
+  it("marks the week row in week view and zooms out and in", () => {
+    const instance = mount();
+    button("Choose date").click();
+    const dialog = () => document.querySelector('[role="dialog"]')!;
+    const pressed = [...dialog().querySelectorAll('[aria-pressed="true"]')].map((el) => el.textContent);
+    expect(pressed).toEqual(["13", "14", "15", "16", "17", "18", "19"]);
+    expect(dialog().querySelector(".ww-popover__days--week")).not.toBeNull();
+
+    button("May 2024, Choose month").click();
+    button("2024, Choose year").click();
+    button("2025").click();
+    button("Feb").click();
+    expect(dialog().querySelector(".ww-popover__title")!.textContent).toBe("February 2025");
+    // nothing picked yet: zooming does not move the calendar
+    expect(instance.viewValue).toEqual(new Date(2024, 4, 13));
+  });
+
+  it("moves the focus by keyboard, zooms back in and closes on Escape", () => {
+    mount({ view: "day" });
+    const toggle = button("Choose date");
+    toggle.focus();
+    toggle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const focused = () => document.activeElement as HTMLElement;
+    expect(focused().textContent).toBe("15");
+
+    const key = (k: string) => focused().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    key("ArrowRight");
+    expect(focused().textContent).toBe("16");
+    key("PageDown");
+    expect(focused().getAttribute("aria-label")).toBe("Sunday, 16 June 2024");
+
+    // a click focuses the button in most browsers; it stays in the header as the picker zooms
+    const title = button("June 2024, Choose month");
+    title.focus();
+    title.click();
+    expect(document.activeElement).toBe(title);
+    key("Escape");
+    expect(document.querySelector(".ww-popover__title")!.textContent).toBe("June 2024");
+    expect(focused().textContent).toBe("16");
+    key("Escape");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it("closes the popover on outside click and on destroy", () => {
     const instance = mount();
     button("Choose date").click();

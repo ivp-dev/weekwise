@@ -22,6 +22,8 @@ export interface ViewContext {
   /** The views offered, in the order of their tabs. */
   views: readonly CalendarView[];
   viewValue: CalendarDate;
+  /** The day the user last picked; it stays selected across views. */
+  selectedDate: CalendarDate;
   startWeek: WeekDay;
   /** Interface strings in the adapter's language. */
   messages: CalendarMessages;

@@ -9,14 +9,16 @@ import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
 import Portal from "../../portal";
-import { cx, formatMonthYear, getMonthGrid, getViewHeading, isInViewPeriod } from "@weekwise/core";
+import { cx, getViewHeading } from "@weekwise/core";
 
+import DatePicker from "./DatePicker";
 import styles from "./DateNavigator.module.css";
 
 export type DateNavigatorProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   renderHeading?: (date: CalendarDate, view: CalendarView) => ReactNode;
 };
 
+/** The toolbar heading: a button that opens the date picker at the calendar view's level. */
 export default function DateNavigator({
   renderHeading,
   type = "button",
@@ -28,10 +30,9 @@ export default function DateNavigator({
   const { view, viewValue, changeViewValue, startWeek } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
-  const { getStartOfMonth, addMonths } = dateUtils;
 
-  const [open, setOpen] = useState(false);
-  const [pickerMonth, setPickerMonth] = useState(() => getStartOfMonth(viewValue));
+  // `focus`: opened from the keyboard, the picker's grid takes the focus
+  const [open, setOpen] = useState<{ focus: boolean } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
 
@@ -40,6 +41,12 @@ export default function DateNavigator({
     middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
+
+  const close = (returnFocus: boolean) => {
+    setOpen(null);
+    const reference = refs.reference.current;
+    if (returnFocus && reference instanceof HTMLElement) reference.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     if (!open) {
@@ -50,7 +57,7 @@ export default function DateNavigator({
       const target = event.target as Node;
       const isInside = rootRef.current?.contains(target) || refs.floating.current?.contains(target);
       if (!isInside) {
-        setOpen(false);
+        setOpen(null);
       }
     };
 
@@ -63,26 +70,27 @@ export default function DateNavigator({
     [dateUtils, renderHeading, startWeek, view, viewValue]
   );
 
-  const gridDays = useMemo(() => getMonthGrid(dateUtils, pickerMonth, startWeek), [dateUtils, pickerMonth, startWeek]);
-
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
-    // the picker opens on the month shown
-    if (!open) setPickerMonth(getStartOfMonth(viewValue));
-    setOpen(!open);
+    // the picker mounts anew, on the period shown
+    setOpen(open ? null : { focus: false });
   };
 
   const handleToggleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(event);
     if (event.key === "Escape") {
-      setOpen(false);
+      setOpen(null);
+    } else if (event.key === "ArrowDown" && !open) {
+      // into the grid, as from a combobox
+      event.preventDefault();
+      setOpen({ focus: true });
     }
   };
 
-  const handleSelectDay = (day: CalendarDate) => {
-    // the day itself, not its week's first: it stays selected in the other views
-    changeViewValue(day, view);
-    setOpen(false);
+  const handleCommit = (date: CalendarDate) => {
+    close(true);
+    // the day itself, not its period's first: it stays selected in the other views
+    changeViewValue(date, view);
   };
 
   return (
@@ -90,7 +98,7 @@ export default function DateNavigator({
       <button
         type={type}
         aria-label={messages.chooseDate}
-        aria-expanded={open}
+        aria-expanded={Boolean(open)}
         aria-haspopup="dialog"
         {...buttonProps}
         onClick={handleToggleClick}
@@ -111,56 +119,7 @@ export default function DateNavigator({
             aria-label={messages.chooseDate}
             className={styles.popover}
           >
-            <div className={styles.popover__header}>
-              <button
-                type="button"
-                aria-label={messages.previousMonth}
-                onClick={() => setPickerMonth((prev) => addMonths(prev, -1))}
-              >
-                <ChevronIcon className={styles.popover__navBackward} />
-              </button>
-              <div className={styles.popover__title}>{formatMonthYear(dateUtils, pickerMonth)}</div>
-              <button
-                type="button"
-                aria-label={messages.nextMonth}
-                onClick={() => setPickerMonth((prev) => addMonths(prev, 1))}
-              >
-                <ChevronIcon className={styles.popover__navForward} />
-              </button>
-            </div>
-
-            <div className={styles.popover__grid}>
-              {gridDays.slice(0, 7).map((day) => (
-                <div key={dateUtils.getWeekDay(day)} className={styles.popover__weekday}>
-                  {dateUtils.weekDayShortName(dateUtils.getWeekDay(day))}
-                </div>
-              ))}
-              {gridDays.map((day, index) => {
-                const isOutsideMonth = dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth);
-                const isToday = dateUtils.isToday(day);
-                // Month and year views need no band: the picker already shows that month.
-                const isSelected =
-                  (view === "day" || view === "week") && isInViewPeriod(dateUtils, view, viewValue, day);
-                const isRangeStart = isSelected && (view === "day" || index % 7 === 0);
-                const isRangeEnd = isSelected && (view === "day" || index % 7 === 6);
-                return (
-                  <button
-                    key={dateUtils.toMillis(day)}
-                    type="button"
-                    onClick={() => handleSelectDay(day)}
-                    className={cx(styles.popover__day, {
-                      [styles.popover__day_outside]: isOutsideMonth,
-                      [styles.popover__day_today]: isToday,
-                      [styles.popover__day_selected]: isSelected,
-                      [styles.popover__day_rangeStart]: isRangeStart,
-                      [styles.popover__day_rangeEnd]: isRangeEnd,
-                    })}
-                  >
-                    {dateUtils.getMonthDay(day)}
-                  </button>
-                );
-              })}
-            </div>
+            <DatePicker autoFocus={open.focus} onCommit={handleCommit} onClose={() => close(true)} />
           </div>
         </Portal>
       )}

@@ -74,27 +74,19 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
   margin-bottom: 8px;
 }
 
-.popover__header button {
+.popover__nav {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 36px;
   height: 36px;
   border-radius: 10px;
   color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
-}
-
-.popover__header button:hover {
-  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
-  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
-}
-
-.popover__title {
-  font-weight: 600;
-  font-size: 14px;
 }
 
 .popover__navBackward {
@@ -105,10 +97,41 @@
   transform: rotate(-90deg);
 }
 
-.popover__grid {
+/* zooms out: days → months → years */
+.popover__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.popover .popover__title[aria-disabled="true"] {
+  cursor: default;
+}
+
+.popover__titleIcon {
+  flex-shrink: 0;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+}
+
+/* Every level is as tall as the days, so the popover keeps its size when it zooms. */
+.popover__days {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 254px;
+}
+
+.popover__weekdays,
+.popover__week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  row-gap: 2px;
 }
 
 .popover__weekday {
@@ -120,53 +143,101 @@
   padding: 6px 0;
 }
 
-/* The open period is a band: a day in day view, a row in week view. */
-.popover__day {
+.popover__units {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  height: 254px;
+}
+
+.popover__cell {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 36px;
+  min-width: 0;
   border-radius: 10px;
-  font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ww-text, light-dark(#18181b, #f4f4f5));
 }
 
-.popover__day:hover {
-  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+.popover__day {
+  height: 36px;
+  font-size: 13px;
 }
 
-.popover__day_outside {
+.popover__unit {
+  height: 100%;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .popover .popover__nav:hover {
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  }
+
+  .popover__title:not([aria-disabled="true"]):hover,
+  .popover__cell:hover {
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  }
+
+  /* in week view a day stands for its week: the whole row lights up */
+  .popover__days_week .popover__week:hover .popover__day {
+    border-radius: 0;
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  }
+
+  .popover__days_week .popover__week:hover .popover__day:first-child {
+    border-top-left-radius: 10px;
+    border-bottom-left-radius: 10px;
+  }
+
+  .popover__days_week .popover__week:hover .popover__day:last-child {
+    border-top-right-radius: 10px;
+    border-bottom-right-radius: 10px;
+  }
+}
+
+.popover .popover__cell_outside {
   color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   font-weight: 400;
 }
 
-.popover__day_selected,
-.popover__day_selected:hover {
+/* The open period is a band: a day, a week row, a month or a year. */
+.popover .popover__cell_selected,
+.popover .popover__days_week .popover__week:hover .popover__cell_selected {
   border-radius: 0;
   background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
   color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  font-weight: 600;
 }
 
-.popover__day_rangeStart {
+.popover .popover__cell_rangeStart,
+.popover .popover__days_week .popover__week:hover .popover__cell_rangeStart {
   border-top-left-radius: 10px;
   border-bottom-left-radius: 10px;
 }
 
-.popover__day_rangeEnd {
+.popover .popover__cell_rangeEnd,
+.popover .popover__days_week .popover__week:hover .popover__cell_rangeEnd {
   border-top-right-radius: 10px;
   border-bottom-right-radius: 10px;
 }
 
-.popover__day_today {
+.popover .popover__unit.popover__cell_selected {
+  border-radius: 12px;
+}
+
+.popover .popover__cell_today {
   color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
   font-weight: 700;
 }
 
-.popover__day_today::after {
+.popover__cell_today::after {
   content: "";
   position: absolute;
   bottom: 5px;
@@ -176,6 +247,10 @@
   margin-left: -2px;
   border-radius: 50%;
   background-color: currentColor;
+}
+
+.popover__unit.popover__cell_today::after {
+  bottom: 9px;
 }
 
 /* compact and narrow calendars: see `data-ww-size` */

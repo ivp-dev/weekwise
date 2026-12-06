@@ -163,6 +163,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       view,
       views: names,
       viewValue,
+      selectedDate,
       startWeek: startWeek(),
       messages: resolveMessages(dateUtils.locale, options.messages),
       timeStep: getViewTimeStep({ day: views.day?.options, week: views.week?.options }, view, options.timeStep ?? 15),

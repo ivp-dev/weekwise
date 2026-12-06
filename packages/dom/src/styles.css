@@ -344,11 +344,13 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 4px;
     margin-bottom: 8px;
   }
 
-  .ww-popover__header button {
+  .ww-popover__nav {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: 36px;
@@ -357,20 +359,41 @@
     color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }
 
-  .ww-popover__header button:hover {
-    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
-    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
-  }
-
+  /* zooms out: days → months → years */
   .ww-popover__title {
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
     font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
   }
 
-  .ww-popover__grid {
+  .ww-popover .ww-popover__title[aria-disabled="true"] {
+    cursor: default;
+  }
+
+  .ww-popover__title-icon {
+    flex-shrink: 0;
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  }
+
+  /* Every level is as tall as the days, so the popover keeps its size when it zooms. */
+  .ww-popover__days {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 254px;
+  }
+
+  .ww-popover__weekdays,
+  .ww-popover__week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    row-gap: 2px;
   }
 
   .ww-popover__weekday {
@@ -382,47 +405,100 @@
     padding: 6px 0;
   }
 
-  /* The open period is a band: a day in day view, a row in week view. */
-  .ww-popover__day {
+  .ww-popover__units {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    height: 254px;
+  }
+
+  .ww-popover__cell {
     position: relative;
-    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
     border-radius: 10px;
-    font-size: 13px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 
-  .ww-popover__day:hover {
-    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  .ww-popover__day {
+    height: 36px;
+    font-size: 13px;
   }
 
-  .ww-popover .ww-popover__day--outside {
+  .ww-popover__unit {
+    height: 100%;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  @media (hover: hover) {
+    .ww-popover .ww-popover__nav:hover {
+      background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+      color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    }
+
+    .ww-popover__title:not([aria-disabled="true"]):hover,
+    .ww-popover__cell:hover {
+      background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+    }
+
+    /* in week view a day stands for its week: the whole row lights up */
+    .ww-popover__days--week .ww-popover__week:hover .ww-popover__day {
+      border-radius: 0;
+      background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+    }
+
+    .ww-popover__days--week .ww-popover__week:hover .ww-popover__day:first-child {
+      border-top-left-radius: 10px;
+      border-bottom-left-radius: 10px;
+    }
+
+    .ww-popover__days--week .ww-popover__week:hover .ww-popover__day:last-child {
+      border-top-right-radius: 10px;
+      border-bottom-right-radius: 10px;
+    }
+  }
+
+  .ww-popover .ww-popover__cell--outside {
     color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     font-weight: 400;
   }
 
-  .ww-popover .ww-popover__day--selected {
+  /* The open period is a band: a day, a week row, a month or a year. */
+  .ww-popover .ww-popover__cell--selected,
+  .ww-popover .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--selected {
     border-radius: 0;
     background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
     color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
+    font-weight: 600;
   }
 
-  .ww-popover .ww-popover__day--range-start {
+  .ww-popover .ww-popover__cell--range-start,
+  .ww-popover .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--range-start {
     border-top-left-radius: 10px;
     border-bottom-left-radius: 10px;
   }
 
-  .ww-popover .ww-popover__day--range-end {
+  .ww-popover .ww-popover__cell--range-end,
+  .ww-popover .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--range-end {
     border-top-right-radius: 10px;
     border-bottom-right-radius: 10px;
   }
 
-  .ww-popover .ww-popover__day--today {
+  .ww-popover .ww-popover__unit.ww-popover__cell--selected {
+    border-radius: 12px;
+  }
+
+  .ww-popover .ww-popover__cell--today {
     color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
     font-weight: 700;
   }
 
-  .ww-popover__day--today::after {
+  .ww-popover__cell--today::after {
     content: "";
     position: absolute;
     bottom: 5px;
@@ -432,6 +508,10 @@
     margin-left: -2px;
     border-radius: 50%;
     background-color: currentColor;
+  }
+
+  .ww-popover__unit.ww-popover__cell--today::after {
+    bottom: 9px;
   }
 
   /* ---------------------------------------------------- day / week view */
