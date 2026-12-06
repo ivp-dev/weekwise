@@ -34,6 +34,10 @@ import {
   groupEventsByDay,
   arrangeMonthWeek,
   getMonthLaneCount,
+  formatMonthName,
+  getYearDayTarget,
+  getYearFocusDay,
+  getYearMonths,
   resizeEventDays,
   normalizeViewValue,
   timelineToChangeInfo,
@@ -50,6 +54,7 @@ describe("view value and navigation", () => {
     expect(normalizeViewValue(dateUtils, "week", WED, 1)).toEqual(new Date(2024, 4, 13));
     expect(normalizeViewValue(dateUtils, "week", WED, 0)).toEqual(new Date(2024, 4, 12));
     expect(normalizeViewValue(dateUtils, "month", WED, 1)).toEqual(new Date(2024, 4, 1));
+    expect(normalizeViewValue(dateUtils, "year", WED, 1)).toEqual(new Date(2024, 0, 1));
   });
 
   it("navigates by one view step", () => {
@@ -57,6 +62,9 @@ describe("view value and navigation", () => {
     expect(getNavigationTarget(dateUtils, "week", WED, -1, 1)).toEqual(new Date(2024, 4, 6));
     expect(getNavigationTarget(dateUtils, "month", WED, 1, 1)).toEqual(new Date(2024, 5, 1));
     expect(getNavigationTarget(dateUtils, "week", WED, 0, 1)).toEqual(new Date(2024, 4, 13));
+    expect(getNavigationTarget(dateUtils, "year", WED, 1, 1)).toEqual(new Date(2025, 0, 1));
+    expect(getNavigationTarget(dateUtils, "year", WED, -1, 1)).toEqual(new Date(2023, 0, 1));
+    expect(getNavigationTarget(dateUtils, "year", WED, 0, 1)).toEqual(new Date(2024, 0, 1));
   });
 });
 
@@ -80,6 +88,14 @@ describe("switching views", () => {
     expect(getViewChangeTarget(dateUtils, "week", "month", new Date(2026, 3, 27), 1)).toEqual(new Date(2026, 3, 1));
     // 28 Sep – 4 Oct 2026: Thursday is 1 Oct → October
     expect(getViewChangeTarget(dateUtils, "week", "month", new Date(2026, 8, 28), 1)).toEqual(new Date(2026, 9, 1));
+  });
+
+  it("opens the month or the week of today from its year, else January", () => {
+    const year = new Date(2026, 0, 1);
+    expect(getViewChangeTarget(dateUtils, "year", "month", year, 1)).toEqual(new Date(2026, 11, 1));
+    expect(getViewChangeTarget(dateUtils, "year", "week", year, 1)).toEqual(weekOfToday);
+    expect(getViewChangeTarget(dateUtils, "year", "month", new Date(2025, 0, 1), 1)).toEqual(new Date(2025, 0, 1));
+    expect(getViewChangeTarget(dateUtils, "month", "year", new Date(2025, 4, 1), 1)).toEqual(new Date(2025, 0, 1));
   });
 
   it("keeps the shown day or month otherwise", () => {
@@ -276,7 +292,7 @@ describe("grids and labels", () => {
 
   it("formats the view heading in the adapter's locale", () => {
     // ICU puts thin/no-break spaces around range dashes; compare the words
-    const heading = (adapter: DateFnsAdapter, view: "day" | "week" | "month", date: Date) =>
+    const heading = (adapter: DateFnsAdapter, view: "day" | "week" | "month" | "year", date: Date) =>
       getViewHeading(adapter, view, date, 1).replace(/\s+/g, " ");
 
     expect(heading(dateUtils, "day", WED)).toBe("15 May 2024");
@@ -284,11 +300,13 @@ describe("grids and labels", () => {
     expect(heading(dateUtils, "week", new Date(2024, 3, 29))).toBe("29 Apr – 5 May 2024");
     expect(heading(dateUtils, "week", new Date(2024, 11, 30))).toBe("30 Dec 2024 – 5 Jan 2025");
     expect(heading(dateUtils, "month", WED)).toBe("May 2024");
+    expect(heading(dateUtils, "year", WED)).toBe("2024");
 
     const ruAdapter = new DateFnsAdapter({ locale: ru });
     expect(heading(ruAdapter, "day", WED)).toBe("15 мая 2024 г.");
     expect(heading(ruAdapter, "week", new Date(2024, 4, 13))).toBe("13–19 мая 2024 г.");
     expect(heading(ruAdapter, "month", WED)).toBe("май 2024 г.");
+    expect(heading(ruAdapter, "year", WED)).toBe("2024");
 
     expect(heading(new DateFnsAdapter({ locale: enUS }), "week", new Date(2024, 4, 13))).toBe("May 13 – 19, 2024");
     expect(heading(new DateFnsAdapter({ locale: zhCN }), "month", WED)).toBe("2024年5月");
@@ -566,14 +584,44 @@ describe("getViewTimeStep", () => {
     expect(getViewTimeStep(views, "day", 15)).toBe(60);
     expect(getViewTimeStep(views, "week", 15)).toBe(15);
     expect(getViewTimeStep(views, "month", 15)).toBe(15);
+    expect(getViewTimeStep(views, "year", 15)).toBe(15);
   });
 });
 
 describe("getViewList", () => {
   it("lists the views given in the order of the tabs, the same list for the same views", () => {
-    const list = getViewList((view) => view !== "day");
+    const list = getViewList((view) => view !== "day" && view !== "year");
     expect(list).toEqual(["week", "month"]);
     expect(getViewList((view) => view === "month" || view === "week")).toBe(list);
     expect(Object.isFrozen(list)).toBe(true);
+  });
+});
+
+describe("year view", () => {
+  it("lists the first day of each month of the year", () => {
+    const months = getYearMonths(dateUtils, WED);
+    expect(months).toHaveLength(12);
+    expect(months[0]).toEqual(new Date(2024, 0, 1));
+    expect(months[11]).toEqual(new Date(2024, 11, 1));
+  });
+
+  it("names a month standing alone, capitalized", () => {
+    expect(formatMonthName(dateUtils, WED)).toBe("May");
+    expect(formatMonthName(new DateFnsAdapter({ locale: ru }), WED)).toBe("Май");
+  });
+
+  it("focuses today in its year, else 1 January", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2024, 4, 20, 10));
+    expect(getYearFocusDay(dateUtils, new Date(2024, 0, 1))).toEqual(new Date(2024, 4, 20));
+    expect(getYearFocusDay(dateUtils, new Date(2025, 0, 1))).toEqual(new Date(2025, 0, 1));
+    vi.useRealTimers();
+  });
+
+  it("opens a clicked day in the day view, else the week, else the month", () => {
+    expect(getYearDayTarget(ALL_VIEWS)).toBe("day");
+    expect(getYearDayTarget(["week", "month", "year"])).toBe("week");
+    expect(getYearDayTarget(["month", "year"])).toBe("month");
+    expect(getYearDayTarget(["year"])).toBeUndefined();
   });
 });

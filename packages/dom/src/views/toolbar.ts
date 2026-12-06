@@ -280,8 +280,8 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
           const classes = ["ww-popover__day"];
           if (dateUtils.getMonths(day) !== dateUtils.getMonths(pickerMonth)) classes.push("ww-popover__day--outside");
           if (dateUtils.isToday(day)) classes.push("ww-popover__day--today");
-          // The open period as a band: a day in day view, a row in week view. Month view needs none.
-          if (ctx.view !== "month" && isInViewPeriod(dateUtils, ctx.view, ctx.viewValue, day)) {
+          // The open period as a band: a day in day view, a row in week view. Month and year views need none.
+          if ((ctx.view === "day" || ctx.view === "week") && isInViewPeriod(dateUtils, ctx.view, ctx.viewValue, day)) {
             classes.push("ww-popover__day--selected");
             if (ctx.view === "day" || index % 7 === 0) classes.push("ww-popover__day--range-start");
             if (ctx.view === "day" || index % 7 === 6) classes.push("ww-popover__day--range-end");

@@ -4,6 +4,7 @@ import type {
   DateAdapter,
   EventKey,
   MonthViewOptions as CoreMonthViewOptions,
+  YearViewOptions as CoreYearViewOptions,
   DayWeekViewOptions,
   ViewsOption,
   WeekDay,
@@ -20,9 +21,12 @@ export type MonthDayContent = EventContent | null | undefined;
 /** Options of the month view: see `views` in {@link CalendarOptions}, and `monthView()`. */
 export type MonthViewOptions<TValue, TDate = Date> = CoreMonthViewOptions<TValue, TDate, MonthDayContent>;
 
+/** Options of the year view: see `yearView()`. `renderDay` returns the mark under a day's number. */
+export type YearViewOptions<TValue, TDate = Date> = CoreYearViewOptions<TValue, TDate, MonthDayContent>;
+
 /**
  * A view for `createCalendarBase`: its name, its options and how it renders. Made by `dayView()`,
- * `weekView()` and `monthView()`; `render` is not for you to call.
+ * `weekView()`, `monthView()` and `yearView()`; `render` is not for you to call.
  */
 export interface ViewDefinition<TName extends CalendarView, TOptions> {
   readonly name: TName;
@@ -34,15 +38,17 @@ export interface ViewDefinition<TName extends CalendarView, TOptions> {
 export type DayViewDefinition = ViewDefinition<"day", DayWeekViewOptions>;
 export type WeekViewDefinition = ViewDefinition<"week", DayWeekViewOptions>;
 export type MonthViewDefinition<TValue, TDate = Date> = ViewDefinition<"month", MonthViewOptions<TValue, TDate>>;
+export type YearViewDefinition<TValue, TDate = Date> = ViewDefinition<"year", YearViewOptions<TValue, TDate>>;
 
 /**
  * The views of `createCalendarBase`: only the views given are offered, so only their code is in
- * your bundle. The tabs always go day, week, month.
+ * your bundle. The tabs always go day, week, month, year.
  */
 export interface CalendarBaseViews<TValue, TDate = Date> {
   day?: DayViewDefinition;
   week?: WeekViewDefinition;
   month?: MonthViewDefinition<TValue, TDate>;
+  year?: YearViewDefinition<TValue, TDate>;
 }
 
 /** The views offered: see `views` in {@link CalendarOptions}. */

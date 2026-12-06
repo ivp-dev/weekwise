@@ -11,6 +11,7 @@ import {
   dayView,
   monthView,
   weekView,
+  yearView,
   type CalendarInstance,
   type CalendarOptions,
 } from "../src";
@@ -852,5 +853,96 @@ describe("localization", () => {
     mount({ adapter: new DateFnsAdapter({ locale: ru }), view: "month", items: [8, 9, 10, 11, 12].map(at) });
 
     expect($(".ww-month__more").textContent).toBe("ещё 2");
+  });
+});
+
+describe("year view", () => {
+  const yearCalendar = (views: Parameters<typeof createCalendarBase<Item>>[1]["views"], options = {}) =>
+    createCalendarBase<Item>(container, {
+      adapter: new DateFnsAdapter(),
+      items: ITEMS,
+      eventKeyResolver: (item) => item.id,
+      eventTimeFrameResolver: (item) => ({ start: item.start, end: item.end }),
+      renderEvent: (item) => item.title,
+      view: "year",
+      views,
+      ...options,
+    });
+  const day = (date: Date) => $(`[data-ww-day="${date.getTime()}"]`);
+
+  it("shows the twelve months of the year, a dot on each day with events", () => {
+    const instance = yearCalendar({ week: weekView(), year: yearView() });
+    expect($$(".ww-toolbar__view").map((el) => el.textContent)).toEqual(["Week", "Year"]);
+    expect(heading()).toBe("2024");
+    expect($$(".ww-year__month")).toHaveLength(12);
+    expect($$(".ww-year__month")[0].getAttribute("aria-label")).toBe("January");
+    expect($$(".ww-year__day")).toHaveLength(366);
+    // the two events are on Thursday 16 May
+    expect($$(".ww-year__dot")).toHaveLength(1);
+    expect(day(new Date(2024, 4, 16)).querySelector(".ww-year__dot")).not.toBeNull();
+    // today, the only day in the tab order
+    expect($$('.ww-year__day[tabindex="0"]')).toEqual([day(new Date(2024, 4, 15))]);
+    expect(day(new Date(2024, 4, 15)).getAttribute("aria-current")).toBe("date");
+    instance.destroy();
+  });
+
+  it("goes by years, its days disabled when nothing opens them", () => {
+    const instance = yearCalendar({ year: yearView() });
+    expect(day(new Date(2024, 4, 15)).hasAttribute("disabled")).toBe(true);
+    instance.next();
+    expect(heading()).toBe("2025");
+    expect(instance.viewValue).toEqual(new Date(2025, 0, 1));
+    // not today's year: 1 January in the tab order
+    expect($$('.ww-year__day[tabindex="0"]')).toEqual([day(new Date(2025, 0, 1))]);
+    instance.destroy();
+  });
+
+  it("opens a clicked day in the day view, else the week view", () => {
+    const onChangeView = vi.fn();
+    const instance = yearCalendar({ week: weekView(), month: monthView(), year: yearView() }, { onChangeView });
+    day(new Date(2024, 1, 14)).click();
+    expect(instance.view).toBe("week");
+    expect(onChangeView).toHaveBeenCalledWith("week");
+    expect(instance.viewValue).toEqual(new Date(2024, 1, 12));
+    instance.destroy();
+  });
+
+  it("opens a month's name in the month view", () => {
+    const instance = yearCalendar({ day: dayView(), month: monthView(), year: yearView() });
+    button("March").click();
+    expect(instance.view).toBe("month");
+    expect(instance.viewValue).toEqual(new Date(2024, 2, 1));
+    instance.destroy();
+  });
+
+  it("draws the user's mark and reports a click with onDayClick", () => {
+    const onDayClick = vi.fn();
+    const instance = yearCalendar({
+      week: weekView(),
+      year: yearView<Item>({ renderDay: (_date, items) => (items.length ? String(items.length) : null), onDayClick }),
+    });
+    expect(day(new Date(2024, 4, 16)).querySelector(".ww-year__day-mark")?.textContent).toBe("2");
+    expect($$(".ww-year__dot")).toHaveLength(0);
+    day(new Date(2024, 4, 16)).click();
+    expect(onDayClick).toHaveBeenCalledWith(new Date(2024, 4, 16));
+    expect(instance.view).toBe("year");
+    instance.destroy();
+  });
+
+  it("moves between days with the arrow keys", () => {
+    const instance = yearCalendar({ week: weekView(), year: yearView() });
+    const today = day(new Date(2024, 4, 15));
+    today.focus();
+    today.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(day(new Date(2024, 4, 22)));
+    expect($$('.ww-year__day[tabindex="0"]')).toEqual([day(new Date(2024, 4, 22))]);
+    day(new Date(2024, 4, 22)).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(document.activeElement).toBe(day(new Date(2024, 4, 21)));
+    instance.destroy();
+  });
+
+  it("is not among the views of createCalendar", () => {
+    mount();
+    expect($$(".ww-toolbar__view").map((el) => el.textContent)).toEqual(["Day", "Week", "Month"]);
   });
 });

@@ -1,4 +1,4 @@
-import { dayView, monthView, weekView } from "../views";
+import { dayView, monthView, weekView, yearView } from "../views";
 import { action, events, Demo, EditableCalendarBase } from "./shared";
 
 /**
@@ -40,6 +40,21 @@ export const MonthOnly = () => (
       defaultViewValue={new Date(2024, 4, 15)}
       initialEvents={events}
       views={{ month: monthView() }}
+    />
+  </Demo>
+);
+
+/**
+ * Every view with the year: a dot marks a day with events, a clicked day opens in the day view and
+ * a month's name in the month view.
+ */
+export const WithYear = () => (
+  <Demo>
+    <EditableCalendarBase
+      defaultView="year"
+      defaultViewValue={new Date(2024, 4, 15)}
+      initialEvents={events}
+      views={{ day: dayView(), week: weekView(), month: monthView(), year: yearView() }}
     />
   </Demo>
 );

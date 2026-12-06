@@ -7,6 +7,7 @@ export interface CalendarMessages {
   day: string;
   week: string;
   month: string;
+  year: string;
   /** Accessible name of the "previous period" button. */
   previous: string;
   /** Accessible name of the "next period" button. */
@@ -27,7 +28,7 @@ export interface CalendarMessages {
 
 /**
  * The strings `Intl` cannot produce well: accessible names of the navigation buttons and the
- * hidden events labels. The visible words (`today`, `day`, `week`, `month`) come from `Intl`.
+ * hidden events labels. The visible words (`today`, `day`, `week`, `month`, `year`) come from `Intl`.
  */
 export type CalendarLabels = Pick<
   CalendarMessages,
@@ -40,6 +41,7 @@ const english: CalendarMessages = {
   day: "Day",
   week: "Week",
   month: "Month",
+  year: "Year",
   previous: "Previous",
   next: "Next",
   chooseDate: "Choose date",
@@ -241,6 +243,8 @@ export function intlMessages(locale: string): Partial<CalendarMessages> {
       if (day) messages.day = day;
       if (week) messages.week = week;
       if (month) messages.month = month;
+      const year = field("year");
+      if (year) messages.year = year;
     }
   } catch {
     // an invalid locale tag or an older runtime: keep what was read

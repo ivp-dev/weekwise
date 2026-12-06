@@ -83,3 +83,9 @@ export function formatDateTimeLong<TDate>(dateUtils: DateAdapter<TDate>, date: T
 export function formatMonthYear<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): string {
   return intlFormat(dateUtils, { month: "long", year: "numeric" }).format(dateUtils.toMillis(date));
 }
+
+/** A month's name to stand alone, capitalized: "December", "Декабрь", "12月". */
+export function formatMonthName<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): string {
+  const name = intlFormat(dateUtils, { month: "long" }).format(dateUtils.toMillis(date));
+  return name.charAt(0).toLocaleUpperCase(dateUtils.locale) + name.slice(1);
+}

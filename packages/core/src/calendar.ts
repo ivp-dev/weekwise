@@ -11,10 +11,10 @@ import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
 /** An event starting this many minutes after another lies on it instead of beside it. */
 const NEST_AFTER_MINUTES = 30;
 
-export type CalendarView = "day" | "week" | "month";
+export type CalendarView = "day" | "week" | "month" | "year";
 
-/** Every view, in the order of the view tabs: the views of a calendar that names none. */
-export const ALL_VIEWS: readonly CalendarView[] = Object.freeze(["day", "week", "month"]);
+/** Every view, in the order of the view tabs. */
+export const ALL_VIEWS: readonly CalendarView[] = Object.freeze(["day", "week", "month", "year"]);
 
 /** Options of the day and week views. */
 export interface DayWeekViewOptions {
@@ -37,7 +37,47 @@ export interface MonthViewOptions<TValue, TDate, TContent> {
   onDayClick?: (date: TDate) => void;
 }
 
-/** The options of each view of a calendar that offers all three. */
+/** Options of the year view. `TContent` is what the UI package draws: a React node, a DOM node… */
+export interface YearViewOptions<TValue, TDate, TContent> {
+  /**
+   * Renders the mark under a day's number in place of the dot shown on a day with events, e.g. a
+   * count. Gets the events that touch the day, as the month view's `renderDay` does; it is called
+   * for days without events too.
+   */
+  renderDay?: (date: TDate, items: TValue[]) => TContent;
+  /**
+   * A day was clicked, or Enter or Space was pressed on it. Without it a day opens in the day view,
+   * else in the week view, else in the month view, whichever the calendar offers.
+   */
+  onDayClick?: (date: TDate) => void;
+}
+
+/** The view a clicked day of the year view opens in, among the views offered: day, week, then month. */
+export function getYearDayTarget(views: readonly CalendarView[]): CalendarView | undefined {
+  return (["day", "week", "month"] as const).find((view) => views.includes(view));
+}
+
+/** Days a key moves the focus by in the year view's days: a day sideways, a week up or down. */
+export const YEAR_VIEW_KEY_STEPS: Readonly<Record<string, number>> = Object.freeze({
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+});
+
+/** The day of the year view that takes the focus first: today in its year, else 1 January. */
+export function getYearFocusDay<TDate>(dateUtils: DateAdapter<TDate>, viewValue: TDate): TDate {
+  const today = dateUtils.getToday();
+  return dateUtils.isSameYear(today, viewValue) ? today : dateUtils.getStartOfYearPeriod(viewValue);
+}
+
+/** The first day of each month of the year shown by the year view at `viewValue`. */
+export function getYearMonths<TDate>(dateUtils: DateAdapter<TDate>, viewValue: TDate): TDate[] {
+  const start = dateUtils.getStartOfYearPeriod(viewValue);
+  return Array.from({ length: 12 }, (_, idx) => dateUtils.addMonths(start, idx));
+}
+
+/** The options of each view of a calendar that offers day, week and month. */
 export interface ViewsOption<TValue, TDate, TContent> {
   day?: DayWeekViewOptions;
   week?: DayWeekViewOptions;
@@ -71,7 +111,7 @@ export function getViewTimeStep(
   view: CalendarView,
   timeStep: number
 ): number {
-  return (view === "month" ? undefined : views[view]?.timeStep) ?? timeStep;
+  return (view === "day" || view === "week" ? views[view]?.timeStep : undefined) ?? timeStep;
 }
 
 /**
@@ -156,6 +196,8 @@ export function normalizeViewValue<TDate>(
   startWeek: WeekDay
 ): TDate {
   switch (view) {
+    case "year":
+      return dateUtils.getStartOfYearPeriod(value);
     case "month":
       return dateUtils.getStartOfMonth(value);
     case "week":
@@ -175,6 +217,7 @@ export function isInViewPeriod<TDate>(
 ): boolean {
   if (view === "day") return dateUtils.isSameDay(date, viewValue);
   if (view === "month") return dateUtils.isSameMonth(date, viewValue);
+  if (view === "year") return dateUtils.isSameYear(date, viewValue);
   const start = dateUtils.getStartOfDay(viewValue);
   return !dateUtils.isBefore(date, start) && dateUtils.isBefore(date, dateUtils.addDays(start, 7));
 }
@@ -219,6 +262,9 @@ export function getNavigationTarget<TDate>(
   }
   if (view === "week") {
     return dateUtils.getStartOfWeek(dateUtils.addDays(from, 7 * direction), startWeek);
+  }
+  if (view === "year") {
+    return dateUtils.getStartOfYearPeriod(dateUtils.addYears(from, direction));
   }
   return dateUtils.getStartOfMonth(dateUtils.addMonths(from, direction));
 }
@@ -738,6 +784,7 @@ export function resizeEventDays<TDate>(
  * - day: "13 May 2024", "13 мая 2024 г."
  * - week: "13–19 May 2024", "29 Apr – 5 May 2024", "30 Dec 2024 – 5 Jan 2025"
  * - month: "May 2024", "май 2024 г."
+ * - year: "2024"
  */
 export function getViewHeading<TDate>(
   dateUtils: DateAdapter<TDate>,
@@ -758,6 +805,10 @@ export function getViewHeading<TDate>(
       toMillis(start),
       toMillis(end)
     );
+  }
+
+  if (view === "year") {
+    return intlFormat(dateUtils, { year: "numeric" }).format(toMillis(viewValue));
   }
 
   return formatMonthYear(dateUtils, viewValue);

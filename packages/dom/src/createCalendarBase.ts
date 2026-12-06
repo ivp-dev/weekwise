@@ -23,7 +23,7 @@ import {
 } from "@weekwise/core";
 
 import { h } from "./dom";
-import type { CalendarBaseInstance, CalendarBaseOptions } from "./types";
+import type { CalendarBaseInstance, CalendarBaseOptions, MonthDayContent } from "./types";
 import type { ViewContext } from "./views/context";
 // the toolbar only: the views come from `views`, so that a bundle has only those given
 import { renderToolbar } from "./views/toolbar";
@@ -117,6 +117,16 @@ export function createCalendarBase<TValue, TDate = Date>(
     render();
   }
 
+  function openView(nextView: CalendarView, date: CalendarDate) {
+    if (destroyed || !names.includes(nextView)) return;
+    const viewChanged = nextView !== view;
+    view = nextView;
+    viewValue = normalize(view, date);
+    if (viewChanged) options.onChangeView?.(view);
+    options.onChangeViewValue?.(viewValue, view);
+    render();
+  }
+
   function navigate(from: CalendarDate, direction: -1 | 0 | 1) {
     setViewValue(getNavigationTarget(options.adapter, view, from, direction, startWeek()));
   }
@@ -134,6 +144,12 @@ export function createCalendarBase<TValue, TDate = Date>(
     eventMap = buildEventMap(options.items, options, dateUtils, bounds);
     const views = options.views;
     const { renderDay, onDayClick } = views.month?.options ?? {};
+    const yearOptions = views.year?.options ?? {};
+    /** The user's content of a day as a node, or null for none. */
+    const dayContent = (content: MonthDayContent) => {
+      if (content === null || content === undefined || content === "") return null;
+      return typeof content === "string" ? document.createTextNode(content) : content;
+    };
 
     const ctx: ViewContext = {
       dateUtils,
@@ -156,16 +172,25 @@ export function createCalendarBase<TValue, TDate = Date>(
         return typeof content === "string" ? document.createTextNode(content) : content;
       },
       renderMonthDay: renderDay
-        ? (date, events) => {
-            const content = renderDay(
-              date,
-              events.map((event) => event.value as TValue)
-            );
-            if (content === null || content === undefined || content === "") return null;
-            return typeof content === "string" ? document.createTextNode(content) : content;
-          }
+        ? (date, events) =>
+            dayContent(
+              renderDay(
+                date,
+                events.map((event) => event.value as TValue)
+              )
+            )
         : undefined,
       dayClick: onDayClick,
+      renderYearDay: yearOptions.renderDay
+        ? (date, events) =>
+            dayContent(
+              yearOptions.renderDay?.(
+                date,
+                events.map((event) => event.value as TValue)
+              )
+            )
+        : undefined,
+      yearDayClick: yearOptions.onDayClick,
       eventClass: (base, event) => {
         const extra = options.eventClassName?.(event.value as TValue)?.trim();
         return extra ? `${base} ${extra}` : base;
@@ -188,6 +213,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       },
       setView,
       setViewValue,
+      openView,
       next: () => navigate(viewValue, 1),
       prev: () => navigate(viewValue, -1),
       today: () => navigate(dateUtils.getToday(), 0),

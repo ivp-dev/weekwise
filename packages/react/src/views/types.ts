@@ -2,11 +2,11 @@ import type { ComponentType } from "react";
 
 import type { CalendarView, DayWeekViewOptions } from "@weekwise/core";
 
-import type { MonthViewOptions } from "../Calendar.types";
+import type { MonthViewOptions, YearViewOptions } from "../Calendar.types";
 
 /**
  * A view for `CalendarBase`: its name, its options and the component that draws it. Made by
- * `dayView()`, `weekView()` and `monthView()`; the component is not for you to call.
+ * `dayView()`, `weekView()`, `monthView()` and `yearView()`; the component is not for you to call.
  */
 export interface ViewDefinition<TName extends CalendarView, TOptions> {
   readonly name: TName;
@@ -21,13 +21,15 @@ export interface ViewDefinition<TName extends CalendarView, TOptions> {
 export type DayViewDefinition = ViewDefinition<"day", DayWeekViewOptions>;
 export type WeekViewDefinition = ViewDefinition<"week", DayWeekViewOptions>;
 export type MonthViewDefinition<TValue, TDate = Date> = ViewDefinition<"month", MonthViewOptions<TValue, TDate>>;
+export type YearViewDefinition<TValue, TDate = Date> = ViewDefinition<"year", YearViewOptions<TValue, TDate>>;
 
 /**
  * The views of a `CalendarBase`: only the views given are offered, so only their code is in your
- * bundle. The tabs always go day, week, month.
+ * bundle. The tabs always go day, week, month, year.
  */
 export interface CalendarBaseViews<TValue, TDate = Date> {
   day?: DayViewDefinition;
   week?: WeekViewDefinition;
   month?: MonthViewDefinition<TValue, TDate>;
+  year?: YearViewDefinition<TValue, TDate>;
 }

@@ -154,4 +154,35 @@ describe("useCalendarValue", () => {
     expect(result.current.viewValue).toEqual(new Date(2024, 4, 1));
     expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2024, 4, 1), "month");
   });
+
+  it("keeps a day opened in another view, though today is in the same period", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2024, 4, 20, 10));
+    const { result } = renderHook(() =>
+      useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, defaultView: "year" })
+    );
+    expect(result.current.viewValue).toEqual(new Date(2024, 0, 1));
+
+    act(() => {
+      result.current.changeView("week");
+      result.current.changeViewValue(MAY_15_2024, "week");
+    });
+
+    expect(result.current.view).toBe("week");
+    expect(result.current.viewValue).toEqual(new Date(2024, 4, 13));
+    vi.useRealTimers();
+  });
+
+  it("anchors a plain view switch on today", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2024, 4, 20, 10));
+    const { result } = renderHook(() =>
+      useCalendarValue({ dateUtils, startWeek: 1, views: ALL_VIEWS, defaultView: "year" })
+    );
+
+    act(() => result.current.changeView("month"));
+
+    expect(result.current.viewValue).toEqual(new Date(2024, 4, 1));
+    vi.useRealTimers();
+  });
 });

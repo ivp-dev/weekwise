@@ -73,7 +73,7 @@ describe("resolveMessages", () => {
 
   it("takes the visible words from Intl and the labels from the built-in table", () => {
     const ru = resolveMessages("ru");
-    expect([ru.today, ru.day, ru.week, ru.month]).toEqual(["Сегодня", "День", "Неделя", "Месяц"]);
+    expect([ru.today, ru.day, ru.week, ru.month, ru.year]).toEqual(["Сегодня", "День", "Неделя", "Месяц", "Год"]);
     // Intl phrases it for a sentence ("В прошлом месяце"); the label is a button name
     expect(ru.previousMonth).toBe("Предыдущий месяц");
     expect(ru.previous).toBe("Назад");

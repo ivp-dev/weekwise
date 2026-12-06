@@ -59,6 +59,8 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
   const previousViewRef = useRef(controlledView);
   const previousStartWeekRef = useRef(startWeek);
   const previousDateUtilsRef = useRef(dateUtils);
+  // the view value of the last render: one that changed with the view was chosen for it
+  const previousViewValueRef = useRef(controlledViewValue);
   useEffect(() => {
     const fromView = previousViewRef.current;
     const startWeekChanged = previousStartWeekRef.current !== startWeek;
@@ -68,6 +70,10 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
       previousDateUtils === dateUtils
         ? currentViewValueRef.current
         : transferDay(previousDateUtils, dateUtils, currentViewValueRef.current);
+    // a day opened in another view (e.g. clicked in the year view) keeps its date
+    const valueChosenForView =
+      fromView !== controlledView &&
+      dateUtils.toMillis(currentViewValueRef.current) !== previousDateUtils.toMillis(previousViewValueRef.current);
     previousViewRef.current = controlledView;
     previousStartWeekRef.current = startWeek;
     previousDateUtilsRef.current = dateUtils;
@@ -76,11 +82,16 @@ export default function useCalendarValue<TDate>(params: UseCalendarValueParams<T
     // A new first day of the week (e.g. another locale) re-anchors the same way:
     // the old first day may belong to the previous week under the new one.
     const nextValue =
-      fromView === controlledView && !startWeekChanged
+      (fromView === controlledView && !startWeekChanged) || valueChosenForView
         ? calculateViewValue(controlledView, viewValue)
         : getViewChangeTarget(dateUtils, fromView, controlledView, viewValue, startWeek);
     changeViewValue(nextValue, controlledView);
   }, [calculateViewValue, changeViewValue, controlledView, currentViewValueRef, dateUtils, startWeek]);
+
+  // after the effect above: a view value changed alone is not chosen for a next view
+  useEffect(() => {
+    previousViewValueRef.current = controlledViewValue;
+  }, [controlledViewValue]);
 
   return {
     view: controlledView,

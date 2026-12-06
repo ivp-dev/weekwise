@@ -9,6 +9,7 @@ import type {
   EventKey,
   EventMap,
   MonthViewOptions as CoreMonthViewOptions,
+  YearViewOptions as CoreYearViewOptions,
   ViewsOption,
   WeekDay,
 } from "@weekwise/core";
@@ -31,6 +32,8 @@ type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: numb
 
 /** Options of the month view: see `views` in {@link CalendarProps} and `monthView()`. */
 export type MonthViewOptions<TValue, TDate = Date> = CoreMonthViewOptions<TValue, TDate, ReactNode>;
+/** Options of the year view: see `yearView()`. */
+export type YearViewOptions<TValue, TDate = Date> = CoreYearViewOptions<TValue, TDate, ReactNode>;
 
 /** The views offered: see `views` in {@link CalendarProps}. */
 export type CalendarViews<TValue, TDate = Date> = ViewsOption<TValue, TDate, ReactNode>;
