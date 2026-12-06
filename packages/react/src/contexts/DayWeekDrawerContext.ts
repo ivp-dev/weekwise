@@ -7,8 +7,6 @@ import { isDevEnvironment } from "@weekwise/core";
 export type DayWeekDrawerContextValue = {
   /** The whole column: what an event resized in it is bounded by. */
   drawerRef: RefObject<HTMLDivElement | null>;
-  /** The events' container, which their positions are relative to. */
-  containerRef: RefObject<HTMLDivElement | null>;
 };
 
 const DayWeekDrawerContext = createContext<DayWeekDrawerContextValue | undefined>(undefined);

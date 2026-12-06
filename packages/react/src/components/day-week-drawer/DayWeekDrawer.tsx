@@ -51,7 +51,6 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
   const getTimeFramePx = (date: CalendarDate) => getTimeFrame(date).map((x) => x * pxPerMinute) as [number, number];
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const { register, getTransform } = useDragAndDrop(({ registerDropTarget, getTransform }) => ({
     register: registerDropTarget,
@@ -305,7 +304,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     },
   });
 
-  const drawerContextValue = useMemo(() => ({ drawerRef: rootRef, containerRef }), []);
+  const drawerContextValue = useMemo(() => ({ drawerRef: rootRef }), []);
 
   const handleRootRef = useMergedRefs<HTMLDivElement>(rootRef, moveRef);
 
@@ -344,7 +343,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           />
         </Portal>
       )}
-      <div ref={containerRef} className={styles.root__container}>
+      <div className={styles.root__container}>
         <DayWeekDrawerContext.Provider value={drawerContextValue}>{children}</DayWeekDrawerContext.Provider>
       </div>
       {isActive && (

@@ -1,4 +1,5 @@
-import { useComputed, usePrevious } from "../hooks";
+import { useState } from "react";
+
 import type { Coordinates } from "@weekwise/core";
 
 export enum ScrollDirection {
@@ -16,33 +17,38 @@ const defaultScrollIntent: ScrollIntent = {
   y: { [ScrollDirection.Backward]: false, [ScrollDirection.Forward]: false },
 };
 
-export default function useScrollIntent({ delta, disabled }: { delta: Coordinates; disabled: boolean }): ScrollIntent {
-  const previousDelta = usePrevious(delta);
+/** Adds the directions of the move from `previousDelta` to `delta` to the intent. */
+function accumulate(intent: ScrollIntent, previousDelta: Coordinates, delta: Coordinates): ScrollIntent {
+  const direction = {
+    x: Math.sign(delta.x - previousDelta.x),
+    y: Math.sign(delta.y - previousDelta.y),
+  };
 
-  return useComputed<ScrollIntent>(
-    (previousIntent) => {
-      if (disabled || !previousDelta || !previousIntent) {
-        // Reset scroll intent tracking when auto-scrolling is disabled
-        return defaultScrollIntent;
-      }
-
-      const direction = {
-        x: Math.sign(delta.x - previousDelta.x),
-        y: Math.sign(delta.y - previousDelta.y),
-      };
-
-      // Keep track of the user intent to scroll in each direction for both axis
-      return {
-        x: {
-          [ScrollDirection.Backward]: previousIntent.x[ScrollDirection.Backward] || direction.x === -1,
-          [ScrollDirection.Forward]: previousIntent.x[ScrollDirection.Forward] || direction.x === 1,
-        },
-        y: {
-          [ScrollDirection.Backward]: previousIntent.y[ScrollDirection.Backward] || direction.y === -1,
-          [ScrollDirection.Forward]: previousIntent.y[ScrollDirection.Forward] || direction.y === 1,
-        },
-      };
+  return {
+    x: {
+      [ScrollDirection.Backward]: intent.x[ScrollDirection.Backward] || direction.x === -1,
+      [ScrollDirection.Forward]: intent.x[ScrollDirection.Forward] || direction.x === 1,
     },
-    [disabled, delta, previousDelta]
-  );
+    y: {
+      [ScrollDirection.Backward]: intent.y[ScrollDirection.Backward] || direction.y === -1,
+      [ScrollDirection.Forward]: intent.y[ScrollDirection.Forward] || direction.y === 1,
+    },
+  };
+}
+
+/** The directions the user has moved in on each axis since moving started: where they intend to scroll. */
+export default function useScrollIntent({ delta, disabled }: { delta: Coordinates; disabled: boolean }): ScrollIntent {
+  const [tracked, setTracked] = useState<{ delta: Coordinates; intent: ScrollIntent } | null>(null);
+
+  if (disabled) {
+    // reset the tracking while auto-scrolling is disabled
+    if (tracked) setTracked(null);
+    return defaultScrollIntent;
+  }
+
+  if (tracked?.delta === delta) return tracked.intent;
+
+  const intent = tracked ? accumulate(tracked.intent, tracked.delta, delta) : defaultScrollIntent;
+  setTracked({ delta, intent });
+  return intent;
 }

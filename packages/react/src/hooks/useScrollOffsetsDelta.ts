@@ -1,32 +1,23 @@
-import { useEffect, useRef, type DependencyList } from "react";
+import { useState } from "react";
 
-import { emptyArray } from "@weekwise/core";
 import type { Coordinates } from "@weekwise/core";
 
 import { defaultCoordinates, subtract } from "@weekwise/core";
 
-export function useScrollOffsetsDelta(scrollOffsets: Coordinates, dependencies: DependencyList = emptyArray) {
-  const initialScrollOffsets = useRef<Coordinates | null>(null);
+/** How far the scroll offsets have moved since they were first known, e.g. since a drag started. */
+export function useScrollOffsetsDelta(scrollOffsets: Coordinates) {
+  const [initialScrollOffsets, setInitialScrollOffsets] = useState<Coordinates | null>(null);
+  const hasScrollOffsets = scrollOffsets !== defaultCoordinates;
 
-  useEffect(
-    () => {
-      initialScrollOffsets.current = null;
-    },
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-    dependencies
-  );
+  // the first offsets known are the start; without offsets (the drag ended) start over
+  let start = initialScrollOffsets;
+  if (hasScrollOffsets && !start) {
+    start = scrollOffsets;
+    setInitialScrollOffsets(start);
+  } else if (!hasScrollOffsets && start) {
+    start = null;
+    setInitialScrollOffsets(null);
+  }
 
-  useEffect(() => {
-    const hasScrollOffsets = scrollOffsets !== defaultCoordinates;
-
-    if (hasScrollOffsets && !initialScrollOffsets.current) {
-      initialScrollOffsets.current = scrollOffsets;
-    }
-
-    if (!hasScrollOffsets && initialScrollOffsets.current) {
-      initialScrollOffsets.current = null;
-    }
-  }, [scrollOffsets]);
-
-  return initialScrollOffsets.current ? subtract(scrollOffsets, initialScrollOffsets.current) : defaultCoordinates;
+  return start ? subtract(scrollOffsets, start) : defaultCoordinates;
 }
