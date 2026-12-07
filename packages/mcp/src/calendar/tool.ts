@@ -62,10 +62,10 @@ export const CALENDAR_VIEW_URI = `ui://weekwise/calendar.html?v=${fingerprint(
 )}`;
 
 /**
- * The view's URIs of earlier deploys: without `v`, with another `v`, and calendar-<v>.html of
- * one deploy. A host also keeps the tool list it read, so its show_calendar may still name one.
+ * The view's URI of an earlier deploy, with another `v`: a host also keeps the tool list it read,
+ * so its show_calendar may still name one after a deploy.
  */
-const EARLIER_VIEW_FILE = /^calendar(?:-[0-9a-f]{8})?\.html(?:\?v=[0-9a-f]{8})?$/;
+const EARLIER_VIEW_FILE = /^calendar\.html\?v=[0-9a-f]{8}$/;
 
 const dateTime = z.string().min(1).describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
 

@@ -25,16 +25,17 @@ describe("show_calendar", () => {
 
   it("serves the current view under the URIs of earlier deploys, listing only the current one", async () => {
     const client = await connect();
-    for (const uri of [
-      "ui://weekwise/calendar.html",
-      "ui://weekwise/calendar.html?v=0123abcd",
-      "ui://weekwise/calendar-bdef2de7.html",
-    ]) {
+    for (const uri of ["ui://weekwise/calendar.html?v=0123abcd"]) {
       const { contents } = await client.readResource({ uri });
       expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
       expect(contents[0] && "text" in contents[0] ? contents[0].text : "").toMatch(/^<!doctype html>/);
     }
-    for (const uri of ["ui://weekwise/other.html", "ui://weekwise/calendar.html?v=x"])
+    for (const uri of [
+      "ui://weekwise/calendar.html",
+      "ui://weekwise/calendar-bdef2de7.html",
+      "ui://weekwise/calendar.html?v=x",
+      "ui://weekwise/other.html",
+    ])
       await expect(client.readResource({ uri })).rejects.toThrow("not found");
     const { resources } = await client.listResources();
     expect(resources.map((resource) => resource.uri)).toEqual([CALENDAR_VIEW_URI]);
