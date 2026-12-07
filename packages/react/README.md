@@ -96,16 +96,16 @@ the rest.
 ```tsx
 import { de } from "date-fns/locale/de";
 import { enUS } from "date-fns/locale/en-US";
-import { ru } from "date-fns/locale/ru";
+import { fr } from "date-fns/locale/fr";
 
 const adapters = {
   en: new DateFnsAdapter({ locale: enUS }),
-  ru: new DateFnsAdapter({ locale: ru }),
+  fr: new DateFnsAdapter({ locale: fr }),
   de: new DateFnsAdapter({ locale: de }),
 };
 
 function App() {
-  const [language, setLanguage] = useState<keyof typeof adapters>("ru");
+  const [language, setLanguage] = useState<keyof typeof adapters>("fr");
   return (
     <DateLocalizationProvider adapter={adapters[language]}>
       <Calendar renderEvent={…} />

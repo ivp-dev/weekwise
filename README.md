@@ -180,9 +180,9 @@ The adapter's locale localizes everything at once: month and weekday names, date
 formats, the first day of the week (override it with `startWeek`) and the interface text.
 
 ```ts
-import { ru } from "date-fns/locale/ru";
+import { de } from "date-fns/locale/de";
 
-new DateFnsAdapter({ locale: ru });
+new DateFnsAdapter({ locale: de });
 ```
 
 The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data,

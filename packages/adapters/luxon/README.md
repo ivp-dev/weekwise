@@ -31,7 +31,7 @@ files to import. The locale sets:
 
 - month and weekday names;
 - date and time formats: built-in patterns use Luxon macro tokens (`D`, `DDD`, `t`, `f`),
-  so `en-US` gets `5/15/2024, 2:30 PM`, `en-GB` `15/05/2024, 14:30`, `ru` `15.05.2024, 14:30`;
+  so `en-US` gets `5/15/2024, 2:30 PM`, `en-GB` `15/05/2024, 14:30`, `de` `15.5.2024, 14:30`;
 - the first day of the week (`adapter.weekStartsOn`, from `Intl.Locale` week info), the
   calendar's default `startWeek`;
 - `adapter.locale`, which the calendar uses to pick its interface language and to format
@@ -49,8 +49,8 @@ new LuxonAdapter({ locale: "en-US", timeZone: "America/New_York" });
 ```
 
 ```ts
-const ruAdapter = new LuxonAdapter({ locale: "ru" });
-const sameFormatsInGerman = ruAdapter.withLocale("de"); // keeps `formats` overrides
+const deAdapter = new LuxonAdapter({ locale: "de" });
+const sameFormatsInFrench = deAdapter.withLocale("fr"); // keeps `formats` overrides
 ```
 
 ## Formats

@@ -68,13 +68,13 @@ new TemporalAdapter({
 ```
 
 Tokens: `yyyy` `yy` year, `M` `MM` month, `MMM` `MMMM` month name in a date (genitive where a
-language has it: "15 мая"), `LLL` `LLLL` month name on its own ("май"), `d` `dd` day, `EEE`
+language has it: Polish "15 maja"), `LLL` `LLLL` month name on its own ("maj"), `d` `dd` day, `EEE`
 `EEEE` `EEEEE` weekday, `H` `HH` `h` `hh` hour, `m` `mm` minutes, `s` `ss` seconds, `SSS`
 milliseconds, `a` day period, `'text'` literal text. `parse`, `tryParse` and `isMatch` read
 both kinds of patterns.
 
 Built-in patterns are localized `Intl` options: `en-US` gets `05/15/2024, 2:30 PM`, `en-GB`
-`15/05/2024, 14:30`, `ru` `15.05.2024, 14:30`.
+`15/05/2024, 14:30`, `de` `15.05.2024, 14:30`.
 
 | Pattern | Used for |
 | --- | --- |
