@@ -33,7 +33,8 @@ Clients that connect to MCP servers only by URL, such as claude.ai in the browse
 hosted server: `https://mcp.weekwise.dev` (Streamable HTTP, no sign-in). It stores nothing;
 with no `--time-zone`, the assistant passes the user's zone in each call, and UTC is the default. Each client IP may send 600 requests a minute; above that the server answers `429`.
 It counts calls by method, tool, client program (such as `claude-ai`) and status, to see how the
-server is used; it records no IP address, no arguments and no events.
+server is used; it records no IP address, no arguments and no events. See the
+[privacy policy](https://weekwise.dev/privacy/) and the [terms of use](https://weekwise.dev/terms/).
 
 ## MCP Registry
 

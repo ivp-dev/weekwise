@@ -24,6 +24,7 @@ import {
 import { formatTimelineRange } from "@weekwise/core";
 import { z } from "zod";
 
+import { READ_ONLY_TOOL } from "../annotations";
 import type { CalendarViewData } from "./data";
 import { getCalendarViewHtml } from "./html";
 
@@ -141,13 +142,26 @@ export function supportsCalendarApp(capabilities: ClientCapabilities | undefined
  * Registers `show_calendar` and its view. A client that renders no MCP Apps never lists them:
  * there the model would wait for a choice the user cannot make, so it offers the times in text.
  */
+/** The site of the app, for hosts' "open in app" and links (`_meta.ui.domain`). */
+const APP_DOMAIN = "https://weekwise.dev";
+
 export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
   const resource = registerAppResource(
     server,
     "weekwise calendar",
     CALENDAR_VIEW_URI,
     { description: "Interactive week calendar to pick a time in." },
-    () => ({ contents: [{ uri: CALENDAR_VIEW_URI, mimeType: RESOURCE_MIME_TYPE, text: getCalendarViewHtml() }] })
+    () => ({
+      contents: [
+        {
+          uri: CALENDAR_VIEW_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: getCalendarViewHtml(),
+          // the view is one self-contained document: it loads and calls nothing outside it
+          _meta: { ui: { prefersBorder: true, domain: APP_DOMAIN, csp: { connectDomains: [], resourceDomains: [] } } },
+        },
+      ],
+    })
   );
 
   const { $schema: _, ...inputSchema }: Record<string, unknown> = z.toJSONSchema(showCalendarInput, {
@@ -168,7 +182,7 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
         "widget of your own: this one is interactive and returns exact times. Pass `locale` in the language of the " +
         "conversation. Do not book anything until the choice arrives.",
       inputSchema: fromJsonSchema(inputSchema, passThroughValidator),
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: READ_ONLY_TOOL,
       _meta: { ui: { resourceUri: CALENDAR_VIEW_URI } },
     },
     (input): CallToolResult => {

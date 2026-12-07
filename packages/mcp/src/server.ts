@@ -3,6 +3,7 @@ import { fromJsonSchema, McpServer, type CallToolResult, type jsonSchemaValidato
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import { AgentToolError, agentTools, assertZoneSettings, runAgentTool, type ZoneSettings } from "@weekwise/agent-tools";
 
+import { READ_ONLY_TOOL } from "./annotations";
 import { registerCalendarApp } from "./calendar/tool";
 
 export interface WeekwiseMcpServerOptions {
@@ -48,7 +49,7 @@ export function createWeekwiseMcpServer(options: WeekwiseMcpServerOptions = {}):
         title: tool.title,
         description: tool.description,
         inputSchema: fromJsonSchema(tool.inputSchema, passThroughValidator),
-        annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+        annotations: READ_ONLY_TOOL,
       },
       (input) => {
         try {

@@ -1,0 +1,62 @@
+---
+title: Privacy policy
+description: What the hosted weekwise MCP server at mcp.weekwise.dev receives, keeps and does not keep.
+---
+
+_Effective 7 December 2026._
+
+This policy covers the hosted weekwise MCP server at `https://mcp.weekwise.dev`, which AI
+assistants such as Claude and ChatGPT call, and the calendar it shows in the chat. The weekwise
+packages you install from npm, `@weekwise/mcp` included, run on your own computer and send
+nothing to us.
+
+## What the server receives
+
+When your assistant uses a weekwise tool, it sends the server what the tool needs: times, time
+zones, a language, and the events and proposed times to show, with their titles. The server
+computes the answer, for example the free slots or the calendar to show, and sends it back.
+
+## What we keep
+
+**Not your data.** The server has no accounts, sets no cookies and has no database. Tool
+arguments and results, your events and titles included, are processed in memory for that one
+request and are not stored.
+
+**Usage counts.** For each message the server receives we record the method (such as
+`tools/call`), the name of the tool, the name the assistant program gives itself (such as
+`claude-ai`), the HTTP status of the answer and the time. We use these counts to see how the
+server is used and whether it works. They contain no IP address, no tool arguments and nothing
+from your events.
+
+**Abuse protection.** To keep the free service available, each IP address may send a limited
+number of requests per minute. The IP address is used for this count only and is not stored by
+us.
+
+## Cloudflare
+
+The server runs on Cloudflare Workers. Cloudflare processes each request on our behalf,
+including its IP address, and may keep request logs, such as the time, address and status of a
+request, for a few days, for security and to find errors. See
+[Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
+
+## The calendar in the chat
+
+The calendar is a page the assistant's app shows in a sandboxed frame. It loads nothing from the
+internet and sends nothing to us. When you confirm a time, the app sends your choice to the
+assistant as your next message, as if you had typed it.
+
+## The assistant you use
+
+Your conversation itself, including what the assistant sends to weekwise, is handled by the
+assistant's provider under its own privacy policy, for example Anthropic's for Claude or
+OpenAI's for ChatGPT.
+
+## Sharing
+
+We do not sell or share data. The usage counts are not shared with anyone.
+
+## Changes and contact
+
+We will update this page when the server starts to handle data differently, and change the date
+above. Questions: open an issue at
+[github.com/ivp-dev/weekwise/issues](https://github.com/ivp-dev/weekwise/issues).
