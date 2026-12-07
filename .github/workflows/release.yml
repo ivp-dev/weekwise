@@ -5,7 +5,8 @@ name: Release
 # Run it by pushing a tag (git tag v0.1.0 && git push --tags) or by hand from the Actions tab.
 # Requires the NPM_TOKEN repository secret (an npm "Automation" or granular token
 # with publish rights to the @weekwise scope). A tag also gets its GitHub release, with notes
-# generated from the merged pull requests: edit them on GitHub to write them up.
+# generated from the merged pull requests: edit them on GitHub to write them up, and
+# @weekwise/mcp's entry in the MCP Registry (packages/mcp/server.json), logged in with OIDC.
 
 on:
   push:
@@ -70,3 +71,47 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+
+  # the MCP Registry entry (packages/mcp/server.json), once @weekwise/mcp of the tag is on npm
+  mcp-registry:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # logs in to the registry as this repository: io.github.ivp-dev/*
+    env:
+      PUBLISHER_VERSION: v1.8.21
+      PUBLISHER_SHA256: ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mcp-publisher
+        # a pinned release, checked against its digest
+        run: |
+          curl -fsSL -o mcp-publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  mcp-publisher.tar.gz" | sha256sum --check
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+      - name: Wait for @weekwise/mcp on npm
+        # the registry reads mcpName from the published package, which npm serves minutes later
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o /dev/null "https://registry.npmjs.org/@weekwise/mcp/$version"; then exit 0; fi
+            echo "@weekwise/mcp@$version is not on npm yet ($attempt/30)"
+            sleep 20
+          done
+          exit 1
+      - name: Publish to the MCP Registry
+        working-directory: packages/mcp
+        # a version already there (published by hand, or a rerun) stays as it is
+        run: |
+          name=$(node -p "require('./server.json').name")
+          version=$(node -p "require('./server.json').version")
+          if curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=$name&version=$version" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.exit(JSON.parse(s).servers.some((e)=>(e.server??e).version===process.argv[1])?0:1))' "$version"; then
+            echo "$name $version is in the MCP Registry."
+            exit 0
+          fi
+          ../../mcp-publisher login github-oidc
+          ../../mcp-publisher publish
