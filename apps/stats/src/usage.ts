@@ -1,7 +1,8 @@
 /**
  * The usage of mcp.weekwise.dev, read from Workers Analytics Engine with its SQL API. The
  * dataset is written by packages/mcp/src/usage.ts: blob1 method, blob2 tool (tools/call),
- * blob3 client program, blob4 HTTP status; one row per JSON-RPC message.
+ * blob3 client program, blob4 HTTP status, blob5 MCP Apps declared ("yes", "other", "no", or ""
+ * when the message carries no capabilities); one row per JSON-RPC message.
  * https://developers.cloudflare.com/analytics/analytics-engine/sql-api/
  */
 
