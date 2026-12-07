@@ -6,6 +6,13 @@ sidebar:
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+
+import calendarDark from "../../../assets/mcp-calendar-dark.png";
+import calendarLight from "../../../assets/mcp-calendar.png";
+
+export const calendarAlt =
+  "A week calendar in a chat with busy time, two proposed times and the user's choice sent as a message";
 
 Language models get dates wrong: time zones, daylight saving, "next Friday", overlapping
 calendars. weekwise gives them tools that compute these exactly, and a calendar the user picks a
@@ -83,7 +90,8 @@ too and take no times. The month tab sums up each day: how many times are propos
 one, and when the user is busy. The year tab opens on the chosen time's month and marks the days
 with proposed times. A click on a day in either opens it in the view the times are picked in.
 
-![A week calendar in a chat with busy time, two proposed times and the user's choice sent as a message](../../../assets/mcp-calendar.png)
+<Image src={calendarLight} alt={calendarAlt} class="dark:sl-hidden" />
+<Image src={calendarDark} alt={calendarAlt} class="light:sl-hidden" />
 
 When the user confirms, the choice becomes their next message, with exact times in the
 calendar's zone, so the assistant books what was chosen and nothing else:

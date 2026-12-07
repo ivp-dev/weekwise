@@ -1,7 +1,7 @@
 /**
- * Takes the screenshot of the chat calendar for the docs site
- * (apps/docs/src/assets/mcp-calendar.png): the dev host's chat, with the first proposed time
- * confirmed and sent as the user's message. Run it after a change to how the view looks:
+ * Takes the screenshots of the chat calendar for the docs site, light and dark
+ * (apps/docs/src/assets/mcp-calendar.png, mcp-calendar-dark.png): the dev host's chat, with the
+ * first proposed time confirmed and sent as the user's message. Run it after a change to how the view looks:
  *
  *   pnpm --filter @weekwise/mcp screenshot:docs
  *
@@ -14,7 +14,11 @@ import { chromium } from "@playwright/test";
 
 const PORT = 61212;
 const HOST_URL = `http://localhost:${PORT}/`;
-const OUTPUT = fileURLToPath(new URL("../../../apps/docs/src/assets/mcp-calendar.png", import.meta.url));
+const ASSETS = new URL("../../../apps/docs/src/assets/", import.meta.url);
+const shots = [
+  { theme: "light", file: "mcp-calendar.png" },
+  { theme: "dark", file: "mcp-calendar-dark.png" },
+] as const;
 
 /** Resolves once the dev host answers, or rejects after `timeout` milliseconds. */
 async function waitForHost(timeout: number) {
@@ -49,22 +53,39 @@ try {
 
   const browser = await chromium.launch();
   try {
-    // 852px of chat at 2x, as on the docs page; the view shows Berlin time wherever it runs
-    const page = await browser.newPage({
-      viewport: { width: 900, height: 1400 },
-      deviceScaleFactor: 2,
-      timezoneId: "America/New_York",
-    });
-    await page.goto(HOST_URL);
-    const view = page.frameLocator("iframe");
-    await view.getByRole("heading", { name: "Design review with Anna" }).waitFor();
-    await view.locator(".ww-event.wwa-selected").waitFor();
-    await view.getByRole("button", { name: "Confirm" }).click();
-    await page.locator(".bubble--user").waitFor();
-    // the iframe takes its final height after the choice
-    await page.waitForTimeout(800);
-    await page.locator(".chat").screenshot({ path: OUTPUT });
-    process.stdout.write(`Saved ${OUTPUT}\n`);
+    for (const { theme, file } of shots) {
+      // 852px of chat at 2x, as on the docs page; the view shows Berlin time wherever it runs
+      // oxlint-disable-next-line no-await-in-loop
+      const page = await browser.newPage({
+        viewport: { width: 900, height: 1400 },
+        deviceScaleFactor: 2,
+        timezoneId: "America/New_York",
+        colorScheme: theme,
+      });
+      // "now" the Friday before the week shown: no today mark or now line in it
+      // oxlint-disable-next-line no-await-in-loop
+      await page.clock.setFixedTime(new Date("2026-12-04T09:00:00Z"));
+      // oxlint-disable-next-line no-await-in-loop
+      await page.goto(`${HOST_URL}?theme=${theme}`);
+      const view = page.frameLocator("iframe");
+      // oxlint-disable-next-line no-await-in-loop
+      await view.getByRole("heading", { name: "Design review with Anna" }).waitFor();
+      // oxlint-disable-next-line no-await-in-loop
+      await view.locator(".ww-event.wwa-selected").waitFor();
+      // oxlint-disable-next-line no-await-in-loop
+      await view.getByRole("button", { name: "Confirm" }).click();
+      // oxlint-disable-next-line no-await-in-loop
+      await page.locator(".bubble--user").waitFor();
+      // the iframe takes its final height after the choice
+      // oxlint-disable-next-line no-await-in-loop
+      await page.waitForTimeout(800);
+      const output = fileURLToPath(new URL(file, ASSETS));
+      // oxlint-disable-next-line no-await-in-loop
+      await page.locator(".chat").screenshot({ path: output });
+      process.stdout.write(`Saved ${output}\n`);
+      // oxlint-disable-next-line no-await-in-loop
+      await page.close();
+    }
   } finally {
     await browser.close();
   }
