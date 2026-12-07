@@ -4,14 +4,19 @@
  * the view sends the choice to the conversation as the user's next message.
  */
 import "@weekwise/adapter-temporal/polyfill";
+import { getUiCapability, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import type {
+  CallToolResult,
+  ClientCapabilities,
+  McpServer,
+  RegisteredResourceTemplate,
+} from "@modelcontextprotocol/server";
 import {
-  getUiCapability,
-  registerAppResource,
-  registerAppTool,
-  RESOURCE_MIME_TYPE,
-} from "@modelcontextprotocol/ext-apps/server";
-import type { CallToolResult, ClientCapabilities, McpServer } from "@modelcontextprotocol/server";
-import { fromJsonSchema, type jsonSchemaValidator } from "@modelcontextprotocol/server";
+  fromJsonSchema,
+  ResourceNotFoundError,
+  ResourceTemplate,
+  type jsonSchemaValidator,
+} from "@modelcontextprotocol/server";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import {
   AgentToolError,
@@ -48,13 +53,19 @@ export function fingerprint(text: string): string {
 const calendarViewHtml = getCalendarViewHtml();
 
 /**
- * The view's URI carries a fingerprint of the view, so every change to it is a new URI. Hosts
- * keep a view they have read (the Claude app until it restarts): under the same URI they would
- * go on showing the old one after a deploy.
+ * The view's URI carries a fingerprint of the view in `v`, so every change to it is a new URI.
+ * Hosts keep a view they have read (the Claude app until it restarts): under the same URI they
+ * would go on showing the old one after a deploy.
  */
-export const CALENDAR_VIEW_URI = `ui://weekwise/calendar-${fingerprint(
+export const CALENDAR_VIEW_URI = `ui://weekwise/calendar.html?v=${fingerprint(
   calendarViewHtml + JSON.stringify(CALENDAR_VIEW_META)
-)}.html`;
+)}`;
+
+/**
+ * The view is read under any `v`, not only the current one: a host also keeps the tool list it
+ * read, so after a deploy its show_calendar may still name an earlier `v`.
+ */
+const VIEW_FILE = /^calendar\.html\?v=[0-9a-f]{8}$/;
 
 const dateTime = z.string().min(1).describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
 
@@ -169,21 +180,25 @@ export function supportsCalendarApp(capabilities: ClientCapabilities | undefined
  * there the model would wait for a choice the user cannot make, so it offers the times in text.
  */
 export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
-  const resource = registerAppResource(
-    server,
+  const description = "Interactive week calendar to pick a time in.";
+  // listed under the current URI, read under any `v` (VIEW_FILE), always the current view
+  const resource: RegisteredResourceTemplate = server.registerResource(
     "weekwise calendar",
-    CALENDAR_VIEW_URI,
-    { description: "Interactive week calendar to pick a time in." },
-    () => ({
-      contents: [
-        {
-          uri: CALENDAR_VIEW_URI,
-          mimeType: RESOURCE_MIME_TYPE,
-          text: calendarViewHtml,
-          _meta: CALENDAR_VIEW_META,
-        },
-      ],
-    })
+    new ResourceTemplate("ui://weekwise/{file}", {
+      // the SDK lists a disabled template's resources too
+      list: () => ({
+        resources: resource.enabled
+          ? [{ uri: CALENDAR_VIEW_URI, name: "weekwise calendar", description, mimeType: RESOURCE_MIME_TYPE }]
+          : [],
+      }),
+    }),
+    { description, mimeType: RESOURCE_MIME_TYPE },
+    (uri, { file }) => {
+      if (typeof file !== "string" || !VIEW_FILE.test(file)) throw new ResourceNotFoundError(uri.href);
+      return {
+        contents: [{ uri: uri.href, mimeType: RESOURCE_MIME_TYPE, text: calendarViewHtml, _meta: CALENDAR_VIEW_META }],
+      };
+    }
   );
 
   const { $schema: _, ...inputSchema }: Record<string, unknown> = z.toJSONSchema(showCalendarInput, {
