@@ -28,7 +28,33 @@ import { READ_ONLY_TOOL } from "../annotations";
 import type { CalendarViewData } from "./data";
 import { getCalendarViewHtml } from "./html";
 
-export const CALENDAR_VIEW_URI = "ui://weekwise/calendar.html";
+/**
+ * The view's `_meta`. The view is one self-contained document: it loads and calls nothing
+ * outside it. No `domain`: that is the origin of the host's sandbox, in a format each host sets
+ * ({hash}.claudemcpcontent.com in Claude), and a site URL there stops Claude rendering it.
+ */
+const CALENDAR_VIEW_META = { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } };
+
+/** FNV-1a, 32 bits, as 8 hex digits: a fingerprint of the view, not a security hash. */
+export function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+const calendarViewHtml = getCalendarViewHtml();
+
+/**
+ * The view's URI carries a fingerprint of the view, so every change to it is a new URI. Hosts
+ * keep a view they have read (the Claude app until it restarts): under the same URI they would
+ * go on showing the old one after a deploy.
+ */
+export const CALENDAR_VIEW_URI = `ui://weekwise/calendar-${fingerprint(
+  calendarViewHtml + JSON.stringify(CALENDAR_VIEW_META)
+)}.html`;
 
 const dateTime = z.string().min(1).describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
 
@@ -153,11 +179,8 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
         {
           uri: CALENDAR_VIEW_URI,
           mimeType: RESOURCE_MIME_TYPE,
-          text: getCalendarViewHtml(),
-          // the view is one self-contained document: it loads and calls nothing outside it. No
-          // `domain`: that is the origin of the host's sandbox, in a format each host sets
-          // ({hash}.claudemcpcontent.com in Claude), and a site URL there stops Claude rendering it
-          _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } },
+          text: calendarViewHtml,
+          _meta: CALENDAR_VIEW_META,
         },
       ],
     })

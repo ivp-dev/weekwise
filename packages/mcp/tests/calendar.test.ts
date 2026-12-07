@@ -3,7 +3,7 @@ import { EXTENSION_ID, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 
 import { createWeekwiseMcpServer } from "../src";
-import { CALENDAR_VIEW_URI } from "../src/calendar/tool";
+import { CALENDAR_VIEW_URI, fingerprint } from "../src/calendar/tool";
 
 async function connect() {
   const server = createWeekwiseMcpServer({ timeZone: "Europe/Berlin" });
@@ -17,6 +17,12 @@ async function connect() {
 }
 
 describe("show_calendar", () => {
+  it("names the view by a fingerprint of it, so a changed view is a new URI", () => {
+    expect(CALENDAR_VIEW_URI).toMatch(/^ui:\/\/weekwise\/calendar-[0-9a-f]{8}\.html$/);
+    expect(fingerprint("a")).toBe("e40c292c");
+    expect(fingerprint("<html>")).not.toBe(fingerprint("<html> "));
+  });
+
   it("links the tool to the calendar view", async () => {
     const client = await connect();
     const { tools } = await client.listTools();

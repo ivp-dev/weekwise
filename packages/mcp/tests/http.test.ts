@@ -1,6 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 import { createWeekwiseMcpHandler } from "../src";
+import { CALENDAR_VIEW_URI } from "../src/calendar/tool";
 import { describeCalls } from "../src/usage";
 import worker from "../src/worker";
 
@@ -40,7 +41,7 @@ describe("weekwise MCP over HTTP", () => {
 describe("mcp.weekwise.dev worker", () => {
   it("serves MCP at the root, with CORS", async () => {
     const client = await connect(worker.fetch);
-    const { contents } = await client.readResource({ uri: "ui://weekwise/calendar.html" });
+    const { contents } = await client.readResource({ uri: CALENDAR_VIEW_URI });
     expect(contents[0]).toMatchObject({ mimeType: "text/html;profile=mcp-app" });
 
     const preflight = await worker.fetch(new Request("https://mcp.weekwise.test/", { method: "OPTIONS" }));
@@ -199,7 +200,7 @@ describe("mcp.weekwise.dev for app directories", () => {
         openWorldHint: false,
       });
     }
-    const { contents } = await client.readResource({ uri: "ui://weekwise/calendar.html" });
+    const { contents } = await client.readResource({ uri: CALENDAR_VIEW_URI });
     expect(contents[0]?._meta).toEqual({
       ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } },
     });
