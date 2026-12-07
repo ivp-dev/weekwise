@@ -1,21 +1,27 @@
 /**
- * Takes the screenshots for the Claude and ChatGPT app directories (directory/*.png): the
+ * Takes the screenshots for the Claude and ChatGPT app directories into a folder: the
  * calendar alone, cropped to the app, at least 1000 px wide. Run it after a change to how the
  * view looks:
  *
- *   pnpm --filter @weekwise/mcp screenshot:directory
+ *   pnpm --filter @weekwise/mcp screenshot:directory <folder>
  *
- * It starts the dev host itself and stops it when done. directory/ is not in the repository: it
- * holds the listing material, kept locally.
+ * It starts the dev host itself and stops it when done. The listing material lives outside the
+ * repository; a relative folder is read from where the command was run.
  */
 import { spawn } from "node:child_process";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium, type Page } from "@playwright/test";
 
 const PORT = 61213;
 const HOST_URL = `http://localhost:${PORT}/`;
-const OUTPUT = fileURLToPath(new URL("../directory/", import.meta.url));
+const folder = process.argv[2];
+if (!folder) {
+  process.stderr.write("Usage: pnpm --filter @weekwise/mcp screenshot:directory <folder>\n");
+  process.exit(1);
+}
+const OUTPUT = resolve(process.env.INIT_CWD ?? process.cwd(), folder) + "/";
 
 interface Shot {
   file: string;
