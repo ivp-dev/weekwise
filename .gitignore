@@ -11,3 +11,4 @@ blob-report
 *.local
 .astro
 .wrangler
+.dev.vars

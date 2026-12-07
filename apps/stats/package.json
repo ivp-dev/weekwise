@@ -1,0 +1,14 @@
+{
+  "name": "@weekwise/stats",
+  "private": true,
+  "type": "module",
+  "description": "stats.weekwise.dev: the usage of mcp.weekwise.dev, for the owner, behind Cloudflare Access.",
+  "scripts": {
+    "dev": "wrangler dev --local-upstream localhost",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "wrangler": "catalog:"
+  }
+}

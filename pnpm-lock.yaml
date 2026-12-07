@@ -393,6 +393,12 @@ importers:
         specifier: 'catalog:'
         version: 7.1.0-beta
 
+  apps/stats:
+    devDependencies:
+      wrangler:
+        specifier: 'catalog:'
+        version: 4.170.0(@types/node@26.6.11)(vitest@5.1.2)
+
   packages/adapters/date-fns:
     dependencies:
       '@weekwise/core':
