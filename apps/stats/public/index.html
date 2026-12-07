@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>weekwise MCP usage</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>weekwise MCP usage</h1>
+      <p class="sub">mcp.weekwise.dev · JSON-RPC messages · UTC</p>
+      <nav aria-label="Period" class="periods">
+        <button type="button" data-days="1">24 hours</button>
+        <button type="button" data-days="7">7 days</button>
+        <button type="button" data-days="30">30 days</button>
+        <button type="button" data-days="90">90 days</button>
+      </nav>
+    </header>
+
+    <main>
+      <p id="status" role="status"></p>
+
+      <section class="tiles" aria-label="Totals">
+        <div class="tile"><span class="label">Messages</span><span class="value" id="total-messages">–</span></div>
+        <div class="tile"><span class="label">Tool calls</span><span class="value" id="total-tools">–</span></div>
+        <div class="tile">
+          <span class="label">Connections</span><span class="value" id="total-connections">–</span>
+        </div>
+        <div class="tile">
+          <span class="label">Errors (4xx, 5xx)</span><span class="value" id="total-errors">–</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="timeline-title">Messages per day</h2>
+        <div id="timeline" class="timeline"></div>
+        <details>
+          <summary>Table</summary>
+          <table id="timeline-table"></table>
+        </details>
+      </section>
+
+      <div class="grid">
+        <section class="card">
+          <h2>Tools</h2>
+          <p class="note">tools/call by tool</p>
+          <ol id="tools" class="bars"></ol>
+        </section>
+        <section class="card">
+          <h2>Clients</h2>
+          <p class="note">connections (initialize, server/discover) by client program</p>
+          <ol id="clients" class="bars"></ol>
+        </section>
+        <section class="card">
+          <h2>Methods</h2>
+          <ol id="methods" class="bars"></ol>
+        </section>
+        <section class="card">
+          <h2>Statuses</h2>
+          <p class="note">HTTP status of the response</p>
+          <ol id="statuses" class="bars"></ol>
+        </section>
+      </div>
+    </main>
+    <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  </body>
+</html>

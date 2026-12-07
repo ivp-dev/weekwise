@@ -1,0 +1,19 @@
+// stats.weekwise.dev: the usage of mcp.weekwise.dev (src/worker.ts, public/), only for the owner.
+// Cloudflare Access signs the visitor in; the Worker checks Access's token as well.
+// Secrets (dashboard → weekwise-stats → Settings → Variables and Secrets):
+//   CF_ACCOUNT_ID, CF_API_TOKEN (Account Analytics: Read), ACCESS_TEAM_DOMAIN, ACCESS_AUD
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "weekwise-stats",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-12-04",
+  "routes": [{ "pattern": "stats.weekwise.dev", "custom_domain": true }],
+  // only the custom domain, which Access guards: no workers.dev or preview URLs beside it
+  "workers_dev": false,
+  "preview_urls": false,
+  // the page goes through the Worker too, so it is checked like /api/usage
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  // the secrets above are set in the dashboard: a deploy keeps them
+  "keep_vars": true,
+  "observability": { "enabled": true },
+}
