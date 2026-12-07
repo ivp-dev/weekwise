@@ -85,9 +85,10 @@ on a day in either opens it to pick a time:
 The opening is in the calendar's language. Some clients, such as Claude Desktop, put the message
 in the chat input for the user to send instead of sending it themselves.
 
-Clients that announce no MCP Apps support in `initialize` are not offered `show_calendar` at all, so
-the model proposes the times in text instead of waiting for a choice the user cannot make. Over
-HTTP each request reaches a fresh server that never saw `initialize`, so there `show_calendar` is
+Clients that declare their capabilities without MCP Apps are not offered `show_calendar` at all,
+so the model proposes the times in text instead of waiting for a choice the user cannot make. Over
+HTTP with the 2026-07-28 protocol every request carries the capabilities; with the 2025 protocol a
+request after `initialize` reaches a fresh server that never saw them, so there `show_calendar` is
 offered to every client.
 
 | Input | |
