@@ -18,9 +18,27 @@ async function connect() {
 
 describe("show_calendar", () => {
   it("names the view by a fingerprint of it, so a changed view is a new URI", () => {
-    expect(CALENDAR_VIEW_URI).toMatch(/^ui:\/\/weekwise\/calendar-[0-9a-f]{8}\.html$/);
+    expect(CALENDAR_VIEW_URI).toMatch(/^ui:\/\/weekwise\/calendar\.html\?v=[0-9a-f]{8}$/);
     expect(fingerprint("a")).toBe("e40c292c");
     expect(fingerprint("<html>")).not.toBe(fingerprint("<html> "));
+  });
+
+  it("serves the current view under the URIs of earlier deploys, listing only the current one", async () => {
+    const client = await connect();
+    for (const uri of ["ui://weekwise/calendar.html?v=0123abcd"]) {
+      const { contents } = await client.readResource({ uri });
+      expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
+      expect(contents[0] && "text" in contents[0] ? contents[0].text : "").toMatch(/^<!doctype html>/);
+    }
+    for (const uri of [
+      "ui://weekwise/calendar.html",
+      "ui://weekwise/calendar-bdef2de7.html",
+      "ui://weekwise/calendar.html?v=x",
+      "ui://weekwise/other.html",
+    ])
+      await expect(client.readResource({ uri })).rejects.toThrow("not found");
+    const { resources } = await client.listResources();
+    expect(resources.map((resource) => resource.uri)).toEqual([CALENDAR_VIEW_URI]);
   });
 
   it("links the tool to the calendar view", async () => {
