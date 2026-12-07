@@ -31,7 +31,7 @@ Pass a [date-fns locale](https://date-fns.org/docs/I18n). It sets:
 
 - month and weekday names;
 - date and time formats: built-in patterns use date-fns localized tokens (`P`, `PPP`, `p`),
-  so `en-US` gets `05/15/2024 2:30 PM`, `en-GB` `15/05/2024 14:30`, `ru` `15.05.2024 14:30`;
+  so `en-US` gets `05/15/2024 2:30 PM`, `en-GB` `15/05/2024 14:30`, `de` `15.05.2024 14:30`;
 - the first day of the week (`adapter.weekStartsOn`), the calendar's default `startWeek`;
 - `adapter.locale` (`"fr"`, `"en-US"`…), which the calendar uses to pick its interface
   language and to format toolbar headings.
@@ -40,10 +40,11 @@ Without a locale the adapter uses `enGB`: day-first dates, 24-hour time, weeks f
 Import only the locales you need: each `date-fns/locale/<code>` is a separate module.
 
 ```ts
-import { ru } from "date-fns/locale/ru";
+import { de } from "date-fns/locale/de";
+import { fr } from "date-fns/locale/fr";
 
-const ruAdapter = new DateFnsAdapter({ locale: ru });
-const sameFormatsInGerman = ruAdapter.withLocale(de); // keeps `formats` overrides
+const deAdapter = new DateFnsAdapter({ locale: de });
+const sameFormatsInFrench = deAdapter.withLocale(fr); // keeps `formats` overrides
 ```
 
 ## Formats

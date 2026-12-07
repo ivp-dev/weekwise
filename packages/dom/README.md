@@ -186,10 +186,10 @@ Portuguese, Italian, Dutch, Polish, Turkish, Chinese, Japanese and Korean; other
 the rest. Change any string with `messages`.
 
 ```ts
-import { ru } from "date-fns/locale/ru";
+import { de } from "date-fns/locale/de";
 import { enUS } from "date-fns/locale/en-US";
 
-const calendar = createCalendar(element, { adapter: new DateFnsAdapter({ locale: ru }) });
+const calendar = createCalendar(element, { adapter: new DateFnsAdapter({ locale: de }) });
 
 // switch the language at runtime
 calendar.update({ adapter: new DateFnsAdapter({ locale: enUS }) });

@@ -3,8 +3,8 @@ import { useState } from "react";
 import { de } from "date-fns/locale/de";
 import { enGB } from "date-fns/locale/en-GB";
 import { enUS } from "date-fns/locale/en-US";
+import { fr } from "date-fns/locale/fr";
 import { ja } from "date-fns/locale/ja";
-import { ru } from "date-fns/locale/ru";
 import { DateLocalizationProvider } from "@weekwise/react";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
@@ -15,7 +15,7 @@ const ADAPTERS = {
   "English (UK)": new DateFnsAdapter({ locale: enGB }),
   "English (US)": new DateFnsAdapter({ locale: enUS }),
   Deutsch: new DateFnsAdapter({ locale: de }),
-  Русский: new DateFnsAdapter({ locale: ru }),
+  Français: new DateFnsAdapter({ locale: fr }),
   日本語: new DateFnsAdapter({ locale: ja }),
 };
 
