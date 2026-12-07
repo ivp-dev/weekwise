@@ -5,8 +5,8 @@
  *
  *   pnpm --filter @weekwise/mcp screenshot:directory
  *
- * It starts the dev host itself and stops it when done. directory/README.md has the prompt of
- * each screenshot.
+ * It starts the dev host itself and stops it when done. directory/ is not in the repository: it
+ * holds the listing material, kept locally.
  */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
