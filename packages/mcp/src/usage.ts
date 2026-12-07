@@ -4,6 +4,8 @@
  * person: no IP, no arguments, no events.
  */
 
+import { getUiCapability, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+
 /** The Analytics Engine binding, as far as the worker uses it. */
 export interface UsageDataset {
   writeDataPoint(point: { blobs?: string[]; indexes?: string[] }): void;
@@ -17,9 +19,23 @@ export interface UsageCall {
   tool?: string;
   /** The client program, e.g. "claude-ai": from initialize, or from the 2026-07-28 request envelope. */
   client?: string;
+  /**
+   * Whether the client declares MCP Apps, where its capabilities come with the message
+   * (initialize, or the 2026-07-28 envelope): "yes" with the HTML view type, "other" for the
+   * extension without it, "no" without the extension.
+   */
+  apps?: "yes" | "other" | "no";
 }
 
 const CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo";
+const CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities";
+
+function appsSupport(capabilities: Record<string, unknown> | undefined): UsageCall["apps"] {
+  if (!capabilities) return undefined;
+  const ui = getUiCapability(capabilities);
+  if (!ui) return "no";
+  return ui.mimeTypes?.includes(RESOURCE_MIME_TYPE) ? "yes" : "other";
+}
 
 /** Names are the client's own words: kept short, and only the characters a program name uses. */
 function name(value: unknown): string | undefined {
@@ -43,11 +59,14 @@ export function describeCalls(body: unknown): UsageCall[] {
     if (!method) continue;
     const params = record(record(message)?.params);
     // oxlint-disable-next-line no-underscore-dangle -- `_meta` is the MCP envelope's name
-    const clientInfo = record(params?.clientInfo) ?? record(record(params?._meta)?.[CLIENT_INFO_META_KEY]);
+    const envelope = record(params?._meta);
+    const clientInfo = record(params?.clientInfo) ?? record(envelope?.[CLIENT_INFO_META_KEY]);
+    const capabilities = record(params?.capabilities) ?? record(envelope?.[CLIENT_CAPABILITIES_META_KEY]);
     calls.push({
       method,
       tool: method === "tools/call" ? name(params?.name) : undefined,
       client: name(clientInfo?.name),
+      apps: appsSupport(capabilities),
     });
   }
   return calls;
@@ -64,13 +83,13 @@ export async function readCalls(request: Request): Promise<UsageCall[]> {
 }
 
 /**
- * One data point per call: blobs method, tool, client, status; index method. No duration: in a
+ * One data point per call: blobs method, tool, client, status, MCP Apps; index method. No duration: in a
  * Worker the clock stands still while code only computes, so it would always read 0.
  */
 export function writeUsage(dataset: UsageDataset, calls: UsageCall[], status: number): void {
   for (const call of calls) {
     dataset.writeDataPoint({
-      blobs: [call.method, call.tool ?? "", call.client ?? "", String(status)],
+      blobs: [call.method, call.tool ?? "", call.client ?? "", String(status), call.apps ?? ""],
       indexes: [call.method],
     });
   }

@@ -135,8 +135,8 @@ describe("mcp.weekwise.dev usage counts", () => {
     });
 
     const points = env.MCP_USAGE.writeDataPoint.mock.calls.map(([point]) => point);
-    expect(points[0]).toMatchObject({ blobs: ["initialize", "", "test", "200"], indexes: ["initialize"] });
-    expect(points.at(-1)).toMatchObject({ blobs: ["tools/call", "resolve_datetime", "", "200"] });
+    expect(points[0]).toMatchObject({ blobs: ["initialize", "", "test", "200", "no"], indexes: ["initialize"] });
+    expect(points.at(-1)).toMatchObject({ blobs: ["tools/call", "resolve_datetime", "", "200", ""] });
     expect(points.at(-1)).not.toHaveProperty("doubles");
     expect(JSON.stringify(points)).not.toContain("203.0.113.1");
     expect(JSON.stringify(points)).not.toContain("2026-12-04");
@@ -165,6 +165,19 @@ describe("mcp.weekwise.dev usage counts", () => {
       64
     );
     expect(describeCalls("nonsense")).toEqual([]);
+
+    const ui = (mimeTypes: string[]) => ({ extensions: { "io.modelcontextprotocol/ui": { mimeTypes } } });
+    expect(
+      describeCalls([
+        {
+          method: "tools/list",
+          params: { _meta: { "io.modelcontextprotocol/clientCapabilities": ui(["text/html;profile=mcp-app"]) } },
+        },
+        { method: "initialize", params: { capabilities: ui(["text/plain"]), clientInfo: { name: "c" } } },
+        { method: "tools/list", params: { _meta: { "io.modelcontextprotocol/clientCapabilities": {} } } },
+        { method: "tools/list" },
+      ]).map((call) => call.apps)
+    ).toEqual(["yes", "other", "no", undefined]);
   });
 
   it("counts a call refused by the rate limit, and nothing for a body that is not JSON", async () => {
@@ -176,7 +189,7 @@ describe("mcp.weekwise.dev usage counts", () => {
     });
     await worker.fetch(ping, env);
     expect(env.MCP_USAGE.writeDataPoint).toHaveBeenCalledWith(
-      expect.objectContaining({ blobs: ["ping", "", "", "429"] })
+      expect.objectContaining({ blobs: ["ping", "", "", "429", ""] })
     );
 
     env.MCP_USAGE.writeDataPoint.mockClear();
