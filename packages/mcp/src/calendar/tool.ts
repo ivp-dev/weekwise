@@ -4,13 +4,13 @@
  * the view sends the choice to the conversation as the user's next message.
  */
 import "@weekwise/adapter-temporal/polyfill";
-import {
-  getUiCapability,
-  registerAppResource,
-  registerAppTool,
-  RESOURCE_MIME_TYPE,
-} from "@modelcontextprotocol/ext-apps/server";
-import type { CallToolResult, ClientCapabilities, McpServer } from "@modelcontextprotocol/server";
+import { getUiCapability, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import type {
+  CallToolResult,
+  ClientCapabilities,
+  McpServer,
+  RegisteredResourceTemplate,
+} from "@modelcontextprotocol/server";
 import {
   fromJsonSchema,
   ResourceNotFoundError,
@@ -62,10 +62,10 @@ export const CALENDAR_VIEW_URI = `ui://weekwise/calendar.html?v=${fingerprint(
 )}`;
 
 /**
- * The view's URI of an earlier deploy, with another `v`: a host also keeps the tool list it read,
- * so its show_calendar may still name one after a deploy.
+ * The view is read under any `v`, not only the current one: a host also keeps the tool list it
+ * read, so after a deploy its show_calendar may still name an earlier `v`.
  */
-const EARLIER_VIEW_FILE = /^calendar\.html\?v=[0-9a-f]{8}$/;
+const VIEW_FILE = /^calendar\.html\?v=[0-9a-f]{8}$/;
 
 const dateTime = z.string().min(1).describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
 
@@ -180,24 +180,24 @@ export function supportsCalendarApp(capabilities: ClientCapabilities | undefined
  * there the model would wait for a choice the user cannot make, so it offers the times in text.
  */
 export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
-  const view = (uri: string) => ({
-    contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: calendarViewHtml, _meta: CALENDAR_VIEW_META }],
-  });
-  const resource = registerAppResource(
-    server,
+  const description = "Interactive week calendar to pick a time in.";
+  // listed under the current URI, read under any `v` (VIEW_FILE), always the current view
+  const resource: RegisteredResourceTemplate = server.registerResource(
     "weekwise calendar",
-    CALENDAR_VIEW_URI,
-    { description: "Interactive week calendar to pick a time in." },
-    () => view(CALENDAR_VIEW_URI)
-  );
-  // unlisted: an earlier URI gets the current view rather than "not found"
-  const earlierViews = server.registerResource(
-    "weekwise calendar (earlier URIs)",
-    new ResourceTemplate("ui://weekwise/{file}", { list: undefined }),
-    { mimeType: RESOURCE_MIME_TYPE },
+    new ResourceTemplate("ui://weekwise/{file}", {
+      // the SDK lists a disabled template's resources too
+      list: () => ({
+        resources: resource.enabled
+          ? [{ uri: CALENDAR_VIEW_URI, name: "weekwise calendar", description, mimeType: RESOURCE_MIME_TYPE }]
+          : [],
+      }),
+    }),
+    { description, mimeType: RESOURCE_MIME_TYPE },
     (uri, { file }) => {
-      if (typeof file !== "string" || !EARLIER_VIEW_FILE.test(file)) throw new ResourceNotFoundError(uri.href);
-      return view(uri.href);
+      if (typeof file !== "string" || !VIEW_FILE.test(file)) throw new ResourceNotFoundError(uri.href);
+      return {
+        contents: [{ uri: uri.href, mimeType: RESOURCE_MIME_TYPE, text: calendarViewHtml, _meta: CALENDAR_VIEW_META }],
+      };
     }
   );
 
@@ -242,6 +242,5 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
     if (supportsCalendarApp(server.server.getClientCapabilities())) return;
     tool.disable();
     resource.disable();
-    earlierViews.disable();
   };
 }
