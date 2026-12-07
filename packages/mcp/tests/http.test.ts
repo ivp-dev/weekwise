@@ -131,7 +131,7 @@ describe("mcp.weekwise.dev usage counts", () => {
     const points = env.MCP_USAGE.writeDataPoint.mock.calls.map(([point]) => point);
     expect(points[0]).toMatchObject({ blobs: ["initialize", "", "test", "200"], indexes: ["initialize"] });
     expect(points.at(-1)).toMatchObject({ blobs: ["tools/call", "resolve_datetime", "", "200"] });
-    expect(points.at(-1).doubles).toEqual([expect.any(Number)]);
+    expect(points.at(-1)).not.toHaveProperty("doubles");
     expect(JSON.stringify(points)).not.toContain("203.0.113.1");
     expect(JSON.stringify(points)).not.toContain("2026-12-04");
   });

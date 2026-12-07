@@ -70,14 +70,13 @@ export default {
       return new Response("Not found. The MCP endpoint is https://mcp.weekwise.dev.", { status: 404 });
     if (isBrowserPage(request)) return Response.redirect(GUIDE_URL, 302);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-    const started = Date.now();
     const calls = env.MCP_USAGE ? await readCalls(request) : [];
     const ip = request.headers.get("cf-connecting-ip");
     const response =
       ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success
         ? tooManyRequests()
         : withCors(await handler.fetch(request));
-    if (env.MCP_USAGE) writeUsage(env.MCP_USAGE, calls, response.status, Date.now() - started);
+    if (env.MCP_USAGE) writeUsage(env.MCP_USAGE, calls, response.status);
     return response;
   },
 };

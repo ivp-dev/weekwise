@@ -6,7 +6,7 @@
 
 /** The Analytics Engine binding, as far as the worker uses it. */
 export interface UsageDataset {
-  writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void;
+  writeDataPoint(point: { blobs?: string[]; indexes?: string[] }): void;
 }
 
 /** One JSON-RPC message of a request, as counted. */
@@ -63,12 +63,14 @@ export async function readCalls(request: Request): Promise<UsageCall[]> {
   }
 }
 
-/** One data point per call: blobs method, tool, client, status; double milliseconds; index method. */
-export function writeUsage(dataset: UsageDataset, calls: UsageCall[], status: number, milliseconds: number): void {
+/**
+ * One data point per call: blobs method, tool, client, status; index method. No duration: in a
+ * Worker the clock stands still while code only computes, so it would always read 0.
+ */
+export function writeUsage(dataset: UsageDataset, calls: UsageCall[], status: number): void {
   for (const call of calls) {
     dataset.writeDataPoint({
       blobs: [call.method, call.tool ?? "", call.client ?? "", String(status)],
-      doubles: [milliseconds],
       indexes: [call.method],
     });
   }
