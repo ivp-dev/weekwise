@@ -170,6 +170,7 @@ function draw(usage) {
   drawTimeline(usage);
   drawBars("tools", usage.tools);
   drawBars("clients", usage.clients);
+  drawBars("apps", usage.apps ?? [], { critical: (name) => !name.endsWith(" · yes") });
   drawBars("methods", usage.methods);
   drawBars("statuses", usage.statuses, { label: (name) => name || "—", critical: isError });
 }

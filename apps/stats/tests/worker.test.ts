@@ -42,6 +42,8 @@ function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     const sql = typeof init?.body === "string" ? init.body : "";
     sqlCalls.push(sql);
     if (sql.includes("toStartOfInterval")) return Promise.resolve(Response.json({ data: [] }));
+    if (sql.includes("blob5"))
+      return Promise.resolve(Response.json({ data: [{ client: "claude-ai", apps: "yes", count: "2" }] }));
     if (sql.includes("blob4")) return Promise.resolve(Response.json({ data: [{ name: "200", count: "5" }] }));
     return Promise.resolve(Response.json({ data: [{ name: "tools/call", count: "3" }] }));
   }
@@ -119,10 +121,16 @@ describe("stats.weekwise.dev worker", () => {
 
     const response = await worker.fetch(request("/api/usage?days=30", jwt), env());
     expect(response.status).toBe(200);
-    const usage = (await response.json()) as { days: number; timeline: unknown[]; statuses: unknown[] };
+    const usage = (await response.json()) as {
+      days: number;
+      timeline: unknown[];
+      statuses: unknown[];
+      apps: unknown[];
+    };
     expect(usage.days).toBe(30);
     expect(usage.timeline).toHaveLength(30);
     expect(usage.statuses).toEqual([{ name: "200", count: 5 }]);
+    expect(usage.apps).toEqual([{ name: "claude-ai · yes", count: 2 }]);
     expect(sqlCalls.every((sql) => sql.includes("INTERVAL '30' DAY"))).toBe(true);
     expect(JSON.stringify(usage)).not.toContain("secret-token");
   });
