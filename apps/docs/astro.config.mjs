@@ -31,7 +31,10 @@ export default defineConfig({
       logo: { src: "./src/assets/logo.svg" },
       favicon: "/favicon.svg",
       // Starlight's reset is layered too: the calendar's layer goes after it, or the reset wins
-      head: [{ tag: "style", content: "@layer starlight, weekwise;" }],
+      head: [
+        { tag: "style", content: "@layer starlight, weekwise;" },
+        { tag: "link", attrs: { rel: "apple-touch-icon", href: "/apple-touch-icon.png" } },
+      ],
       social: [{ icon: "github", label: "GitHub", href: repo }],
       editLink: { baseUrl: `${repo}/edit/main/apps/docs/` },
       customCss: ["@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono", "./src/styles/custom.css"],
