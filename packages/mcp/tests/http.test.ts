@@ -178,3 +178,30 @@ describe("mcp.weekwise.dev usage counts", () => {
     expect(env.MCP_USAGE.writeDataPoint).not.toHaveBeenCalled();
   });
 });
+
+describe("mcp.weekwise.dev for app directories", () => {
+  it("serves OpenAI's domain challenge token when it is set, and 404 otherwise", async () => {
+    const url = "https://mcp.weekwise.test/.well-known/openai-apps-challenge";
+    const challenge = await worker.fetch(new Request(url), { OPENAI_APPS_CHALLENGE: "token-123\n" });
+    expect(challenge.status).toBe(200);
+    expect(await challenge.text()).toBe("token-123");
+    expect((await worker.fetch(new Request(url))).status).toBe(404);
+  });
+
+  it("marks every tool read-only and not destructive, and the view self-contained", async () => {
+    const client = await connect(worker.fetch);
+    const { tools } = await client.listTools();
+    for (const tool of tools) {
+      expect(tool.annotations).toEqual({
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+    }
+    const { contents } = await client.readResource({ uri: "ui://weekwise/calendar.html" });
+    expect(contents[0]?._meta).toEqual({
+      ui: { prefersBorder: true, domain: "https://weekwise.dev", csp: { connectDomains: [], resourceDomains: [] } },
+    });
+  });
+});

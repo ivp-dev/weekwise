@@ -8,6 +8,9 @@
  * against abuse rather than a quota per user.
  *
  * `MCP_USAGE` counts the calls by method, tool, client program and status (src/usage.ts).
+ *
+ * `OPENAI_APPS_CHALLENGE`, when set, is served at /.well-known/openai-apps-challenge: the
+ * ChatGPT app directory checks with it that the server's domain is ours.
  */
 import { createWeekwiseMcpHandler } from "./http";
 import { readCalls, writeUsage, type UsageDataset } from "./usage";
@@ -36,6 +39,8 @@ export interface Env {
   MCP_RATE_LIMIT?: RateLimit;
   /** Absent outside Cloudflare: then nothing is counted. */
   MCP_USAGE?: UsageDataset;
+  /** The token OpenAI's app review asks to find at /.well-known/openai-apps-challenge (a secret in the dashboard). */
+  OPENAI_APPS_CHALLENGE?: string;
 }
 
 /** Seconds of the limiter's period: a client over the limit tries again after it. */
@@ -66,6 +71,8 @@ function withCors(response: Response): Response {
 export default {
   async fetch(request: Request, env: Env = {}): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname === "/.well-known/openai-apps-challenge" && env.OPENAI_APPS_CHALLENGE)
+      return new Response(env.OPENAI_APPS_CHALLENGE.trim(), { headers: { "content-type": "text/plain" } });
     if (pathname !== "/")
       return new Response("Not found. The MCP endpoint is https://mcp.weekwise.dev.", { status: 404 });
     if (isBrowserPage(request)) return Response.redirect(GUIDE_URL, 302);
