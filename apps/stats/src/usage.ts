@@ -23,6 +23,8 @@ export interface Usage {
   tools: Count[];
   /** Connections (initialize, server/discover) by the client program that named itself. */
   clients: Count[];
+  /** Connections by client program and whether it declared MCP Apps: "claude-ai · yes". */
+  apps: Count[];
   statuses: Count[];
 }
 
@@ -50,6 +52,9 @@ function queries(days: number) {
     methods: grouped("blob1"),
     tools: grouped("blob2", " AND blob1 = 'tools/call' AND blob2 != ''"),
     clients: grouped("blob3", " AND blob1 IN ('initialize', 'server/discover') AND blob3 != ''"),
+    apps: `SELECT blob3 AS client, blob5 AS apps, SUM(_sample_interval) AS count FROM ${DATASET}
+      WHERE ${since} AND blob1 IN ('initialize', 'server/discover') AND blob5 != ''
+      GROUP BY client, apps ORDER BY count DESC LIMIT 50 FORMAT JSON`,
     statuses: grouped("blob4"),
   };
 }
@@ -85,8 +90,8 @@ export function buckets(days: number, now: Date): string[] {
 
 export async function readUsage(days: number, credentials: Credentials, now = new Date()): Promise<Usage> {
   const sql = queries(days);
-  const [timeline, methods, tools, clients, statuses] = await Promise.all(
-    [sql.timeline, sql.methods, sql.tools, sql.clients, sql.statuses].map((text) => query(text, credentials))
+  const [timeline, methods, tools, clients, apps, statuses] = await Promise.all(
+    [sql.timeline, sql.methods, sql.tools, sql.clients, sql.apps, sql.statuses].map((text) => query(text, credentials))
   );
   const byStart = new Map((timeline ?? []).map((row) => [row.start, Number(row.count)]));
   return {
@@ -96,6 +101,10 @@ export async function readUsage(days: number, credentials: Credentials, now = ne
     methods: counts(methods ?? []),
     tools: counts(tools ?? []),
     clients: counts(clients ?? []),
+    apps: (apps ?? []).map((row) => ({
+      name: `${row.client || "unnamed"} · ${row.apps ?? ""}`,
+      count: Number(row.count),
+    })),
     statuses: counts(statuses ?? []),
   };
 }
