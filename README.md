@@ -23,6 +23,18 @@ Day, week, month and year calendar with drag-and-drop event management, for Reac
 - **Themeable** with CSS variables; styles live in a cascade layer, so your CSS always wins.
 - TypeScript, SSR and the Next.js App Router, React 18 and 19.
 
+## For AI assistants
+
+The weekwise MCP server gives Claude, ChatGPT and other MCP clients exact calendar arithmetic and a
+calendar in the chat where the user picks a time. Add it as a custom connector by URL, no sign-in:
+
+```text
+https://mcp.weekwise.dev
+```
+
+or run it locally: `claude mcp add weekwise -- npx -y @weekwise/mcp`. See
+[AI agents](https://weekwise.dev/guides/ai-agents/); in the MCP Registry as `io.github.ivp-dev/weekwise`.
+
 ## Packages
 
 | Package | Description |
@@ -35,6 +47,8 @@ Day, week, month and year calendar with drag-and-drop event management, for Reac
 | [`@weekwise/adapter-temporal`](packages/adapters/temporal) | `DateAdapter` of `Temporal.ZonedDateTime`, in any time zone. No dependencies. |
 | [`@weekwise/core`](packages/core) | Framework-agnostic core: the `DateAdapter` contract, types, event layout. No dependencies. You rarely install it yourself. |
 | [`@weekwise/dnd`](packages/dnd) | Store over native HTML drag and drop, with optional React bindings. Independent of the calendar, usable in any project. |
+| [`@weekwise/agent-tools`](packages/agent-tools) | Calendar tools for AI agents: free slots, conflicts, exact dates, as JSON Schema definitions and functions. |
+| [`@weekwise/mcp`](packages/mcp) | MCP server with those tools and a calendar in the chat to pick a time. Hosted at `https://mcp.weekwise.dev`. |
 
 ```text
 @weekwise/react ─┬─> @weekwise/core <── @weekwise/adapter-date-fns ──> date-fns
