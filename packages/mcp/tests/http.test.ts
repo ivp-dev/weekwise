@@ -1,6 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 import { createWeekwiseMcpHandler } from "../src";
+import { describeCalls } from "../src/usage";
 import worker from "../src/worker";
 
 /** A client talking to `fetch` over Streamable HTTP, as a remote MCP client would. */
@@ -104,5 +105,76 @@ describe("mcp.weekwise.dev rate limit", () => {
     const env = { MCP_RATE_LIMIT: limiter(0) };
     expect((await worker.fetch(request(), env)).status).not.toBe(429);
     expect(env.MCP_RATE_LIMIT.limit).not.toHaveBeenCalled();
+  });
+});
+
+describe("mcp.weekwise.dev usage counts", () => {
+  function dataset() {
+    return { writeDataPoint: vi.fn() };
+  }
+
+  it("counts the method, tool, client and status of each call, nothing about the person", async () => {
+    const env = { MCP_USAGE: dataset() };
+    const client = await connect((request) =>
+      worker.fetch(
+        new Request(request, {
+          headers: { ...Object.fromEntries(request.headers), "cf-connecting-ip": "203.0.113.1" },
+        }),
+        env
+      )
+    );
+    await client.callTool({
+      name: "resolve_datetime",
+      arguments: { now: "2026-12-04T10:00", weekday: 5, time: "15:00" },
+    });
+
+    const points = env.MCP_USAGE.writeDataPoint.mock.calls.map(([point]) => point);
+    expect(points[0]).toMatchObject({ blobs: ["initialize", "", "test", "200"], indexes: ["initialize"] });
+    expect(points.at(-1)).toMatchObject({ blobs: ["tools/call", "resolve_datetime", "", "200"] });
+    expect(points.at(-1).doubles).toEqual([expect.any(Number)]);
+    expect(JSON.stringify(points)).not.toContain("203.0.113.1");
+    expect(JSON.stringify(points)).not.toContain("2026-12-04");
+  });
+
+  it("reads the client of a 2026-07-28 request from its envelope, and a batch call by call", () => {
+    expect(
+      describeCalls([
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "show_calendar",
+            _meta: { "io.modelcontextprotocol/clientInfo": { name: "claude-ai", version: "1" } },
+          },
+        },
+        { jsonrpc: "2.0", method: "notifications/initialized" },
+        { jsonrpc: "2.0", id: 2, result: {} },
+      ])
+    ).toEqual([
+      { method: "tools/call", tool: "show_calendar", client: "claude-ai" },
+      { method: "notifications/initialized", tool: undefined, client: undefined },
+    ]);
+    expect(describeCalls({ method: "tools/call", params: { name: "x\n<script>".repeat(20) } })[0]?.tool).toHaveLength(
+      64
+    );
+    expect(describeCalls("nonsense")).toEqual([]);
+  });
+
+  it("counts a call refused by the rate limit, and nothing for a body that is not JSON", async () => {
+    const env = { MCP_USAGE: dataset(), MCP_RATE_LIMIT: { limit: async () => ({ success: false }) } };
+    const ping = new Request("https://mcp.weekwise.test/", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.1" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+    });
+    await worker.fetch(ping, env);
+    expect(env.MCP_USAGE.writeDataPoint).toHaveBeenCalledWith(
+      expect.objectContaining({ blobs: ["ping", "", "", "429"] })
+    );
+
+    env.MCP_USAGE.writeDataPoint.mockClear();
+    await worker.fetch(new Request("https://mcp.weekwise.test/", { method: "POST", body: "{" }), env);
+    expect(env.MCP_USAGE.writeDataPoint).not.toHaveBeenCalled();
   });
 });

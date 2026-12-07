@@ -6,8 +6,11 @@
  * Each client IP has a request limit (`MCP_RATE_LIMIT` in wrangler.jsonc). claude.ai and ChatGPT
  * call from their own servers, so many of their users share an IP: the limit is generous, a guard
  * against abuse rather than a quota per user.
+ *
+ * `MCP_USAGE` counts the calls by method, tool, client program and status (src/usage.ts).
  */
 import { createWeekwiseMcpHandler } from "./http";
+import { readCalls, writeUsage, type UsageDataset } from "./usage";
 
 const GUIDE_URL = "https://weekwise.dev/guides/ai-agents/";
 
@@ -31,6 +34,8 @@ export interface RateLimit {
 export interface Env {
   /** Absent outside Cloudflare, e.g. in tests: then nothing is limited. */
   MCP_RATE_LIMIT?: RateLimit;
+  /** Absent outside Cloudflare: then nothing is counted. */
+  MCP_USAGE?: UsageDataset;
 }
 
 /** Seconds of the limiter's period: a client over the limit tries again after it. */
@@ -65,8 +70,14 @@ export default {
       return new Response("Not found. The MCP endpoint is https://mcp.weekwise.dev.", { status: 404 });
     if (isBrowserPage(request)) return Response.redirect(GUIDE_URL, 302);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+    const started = Date.now();
+    const calls = env.MCP_USAGE ? await readCalls(request) : [];
     const ip = request.headers.get("cf-connecting-ip");
-    if (ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success) return tooManyRequests();
-    return withCors(await handler.fetch(request));
+    const response =
+      ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success
+        ? tooManyRequests()
+        : withCors(await handler.fetch(request));
+    if (env.MCP_USAGE) writeUsage(env.MCP_USAGE, calls, response.status, Date.now() - started);
+    return response;
   },
 };
