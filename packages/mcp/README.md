@@ -38,8 +38,10 @@ server is used; it records no IP address, no arguments and no events.
 ## MCP Registry
 
 `server.json` describes the server for the [MCP Registry](https://registry.modelcontextprotocol.io)
-as `io.github.ivp-dev/weekwise`: the npm package and the hosted URL. It is published after the npm
-release whose `package.json` has the same `mcpName` and version:
+as `io.github.ivp-dev/weekwise`: the npm package and the hosted URL. The Release workflow publishes
+it on every `v*` tag, once npm serves `@weekwise/mcp` of that version (the registry checks its
+`mcpName`), logged in as the repository with GitHub OIDC; a version already in the registry is
+skipped. By hand, with `brew install mcp-publisher`:
 
 ```bash
 mcp-publisher login github
