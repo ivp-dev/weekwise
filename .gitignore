@@ -12,6 +12,3 @@ blob-report
 .astro
 .wrangler
 .dev.vars
-
-# app directory listing material, kept locally (pnpm --filter @weekwise/mcp screenshot:directory)
-packages/mcp/directory/
