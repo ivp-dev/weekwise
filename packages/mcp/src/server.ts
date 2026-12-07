@@ -31,7 +31,17 @@ export function createWeekwiseMcpServer(options: WeekwiseMcpServerOptions = {}):
   assertZoneSettings(options);
 
   const server = new McpServer(
-    { name: "weekwise", title: "weekwise calendar tools", version: WEEKWISE_MCP_VERSION },
+    {
+      name: "weekwise",
+      title: "weekwise calendar tools",
+      version: WEEKWISE_MCP_VERSION,
+      websiteUrl: "https://weekwise.dev",
+      // the icon of weekwise.dev, which hosts show beside the server
+      icons: [
+        { src: "https://weekwise.dev/apple-touch-icon.png", mimeType: "image/png", sizes: ["180x180"] },
+        { src: "https://weekwise.dev/favicon.svg", mimeType: "image/svg+xml", sizes: ["any"] },
+      ],
+    },
     {
       instructions:
         "Exact calendar arithmetic. Use these tools instead of computing dates, free time or overlaps " +
