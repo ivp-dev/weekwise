@@ -16,6 +16,7 @@ import { createWeekwiseMcpHandler } from "./http";
 import { readCalls, writeUsage, type UsageDataset } from "./usage";
 
 const GUIDE_URL = "https://weekwise.dev/guides/ai-agents/";
+const ICON_URL = "https://weekwise.dev/favicon.svg";
 
 const handler = createWeekwiseMcpHandler();
 
@@ -73,6 +74,8 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/.well-known/openai-apps-challenge" && env.OPENAI_APPS_CHALLENGE)
       return new Response(env.OPENAI_APPS_CHALLENGE.trim(), { headers: { "content-type": "text/plain" } });
+    // hosts that draw a server by its site's icon ask for this one
+    if (pathname === "/favicon.ico") return Response.redirect(ICON_URL, 301);
     if (pathname !== "/")
       return new Response("Not found. The MCP endpoint is https://mcp.weekwise.dev.", { status: 404 });
     if (isBrowserPage(request)) return Response.redirect(GUIDE_URL, 302);

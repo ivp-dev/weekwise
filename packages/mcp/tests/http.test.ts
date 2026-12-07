@@ -43,6 +43,11 @@ describe("mcp.weekwise.dev worker", () => {
     const client = await connect(worker.fetch);
     const { contents } = await client.readResource({ uri: CALENDAR_VIEW_URI });
     expect(contents[0]).toMatchObject({ mimeType: "text/html;profile=mcp-app" });
+    expect(client.getServerVersion()?.icons?.[0]).toMatchObject({ src: "https://weekwise.dev/apple-touch-icon.png" });
+
+    const favicon = await worker.fetch(new Request("https://mcp.weekwise.test/favicon.ico"));
+    expect(favicon.status).toBe(301);
+    expect(favicon.headers.get("location")).toBe("https://weekwise.dev/favicon.svg");
 
     const preflight = await worker.fetch(new Request("https://mcp.weekwise.test/", { method: "OPTIONS" }));
     expect(preflight.status).toBe(204);
