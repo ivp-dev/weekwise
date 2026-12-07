@@ -33,6 +33,56 @@ describe("weekwise MCP over HTTP", () => {
     expect(result.structuredContent).toMatchObject({ iso: "2026-12-11T15:00:00+01:00" });
   });
 
+  it("leaves show_calendar out on the 2026-07-28 protocol for a client without MCP Apps", async () => {
+    const handler = createWeekwiseMcpHandler();
+    const call = async (method: string, capabilities: object, params: Record<string, unknown> = {}) => {
+      const name = typeof params.name === "string" ? params.name : typeof params.uri === "string" ? params.uri : "";
+      const response = await handler.fetch(
+        new Request("https://mcp.weekwise.test/", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": method,
+            ...(name ? { "mcp-name": name } : {}),
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method,
+            params: {
+              ...params,
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": capabilities,
+                "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
+              },
+            },
+          }),
+        })
+      );
+      return (await response.json()) as {
+        result?: { tools?: { name: string }[]; resources?: unknown[]; contents?: unknown[] };
+        error?: { message: string };
+      };
+    };
+    const apps = { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } };
+
+    const tools = async (capabilities: object) =>
+      (await call("tools/list", capabilities)).result?.tools?.map((tool) => tool.name);
+    expect(await tools(apps)).toContain("show_calendar");
+    expect(await tools({})).toEqual(["find_free_slots", "detect_conflicts", "resolve_datetime"]);
+
+    expect((await call("resources/list", apps)).result?.resources).toHaveLength(1);
+    expect((await call("resources/list", {})).result?.resources).toEqual([]);
+    expect((await call("resources/read", apps, { uri: CALENDAR_VIEW_URI })).result?.contents).toHaveLength(1);
+    expect((await call("resources/read", {}, { uri: CALENDAR_VIEW_URI })).error?.message).toContain("disabled");
+    expect((await call("tools/call", {}, { name: "show_calendar", arguments: {} })).error?.message).toContain(
+      "disabled"
+    );
+  });
+
   it("rejects a wrong default time zone at once", () => {
     expect(() => createWeekwiseMcpHandler({ timeZone: "Mars/Olympus" })).toThrow("Invalid time zone");
   });

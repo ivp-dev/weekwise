@@ -170,14 +170,34 @@ const passThroughValidator: jsonSchemaValidator = {
   getValidator: () => (input) => ({ valid: true, data: input as never, errorMessage: undefined }),
 };
 
-/** Whether the client renders MCP Apps views, as it announced in `initialize`. */
+/** Whether the client renders MCP Apps views, as it declared in its capabilities. */
 export function supportsCalendarApp(capabilities: ClientCapabilities | undefined): boolean {
   return getUiCapability(capabilities)?.mimeTypes?.includes(RESOURCE_MIME_TYPE) ?? false;
 }
 
 /**
- * Registers `show_calendar` and its view. A client that renders no MCP Apps never lists them:
- * there the model would wait for a choice the user cannot make, so it offers the times in text.
+ * Makes `enabled` of a tool or resource also depend on the client: false while the client has
+ * declared capabilities without MCP Apps. The SDK reads `enabled` as it answers a request, when
+ * the capabilities are those of `initialize` (2025 protocol) or of the request itself
+ * (2026-07-28). A client that declared none, as with stateless HTTP after `initialize`, keeps them.
+ */
+function onlyForCalendarApps(registered: { enabled: boolean }, server: McpServer): void {
+  let enabled = registered.enabled;
+  Object.defineProperty(registered, "enabled", {
+    get: () => {
+      const capabilities = server.server.getClientCapabilities();
+      return enabled && (capabilities === undefined || supportsCalendarApp(capabilities));
+    },
+    set: (value: boolean) => {
+      enabled = value;
+    },
+  });
+}
+
+/**
+ * Registers `show_calendar` and its view. A client that declares capabilities without MCP Apps
+ * never lists them: there the model would wait for a choice the user cannot make, so it offers
+ * the times in text.
  */
 export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
   const description = "Interactive week calendar to pick a time in.";
@@ -236,11 +256,6 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
     }
   );
 
-  const { oninitialized } = server.server;
-  server.server.oninitialized = () => {
-    oninitialized?.();
-    if (supportsCalendarApp(server.server.getClientCapabilities())) return;
-    tool.disable();
-    resource.disable();
-  };
+  onlyForCalendarApps(tool, server);
+  onlyForCalendarApps(resource, server);
 }
