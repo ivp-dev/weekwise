@@ -201,7 +201,7 @@ describe("mcp.weekwise.dev for app directories", () => {
     }
     const { contents } = await client.readResource({ uri: "ui://weekwise/calendar.html" });
     expect(contents[0]?._meta).toEqual({
-      ui: { prefersBorder: true, domain: "https://weekwise.dev", csp: { connectDomains: [], resourceDomains: [] } },
+      ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } },
     });
   });
 });

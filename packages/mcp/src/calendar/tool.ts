@@ -142,9 +142,6 @@ export function supportsCalendarApp(capabilities: ClientCapabilities | undefined
  * Registers `show_calendar` and its view. A client that renders no MCP Apps never lists them:
  * there the model would wait for a choice the user cannot make, so it offers the times in text.
  */
-/** The site of the app, for hosts' "open in app" and links (`_meta.ui.domain`). */
-const APP_DOMAIN = "https://weekwise.dev";
-
 export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
   const resource = registerAppResource(
     server,
@@ -157,8 +154,10 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
           uri: CALENDAR_VIEW_URI,
           mimeType: RESOURCE_MIME_TYPE,
           text: getCalendarViewHtml(),
-          // the view is one self-contained document: it loads and calls nothing outside it
-          _meta: { ui: { prefersBorder: true, domain: APP_DOMAIN, csp: { connectDomains: [], resourceDomains: [] } } },
+          // the view is one self-contained document: it loads and calls nothing outside it. No
+          // `domain`: that is the origin of the host's sandbox, in a format each host sets
+          // ({hash}.claudemcpcontent.com in Claude), and a site URL there stops Claude rendering it
+          _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } },
         },
       ],
     })
