@@ -4,9 +4,26 @@
  */
 import { z } from "zod";
 
+/** Limits of the inputs: generous for any real calendar, and they keep one call cheap. */
+export const INPUT_LIMITS = {
+  /** Busy periods of find_free_slots. */
+  busy: 1000,
+  /** Events of detect_conflicts: every pair is compared. */
+  events: 500,
+  /** Days find_free_slots searches. */
+  rangeDays: 366,
+  /** Characters of an id or a label. */
+  text: 200,
+  /** Years resolve_datetime moves by, and the same span in every other unit. */
+  years: 1000,
+} as const;
+
+const DAYS_PER_YEAR = 366;
+
 const dateTime = z
   .string()
   .min(1)
+  .max(64)
   .describe(
     'ISO 8601 date-time. With an offset or Z ("2026-12-11T15:00:00+01:00") it is that instant; ' +
       'without one ("2026-12-11T15:00") it is a wall-clock time in `timeZone`.'
@@ -20,6 +37,7 @@ const weekDay = z.number().int().min(0).max(6);
 export const zoneSettings = {
   timeZone: z
     .string()
+    .max(64)
     .optional()
     .describe(
       'IANA time zone to work in, e.g. "Europe/Berlin". Days, working hours and wall-clock inputs ' +
@@ -27,6 +45,7 @@ export const zoneSettings = {
     ),
   locale: z
     .string()
+    .max(64)
     .optional()
     .describe('BCP 47 locale of the human-readable labels in the result, e.g. "en-US", "de". Defaults to "en-GB".'),
 };
@@ -37,7 +56,7 @@ export const timeRangeSchema = z.strictObject({
 });
 
 export const findFreeSlotsInput = z.strictObject({
-  range: timeRangeSchema.describe("Period to search in."),
+  range: timeRangeSchema.describe(`Period to search in, at most ${INPUT_LIMITS.rangeDays} days.`),
   duration: z
     .number()
     .int()
@@ -49,9 +68,14 @@ export const findFreeSlotsInput = z.strictObject({
       z.strictObject({
         start: dateTime,
         end: dateTime,
-        id: z.string().optional().describe("Optional label, e.g. the event or person it comes from."),
+        id: z
+          .string()
+          .max(INPUT_LIMITS.text)
+          .optional()
+          .describe("Optional label, e.g. the event or person it comes from."),
       })
     )
+    .max(INPUT_LIMITS.busy)
     .default([])
     .describe("Busy time of every participant, all in one list. Overlaps are fine."),
   workingHours: z
@@ -90,13 +114,20 @@ export const detectConflictsInput = z.strictObject({
   events: z
     .array(
       z.strictObject({
-        id: z.string().describe("Identifier the result refers to."),
+        id: z.string().max(INPUT_LIMITS.text).describe("Identifier the result refers to."),
         start: dateTime,
         end: dateTime,
       })
     )
+    .max(INPUT_LIMITS.events)
     .describe("Events to check against each other."),
 });
+
+/** A whole number of a unit, `perYear` of which make a year, within ± INPUT_LIMITS.years years. */
+function amount(perYear: number) {
+  const bound = INPUT_LIMITS.years * perYear;
+  return z.number().int().min(-bound).max(bound).optional();
+}
 
 export const resolveDateTimeInput = z.strictObject({
   now: dateTime
@@ -109,12 +140,12 @@ export const resolveDateTimeInput = z.strictObject({
     .describe('A calendar day, "YYYY-MM-DD". Use it when the user named a date.'),
   add: z
     .strictObject({
-      years: z.number().int().optional(),
-      months: z.number().int().optional(),
-      weeks: z.number().int().optional(),
-      days: z.number().int().optional(),
-      hours: z.number().int().optional(),
-      minutes: z.number().int().optional(),
+      years: amount(1),
+      months: amount(12),
+      weeks: amount(53),
+      days: amount(DAYS_PER_YEAR),
+      hours: amount(DAYS_PER_YEAR * 24),
+      minutes: amount(DAYS_PER_YEAR * 24 * 60),
     })
     .optional()
     .describe(

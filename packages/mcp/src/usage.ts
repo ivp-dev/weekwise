@@ -5,6 +5,9 @@
  */
 
 import { getUiCapability, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { readRequestBody } from "@modelcontextprotocol/server";
+
+import { MAX_REQUEST_BODY_SIZE } from "./http";
 
 /** The Analytics Engine binding, as far as the worker uses it. */
 export interface UsageDataset {
@@ -72,11 +75,16 @@ export function describeCalls(body: unknown): UsageCall[] {
   return calls;
 }
 
-/** The calls of a POST request, read from a copy of its body; none when it is not JSON. */
+/**
+ * The calls of a POST request, read from a copy of its body; none when it is not JSON or is
+ * larger than the handler reads: the read stops at the limit, so a huge body costs nothing.
+ */
 export async function readCalls(request: Request): Promise<UsageCall[]> {
   if (request.method !== "POST") return [];
   try {
-    return describeCalls(await request.clone().json());
+    const body = await readRequestBody(request.clone(), MAX_REQUEST_BODY_SIZE);
+    if (body.tooLarge) return [];
+    return describeCalls(JSON.parse(body.text));
   } catch {
     return [];
   }

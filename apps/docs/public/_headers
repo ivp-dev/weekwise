@@ -1,0 +1,8 @@
+# Workers Static Assets applies these to every response of weekwise.dev.
+# No full Content-Security-Policy: Starlight's pages carry inline scripts.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY

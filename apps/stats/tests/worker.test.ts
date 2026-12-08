@@ -101,6 +101,24 @@ describe("Access token", () => {
     );
     await expect(verifyAccessToken(await token({}, {}, other.privateKey), settings)).rejects.toThrow("signature");
   });
+
+  it("looks for an unknown key id at most once a minute", async () => {
+    const certs = () =>
+      vi.mocked(fetch).mock.calls.filter(([input]) => input === `${ISSUER}/cdn-cgi/access/certs`).length;
+    await verifyAccessToken(await token(), settings);
+    expect(certs()).toBe(1);
+    for (let i = 0; i < 3; i++)
+      await expect(verifyAccessToken(await token({}, { kid: `made-up-${i}` }), settings)).rejects.toThrow("key");
+    expect(certs()).toBe(1);
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+    try {
+      await expect(verifyAccessToken(await token({}, { kid: "made-up" }), settings)).rejects.toThrow("key");
+      expect(certs()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("stats.weekwise.dev worker", () => {

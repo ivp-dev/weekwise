@@ -65,3 +65,7 @@ allowBuilds:
   msw: true
   # wrangler's runtime: its binary comes from a platform package, deploys don't run it
   workerd: false
+
+# a version published less than a day ago is not installed: most hijacked releases are found
+# and pulled within hours
+minimumReleaseAge: 1440

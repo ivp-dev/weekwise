@@ -22,6 +22,7 @@ import {
   AgentToolError,
   assertZoneSettings,
   getTimeZone,
+  INPUT_LIMITS,
   parseInput,
   parseIso,
   zoneSettings,
@@ -67,7 +68,11 @@ export const CALENDAR_VIEW_URI = `ui://weekwise/calendar.html?v=${fingerprint(
  */
 const VIEW_FILE = /^calendar\.html\?v=[0-9a-f]{8}$/;
 
-const dateTime = z.string().min(1).describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
+const dateTime = z
+  .string()
+  .min(1)
+  .max(64)
+  .describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
 
 const showCalendarInput = z.strictObject({
   title: z
@@ -78,12 +83,13 @@ const showCalendarInput = z.strictObject({
   events: z
     .array(
       z.strictObject({
-        id: z.string().optional(),
-        title: z.string().default("Busy"),
+        id: z.string().max(INPUT_LIMITS.text).optional(),
+        title: z.string().max(INPUT_LIMITS.text).default("Busy"),
         start: dateTime,
         end: dateTime,
       })
     )
+    .max(INPUT_LIMITS.events)
     .default([])
     .describe("The user's existing events in the shown period: shown as busy, not movable."),
   proposals: z
