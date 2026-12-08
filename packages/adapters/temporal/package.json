@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/adapter-temporal",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Temporal adapter for the weekwise calendar: Temporal.ZonedDateTime dates in any time zone.",
   "type": "module",
   "main": "./dist/index.cjs",
