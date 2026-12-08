@@ -3,6 +3,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 // the view shows Berlin time wherever the viewer is
 test.use({ timezoneId: "America/New_York" });
 
+// the host's events are on 8–9 December 2026, and the view locks past days and the past hours
+// of today: the clock stays before them, so the tests pass on any day
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T09:00:00Z"));
+});
+
 const messages = (page: Page) => page.evaluate(() => (window as unknown as { __messages: string[] }).__messages);
 
 /** Height of an hour: it depends on the calendar's width. The planning meeting lasts two hours. */
