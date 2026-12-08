@@ -5,7 +5,12 @@
  */
 
 import { getUiCapability, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
-import { readRequestBody } from "@modelcontextprotocol/server";
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
+  readRequestBody,
+  type ClientCapabilities,
+} from "@modelcontextprotocol/server";
 
 import { MAX_REQUEST_BODY_SIZE } from "./http";
 
@@ -30,10 +35,7 @@ export interface UsageCall {
   apps?: "yes" | "other" | "no";
 }
 
-const CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo";
-const CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities";
-
-function appsSupport(capabilities: Record<string, unknown> | undefined): UsageCall["apps"] {
+function appsSupport(capabilities: ClientCapabilities | undefined): UsageCall["apps"] {
   if (!capabilities) return undefined;
   const ui = getUiCapability(capabilities);
   if (!ui) return "no";

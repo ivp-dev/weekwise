@@ -12,11 +12,13 @@
  * `OPENAI_APPS_CHALLENGE`, when set, is served at /.well-known/openai-apps-challenge: the
  * ChatGPT app directory checks with it that the server's domain is ours.
  */
+import { JSONRPC_VERSION } from "@modelcontextprotocol/server";
+
 import { createWeekwiseMcpHandler } from "./http";
+import { ICON_URL } from "./server";
 import { readCalls, writeUsage, type UsageCall, type UsageDataset } from "./usage";
 
 const GUIDE_URL = "https://weekwise.dev/guides/ai-agents/";
-const ICON_URL = "https://weekwise.dev/favicon.svg";
 
 const handler = createWeekwiseMcpHandler();
 
@@ -53,7 +55,7 @@ const RATE_LIMITED_CALL: UsageCall = { method: "(rate limited)" };
 /** A JSON-RPC error with HTTP 429, so that both an MCP client and a person reading it see why. */
 function tooManyRequests(): Response {
   const body = {
-    jsonrpc: "2.0",
+    jsonrpc: JSONRPC_VERSION,
     id: null,
     error: { code: -32000, message: `Too many requests to mcp.weekwise.dev; try again in ${RATE_LIMIT_PERIOD} s.` },
   };

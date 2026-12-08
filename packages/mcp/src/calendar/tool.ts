@@ -4,6 +4,7 @@
  * the view sends the choice to the conversation as the user's next message.
  */
 import "@weekwise/adapter-temporal/polyfill";
+import type { McpUiResourceMeta } from "@modelcontextprotocol/ext-apps";
 import { getUiCapability, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import type {
   CallToolResult,
@@ -11,12 +12,7 @@ import type {
   McpServer,
   RegisteredResourceTemplate,
 } from "@modelcontextprotocol/server";
-import {
-  fromJsonSchema,
-  ResourceNotFoundError,
-  ResourceTemplate,
-  type jsonSchemaValidator,
-} from "@modelcontextprotocol/server";
+import { fromJsonSchema, ResourceNotFoundError, ResourceTemplate } from "@modelcontextprotocol/server";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
 import {
   AgentToolError,
@@ -26,11 +22,12 @@ import {
   parseInput,
   parseIso,
   zoneSettings,
+  type ZoneSettings,
 } from "@weekwise/agent-tools";
 import { formatTimelineRange } from "@weekwise/core";
 import { z } from "zod";
 
-import { READ_ONLY_TOOL } from "../annotations";
+import { agentToolErrorResult, passThroughValidator, READ_ONLY_TOOL, textResult } from "../tooling";
 import type { CalendarViewData } from "./data";
 import { getCalendarViewHtml } from "./html";
 
@@ -39,7 +36,9 @@ import { getCalendarViewHtml } from "./html";
  * outside it. No `domain`: that is the origin of the host's sandbox, in a format each host sets
  * ({hash}.claudemcpcontent.com in Claude), and a site URL there stops Claude rendering it.
  */
-const CALENDAR_VIEW_META = { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } };
+const CALENDAR_VIEW_META = {
+  ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } },
+} satisfies { ui: McpUiResourceMeta };
 
 /** FNV-1a, 32 bits, as 8 hex digits: a fingerprint of the view, not a security hash. */
 export function fingerprint(text: string): string {
@@ -126,9 +125,12 @@ const showCalendarInput = z.strictObject({
 type ShowCalendarInput = z.input<typeof showCalendarInput>;
 
 /** Validates the input and puts every time into ISO 8601 with the zone's offset. */
-export function buildCalendarViewData(input: ShowCalendarInput, defaults: { timeZone?: string; locale?: string }) {
+export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSettings) {
   const options = parseInput(showCalendarInput, input);
-  const settings = { timeZone: options.timeZone ?? defaults.timeZone, locale: options.locale ?? defaults.locale };
+  const settings: ZoneSettings = {
+    timeZone: options.timeZone ?? defaults.timeZone,
+    locale: options.locale ?? defaults.locale,
+  };
   try {
     assertZoneSettings(settings);
   } catch {
@@ -171,11 +173,6 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: { time
   return data;
 }
 
-/** Lets every input through: `buildCalendarViewData` validates it, with messages for the model. */
-const passThroughValidator: jsonSchemaValidator = {
-  getValidator: () => (input) => ({ valid: true, data: input as never, errorMessage: undefined }),
-};
-
 /** Whether the client renders MCP Apps views, as it declared in its capabilities. */
 export function supportsCalendarApp(capabilities: ClientCapabilities | undefined): boolean {
   return getUiCapability(capabilities)?.mimeTypes?.includes(RESOURCE_MIME_TYPE) ?? false;
@@ -205,7 +202,7 @@ function onlyForCalendarApps(registered: { enabled: boolean }, server: McpServer
  * never lists them: there the model would wait for a choice the user cannot make, so it offers
  * the times in text.
  */
-export function registerCalendarApp(server: McpServer, defaults: { timeZone?: string; locale?: string }): void {
+export function registerCalendarApp(server: McpServer, defaults: ZoneSettings): void {
   const description = "Interactive week calendar to pick a time in.";
   // listed under the current URI, read under any `v` (VIEW_FILE), always the current view
   const resource: RegisteredResourceTemplate = server.registerResource(
@@ -254,10 +251,9 @@ export function registerCalendarApp(server: McpServer, defaults: { timeZone?: st
         const summary =
           `Showing the user a ${data.view} calendar (${data.timeZone}) with ${data.events.length} event(s) ` +
           `and ${data.proposals.length} proposed time(s). The user confirms a time in it; it arrives as their next message.`;
-        return { content: [{ type: "text", text: summary }], structuredContent: { ...data } };
+        return { ...textResult(summary), structuredContent: { ...data } };
       } catch (error) {
-        if (error instanceof AgentToolError) return { content: [{ type: "text", text: error.message }], isError: true };
-        throw error;
+        return agentToolErrorResult(error);
       }
     }
   );
