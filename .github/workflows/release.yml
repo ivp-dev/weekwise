@@ -2,9 +2,12 @@ name: Release
 
 # Publishes every package whose version is not on npm yet. All packages share one
 # version: bump them all, to the tag's version, even those that did not change.
-# Run it by pushing a tag (git tag v0.1.0 && git push --tags) or by hand from the Actions tab.
-# Requires the NPM_TOKEN repository secret (an npm "Automation" or granular token
-# with publish rights to the @weekwise scope). A tag also gets its GitHub release, with notes
+# Run it by pushing a tag (git tag v0.1.0 && git push --tags) or by hand from the Actions tab,
+# on a tag: the `npm` environment allows only v* tags.
+# npm trusted publishing, no stored token: each @weekwise package names this workflow and the
+# `npm` environment as its trusted publisher (npmjs.com → package → Settings), and npm swaps
+# the job's OIDC token for a publish token that lasts minutes. A new package is published
+# by hand once, then gets the same setting. A tag also gets its GitHub release, with notes
 # generated from the merged pull requests: edit them on GitHub to write them up, and
 # @weekwise/mcp's entry in the MCP Registry (packages/mcp/server.json), logged in with OIDC.
 
@@ -15,11 +18,13 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance
+  id-token: write # npm trusted publishing and provenance
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # npm accepts this job's OIDC token only from this environment, which allows only v* tags
+    environment: npm
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
@@ -28,7 +33,6 @@ jobs:
           # the first with a built-in Temporal, so the Temporal adapter is tested before publishing
           node-version: 26
           cache: pnpm
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - name: Check that every package has the tag's version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -47,13 +51,9 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - name: Publish to npm
-        # TODO: switch to npm trusted publishing (npmjs.com → each package → Settings → Trusted
-        # publisher: this workflow) and drop NPM_TOKEN: a long-lived token in a job that installs
-        # and tests dependencies can be read by any of them
+        # trusted publishing: pnpm gets a short-lived token with the job's OIDC token, and adds
+        # provenance by itself
         run: pnpm -r publish --access public --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
 
   # apart from publish: only this job may write to the repository, and it installs and runs nothing
   github-release:
