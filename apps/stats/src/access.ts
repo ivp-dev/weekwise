@@ -27,6 +27,11 @@ interface CachedKeys {
 
 /** Access rotates its keys every six weeks: an hour of cache is plenty and cheap. */
 const KEYS_MAX_AGE = 60 * 60 * 1000;
+/**
+ * A key not in the cache is looked for again at most this often: a token with a made-up
+ * `kid` must not make every request fetch the keys.
+ */
+const KEYS_MIN_REFETCH = 60 * 1000;
 const keyCache = new Map<string, CachedKeys>();
 
 /** "https://team.cloudflareaccess.com", whatever form the setting has. */
@@ -77,9 +82,12 @@ async function fetchKeys(issuer: string): Promise<Map<string, CryptoKey>> {
 
 async function keyFor(issuer: string, kid: string): Promise<CryptoKey | undefined> {
   const cached = keyCache.get(issuer);
-  const fresh = cached && Date.now() - cached.fetchedAt < KEYS_MAX_AGE ? cached.keys : undefined;
-  // a key not seen yet may be a rotated one: fetch once more
-  return fresh?.get(kid) ?? (await fetchKeys(issuer)).get(kid);
+  const age = cached ? Date.now() - cached.fetchedAt : Infinity;
+  const key = age < KEYS_MAX_AGE ? cached?.keys.get(kid) : undefined;
+  if (key) return key;
+  // a key not seen yet may be a rotated one: fetch once more, unless the keys are that new
+  if (cached && age < KEYS_MIN_REFETCH) return undefined;
+  return (await fetchKeys(issuer)).get(kid);
 }
 
 /** The identity in a valid Access token; throws for anything else. */

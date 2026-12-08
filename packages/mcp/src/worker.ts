@@ -13,7 +13,7 @@
  * ChatGPT app directory checks with it that the server's domain is ours.
  */
 import { createWeekwiseMcpHandler } from "./http";
-import { readCalls, writeUsage, type UsageDataset } from "./usage";
+import { readCalls, writeUsage, type UsageCall, type UsageDataset } from "./usage";
 
 const GUIDE_URL = "https://weekwise.dev/guides/ai-agents/";
 const ICON_URL = "https://weekwise.dev/favicon.svg";
@@ -47,6 +47,9 @@ export interface Env {
 /** Seconds of the limiter's period: a client over the limit tries again after it. */
 const RATE_LIMIT_PERIOD = 60;
 
+/** How a request refused by the limit is counted: its body is not read, so one point per request. */
+const RATE_LIMITED_CALL: UsageCall = { method: "(rate limited)" };
+
 /** A JSON-RPC error with HTTP 429, so that both an MCP client and a person reading it see why. */
 function tooManyRequests(): Response {
   const body = {
@@ -71,7 +74,7 @@ function withCors(response: Response): Response {
 
 export default {
   async fetch(request: Request, env: Env = {}): Promise<Response> {
-    const { pathname } = new URL(request.url);
+    const { pathname, hostname } = new URL(request.url);
     if (pathname === "/.well-known/openai-apps-challenge" && env.OPENAI_APPS_CHALLENGE)
       return new Response(env.OPENAI_APPS_CHALLENGE.trim(), { headers: { "content-type": "text/plain" } });
     // hosts that draw a server by its site's icon ask for this one
@@ -80,13 +83,18 @@ export default {
       return new Response("Not found. The MCP endpoint is https://mcp.weekwise.dev.", { status: 404 });
     if (isBrowserPage(request)) return Response.redirect(GUIDE_URL, 302);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-    const calls = env.MCP_USAGE ? await readCalls(request) : [];
+    // previews (workers.dev) share the dataset: their traffic would skew the production numbers
+    const usage = hostname.endsWith(".workers.dev") ? undefined : env.MCP_USAGE;
+    // the limit comes before anything reads the body: a client over it costs no parsing
     const ip = request.headers.get("cf-connecting-ip");
-    const response =
-      ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success
-        ? tooManyRequests()
-        : withCors(await handler.fetch(request));
-    if (env.MCP_USAGE) writeUsage(env.MCP_USAGE, calls, response.status);
+    if (ip && env.MCP_RATE_LIMIT && !(await env.MCP_RATE_LIMIT.limit({ key: ip })).success) {
+      const response = tooManyRequests();
+      if (usage) writeUsage(usage, [RATE_LIMITED_CALL], response.status);
+      return response;
+    }
+    const calls = usage ? await readCalls(request) : [];
+    const response = withCors(await handler.fetch(request));
+    if (usage) writeUsage(usage, calls, response.status);
     return response;
   },
 };

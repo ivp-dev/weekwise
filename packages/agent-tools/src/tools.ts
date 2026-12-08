@@ -40,7 +40,7 @@ const tools = {
     description:
       "Finds every pair of events that overlap in time, with the overlapping period. Use it before " +
       "proposing or saving a change to a schedule. Events that only touch (one ends as the next starts) " +
-      "do not conflict.",
+      "do not conflict. Gives the first 500 pairs by start of the overlap; `truncated` says there are more.",
     schema: detectConflictsInput.extend(zoneSettings),
     run: detectConflicts,
   },

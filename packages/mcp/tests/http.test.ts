@@ -1,6 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 import { createWeekwiseMcpHandler } from "../src";
+import { MAX_REQUEST_BODY_SIZE } from "../src/http";
 import { CALENDAR_VIEW_URI } from "../src/calendar/tool";
 import { describeCalls } from "../src/usage";
 import worker from "../src/worker";
@@ -230,20 +231,56 @@ describe("mcp.weekwise.dev usage counts", () => {
     ).toEqual(["yes", "other", "no", undefined]);
   });
 
-  it("counts a call refused by the rate limit, and nothing for a body that is not JSON", async () => {
+  it("counts a request refused by the rate limit without reading it, and nothing for a body that is not JSON", async () => {
     const env = { MCP_USAGE: dataset(), MCP_RATE_LIMIT: { limit: async () => ({ success: false }) } };
     const ping = new Request("https://mcp.weekwise.test/", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.1" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      body: JSON.stringify([
+        { jsonrpc: "2.0", id: 1, method: "ping" },
+        { jsonrpc: "2.0", id: 2, method: "ping" },
+      ]),
     });
     await worker.fetch(ping, env);
+    expect(env.MCP_USAGE.writeDataPoint).toHaveBeenCalledOnce();
     expect(env.MCP_USAGE.writeDataPoint).toHaveBeenCalledWith(
-      expect.objectContaining({ blobs: ["ping", "", "", "429", ""] })
+      expect.objectContaining({ blobs: ["(rate limited)", "", "", "429", ""] })
     );
+    expect(ping.bodyUsed).toBe(false);
 
     env.MCP_USAGE.writeDataPoint.mockClear();
     await worker.fetch(new Request("https://mcp.weekwise.test/", { method: "POST", body: "{" }), env);
+    expect(env.MCP_USAGE.writeDataPoint).not.toHaveBeenCalled();
+  });
+
+  it("answers 413 to a body over the limit and does not parse it for the counts", async () => {
+    const env = { MCP_USAGE: dataset() };
+    const method = "tools/list";
+    const padding = "x".repeat(MAX_REQUEST_BODY_SIZE);
+    const response = await worker.fetch(
+      new Request("https://mcp.weekwise.test/", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: { padding } }),
+      }),
+      env
+    );
+    expect(response.status).toBe(413);
+    expect(env.MCP_USAGE.writeDataPoint).not.toHaveBeenCalledWith(
+      expect.objectContaining({ blobs: expect.arrayContaining([method]) })
+    );
+  });
+
+  it("counts nothing on a preview's workers.dev address", async () => {
+    const env = { MCP_USAGE: dataset() };
+    await worker.fetch(
+      new Request("https://branch-weekwise-mcp.example.workers.dev/", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      }),
+      env
+    );
     expect(env.MCP_USAGE.writeDataPoint).not.toHaveBeenCalled();
   });
 });

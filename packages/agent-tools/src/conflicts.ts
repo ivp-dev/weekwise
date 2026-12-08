@@ -17,9 +17,17 @@ export interface Conflict {
 
 export interface ConflictsResult {
   timeZone: string;
-  /** Every overlapping pair, by start of the overlap. Events that only touch do not conflict. */
+  /**
+   * Overlapping pairs, by start of the overlap, at most MAX_CONFLICTS. Events that only touch
+   * do not conflict.
+   */
   conflicts: Conflict[];
+  /** Whether more pairs overlap than MAX_CONFLICTS allowed. */
+  truncated: boolean;
 }
+
+/** Most pairs returned: past that many the list helps no one, and each pair is formatted. */
+export const MAX_CONFLICTS = 500;
 
 /** Every pair of `events` that overlap in time. */
 export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: DetectConflictsInput): ConflictsResult {
@@ -48,6 +56,7 @@ export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: Detec
     timeZone: getTimeZone(adapter),
     conflicts: pairs
       .sort((a, b) => a.start - b.start || a.end - b.end)
+      .slice(0, MAX_CONFLICTS)
       .map(({ ids, start, end }) => {
         const from = adapter.fromMillis(start);
         const to = adapter.fromMillis(end);
@@ -59,5 +68,6 @@ export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: Detec
           minutes: Math.round((end - start) / 60_000),
         };
       }),
+    truncated: pairs.length > MAX_CONFLICTS,
   };
 }

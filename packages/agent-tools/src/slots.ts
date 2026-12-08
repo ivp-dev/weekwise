@@ -1,7 +1,7 @@
 import { formatTimelineRange, type DateAdapter } from "@weekwise/core";
 
 import { AgentToolError, atTimeOfDay, getTimeZone, parseIso } from "./iso";
-import { findFreeSlotsInput, type FindFreeSlotsInput } from "./schemas";
+import { findFreeSlotsInput, INPUT_LIMITS, type FindFreeSlotsInput } from "./schemas";
 import { parseInput } from "./validate";
 
 /** Monday–Friday. */
@@ -108,6 +108,8 @@ export function findFreeSlots<TDate>(adapter: DateAdapter<TDate>, input: FindFre
 
   const range: Interval = [toMillis(options.range.start, "range.start"), toMillis(options.range.end, "range.end")];
   if (range[1] <= range[0]) throw new AgentToolError("range.end must be later than range.start.");
+  if (range[1] - range[0] > INPUT_LIMITS.rangeDays * 86_400_000)
+    throw new AgentToolError(`range is longer than ${INPUT_LIMITS.rangeDays} days: search a shorter period.`);
 
   const buffer = options.buffer * 60_000;
   const busy = mergeIntervals(
