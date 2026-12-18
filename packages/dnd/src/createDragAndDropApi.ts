@@ -33,6 +33,7 @@ export const createDragAndDropApi = ({
       isActive: (element) => context.isActive(element),
       isDragging: () => context.isDragging(),
       isOver: (element) => context.isOver(element),
+      cancelDrag: () => context.abortPointerDrag?.(),
       setTransform(transform: Partial<Transform>) {
         setState(({ overlay }) => ({
           overlay: { ...overlay, transform: { ...overlay.transform, ...transform } },

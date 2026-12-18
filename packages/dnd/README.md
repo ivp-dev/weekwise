@@ -203,6 +203,7 @@ new and the previous state on every change.
 | `droppable.dropOperation` | The operation a drop would perform now, or `"cancel"`. |
 | `droppable.allowedOperations` | Bit set of `DROP_OPERATION` flags, after modifier keys. |
 | `isDragging()`, `canDrop()`, `isOver(element)`, `isActive(element)` | Shortcuts over the fields above. |
+| `cancelDrag()` | Cancels the pointer drag in progress, as Escape does, e.g. when its view goes away. A native drag goes on. |
 | `overlay.transform`, `setTransform()`, `getTransform()` | A free-form box (`x`, `y`, `left`, `top`, `width`, `height`) for drawing your own drag preview. |
 
 ### `trackPointer(down, threshold, gesture, touchDelay?)`

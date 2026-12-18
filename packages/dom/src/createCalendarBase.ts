@@ -13,6 +13,7 @@ import {
   resolveEventChange,
   resolveView,
   ROW_HEIGHTS,
+  TOUCH_HOLD_DELAY,
   transferDay,
   type CalendarDate,
   type CalendarSize,
@@ -22,6 +23,8 @@ import {
   type EventKey,
   type EventMap,
 } from "@weekwise/core";
+
+import { createDragAndDropApi } from "@weekwise/dnd";
 
 import { h } from "./dom";
 import type { CalendarBaseInstance, CalendarBaseOptions, MonthDayContent } from "./types";
@@ -67,6 +70,8 @@ export function createCalendarBase<TValue, TDate = Date>(
 
   const root = h("div", { class: "ww-calendar" });
   container.append(root);
+  // events are dragged by the pointer, as in the React calendar: a touch after a long press
+  const dnd = createDragAndDropApi({ input: "pointer", touchDelay: TOUCH_HOLD_DELAY });
 
   // Layout for the container's width: compact in a widget, narrow on a phone.
   let size: CalendarSize = "regular";
@@ -146,6 +151,8 @@ export function createCalendarBase<TValue, TDate = Date>(
 
   function render() {
     if (destroyed) return;
+    // a drag does not outlive the view it started in
+    dnd.getState().cancelDrag();
     for (const cleanup of cleanups.splice(0)) cleanup();
 
     const dateUtils = options.adapter;
@@ -258,6 +265,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       today: () => navigate(0),
       refresh: () => queueMicrotask(render),
       onCleanup: (fn) => void cleanups.push(fn),
+      dnd,
     };
 
     // Keep the timeline scroll position across re-renders.
@@ -328,6 +336,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      dnd.getState().cancelDrag();
       resizeObserver?.disconnect();
       for (const cleanup of cleanups.splice(0)) cleanup();
       root.remove();

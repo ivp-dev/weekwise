@@ -56,7 +56,15 @@ function mockLayout() {
 
 function pointer(type: string, target: EventTarget, x: number, y: number) {
   target.dispatchEvent(
-    new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, button: 0 })
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+    })
   );
 }
 
