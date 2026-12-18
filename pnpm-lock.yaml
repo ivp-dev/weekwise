@@ -491,6 +491,9 @@ importers:
       '@weekwise/core':
         specifier: workspace:^
         version: link:../core
+      '@weekwise/dnd':
+        specifier: workspace:^
+        version: link:../dnd
     devDependencies:
       '@playwright/test':
         specifier: 'catalog:'
