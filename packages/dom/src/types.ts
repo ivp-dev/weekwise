@@ -3,6 +3,8 @@ import type {
   CalendarView,
   DateAdapter,
   EventKey,
+  EventOccurrence,
+  Recurrence,
   MonthViewOptions as CoreMonthViewOptions,
   YearViewOptions as CoreYearViewOptions,
   DayWeekViewOptions,
@@ -19,16 +21,25 @@ export type EventContent = string | Node;
  * Which part of an event `renderEvent` draws: an event across several days is drawn once a day
  * (or once a week in the month view), and `isStart` / `isEnd` tell whether this part holds its
  * start or its end. `allDay` is true for an all-day event (see `eventAllDayResolver`): it has no
- * time to show.
+ * time to show. `occurrence` is set on each occurrence of a recurring event (see
+ * `eventRecurrenceResolver`): the item is the series, and `occurrence.start` is this one's start,
+ * for its time and for acting on it alone.
  */
-export type EventPart = { isStart: boolean; isEnd: boolean; allDay: boolean };
+export type EventPart<TDate = Date> = {
+  isStart: boolean;
+  isEnd: boolean;
+  allDay: boolean;
+  occurrence?: EventOccurrence<TDate>;
+};
 
 /**
  * What an event is after the user's change: `allDay` is true when it is an all-day event (it
  * was dropped in the row above the timeline, or was one and stays one), false when it is at a
- * time of day. An all-day event's `start` and `end` are midnights.
+ * time of day. An all-day event's `start` and `end` are midnights. `occurrence` is set when the
+ * user changed one occurrence of a recurring event (see `eventRecurrenceResolver`): the item is
+ * the series, and what changes, this occurrence, the following ones or all, is yours to decide.
  */
-export type EventChangeKind = { allDay: boolean };
+export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: EventOccurrence<TDate> };
 
 /** What the month view's `renderDay` may return: content, or nothing to leave the day plain. */
 export type MonthDayContent = EventContent | null | undefined;
@@ -98,8 +109,14 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * an event from midnight to midnight.
    */
   eventAllDayResolver?: (item: TValue) => boolean;
+  /**
+   * How an item repeats, if it does: a `Recurrence` (`{ frequency: "weekly", weekDays: [1, 3] }`)
+   * or RRULE text (`"FREQ=WEEKLY;BYDAY=MO,WE"`). Each occurrence in the dates shown is then an
+   * event of its own, and the callbacks get the occurrence the user acted on.
+   */
+  eventRecurrenceResolver?: (item: TValue) => Recurrence<TDate> | string | null | undefined;
   /** Renders an event's content, or a part of it (see {@link EventPart}). Defaults to the event key. */
-  renderEvent?: (item: TValue, view: CalendarView, part: EventPart) => EventContent;
+  renderEvent?: (item: TValue, view: CalendarView, part: EventPart<TDate>) => EventContent;
   /**
    * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
    * `yearView()`: only those given are offered, and only their code is in your bundle. With one
@@ -134,16 +151,16 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   /** Customizes the drag/resize/create preview label. */
   pointerPreviewFormat?: (from: TDate, to: TDate) => string;
   /** An event was moved or resized; `kind` tells whether it is all-day now. */
-  onEventChange?: (item: TValue, start: TDate, end: TDate, kind: EventChangeKind) => void;
+  onEventChange?: (item: TValue, start: TDate, end: TDate, kind: EventChangeKind<TDate>) => void;
   /**
    * A new event was drawn on the timeline or along the row of all-day events, or a month day
    * or a day of that row was double-clicked; `kind` tells whether it is all-day.
    */
-  onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind) => void;
+  onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind<TDate>) => void;
   /** An event was double-clicked, or Enter was pressed on it. */
-  onEventEdit?: (item: TValue) => void;
+  onEventEdit?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
   /** Delete or Backspace was pressed on a focused event. */
-  onEventDelete?: (item: TValue) => void;
+  onEventDelete?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
   /** The user switched the view. */
   onChangeView?: (view: CalendarView) => void;
   /** The user navigated to another date. */

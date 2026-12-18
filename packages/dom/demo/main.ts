@@ -11,18 +11,28 @@ import {
   createCalendar,
   createCalendarBase,
   dayView,
+  excludeOccurrence,
   monthView,
   weekView,
   yearView,
   type CalendarOptions,
   type CalendarView,
+  type Recurrence,
 } from "../src";
 
-type DemoEvent = { id: string; title: string; start: Date; end: Date; kind?: "meeting"; allDay?: boolean };
+type DemoEvent = {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  kind?: "meeting";
+  allDay?: boolean;
+  rule?: Recurrence;
+};
 
 // Query parameters configure the demo for e2e tests: ?view=month&timeFrame&static&disabled&empty&locale=ru,
 // ?year for every view with the year (createCalendarBase), ?allDay for all-day events in a row
-// above the timeline
+// above the timeline, ?recurring for Gym every day at 07:00 from three days ago, but tomorrow
 const params = new URLSearchParams(location.search);
 
 const at = (dayOffset: number, hour: number, minute = 0) => {
@@ -43,6 +53,17 @@ let events: DemoEvent[] = params.has("empty")
         ? [
             { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
             { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
+          ]
+        : []),
+      ...(params.has("recurring")
+        ? [
+            {
+              id: "7",
+              title: "Gym",
+              start: at(-3, 7),
+              end: at(-3, 8),
+              rule: { frequency: "daily", exclude: [at(1, 7)] } satisfies Recurrence,
+            },
           ]
         : []),
     ];
@@ -72,11 +93,29 @@ const options: CalendarOptions<DemoEvent> = {
   eventKeyResolver: (event) => event.id,
   eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
   eventAllDayResolver: params.has("allDay") ? (event) => event.allDay ?? false : undefined,
+  eventRecurrenceResolver: (event) => event.rule,
   eventClassName: (event) => (event.kind === "meeting" ? "event--meeting" : undefined),
   renderEvent: (event) => event.title,
-  onEventChange(event, start, end, { allDay }) {
-    log.push({ type: "change", id: event.id, start: start.toISOString(), end: end.toISOString(), allDay });
-    events = events.map((item) => (item.id === event.id ? { ...item, start, end, allDay } : item));
+  onEventChange(event, start, end, { allDay, occurrence }) {
+    log.push({
+      type: "change",
+      id: event.id,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      allDay,
+      occurrence: occurrence?.index,
+    });
+    // one occurrence of a series: it leaves the series, as an event of its own
+    events = occurrence
+      ? events.flatMap((item) =>
+          item.id === event.id && item.rule
+            ? [
+                { ...item, rule: excludeOccurrence(item.rule, occurrence.start) },
+                { ...item, id: `${item.id}-${occurrence.index}`, start, end, allDay, rule: undefined },
+              ]
+            : [item]
+        )
+      : events.map((item) => (item.id === event.id ? { ...item, start, end, allDay } : item));
     calendar.update({ items: events });
   },
   onEventCreate(start, end, { allDay }) {
@@ -84,12 +123,16 @@ const options: CalendarOptions<DemoEvent> = {
     events = [...events, { id: String(Date.now()), title: "New event", start, end, allDay }];
     calendar.update({ items: events });
   },
-  onEventEdit(event) {
-    log.push({ type: "edit", id: event.id });
+  onEventEdit(event, occurrence) {
+    log.push({ type: "edit", id: event.id, occurrence: occurrence?.index });
   },
-  onEventDelete(event) {
-    log.push({ type: "delete", id: event.id });
-    events = events.filter((item) => item.id !== event.id);
+  onEventDelete(event, occurrence) {
+    log.push({ type: "delete", id: event.id, occurrence: occurrence?.index });
+    events = occurrence
+      ? events.map((item) =>
+          item.id === event.id && item.rule ? { ...item, rule: excludeOccurrence(item.rule, occurrence.start) } : item
+        )
+      : events.filter((item) => item.id !== event.id);
     calendar.update({ items: events });
   },
   onChangeView: (view) => log.push({ type: "view", view }),
