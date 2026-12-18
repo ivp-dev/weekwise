@@ -182,6 +182,29 @@ describe("a pointer source", () => {
     expect(await items[0]?.getText(TASK)).toBe("task-1");
     expect(onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ dropOperation: "copy", source }));
   });
+
+  it("is cancelled by cancelDrag, as by Escape", () => {
+    const api = createDragAndDropApi({ input: "pointer" });
+    const source = el(page);
+    const target = el(page);
+    const onDragEnd = vi.fn();
+    api.getState().registerDragSource(source, { getItems: () => [{ [TASK]: "task-1" }], onDragEnd });
+    const { onDrop, onDropExit } = registerTaskTarget(api, target);
+
+    pointer(source, "pointerdown");
+    pointer(target, "pointermove", 10, 0);
+    api.getState().cancelDrag();
+
+    expect(api.getState().isDragging()).toBe(false);
+    expect(onDropExit).toHaveBeenCalledTimes(1);
+    expect(onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ dropOperation: "cancel" }));
+    // the pointer is no longer followed: its release drops nothing
+    pointer(target, "pointerup", 10, 0);
+    expect(onDrop).not.toHaveBeenCalled();
+    // and nothing happens with no drag
+    api.getState().cancelDrag();
+    expect(onDragEnd).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a source with a selector", () => {

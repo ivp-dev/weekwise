@@ -9,17 +9,25 @@ import {
   groupEventsByDay,
   resizeEventDays,
   toDayMinutes,
-  TOUCH_HOLD_DELAY,
   type CalendarDate,
+  type EventData as CoreEventData,
   type EventKey,
   type EventMap,
   type MonthBar as CoreMonthBar,
 } from "@weekwise/core";
 
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
+type EventData = CoreEventData<unknown, CalendarDate>;
 
 import { blockTouchScroll, h, inheritTheme, setDragCursor, trackPointer } from "../dom";
-import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
+import {
+  bindEventShortcuts,
+  dragCursorOf,
+  EVENT_DRAG_TYPE,
+  eventDragItems,
+  parseKey,
+  type ViewContext,
+} from "./context";
 
 /** Lanes of events under the day numbers; more events collapse into "+N more". */
 const MAX_LANES = 3;
@@ -243,48 +251,47 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     });
   };
 
-  // Drag an event to another day, keeping its time; a multi-day event moves by as many
-  // days as it is dragged, by whichever of its days it was grabbed. A touch drags after a
-  // long press: a swipe scrolls the page.
+  // Stretching by an edge is this view's gesture; a press on the rest of a bar is the store's drag.
+  // A touch on a bar resizes or drags after a long press: a swipe scrolls the page.
   blockTouchScroll(body);
   body.addEventListener("pointerdown", (down) => {
     if (down.button !== 0 || ctx.disabled || session?.isTracking()) return;
-    const element = (down.target as Element).closest<HTMLElement>(".ww-month__event");
-    const event = element && ctx.eventMap.get(parseKey(element, ctx));
-    if (!element || !event) return;
-
     const handle = (down.target as Element).closest<HTMLElement>(".ww-month__resize");
-    if (handle) {
-      down.stopPropagation();
-      startResize(down, event.key, handle.dataset.edge === "start" ? "start" : "end");
-      return;
-    }
+    const element = handle?.closest<HTMLElement>(".ww-month__event");
+    const event = element && ctx.eventMap.get(parseKey(element, ctx));
+    if (!handle || !event) return;
+    // the store gives up a press that is prevented: the bar is not dragged
+    down.preventDefault();
+    down.stopPropagation();
+    startResize(down, event.key, handle.dataset.edge === "start" ? "start" : "end");
+  });
 
-    const sourceIndex = cellIndexAt(down.clientX, down.clientY);
-    let ghost: HTMLElement | null = null;
-    let over: HTMLElement | null = null;
-    let targetIndex = -1;
-    const setOver = (cell: HTMLElement | null) => {
-      over?.classList.remove("ww-month__day--over");
-      over = cell;
-      over?.classList.add("ww-month__day--over");
-    };
-    const cleanup = () => {
-      ghost?.remove();
-      setOver(null);
-      element.classList.remove("ww-month__event--dragging");
-      setDragCursor(null);
-      session = null;
-    };
+  // Drag an event to another day, keeping its time; a multi-day event moves by as many days as it
+  // is dragged, by whichever of its days it was grabbed. A bar is a drag source of the calendar's
+  // store, each day a drop target.
+  const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
+  /** The dragged event, the day it was grabbed by, and its ghost under the pointer. */
+  let moving: { event: EventData; element: HTMLElement; sourceIndex: number; ghost: HTMLElement } | null = null;
+  let over: HTMLElement | null = null;
+  const setOver = (cell: HTMLElement | null) => {
+    over?.classList.remove("ww-month__day--over");
+    over = cell;
+    over?.classList.add("ww-month__day--over");
+  };
 
-    session = trackPointer(
-      down,
-      4,
-      {
-        onStart: () => {
+  if (!ctx.disabled) {
+    ctx.onCleanup(
+      registerDragSource(body, {
+        selector: ".ww-month__event[data-key]",
+        getItems: eventDragItems,
+        getAllowedDropOperations: () => ["move"],
+        onDragStart: ({ source: element, x, y }) => {
+          const event = ctx.eventMap.get(parseKey(element, ctx));
+          if (!event) return;
+          const sourceIndex = cellIndexAt(x, y);
           const rect = element.getBoundingClientRect();
           const cellWidth = cells[sourceIndex]?.getBoundingClientRect().width ?? rect.width;
-          ghost = h(
+          const ghost = h(
             "div",
             {
               class: ctx.eventClass(
@@ -301,37 +308,54 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
           inheritTheme(element, ghost);
           document.body.append(ghost);
           element.classList.add("ww-month__event--dragging");
+          moving = { event, element, sourceIndex, ghost };
           setDragCursor("grabbing");
         },
-        onMove: (e) => {
-          if (ghost) {
-            ghost.style.left = `${e.clientX + 8}px`;
-            ghost.style.top = `${e.clientY + 8}px`;
+        onDragMove: ({ x, y }) => {
+          const cursor = dragCursorOf(ctx);
+          if (moving) {
+            moving.ghost.style.left = `${x + 8}px`;
+            moving.ghost.style.top = `${y + 8}px`;
+            moving.ghost.classList.toggle("ww-month__event--blocked", cursor === "not-allowed");
           }
-          const index = cellIndexAt(e.clientX, e.clientY);
-          targetIndex = index >= 0 && canEditDay(days[index]) ? index : -1;
-          setOver(targetIndex >= 0 ? cells[targetIndex] : null);
-          ghost?.classList.toggle("ww-month__event--blocked", targetIndex < 0);
-          setDragCursor(targetIndex >= 0 ? "grabbing" : "not-allowed");
+          setDragCursor(cursor);
         },
-        onEnd: () => {
-          cleanup();
-          const target = days[targetIndex];
-          const source = days[sourceIndex];
-          const shift = target && source ? toDayMinutes(dateUtils, source, target) / (24 * 60) : 0;
-          if (shift !== 0) {
+        onDragEnd: ({ dropOperation }) => {
+          moving?.ghost.remove();
+          moving?.element.classList.remove("ww-month__event--dragging");
+          moving = null;
+          setOver(null);
+          setDragCursor(null);
+          if (dropOperation !== "cancel") ctx.refresh();
+        },
+      })
+    );
+
+    cells.forEach((cell, index) => {
+      ctx.onCleanup(
+        registerDropTarget(cell, {
+          data: { index },
+          getDropOperation: (types) => (types.has(EVENT_DRAG_TYPE) && canEditDay(days[index]) ? "move" : "cancel"),
+          onDropMove: () => setOver(cell),
+          onDropExit: () => {
+            if (over === cell) setOver(null);
+          },
+          onDrop: () => {
+            if (!moving) return;
+            const { event, sourceIndex } = moving;
+            const target = days[index];
+            const source = days[sourceIndex];
+            const shift = target && source ? toDayMinutes(dateUtils, source, target) / (24 * 60) : 0;
+            if (shift === 0) return;
             ctx.changeEvent(event.key, dateUtils.addDays(dateUtils.getStartOfDay(event.date), shift), {
               from: dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date),
               duration: event.duration,
             });
-          }
-          ctx.refresh();
-        },
-        onCancel: cleanup,
-      },
-      TOUCH_HOLD_DELAY
-    );
-  });
+          },
+        })
+      );
+    });
+  }
 
   // A click on a day, outside its events, reports the day.
   const clickedDay = (target: EventTarget | null) => {
