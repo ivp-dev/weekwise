@@ -153,9 +153,15 @@ export default class TemporalAdapter implements DateAdapter<ZonedDateTime> {
    * a `Date` or a timestamp (milliseconds; nanoseconds as a bigint) is that moment seen from
    * this zone; a PlainDateTime or a PlainDate (at midnight) is that wall-clock time here; a
    * string is ISO 8601: with a zone or an offset it is that moment, without one a wall-clock
-   * time here.
+   * time here. A date in another calendar (`[u-ca=hebrew]`) is the same day in the ISO one,
+   * which the adapter's fields and arithmetic count in.
    */
   private _z(value: TemporalInput = this.getNow()): ZonedDateTime {
+    const date = this._zoned(value);
+    return date.calendarId === "iso8601" ? date : date.withCalendar("iso8601");
+  }
+
+  private _zoned(value: TemporalInput): ZonedDateTime {
     if (value instanceof Temporal.ZonedDateTime) {
       return value.timeZoneId === this.timeZone ? value : value.withTimeZone(this.timeZone);
     }

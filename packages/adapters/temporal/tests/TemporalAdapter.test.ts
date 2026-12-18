@@ -41,6 +41,21 @@ describe("TemporalAdapter", () => {
       expect(adapter.getStartOfWeek(DATE).equals(at(2024, 5, 13))).toBe(true);
     });
 
+    it("names the Gregorian month the grid shows where the locale has another calendar", () => {
+      // fa defaults to the Persian calendar (15 May is 26 Ordibehesht 1403), th to the Buddhist era
+      const fa = new TemporalAdapter({ locale: "fa", timeZone: TZ });
+      expect(fa.format(DATE, "monthLong")).toBe("مه");
+      expect(fa.format(DATE, "d MMMM yyyy")).toBe("15 مه 2024");
+      expect(fa.parse(fa.format(DATE, "date"), "date").toPlainDate().toString()).toBe("2024-05-15");
+
+      const th = new TemporalAdapter({ locale: "th", timeZone: TZ });
+      expect(th.format(DATE, "date")).toBe("15/05/2024");
+      expect(th.parse("15/05/2024", "date").toPlainDate().toString()).toBe("2024-05-15");
+
+      const ja = new TemporalAdapter({ locale: "ja-JP-u-ca-japanese", timeZone: TZ });
+      expect(ja.format(DATE, "date")).toBe("2024/05/15");
+    });
+
     it("lets patterns be overridden with tokens or Intl options", () => {
       const custom = new TemporalAdapter({
         timeZone: TZ,
@@ -105,6 +120,17 @@ describe("TemporalAdapter", () => {
       expect(adapter.parseISO("2024-05-15T14:30:45.123").equals(DATE)).toBe(true);
       expect(adapter.parseISO("2024-05-15T12:30:45.123Z").equals(DATE)).toBe(true);
       expect(adapter.parseISO("2024-05-15T08:30:45.123-04:00[America/New_York]").equals(DATE)).toBe(true);
+    });
+
+    it("counts dates of other calendars in the ISO one", () => {
+      // 15 May 2024 is 7 Iyar 5784: month 8 of the Hebrew year, which began on 9 May (1 Iyar)
+      const hebrew = DATE.withCalendar("hebrew");
+      expect(adapter.from(hebrew).equals(DATE)).toBe(true);
+      expect(adapter.getMonths(hebrew)).toBe(4);
+      expect(adapter.getStartOfMonth(hebrew).equals(at(2024, 5, 1))).toBe(true);
+      expect(adapter.addMonths(hebrew, 1).equals(at(2024, 6, 15, 14, 30, 45, 123))).toBe(true);
+      expect(adapter.from(Temporal.PlainDate.from("2024-05-15[u-ca=persian]")).equals(at(2024, 5, 15))).toBe(true);
+      expect(adapter.parseISO("2024-05-15T14:30:45.123+02:00[Europe/Berlin][u-ca=japanese]").equals(DATE)).toBe(true);
     });
   });
 
@@ -175,6 +201,19 @@ describe("TemporalAdapter", () => {
       expect(
         new TemporalAdapter({ locale: "ru", timeZone: TZ }).parse("15 мая 2024", "d MMMM yyyy").equals(at(2024, 5, 15))
       ).toBe(true);
+    });
+
+    it("parses the digits the locale writes, and Latin ones", () => {
+      for (const locale of ["fa", "ar-EG", "bn", "th-u-nu-thai"]) {
+        const local = new TemporalAdapter({ locale, timeZone: TZ });
+        const date = at(2024, 5, 15, 14, 30);
+        expect(local.format(date, "date")).not.toMatch(/\d/);
+        expect(local.parse(local.format(date, "date"), "date").equals(at(2024, 5, 15))).toBe(true);
+        expect(local.parse(local.format(date, "dateTimeShort"), "dateTimeShort").equals(date)).toBe(true);
+      }
+      const ar = new TemporalAdapter({ locale: "ar-EG", timeZone: TZ });
+      expect(ar.parse("١٥/٠٥/٢٠٢٤", "dd/MM/yyyy").equals(at(2024, 5, 15))).toBe(true);
+      expect(ar.parse("15/05/2024", "dd/MM/yyyy").equals(at(2024, 5, 15))).toBe(true);
     });
 
     it("tryParse and isMatch reject what does not match or does not exist", () => {
