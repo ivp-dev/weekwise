@@ -227,6 +227,9 @@ catalogs:
     '@vitest/coverage-v8':
       specifier: ^5.1.2
       version: 5.1.2
+    '@vitest/ui':
+      specifier: ^5.1.2
+      version: 5.1.2
     astro:
       specifier: ^7.4.14
       version: 7.4.14
@@ -301,6 +304,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
+      '@vitest/ui':
+        specifier: 'catalog:'
+        version: 5.1.2(vitest@5.1.2)
       jsdom:
         specifier: 'catalog:'
         version: 31.0.1
@@ -327,7 +333,7 @@ importers:
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
       wrangler:
         specifier: 'catalog:'
         version: 4.170.0(@types/node@26.6.11)(vitest@5.1.2)
@@ -616,7 +622,7 @@ importers:
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
 
 packages:
 
@@ -2171,6 +2177,9 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  '@polka/url@1.0.0-next.29':
+    resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
+
   '@poppinss/colors@4.1.6':
     resolution: {integrity: sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg==}
 
@@ -2883,8 +2892,19 @@ packages:
       vite:
         optional: true
 
+  '@vitest/pretty-format@5.1.2':
+    resolution: {integrity: sha512-aaeiHM63x1qrqbna6ojDhSc4IVZ7oTLPlpeqkkt2YwHTMo/uM6FhcCJiCeW75yFgn9i6yrUcIdZSRFv0YjqxTg==}
+
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
+
+  '@vitest/ui@5.1.2':
+    resolution: {integrity: sha512-BLWlcNBuk8vb8RyJYU3ccizWsCRjB5vcuIKMSLK46ClZOR0d1z6PyyfmJ6bJHgWdJSDHTUjCIncni0Tlp2bkhw==}
+    peerDependencies:
+      vitest: 5.1.2
+
+  '@vitest/utils@5.1.2':
+    resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
 
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
@@ -3465,6 +3485,9 @@ packages:
       picomatch:
         optional: true
 
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
   fill-range@7.1.1:
     resolution: {integrity: sha512-YsGpe3WHLK8ZYi4tWDg2Jy3ebRz2rXowDxnld4bkQB00cc/1Zw9AWnC0i9ztDJitivtQvaI9KaLyKrc+hBW0yg==}
     engines: {node: '>=8'}
@@ -3472,6 +3495,9 @@ packages:
   filter-obj@5.1.0:
     resolution: {integrity: sha512-qWeTREPoT7I0bifpPUXtxkZJ1XJzxWtfoWWkdVGqa+eCr3SHW/Ocp89o8vLvbUuQnadybJpjOKu4V+RwO6sGng==}
     engines: {node: '>=14.16'}
+
+  flatted@3.6.1:
+    resolution: {integrity: sha512-y+dSAAo8rcx1/R6Z3XbZkNN2bou7nx+EhemVqSpklBZdLCxJbtCG4WnuGXrDanpFht8umbN0+4BLlf8wtDoLhg==}
 
   flattie@1.1.1:
     resolution: {integrity: sha512-9UbaD6XdAL97+k/n+N7JwX46K/M6Zc6KcFYskrYL8wbBV/Uyk0CTAMY0VT+qiK5PM7AIc9aTWYtq65U7T+aCNQ==}
@@ -4642,6 +4668,10 @@ packages:
     resolution: {integrity: sha512-kkTORPAuxQz2g1QUuN0J8yGWT28tjGBfPOdJ4xT7Vbeu30veKUZQIoID2qGgCDAakaQn59UeZJJ4cFGB8PVP2A==}
     hasBin: true
 
+  sirv@3.0.2:
+    resolution: {integrity: sha512-2wcC/oGxHis/BoHkkPwldgiPSYcpZK3JU28WoMVv55yHJgcZ8rlXvuG9iZggz+sU1d4bRgIGASwyWqjxu3FM0g==}
+    engines: {node: '>=18'}
+
   sisteransi@2.0.1:
     resolution: {integrity: sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA==}
     engines: {node: '>=20'}
@@ -4793,6 +4823,10 @@ packages:
   toidentifier@1.0.1:
     resolution: {integrity: sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==}
     engines: {node: '>=0.6'}
+
+  totalist@3.0.1:
+    resolution: {integrity: sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ==}
+    engines: {node: '>=6'}
 
   tough-cookie@6.0.2:
     resolution: {integrity: sha512-exgYmnmL/sJpR3upZfXG5PoatXQii55xAiXGXzY+sROLZ/Y+SLcp9PgJNI9Vz37HpQ74WvDcLT8eqm+kV3FzrA==}
@@ -5709,7 +5743,7 @@ snapshots:
       dotenv: 16.3.1
       undici: 7.30.2
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -6561,6 +6595,8 @@ snapshots:
     dependencies:
       playwright: 1.65.2
 
+  '@polka/url@1.0.0-next.29': {}
+
   '@poppinss/colors@4.1.6':
     dependencies:
       kleur: 4.1.5
@@ -6831,7 +6867,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -7060,7 +7096,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
 
   '@vitest/istanbul-lib-coverage@2.1.1': {}
 
@@ -7078,7 +7114,27 @@ snapshots:
       msw: 2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta)
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1)
 
+  '@vitest/pretty-format@5.1.2':
+    dependencies:
+      tinyrainbow: 3.2.0
+
   '@vitest/spy@5.1.2': {}
+
+  '@vitest/ui@5.1.2(vitest@5.1.2)':
+    dependencies:
+      '@vitest/utils': 5.1.2
+      fflate: 0.8.4
+      flatted: 3.6.1
+      pathe: 2.0.3
+      sirv: 3.0.2
+      tinyrainbow: 3.2.0
+      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
+
+  '@vitest/utils@5.1.2':
+    dependencies:
+      '@vitest/pretty-format': 5.1.2
+      convert-source-map: 2.0.0
+      tinyrainbow: 3.2.0
 
   abort-controller@3.0.0:
     dependencies:
@@ -7729,11 +7785,15 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fflate@0.8.4: {}
+
   fill-range@7.1.1:
     dependencies:
       to-regex-range: 5.0.1
 
   filter-obj@5.1.0: {}
+
+  flatted@3.6.1: {}
 
   flattie@1.1.1: {}
 
@@ -9490,6 +9550,12 @@ snapshots:
 
   simple-git-hooks@2.14.0: {}
 
+  sirv@3.0.2:
+    dependencies:
+      '@polka/url': 1.0.0-next.29
+      mrmime: 2.0.1
+      totalist: 3.0.1
+
   sisteransi@2.0.1: {}
 
   sitemap@10.0.0:
@@ -9631,6 +9697,8 @@ snapshots:
       is-number: 7.0.0
 
   toidentifier@1.0.1: {}
+
+  totalist@3.0.1: {}
 
   tough-cookie@6.0.2:
     dependencies:
@@ -9863,7 +9931,7 @@ snapshots:
     optionalDependencies:
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1)
 
-  vitest@5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(msw@2.15.0(@types/node@26.6.11)(typescript@7.1.0-beta))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(sass@1.103.0)(yaml@2.9.1))
@@ -9882,6 +9950,7 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.11
       '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
+      '@vitest/ui': 5.1.2(vitest@5.1.2)
       jsdom: 31.0.1
     transitivePeerDependencies:
       - msw

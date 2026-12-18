@@ -7,6 +7,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:ui": "pnpm --filter @weekwise/mcp build:view && vitest --ui",
     "test:e2e": "pnpm -r test:e2e",
     "dev": "pnpm --filter @weekwise/react ladle:serve",
     "dev:dom": "pnpm --filter @weekwise/dom dev",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@vitest/ui": "catalog:",
     "jsdom": "catalog:",
     "lint-staged": "catalog:",
     "oxlint": "catalog:",
