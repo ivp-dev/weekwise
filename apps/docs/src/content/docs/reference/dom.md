@@ -21,7 +21,8 @@ const calendar = createCalendar<Event>(element, options);
 | `eventTimeFrameResolver` | `(item) => { start: Date; end: Date }` | Resolves an item to its time span. |
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
 | `eventAllDayResolver` | `(item) => boolean` | Tells an all-day event: it shows in a row above the timeline. Without it there is no row. |
-| `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay }`) says which part of the event is drawn. |
+| `eventRecurrenceResolver` | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see Recurring events). Each occurrence on screen is an event of its own. |
+| `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence? }`) says which part of the event is drawn, and which occurrence of a recurring event. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
@@ -36,10 +37,10 @@ const calendar = createCalendar<Event>(element, options);
 | `disabled` | `boolean` | Disables all interactions. |
 | `getIsDayDisabled` | `(date) => boolean` | Disables creating and dropping events on a day. |
 | `pointerPreviewFormat` | `(from, to) => string` | Label shown next to the pointer while dragging. |
-| `onEventChange` | `(item, start, end, { allDay }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change. |
+| `onEventChange` | `(item, start, end, { allDay, occurrence }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. |
 | `onEventCreate` | `(start, end, { allDay }) => void` | A new event was drawn, or a day was double-clicked. |
-| `onEventEdit` | `(item) => void` | An event was double-clicked or Enter was pressed on it. |
-| `onEventDelete` | `(item) => void` | Delete was pressed on an event. |
+| `onEventEdit` | `(item, occurrence?) => void` | An event was double-clicked or Enter was pressed on it; `occurrence` for a recurring event. |
+| `onEventDelete` | `(item, occurrence?) => void` | Delete was pressed on an event; `occurrence` for a recurring event. |
 | `onChangeView` | `(view) => void` | The user switched the view. |
 | `onChangeViewValue` | `(date, view) => void` | The user navigated to another date. |
 

@@ -9,13 +9,14 @@ import { isLlmsRender } from "../llms";
 import AllDayDemo from "./demos/AllDayDemo";
 import BlockedTimeDemo from "./demos/BlockedTimeDemo";
 import LocaleDemo from "./demos/LocaleDemo";
+import RecurringDemo from "./demos/RecurringDemo";
 import ThemeDemo from "./demos/ThemeDemo";
 import TimeZoneDemo from "./demos/TimeZoneDemo";
 import WeekDemo from "./demos/WeekDemo";
 import YearDemo from "./demos/YearDemo";
 
 interface Props {
-  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale" | "year" | "all-day";
+  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale" | "year" | "all-day" | "recurring";
   view?: CalendarView;
   height?: number;
 }
@@ -28,6 +29,7 @@ const skip = isLlmsRender(Astro.url);
 {!skip && name === "time-zone" && <TimeZoneDemo client:only="react" />}
 {!skip && name === "blocked-time" && <BlockedTimeDemo client:only="react" />}
 {!skip && name === "all-day" && <AllDayDemo client:only="react" />}
+{!skip && name === "recurring" && <RecurringDemo client:only="react" />}
 {!skip && name === "theme" && <ThemeDemo client:only="react" />}
 {!skip && name === "locale" && <LocaleDemo client:only="react" />}
 {!skip && name === "year" && <YearDemo client:only="react" height={height} />}

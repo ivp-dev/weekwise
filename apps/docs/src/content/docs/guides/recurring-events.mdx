@@ -1,0 +1,145 @@
+---
+title: Recurring events
+description: Events that repeat by days, weeks, months or years, from a rule or RRULE text.
+sidebar:
+  order: 6
+---
+
+import Example from "../../../components/Example.astro";
+import Demo from "../../../components/Demo.astro";
+
+A recurring event repeats by a rule: a standup every weekday, a 1:1 every other week, a review on
+the last Friday of each month. The calendar shows each occurrence in the dates on screen as an
+event of its own. You keep one item for the series, and you decide what a change to one
+occurrence changes.
+
+<Example hint="Drag or resize an occurrence; the select says whether it changes alone, with the following ones or the whole series">
+  <Demo name="recurring" />
+</Example>
+
+## Giving the rule
+
+`eventRecurrenceResolver(item)` returns how an item repeats, or nothing for an event that does
+not. The item's own start and end are the first occurrence. The rule gives the ones after it, at
+the same time of day.
+
+```tsx
+<Calendar
+  {...props}
+  eventTimeFrameResolver={(event) => ({ start: event.start, end: event.end })}
+  eventRecurrenceResolver={(event) => event.rule}
+/>
+```
+
+A rule is an object. Each frequency takes its own fields, and TypeScript rejects a field that
+another frequency would ignore:
+
+| Rule | Repeats |
+| --- | --- |
+| `{ frequency: "daily" }` | every day |
+| `{ frequency: "daily", interval: 2, count: 10 }` | every other day, ten times in all |
+| `{ frequency: "weekly", weekDays: [1, 2, 3, 4, 5] }` | every weekday (0 is Sunday) |
+| `{ frequency: "weekly", interval: 2 }` | every other week, on the event's day |
+| `{ frequency: "monthly" }` | every month, on the event's day of the month |
+| `{ frequency: "monthly", monthDay: -1 }` | on the last day of every month |
+| `{ frequency: "monthly", weekOfMonth: 2, weekDay: 2 }` | on the second Tuesday of every month |
+| `{ frequency: "monthly", weekOfMonth: -1 }` | on the last such weekday as the event's, every month |
+| `{ frequency: "yearly", until: endOfProject }` | every year on the event's date, up to a date |
+
+Every frequency also takes `interval`, `count` (occurrences in all, the first included),
+`until` (the last moment an occurrence may start) and `exclude` (starts of occurrences taken
+out). A month without the day, such as the 31st or 29 February, is skipped, as iCalendar does.
+Occurrences keep their wall-clock time across a daylight saving change.
+
+### RRULE text
+
+Google Calendar, Outlook and iCalendar files store rules as RRULE text. The resolver takes that
+text as it is:
+
+```tsx
+eventRecurrenceResolver={(event) => event.rrule} // "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270630T000000Z"
+```
+
+`parseRecurrenceRule(adapter, text)` and `formatRecurrenceRule(adapter, rule)` convert between
+the text and a rule. The rule can hold FREQ, INTERVAL, COUNT, UNTIL, WKST, BYDAY and
+BYMONTHDAY. A rule with any other part, such as BYSETPOS or BYHOUR, throws an error, so an
+event is never shown on days it does not repeat on. Excluded dates are EXDATE in iCalendar,
+outside the RRULE: give them as `exclude`.
+
+## The occurrences
+
+Each occurrence is an event with a key of its own, `` `${key}:${index}` ``, where `index` is its
+place in the series, counted from 0. Its item is the series' item. The `part` that
+`renderEvent(item, view, part)` gets carries the occurrence:
+
+```tsx
+renderEvent={(event, view, part) => {
+  // the series' item: the occurrence's own start, the series' length
+  const start = part.occurrence?.start ?? event.start;
+  const end = new Date(start.getTime() + event.end.getTime() - event.start.getTime());
+  return <EventCard title={event.title} start={start} end={end} repeats={part.occurrence !== undefined} />;
+}}
+```
+
+`part.occurrence` is `{ seriesKey, index, start, recurrence }`, and `recurrence` is the rule read
+from text when the rule is RRULE text. Only the dates on screen are computed, so a series that
+started years ago costs no more than a new one.
+
+## Changing an occurrence
+
+When the user moves, resizes, edits or deletes an occurrence, the callback says which one:
+
+```tsx
+<Calendar
+  {...props}
+  onEventChange={(event, start, end, { allDay, occurrence }) => …}
+  onEventDelete={(event, occurrence) => …}
+  onEventEdit={(event, occurrence) => …}
+/>
+```
+
+`occurrence` is set for recurring events only, so an event that does not repeat gets the same
+arguments as before. What the change applies to is for your app to decide, for instance with a
+dialog like Google Calendar's. Each choice has a helper:
+
+| Scope | Helper | What to store |
+| --- | --- | --- |
+| This event | `excludeOccurrence(rule, occurrence.start)` | the series without the occurrence, and the moved occurrence as an event of its own |
+| This and following events | `splitRecurrence(adapter, rule, occurrence)` | `before` as the series' rule, and a new series from the new start with `after` |
+| All events | `moveRecurrence(adapter, rule, occurrence.start, start)` | the series' start moved as much as the occurrence, with this rule |
+
+```tsx
+import { excludeOccurrence, moveRecurrence, splitRecurrence } from "@weekwise/react"; // or "@weekwise/dom"
+
+function onEventChange(event, start, end, { occurrence }) {
+  if (!occurrence) return save({ ...event, start, end });
+
+  switch (scope) {
+    case "this":
+      save({ ...event, rule: excludeOccurrence(event.rule, occurrence.start) });
+      return create({ ...event, start, end, rule: undefined });
+    case "following": {
+      const { before, after } = splitRecurrence(adapter, event.rule, occurrence);
+      save({ ...event, rule: before });
+      return create({ ...event, start, end, rule: after });
+    }
+    case "all": {
+      const shift = start.getTime() - occurrence.start.getTime();
+      return save({
+        ...event,
+        start: new Date(event.start.getTime() + shift),
+        end: new Date(event.end.getTime() + shift),
+        rule: moveRecurrence(adapter, event.rule, occurrence.start, start),
+      });
+    }
+  }
+}
+```
+
+`moveRecurrence` moves what the series' start alone would not move: its excluded dates, its
+`until`, and its days. A weekly series on Mondays and Wednesdays, dragged a day later, repeats on
+Tuesdays and Thursdays. `splitRecurrence` shares `count` and `exclude` between the two series.
+
+Deleting works the same way: `excludeOccurrence` for this event, `splitRecurrence`'s `before` for
+this and following events. The DOM package calls `onEventDelete` and `onEventEdit` from the
+keyboard (Delete and Enter) with the occurrence that has the focus.
