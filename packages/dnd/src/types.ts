@@ -78,17 +78,26 @@ export interface DragDropEvent {
 
 export type DragItem = Record<string, string>;
 
-export interface DragStartEvent extends DragDropEvent {
+/** An event of a drag source: the element dragged. */
+export interface DragSourceEvent extends DragDropEvent {
+  /**
+   * The element being dragged: the registered element, or with `selector` the element in it that
+   * matched.
+   */
+  source: HTMLElement;
+}
+
+export interface DragStartEvent extends DragSourceEvent {
   /** The event type. */
   type: "dragstart";
 }
 
-export interface DragMoveEvent extends DragDropEvent {
+export interface DragMoveEvent extends DragSourceEvent {
   /** The event type. */
   type: "dragmove";
 }
 
-export interface DragEndEvent extends DragDropEvent {
+export interface DragEndEvent extends DragSourceEvent {
   /** The event type. */
   type: "dragend";
   /** The drop operation that occurred. */
@@ -96,16 +105,23 @@ export interface DragEndEvent extends DragDropEvent {
 }
 
 export type RegisterDragSourceOptions = {
+  /**
+   * Makes the registered element a container of sources: a drag starts from the element in it that
+   * matches the selector (its closest ancestor that does, inside the container), and a press
+   * elsewhere in the container starts nothing. One registration then serves any number of
+   * elements, added or removed later. With native input the elements need `draggable` themselves.
+   */
+  selector?: string;
   /** Handler that is called when a drag operation is started. */
   onDragStart?: (e: DragStartEvent) => void;
   /** Handler that is called when the drag is moved. */
   onDragMove?: (e: DragMoveEvent) => void;
   /** Handler that is called when the drag operation is ended, either as a result of a drop or a cancellation. */
   onDragEnd?: (e: DragEndEvent) => void;
-  /** A function that returns the items being dragged. */
-  getItems: () => DragItem[];
+  /** A function that returns the items being dragged from `source`, the element dragged. */
+  getItems: (source: HTMLElement) => DragItem[];
   /** Function that returns the drop operations that are allowed for the dragged items. If not provided, all drop operations are allowed. */
-  getAllowedDropOperations?: () => DropOperation[];
+  getAllowedDropOperations?: (source: HTMLElement) => DropOperation[];
 };
 
 export type Transform = Position & Size & Coordinates;
