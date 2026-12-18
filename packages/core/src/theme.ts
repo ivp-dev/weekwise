@@ -22,6 +22,8 @@ export const THEME_PROPERTIES = [
   "--ww-event-border",
   "--ww-event-text",
   "--ww-event-dot",
+  "--ww-all-day-bg",
+  "--ww-all-day-text",
   "--ww-spotlight",
   "--ww-preview-bg",
   "--ww-preview-text",

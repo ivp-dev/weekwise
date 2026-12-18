@@ -30,6 +30,7 @@ import PointerPopover from "../pointer-popover";
 import { DayWeekEventPreview } from "../day-week-event";
 import type { CSSVarStyle } from "../../utils/css";
 
+import AllDayRow from "./AllDayRow";
 import HiddenEvents from "./HiddenEvents";
 import useTimeColumnWidth from "./useTimeColumnWidth";
 
@@ -85,6 +86,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
     hourMax,
     view,
     eventMap,
+    allDayRow,
     preventOutBoundsChanges,
     eventRenderer,
     timeStep,
@@ -206,7 +208,11 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
   const renderEvent = (eventData: MeasuredEventData, idx: number) => {
     return (
       <DayWeekEvent key={eventData.key} data-idx={idx} eventData={eventData}>
-        {eventRenderer.current?.(eventData.value, view, { isStart: eventData.isStart, isEnd: eventData.isEnd })}
+        {eventRenderer.current?.(eventData.value, view, {
+          isStart: eventData.isStart,
+          isEnd: eventData.isEnd,
+          allDay: false,
+        })}
       </DayWeekEvent>
     );
   };
@@ -263,6 +269,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                 );
               })}
             </div>
+            {allDayRow && <AllDayRow days={days} />}
             <div className={styles.root__main}>
               <div ref={bodyRef} className={bodyClassName}>
                 <div
@@ -315,6 +322,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                                 ? eventRenderer.current?.(resizingValue, view, {
                                     isStart: part.isStart,
                                     isEnd: part.isEnd,
+                                    allDay: false,
                                   })
                                 : null}
                             </DayWeekEventPreview>

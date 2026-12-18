@@ -51,6 +51,7 @@ import {
   COLOR_NAMES,
   type Event,
   events,
+  allDayEvents,
   formatTime,
   ellipsisStyle,
   cardEdges,
@@ -61,6 +62,20 @@ import {
 export const Week = () => (
   <Demo>
     <EditableCalendar defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
+  </Demo>
+);
+
+/**
+ * All-day events in a row above the timeline, bars across their days: past two lanes the row
+ * collapses, its label expands it. The month view draws them as solid bars, first in each day.
+ */
+export const AllDay = () => (
+  <Demo>
+    <EditableCalendar
+      defaultViewValue={new Date(2024, 4, 15)}
+      initialEvents={[...allDayEvents, ...events]}
+      eventAllDayResolver={(event) => event.allDay ?? false}
+    />
   </Demo>
 );
 

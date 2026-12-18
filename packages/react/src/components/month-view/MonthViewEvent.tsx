@@ -197,10 +197,12 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
       data-key={String(eventData.key)}
       data-continues-before={eventData.isStart ? undefined : ""}
       data-continues-after={eventData.isEnd ? undefined : ""}
+      data-all-day={eventData.allDay ? "" : undefined}
       onPointerDown={handlePointerDown}
       onDoubleClick={(e) => e.stopPropagation()}
       className={cx(rootProps.className, styles.root__event, {
-        [styles.root__event_span]: multiDay,
+        [styles.root__event_span]: multiDay && !eventData.allDay,
+        [styles.root__event_allDay]: eventData.allDay,
         [styles.root__event_continuesBefore]: !eventData.isStart,
         [styles.root__event_continuesAfter]: !eventData.isEnd,
         [styles.root__event_isDragging]: isDragging,
