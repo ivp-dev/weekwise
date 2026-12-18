@@ -25,10 +25,34 @@ const data: CalendarViewData = {
   hours: { from: 8, to: 19 },
   workingDays: [1, 2, 3, 4, 5],
   events: [
-    { id: "standup", title: "Standup", start: "2026-12-08T09:00:00+01:00", end: "2026-12-08T09:30:00+01:00" },
-    { id: "planning", title: "Planning", start: "2026-12-08T10:00:00+01:00", end: "2026-12-08T12:00:00+01:00" },
-    { id: "lunch", title: "Lunch", start: "2026-12-09T12:00:00+01:00", end: "2026-12-09T13:00:00+01:00" },
-    { id: "offsite", title: "Offsite", start: "2026-12-10T00:00:00+01:00", end: "2026-12-11T00:00:00+01:00" },
+    {
+      id: "standup",
+      title: "Standup",
+      start: "2026-12-08T09:00:00+01:00",
+      end: "2026-12-08T09:30:00+01:00",
+      allDay: false,
+    },
+    {
+      id: "planning",
+      title: "Planning",
+      start: "2026-12-08T10:00:00+01:00",
+      end: "2026-12-08T12:00:00+01:00",
+      allDay: false,
+    },
+    {
+      id: "lunch",
+      title: "Lunch",
+      start: "2026-12-09T12:00:00+01:00",
+      end: "2026-12-09T13:00:00+01:00",
+      allDay: false,
+    },
+    {
+      id: "offsite",
+      title: "Offsite",
+      start: "2026-12-10T00:00:00+01:00",
+      end: "2026-12-11T00:00:00+01:00",
+      allDay: true,
+    },
   ],
   proposals: [
     {

@@ -1,6 +1,6 @@
 import { formatTimelineRange, type DateAdapter } from "@weekwise/core";
 
-import { AgentToolError, atTimeOfDay, getTimeZone, parseIso } from "./iso";
+import { AgentToolError, atTimeOfDay, getTimeZone, parseEventTimes, parseIso } from "./iso";
 import { findFreeSlotsInput, INPUT_LIMITS, type FindFreeSlotsInput } from "./schemas";
 import { parseInput } from "./validate";
 
@@ -114,8 +114,9 @@ export function findFreeSlots<TDate>(adapter: DateAdapter<TDate>, input: FindFre
   const buffer = options.buffer * 60_000;
   const busy = mergeIntervals(
     options.busy.map((item, index): Interval => {
-      const start = toMillis(item.start, `busy[${index}].start`);
-      const end = toMillis(item.end, `busy[${index}].end`);
+      const times = parseEventTimes(adapter, item, `busy[${index}]`);
+      const start = adapter.toMillis(times.start);
+      const end = adapter.toMillis(times.end);
       if (end < start) throw new AgentToolError(`busy[${index}]: end is earlier than start.`);
       return [start - buffer, end + buffer];
     })

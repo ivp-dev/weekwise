@@ -14,8 +14,11 @@ export interface CalendarViewData {
   hours: { from: number; to: number };
   /** Days of the week the user can pick: 0 = Sunday … 6 = Saturday. The others are shown disabled. */
   workingDays: number[];
-  /** Existing events: busy time, shown but not movable. Times are ISO 8601 with offset. */
-  events: { id: string; title: string; start: string; end: string }[];
+  /**
+   * Existing events: busy time, shown but not movable. Times are ISO 8601 with offset; an
+   * all-day event runs from midnight to midnight and is shown in the row above the hours.
+   */
+  events: { id: string; title: string; start: string; end: string; allDay: boolean }[];
   /** Times the agent proposes; the user can pick, move or resize them, or draw another. */
   proposals: { id: string; start: string; end: string; label: string }[];
 }

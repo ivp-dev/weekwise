@@ -67,7 +67,11 @@ describe("show_calendar", () => {
       name: "show_calendar",
       arguments: {
         title: "Design review",
-        events: [{ title: "Standup", start: "2026-12-08T09:00", end: "2026-12-08T09:15" }],
+        events: [
+          { title: "Standup", start: "2026-12-08T09:00", end: "2026-12-08T09:15" },
+          // as calendars export them: the end is the day after the last
+          { title: "Holiday", start: "2026-12-09", end: "2026-12-10", allDay: true },
+        ],
         proposals: [{ start: "2026-12-08T13:00:00Z", end: "2026-12-08T14:00:00Z" }],
         workingDays: [5, 1, 2, 3, 4, 1],
       },
@@ -83,7 +87,20 @@ describe("show_calendar", () => {
       hours: { from: 7, to: 21 },
       workingDays: [1, 2, 3, 4, 5],
       events: [
-        { id: "event-1", title: "Standup", start: "2026-12-08T09:00:00+01:00", end: "2026-12-08T09:15:00+01:00" },
+        {
+          id: "event-1",
+          title: "Standup",
+          start: "2026-12-08T09:00:00+01:00",
+          end: "2026-12-08T09:15:00+01:00",
+          allDay: false,
+        },
+        {
+          id: "event-2",
+          title: "Holiday",
+          start: "2026-12-09T00:00:00+01:00",
+          end: "2026-12-10T00:00:00+01:00",
+          allDay: true,
+        },
       ],
       proposals: [
         {

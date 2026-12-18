@@ -29,6 +29,15 @@ const dateTime = z
       'without one ("2026-12-11T15:00") it is a wall-clock time in `timeZone`.'
   );
 
+const allDay = z
+  .boolean()
+  .optional()
+  .describe(
+    'An all-day event, e.g. a holiday or a trip: `start` and `end` are then calendar days, "YYYY-MM-DD", ' +
+      'the end exclusive (the day after the last), as calendars export them: "2026-12-24" to "2026-12-26" ' +
+      "is two days. They are read as midnights in `timeZone`."
+  );
+
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected 24-hour "HH:mm", e.g. "09:00".');
 
 const weekDay = z.number().int().min(0).max(6);
@@ -68,6 +77,7 @@ export const findFreeSlotsInput = z.strictObject({
       z.strictObject({
         start: dateTime,
         end: dateTime,
+        allDay,
         id: z
           .string()
           .max(INPUT_LIMITS.text)
@@ -77,7 +87,10 @@ export const findFreeSlotsInput = z.strictObject({
     )
     .max(INPUT_LIMITS.busy)
     .default([])
-    .describe("Busy time of every participant, all in one list. Overlaps are fine."),
+    .describe(
+      "Busy time of every participant, all in one list. Overlaps are fine. Leave out all-day events " +
+        "that do not take anyone's time, e.g. birthdays or reminders."
+    ),
   workingHours: z
     .strictObject({
       start: timeOfDay.describe('Start of the working day, "HH:mm".'),
@@ -117,6 +130,7 @@ export const detectConflictsInput = z.strictObject({
         id: z.string().max(INPUT_LIMITS.text).describe("Identifier the result refers to."),
         start: dateTime,
         end: dateTime,
+        allDay,
       })
     )
     .max(INPUT_LIMITS.events)
