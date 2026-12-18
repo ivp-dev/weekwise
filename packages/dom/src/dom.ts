@@ -118,43 +118,6 @@ export function createPointerPreview(themeSource: Element) {
   };
 }
 
-// the pointer gestures of drag and drop: the same touch hold, threshold and Escape in both packages
-export { blockTouchScroll, trackPointer } from "@weekwise/dnd";
-
-/** Scrolls `container` while the pointer is near its top or bottom edge. */
-export function createAutoScroller(container: HTMLElement, onScroll: () => void) {
-  let frame = 0;
-  let speed = 0;
-  const EDGE = 40;
-  const MAX_SPEED = 12;
-
-  const tick = () => {
-    if (!speed) {
-      frame = 0;
-      return;
-    }
-    const before = container.scrollTop;
-    container.scrollTop += speed;
-    if (container.scrollTop !== before) onScroll();
-    frame = requestAnimationFrame(tick);
-  };
-
-  return {
-    update(clientY: number) {
-      const rect = container.getBoundingClientRect();
-      if (clientY < rect.top + EDGE) {
-        speed = -Math.ceil(((rect.top + EDGE - clientY) / EDGE) * MAX_SPEED);
-      } else if (clientY > rect.bottom - EDGE) {
-        speed = Math.ceil(((clientY - (rect.bottom - EDGE)) / EDGE) * MAX_SPEED);
-      } else {
-        speed = 0;
-      }
-      if (speed && !frame) frame = requestAnimationFrame(tick);
-    },
-    stop() {
-      speed = 0;
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-    },
-  };
-}
+// the pointer gestures of drag and drop: the same touch hold, threshold, Escape and auto-scroll
+// in both packages
+export { blockTouchScroll, createAutoScroller, trackPointer } from "@weekwise/dnd";

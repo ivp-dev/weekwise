@@ -236,6 +236,45 @@ opening, under a touch that has held inside `element`. Call it before the first 
 lets a `touchmove` listener prevent scrolling if the listener was there when the touch began. It
 returns a function that removes its listeners.
 
+### `createAutoScroller(options?)`
+
+Scrolls the containers of a moved element while the move is held near their edges, faster
+closer to them. A container scrolls only toward a side the move has gone since it started, so a
+press that begins near an edge does not scroll away under it. Call `update` on every move and
+`stop` when the move ends.
+
+```ts
+import { getScrollableAncestors } from "@weekwise/core";
+import { createAutoScroller, trackPointer } from "@weekwise/dnd";
+
+let tracking;
+const scroller = createAutoScroller({ onScroll: () => tracking.refresh() });
+const containers = getScrollableAncestors(element);
+
+tracking = trackPointer(down, 4, {
+  onMove: (e) => {
+    moveTo(e.clientX, e.clientY);
+    scroller.update({ pointer: { x: e.clientX, y: e.clientY }, containers });
+  },
+  onEnd: () => drop(),
+  onStop: () => scroller.stop(),
+});
+```
+
+| Option         | Default         | Description                                                                                         |
+| -------------- | --------------- | --------------------------------------------------------------------------------------------------- |
+| `acceleration` | `10`            | Pixels scrolled per tick at the very edge.                                                          |
+| `activator`    | `"pointer"`     | What has to be near an edge: `"pointer"`, or `"draggableRect"`, the `activeRect` given to `update`. |
+| `canScroll`    | —               | `(element) => boolean`: a container it returns `false` for is skipped.                              |
+| `interval`     | `5`             | Milliseconds between ticks.                                                                         |
+| `order`        | `"treeOrder"`   | Which container is tried first: `"treeOrder"`, the outermost; `"reversedTreeOrder"`, the innermost. |
+| `threshold`    | `{x: 0.05, y: 0.05}` | The edge zone, as a fraction of the container's size on each axis.                             |
+| `onScroll`     | —               | A container scrolled: the content moved under a pointer that may be still.                          |
+
+`update({ pointer, activeRect?, containers })` takes the scrollable ancestors innermost first, as
+`getScrollableAncestors` of `@weekwise/core` returns them. They are measured once, and again when
+they resize.
+
 ## Notes
 
 - **No native drag image.** The browser's drag ghost is replaced with a transparent pixel;

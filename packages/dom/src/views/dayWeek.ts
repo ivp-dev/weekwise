@@ -255,7 +255,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       hourGhosts.draw(range, !valid);
       if (valid) previewRange(e, range);
       else preview.hide();
-      autoScroll?.update(e.clientY);
+      autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
       return valid ? { date, info: { from: offset + top, duration, allDay: false } } : null;
     },
     hideHour: () => {
@@ -373,7 +373,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     return best;
   };
 
-  const autoScroll = ctx.scrollable ? createAutoScroller(body, () => session?.refresh()) : null;
+  const autoScroll = ctx.scrollable ? createAutoScroller({ onScroll: () => session?.refresh() }) : null;
   let session: ReturnType<typeof trackPointer> | null = null;
   ctx.onCleanup(() => {
     session?.abort();
@@ -475,7 +475,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           spotlight.style.top = `${top * pxPerMinute}px`;
           spotlight.style.height = `${(end - top) * pxPerMinute}px`;
           preview.show(e.clientX, e.clientY, ctx.previewText(date, top, end - top));
-          autoScroll?.update(e.clientY);
+          autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
         },
         onEnd: () => {
           spotlight.remove();
@@ -525,7 +525,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         ghosts.draw(range);
         setDragCursor(next ? null : "not-allowed");
         previewRange(e, range);
-        autoScroll?.update(e.clientY);
+        autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
       },
       onEnd: () => {
         ghosts.remove();
@@ -602,7 +602,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           setDragCursor(valid ? "grabbing" : "not-allowed");
           if (valid) previewRange(e, range);
           else preview.hide();
-          autoScroll?.update(e.clientY);
+          autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
         },
         onEnd: () => {
           ghosts.remove();
