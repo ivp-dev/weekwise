@@ -2,7 +2,7 @@ import { useSyncExternalStoreWithSelector } from "use-sync-external-store/shim/w
 
 import type { DragAndDropSelector, DragAndDropState } from "../types";
 import { useDragAndDropContext } from "./DragAndDropContext";
-import shallowEqual from "./shallowEqual";
+import { shallowEqual } from "@weekwise/core";
 
 /**
  * Subscribes to a slice of the drag and drop store from the nearest `DragAndDropContext`.

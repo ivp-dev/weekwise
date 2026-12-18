@@ -1,7 +1,11 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({
+import { workspaceAliases } from "../../vite.aliases.ts";
+
+export default defineConfig(({ command }) => ({
+  // tests and dev read the workspace packages from their sources
+  resolve: { alias: command === "serve" ? workspaceAliases : {} },
   build: {
     lib: {
       entry: {
@@ -12,7 +16,7 @@ export default defineConfig({
       fileName: (format, name) => `${name}.${format === "es" ? "js" : "cjs"}`,
     },
     rolldownOptions: {
-      external: ["react", "use-sync-external-store/shim/with-selector"],
+      external: ["react", "use-sync-external-store/shim/with-selector", /^@weekwise\//],
       output: { exports: "named" },
     },
     sourcemap: true,
@@ -22,4 +26,4 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.ts"],
   },
-});
+}));

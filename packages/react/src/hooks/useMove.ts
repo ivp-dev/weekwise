@@ -11,6 +11,8 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { HOLD_VIBRATION, TOUCH_HOLD_TOLERANCE } from "@weekwise/core";
+
 import useGlobalListeners from "./useGlobalListeners";
 
 import type { EventBase, MoveData, PointerCoordinates, PointerType, UseMoveParams } from "./useMove.types";
@@ -345,12 +347,6 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
 
   return { listeners, ref };
 }
-
-/** Buzz when a touch hold starts a gesture, in milliseconds. */
-const HOLD_VIBRATION = 10;
-
-/** How far a touch may drift while it holds for `touchDelay`, in pixels. */
-const TOUCH_HOLD_TOLERANCE = 10;
 
 function clearHold(state: MoveData) {
   if (state.holdTimer !== null) {
