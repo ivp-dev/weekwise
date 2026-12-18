@@ -209,3 +209,70 @@ test("brings Temporal where the browser has none", async ({ page }) => {
     "I choose 08/12/2026, 15:00 - 16:00 (2026-12-08T15:00:00+01:00 – 2026-12-08T16:00:00+01:00, Europe/Berlin).",
   ]);
 });
+
+/** Drags from the middle of `from` to the middle of `to`, both in the view's frame. */
+async function dragTo(page: Page, from: Locator, to: Locator) {
+  const a = await from.boundingBox();
+  const b = await to.boundingBox();
+  if (!a || !b) throw new Error("An element is not visible.");
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 5, a.y + a.height / 2, { steps: 3 });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
+
+test.describe("picking days", () => {
+  test("shows the proposed days above the hours and sends the moved days", async ({ page }) => {
+    await page.goto("/?pick=days");
+    const view = page.frameLocator("iframe");
+    const proposals = view.locator(".ww-allday__event.wwa-candidate");
+    await expect(proposals).toHaveCount(2);
+    await expect(view.locator(".ww-dayweek__drawer .wwa-candidate")).toHaveCount(0);
+    await expect(view.locator(".wwa-choice")).toContainText("Tue 8 December – Wed 9 December · 2 days");
+
+    // the two days, grabbed by their Tuesday, dropped on Wednesday
+    const chosen = view.locator(".ww-allday__event.wwa-selected");
+    const wednesday = view.locator('.ww-allday__cell[data-index="2"]');
+    const box = await chosen.boundingBox();
+    const target = await wednesday.boundingBox();
+    if (!box || !target) throw new Error("The proposal is not visible.");
+    await page.mouse.move(box.x + 20, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, box.y + box.height / 2, { steps: 3 });
+    await page.mouse.move(target.x + 20, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(view.locator(".wwa-choice")).toContainText("Wed 9 December – Thu 10 December · 2 days");
+
+    await view.getByRole("button", { name: "Confirm" }).click();
+    await expect(view.getByRole("button", { name: "Chosen" })).toBeDisabled();
+    expect(await messages(page)).toEqual([
+      "I choose Wed 9 December – Thu 10 December (all day: 2026-12-09 – 2026-12-11, the end exclusive; 2 days, Europe/Berlin).",
+    ]);
+  });
+
+  test("keeps proposed days off the hours", async ({ page }) => {
+    await page.goto("/?pick=days");
+    const view = page.frameLocator("iframe");
+    const chosen = view.locator(".ww-allday__event.wwa-selected");
+    await dragTo(page, chosen, view.locator('.ww-dayweek__drawer[data-index="1"]'));
+    await expect(view.locator(".ww-dayweek__drawer .wwa-candidate")).toHaveCount(0);
+    await expect(view.locator(".wwa-choice")).toContainText("Tue 8 December – Wed 9 December · 2 days");
+  });
+
+  test("picks days in the month: a double-clicked day is a day of one's own", async ({ page }) => {
+    await page.goto("/?pick=days&view=month");
+    const view = page.frameLocator("iframe");
+    await expect(view.locator(".ww-month__event.wwa-candidate")).toHaveCount(2);
+    await expect(view.locator(".ww-month__event.wwa-busy", { hasText: "Offsite" })).toBeVisible();
+
+    const day = view.locator(".ww-month__day", { has: view.locator(".ww-month__day-number", { hasText: /^17$/ }) });
+    await day.dblclick({ position: { x: 20, y: 60 } });
+    await expect(view.locator(".wwa-choice")).toContainText("Thu 17 December · 1 day");
+    await view.getByRole("button", { name: "Confirm" }).click();
+    await expect(view.getByRole("button", { name: "Chosen" })).toBeDisabled();
+    expect(await messages(page)).toEqual([
+      "I choose Thu 17 December (all day: 2026-12-17 – 2026-12-18, the end exclusive; 1 day, Europe/Berlin).",
+    ]);
+  });
+});
