@@ -14,6 +14,8 @@ Day, week, month and year calendar with drag-and-drop event management, for Reac
   (into other days too), draw new events on the timeline, stretch multi-day events in the month view.
 - **Multi-day events**: an event across midnight is drawn in every day it covers; in the
   month view it is one bar across its days.
+- **All-day events**: with `eventAllDayResolver` holidays and trips get a row above the
+  timeline; drag them along it, stretch them, or move events between the row and the timeline.
 - **Your data stays yours**: the calendar never changes the events; it reports what the user did.
 - **Any date library, any date type**: the UI talks to dates only through an adapter. Adapters
   for date-fns, Day.js and Luxon work with `Date`; the Temporal adapter with
@@ -148,8 +150,8 @@ place for validation, server calls and undo.
 
 | Callback | When |
 | --- | --- |
-| `onEventChange(item, start, end)` | An event was moved or resized. |
-| `onEventCreate(start, end)` | A new range was drawn on the timeline, or an empty month day was double-clicked. |
+| `onEventChange(item, start, end, { allDay })` | An event was moved or resized; `allDay` says whether it is all-day after the change. |
+| `onEventCreate(start, end, { allDay })` | A new range was drawn on the timeline or along the row of all-day events, or a day was double-clicked. |
 | `onEventEdit(item)`, `onEventDelete(item)` | Double-click or <kbd>Enter</kbd> on an event, and <kbd>Delete</kbd> on a focused event. Currently in `@weekwise/dom` only. |
 | `onChangeView(view)`, `onChangeViewValue(date, view)` | The user switched the view or navigated. |
 
@@ -164,6 +166,8 @@ The view (`"day" | "week" | "month"`) and the visible date can be controlled
 | Drag an event | moves it to another day and/or time; the timeline scrolls near its edges |
 | Drag the top or bottom edge (day/week) | changes the start or end, into other days too |
 | Drag the left or right edge (month) | stretches the event over more or fewer days |
+| Drag a bar of the all-day row, by its middle or its edges | moves or stretches the event by days; dropped on the timeline it becomes an hour |
+| Drop an event of the timeline in the all-day row | makes it an all-day event |
 | <kbd>Esc</kbd> during a drag | cancels it |
 
 Edits snap to `timeStep` minutes (15 by default). `timeFrame: { hourMin, hourMax }` limits

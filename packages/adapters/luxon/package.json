@@ -1,6 +1,6 @@
 {
   "name": "@weekwise/adapter-luxon",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Luxon adapter for the weekwise calendar.",
   "type": "module",
   "main": "./dist/index.cjs",

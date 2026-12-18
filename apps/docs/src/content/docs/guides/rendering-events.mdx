@@ -2,7 +2,7 @@
 title: Rendering events
 description: The calendar positions events; their content is yours.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 `items` is an array of anything. Two resolvers tell the calendar how to read it:
@@ -43,6 +43,8 @@ You render the content of each event yourself; the calendar positions it.
 An event across midnight is drawn in every day it covers. `part.isStart` is `false` on the parts
 that continue from the previous day, `part.isEnd` on those that continue into the next one. The
 same parts carry `data-continues-before` / `data-continues-after` attributes, for CSS.
+`part.allDay` is `true` for an all-day event, which has no time to show: see
+[All-day events](/guides/all-day-events/).
 
 ### Short events
 
@@ -58,7 +60,7 @@ container named `ww-event`: fit its content to the height with a container query
 
 ## DOM
 
-`renderEvent(item, view)` returns a string (inserted as text, never as HTML) or any DOM node.
+`renderEvent(item, view, part)` gets the same `part` as in React and returns a string (inserted as text, never as HTML) or any DOM node.
 `eventClassName(item)` adds classes to an event, and since theme variables cascade, a class can
 recolor a single event:
 

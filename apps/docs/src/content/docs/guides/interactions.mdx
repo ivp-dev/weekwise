@@ -10,15 +10,18 @@ import Demo from "../../../components/Demo.astro";
 
 The calendar is controlled: moving, resizing or creating an event does not change `items`. It
 calls a callback and waits for new `items`; if you don't apply the change, the event snaps back.
-This is the place for validation, server calls and undo.
+This is the place for validation, server calls and undo. The last argument of both callbacks,
+`{ allDay }`, says whether the event is all-day after the change: see
+[All-day events](/guides/all-day-events/).
 
 | Gesture | Result |
 | --- | --- |
-| Drag on an empty part of a day | `onEventCreate(start, end)` |
-| Drag an event | `onEventChange(item, start, end)`: new day and/or time; the timeline scrolls near its edges |
+| Drag on an empty part of a day | `onEventCreate(start, end, { allDay })` |
+| Drag an event | `onEventChange(item, start, end, { allDay })`: new day and/or time; the timeline scrolls near its edges |
 | Drag the top or bottom edge (day, week) | `onEventChange`: new start or end, into other days too |
 | Drag the left or right edge (month) | `onEventChange`: the event covers more or fewer days |
 | Double-click an empty month day | `onEventCreate`: one hour, starting now |
+| Drag, stretch or draw in the row of all-day events, or drop an event between it and the timeline | see [All-day events](/guides/all-day-events/) |
 | Click a month day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | `onDayClick(date)` of the month view, when given: see [Month view](/examples/month-view/#day-content-and-day-clicks) |
 | Click a year day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | opens it in the day view, else the week or month view; `onDayClick(date)` of the year view takes over: see [Year view](/examples/year-view/) |
 | Click a month's name in the year view | opens the month view |
