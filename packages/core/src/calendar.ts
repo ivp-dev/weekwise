@@ -6,6 +6,7 @@
 import type { DateAdapter, WeekDay } from "./DateAdapter";
 import { formatMonthYear, formatTimeOfDay, fromDayMinutes, getDayKey, toDayMinutes } from "./dates";
 import { addMinutesFromStart, DAY_MINUTES, intlFormat } from "./internal";
+import { getOccurrences, parseRecurrenceRule, type Occurrence, type Recurrence } from "./recurrence";
 import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
 
 /** An event starting this many minutes after another lies on it instead of beside it. */
@@ -151,7 +152,20 @@ export interface EventData<TValue = unknown, TDate = Date> {
    * at midnight, and is drawn in the row of all-day events instead of the timeline.
    */
   allDay: boolean;
+  /** Set on each occurrence of a recurring event (see {@link EventResolvers.eventRecurrenceResolver}). */
+  occurrence?: EventOccurrence<TDate>;
   value: TValue;
+}
+
+/**
+ * Where an occurrence of a recurring event is in its series. Its event's `key` is
+ * `` `${seriesKey}:${index}` ``: one key per occurrence; its `value` is the series' item.
+ */
+export interface EventOccurrence<TDate = Date> extends Occurrence<TDate> {
+  /** The key of the item that recurs. */
+  seriesKey: EventKey;
+  /** The rule it recurs by, read from RRULE text when it is given as text. */
+  recurrence: Recurrence<TDate>;
 }
 
 export type EventMap<TValue, TDate = Date> = Map<EventKey, EventData<TValue, TDate>>;
@@ -190,6 +204,12 @@ export interface EventResolvers<TValue, TDate = Date> {
   eventKeyResolver?: (item: TValue) => EventKey;
   /** Whether an item is an all-day event (see {@link EventData.allDay}); none is by default. */
   eventAllDayResolver?: (item: TValue) => boolean;
+  /**
+   * How an item repeats, if it does: a {@link Recurrence}, or the RRULE text of iCalendar
+   * (`"FREQ=WEEKLY;BYDAY=MO,WE"`, see {@link parseRecurrenceRule}). Each occurrence in the
+   * dates shown is then an event, with its {@link EventData.occurrence}.
+   */
+  eventRecurrenceResolver?: (item: TValue) => Recurrence<TDate> | string | null | undefined;
 }
 
 /**
@@ -339,34 +359,85 @@ function defaultTimeFrameResolver<TDate>(dateUtils: DateAdapter<TDate>) {
   return { start, end: dateUtils.addHours(start, 1) };
 }
 
-/** Normalizes user items into calendar events keyed by their key. */
+/**
+ * The dates a view shows, from the first day's midnight up to the midnight after the last:
+ * the day, the week, the 6-week grid of the month, or the weeks of the year's months.
+ */
+export function getViewRange<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  view: CalendarView,
+  viewValue: TDate,
+  startWeek: WeekDay
+): { start: TDate; end: TDate } {
+  const value = normalizeViewValue(dateUtils, view, viewValue, startWeek);
+  switch (view) {
+    case "year": {
+      const start = dateUtils.getStartOfWeek(value, startWeek);
+      const lastMonth = dateUtils.addMonths(value, 11);
+      return { start, end: dateUtils.addDays(dateUtils.getStartOfWeek(lastMonth, startWeek), MONTH_GRID_DAYS) };
+    }
+    case "month": {
+      const start = dateUtils.getStartOfWeek(value, startWeek);
+      return { start, end: dateUtils.addDays(start, MONTH_GRID_DAYS) };
+    }
+    case "week":
+    case "day":
+    default: {
+      const start = dateUtils.getStartOfDay(value);
+      return { start, end: dateUtils.addDays(start, view === "week" ? 7 : 1) };
+    }
+  }
+}
+
+/**
+ * Normalizes user items into calendar events keyed by their key. A recurring item (see
+ * {@link EventResolvers.eventRecurrenceResolver}) is an event for each of its occurrences in
+ * `range`, as {@link getViewRange} gives it; with no range, for its first occurrence only.
+ */
 export function buildEventMap<TValue, TDate>(
   items: readonly TValue[] | undefined,
   resolvers: EventResolvers<TValue, TDate>,
   dateUtils: DateAdapter<TDate>,
-  bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">
+  bounds: Pick<TimeBounds, "hourMin" | "hideMinMaxTime">,
+  range?: { start: TDate; end: TDate }
 ): EventMap<TValue, TDate> {
   const { getMinutes, getHours, getDifferenceInMinutes } = dateUtils;
+  const map: EventMap<TValue, TDate> = new Map();
 
-  return new Map(
-    (items ?? []).map((item, idx) => {
-      const { start, end } = resolvers.eventTimeFrameResolver
-        ? resolvers.eventTimeFrameResolver(item)
-        : defaultTimeFrameResolver(dateUtils);
-      const key = resolvers.eventKeyResolver ? resolvers.eventKeyResolver(item) : (idx + 1).toString();
-      const startMinutes = getMinutes(start);
-      const startHours = getHours(start);
-      const duration = getDifferenceInMinutes(end, start);
+  const toEvent = (key: EventKey, date: TDate, duration: number, allDay: boolean, item: TValue) => {
+    const startEvent = bounds.hideMinMaxTime
+      ? (getHours(date) - bounds.hourMin) * 60 + getMinutes(date)
+      : getHours(date) * 60 + getMinutes(date);
+    return { key, date, duration, allDay, value: item, start: startEvent };
+  };
 
-      const startEvent = bounds.hideMinMaxTime
-        ? (startHours - bounds.hourMin) * 60 + startMinutes
-        : startHours * 60 + startMinutes;
+  (items ?? []).forEach((item, idx) => {
+    const { start, end } = resolvers.eventTimeFrameResolver
+      ? resolvers.eventTimeFrameResolver(item)
+      : defaultTimeFrameResolver(dateUtils);
+    const key = resolvers.eventKeyResolver ? resolvers.eventKeyResolver(item) : (idx + 1).toString();
+    const duration = getDifferenceInMinutes(end, start);
+    const allDay = resolvers.eventAllDayResolver?.(item) ?? false;
 
-      const allDay = resolvers.eventAllDayResolver?.(item) ?? false;
+    const rule = resolvers.eventRecurrenceResolver?.(item);
+    if (rule === null || rule === undefined) {
+      map.set(key, toEvent(key, start, duration, allDay, item));
+      return;
+    }
 
-      return [key, { key, date: start, duration, allDay, value: item, start: startEvent }] as const;
-    })
-  );
+    const recurrence = typeof rule === "string" ? parseRecurrenceRule(dateUtils, rule) : rule;
+    const occurrences = range
+      ? getOccurrences(dateUtils, start, duration, recurrence, range.start, range.end)
+      : [{ index: 0, start }];
+    for (const { index, start: occurrenceStart } of occurrences) {
+      const occurrenceKey = `${key}:${index}`;
+      map.set(occurrenceKey, {
+        ...toEvent(occurrenceKey, occurrenceStart, duration, allDay, item),
+        occurrence: { seriesKey: key, index, start: occurrenceStart, recurrence },
+      });
+    }
+  });
+  return map;
 }
 
 /** Converts a change expressed in minutes into real start/end dates. */
