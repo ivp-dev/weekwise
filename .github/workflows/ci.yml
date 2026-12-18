@@ -36,9 +36,19 @@ jobs:
 
   react18:
     # the peers allow React 18 and 19, the workspace develops on 19: a React 19 API used by
-    # mistake (e.g. `ref` as a prop) breaks here
-    name: Test on React 18
+    # mistake (e.g. `ref` as a prop) breaks here. The unit tests run in jsdom; dragging, touch,
+    # portals and effects in a browser are checked by the React package's e2e tests
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Test on React 18
+            run: pnpm --filter @weekwise/react --filter @weekwise/dnd test
+          - name: E2E on React 18
+            run: pnpm --filter @weekwise/react test:e2e
+            e2e: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -51,7 +61,17 @@ jobs:
           sed -i -E 's/^  (react|react-dom): .*/  \1: ^18.3.1/' pnpm-workspace.yaml
           pnpm install --no-frozen-lockfile
           node -e "const v = require('./packages/react/node_modules/react/package.json').version; console.log('React', v); if (!v.startsWith('18.')) process.exit(1)"
-      - run: pnpm --filter @weekwise/react --filter @weekwise/dnd test
+      - name: Install Playwright browsers
+        if: matrix.e2e
+        run: pnpm --filter @weekwise/react exec playwright install --with-deps chromium webkit
+      - run: ${{ matrix.run }}
+      - name: Upload Playwright report
+        if: failure() && matrix.e2e
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-react18
+          path: packages/react/playwright-report
+          retention-days: 7
 
   e2e:
     name: E2E (Playwright)
