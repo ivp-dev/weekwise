@@ -1,8 +1,4 @@
-/** How far a touch may drift while it holds for the `touchDelay` of `trackPointer`, in pixels. */
-export const TOUCH_HOLD_TOLERANCE = 10;
-
-/** Buzz when a touch hold starts a gesture, in milliseconds. */
-const HOLD_VIBRATION = 10;
+import { HOLD_VIBRATION, TOUCH_HOLD_TOLERANCE } from "@weekwise/core";
 
 // a touch has held and drives a gesture: the page must not scroll or open a menu
 let touchHeld = false;

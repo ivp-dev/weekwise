@@ -1,6 +1,6 @@
-export type Coordinates = { x: number; y: number };
-export type Position = { left: number; top: number };
-export type Size = { width: number; height: number };
+import type { Coordinates, Position, Size } from "@weekwise/core";
+
+export type { Coordinates, Position, Size };
 
 export type DropOperation = "copy" | "link" | "move" | "cancel";
 

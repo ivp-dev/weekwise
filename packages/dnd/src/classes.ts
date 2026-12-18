@@ -6,7 +6,7 @@ import type {
   RegisterDragSourceOptions,
   SetDragAndDropState,
 } from "./types";
-import { isNodeInDocument, pointOf } from "./utils";
+import { pointOf } from "./utils";
 
 /**
  * Delay before watching for a removed drag source: the browser keeps dispatching
@@ -80,7 +80,7 @@ export class EnterLeaveCounter {
     const prevSize = this._entered.size;
 
     for (const node of this._entered.values()) {
-      if (!isNodeInDocument(node) || !node.contains(enteringNode as Node)) {
+      if (!node.isConnected || !node.contains(enteringNode as Node)) {
         this._entered.delete(node);
       }
     }
@@ -97,7 +97,7 @@ export class EnterLeaveCounter {
     this._entered.delete(leavingNode as Node);
 
     for (const node of this._entered.values()) {
-      if (!isNodeInDocument(node)) {
+      if (!node.isConnected) {
         this._entered.delete(node);
       }
     }
@@ -186,7 +186,7 @@ export class DragSourceWatcher {
   private _endDragIfSourceWasRemoved = (e: MouseEvent): void => {
     const node = this._dragSource;
 
-    if (node === null || isNodeInDocument(node)) {
+    if (node === null || node.isConnected) {
       return;
     }
 
