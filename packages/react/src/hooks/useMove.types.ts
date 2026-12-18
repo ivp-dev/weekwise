@@ -16,17 +16,6 @@ export interface PointerCoordinates {
   clientY: number;
 }
 
-export interface MoveData extends PointerCoordinates {
-  activePointId: number | null;
-  initialClientX: number;
-  initialClientY: number;
-  isDistanceReached: boolean;
-  /** Pending start of a touch that holds for `touchDelay`. */
-  holdTimer: ReturnType<typeof setTimeout> | null;
-  /** A touch gesture is under way: the page must not scroll under it. */
-  isTouchActive: boolean;
-}
-
 export interface UseMoveParams {
   /** The minimum distance in pixels that a move event should be considered. */
   distance?: number;
@@ -41,6 +30,8 @@ export interface UseMoveParams {
   onMove: (e: MoveEvent) => void;
   /** Handler that is called when a move interaction ends. */
   onMoveEnd: (e: MoveEndEvent) => void;
+  /** Handler that is called when a move is cancelled: Escape, or the browser took the pointer. */
+  onMoveCancel: () => void;
 }
 
 interface BaseMoveEvent extends EventBase {

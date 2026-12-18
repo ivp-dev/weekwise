@@ -309,6 +309,8 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         });
       }
     },
+    // Escape: no new event
+    onMoveCancel: () => actions.stop({ x: 0, y: 0 }),
   });
 
   const drawerContextValue = useMemo(() => ({ drawerRef: rootRef }), []);
