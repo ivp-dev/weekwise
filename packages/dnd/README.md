@@ -164,6 +164,37 @@ new and the previous state on every change.
 | `isDragging()`, `canDrop()`, `isOver(element)`, `isActive(element)` | Shortcuts over the fields above. |
 | `overlay.transform`, `setTransform()`, `getTransform()` | A free-form box (`x`, `y`, `left`, `top`, `width`, `height`) for drawing your own drag preview. |
 
+### `trackPointer(down, threshold, gesture, touchDelay?)`
+
+The pointer gesture under pointer input, for gestures that are not a drag onto drop targets,
+such as resizing or drawing. From the press `down`, it starts once the pointer moves
+`threshold` pixels. With a `touchDelay` in milliseconds, a touch starts it only after holding
+still that long, with a short buzz where the device can; a touch that moves earlier scrolls the
+page. Escape cancels it.
+
+```ts
+import { blockTouchScroll, trackPointer } from "@weekwise/dnd";
+
+blockTouchScroll(handle);
+handle.addEventListener("pointerdown", (down) => {
+  trackPointer(down, 4, {
+    onStart: () => {}, // return false to give the gesture up
+    onMove: (e) => resizeTo(e.clientX),
+    onEnd: (e) => commit(e.clientX),
+    onCancel: () => revert(), // Escape or a cancelled pointer
+  }, 500);
+});
+```
+
+It returns `abort()`, `refresh()` (runs `onMove` again at the last position, e.g. after the
+content scrolled) and `isTracking()`. `gesture.onStop` runs whenever the pointer stops being
+followed, whether the gesture started or not.
+
+`blockTouchScroll(element)` stops the page from scrolling, and Android's context menu from
+opening, under a touch that has held inside `element`. Call it before the first touch: iOS only
+lets a `touchmove` listener prevent scrolling if the listener was there when the touch began. It
+returns a function that removes its listeners.
+
 ## Notes
 
 - **No native drag image.** The browser's drag ghost is replaced with a transparent pixel;

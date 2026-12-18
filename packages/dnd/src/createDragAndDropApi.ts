@@ -1,5 +1,6 @@
 import { DragSourceWatcher, DragTypes, EnterLeaveCounter, ItemDragTypes } from "./classes";
-import { BITS_TO_EFFECT_ALLOWED, DROP_OPERATION, DROP_OPERATION_TO_DROP_EFFECT, TOUCH_HOLD_TOLERANCE } from "./const";
+import { BITS_TO_EFFECT_ALLOWED, DROP_OPERATION, DROP_OPERATION_TO_DROP_EFFECT } from "./const";
+import { blockTouchScroll, trackPointer } from "./pointer";
 import type {
   Coordinates,
   DragAndDropApi,
@@ -189,8 +190,6 @@ const createDragAndDropState = (
   const dropTargetOptions = new Map<HTMLElement, RegisterDropTargetOptions>();
   // Ends the pointer drag in progress, as a cancellation: at most one at a time.
   let abortPointerDrag: (() => void) | null = null;
-  // a touch has held and drags: the page must not scroll or open a menu
-  let touchHeld = false;
 
   /**
    * The drop targets under the point, innermost first, as a native event path. The topmost element
@@ -232,7 +231,6 @@ const createDragAndDropState = (
    */
   function trackPointerDrag(element: HTMLElement, options: RegisterDragSourceOptions, down: PointerEvent) {
     const doc = element.ownerDocument;
-    let started = false;
     let point = pointOf(down);
     let pointerTarget: EventTarget | null = down.target;
     let items: DragItem[] = [];
@@ -240,7 +238,6 @@ const createDragAndDropState = (
     let allowedBits: number = DROP_OPERATION.none;
     // the drop targets under the pointer, innermost first
     let targets: HTMLElement[] = [];
-    let holdTimer = down.pointerType === "touch" && touchDelay > 0 ? setTimeout(handleHold, touchDelay) : null;
 
     function update() {
       const next = dropTargetsAt(doc, point, pointerTarget);
@@ -330,102 +327,39 @@ const createDragAndDropState = (
       setDraggable({ isDragging: false, dragTargets: new Map() });
     }
 
-    function stop() {
-      if (holdTimer !== null) {
-        clearTimeout(holdTimer);
-        holdTimer = null;
-      }
-      touchHeld = false;
-      doc.removeEventListener("selectstart", preventSelection, true);
-      doc.removeEventListener("pointermove", handleMove);
-      doc.removeEventListener("pointerup", handleUp);
-      doc.removeEventListener("pointercancel", handleCancel);
-      doc.removeEventListener("keydown", handleKey, true);
-      doc.removeEventListener("scroll", update, true);
-
-      if (abortPointerDrag === handleCancel) {
-        abortPointerDrag = null;
-      }
-    }
-
-    function handleMove(e: PointerEvent) {
-      if (e.pointerId !== down.pointerId) return;
-
-      point = pointOf(e);
-      pointerTarget = e.target;
-
-      if (holdTimer !== null) {
-        // moved before the hold: a scroll, not a drag
-        if (Math.hypot(point.x - down.clientX, point.y - down.clientY) > TOUCH_HOLD_TOLERANCE) stop();
-        return;
-      }
-
-      if (!started) {
-        if (Math.hypot(point.x - down.clientX, point.y - down.clientY) < pointerThreshold) return;
-        if (!start()) return;
-      }
-
-      // no text selection while dragging (touch scrolling is stopped by the source's touchmove)
-      e.preventDefault();
-      follow();
-    }
-
-    function start() {
-      if (down.defaultPrevented) {
-        stop();
-        return false;
-      }
-
-      started = true;
-      begin();
-      return true;
-    }
-
-    function follow() {
-      update();
-      setDraggable(point);
-      options.onDragMove?.({ type: "dragmove", ...point });
-    }
-
-    // the touch held still: the drag starts under the finger, before it moves
-    function handleHold() {
-      holdTimer = null;
-      if (!start()) return;
-
-      touchHeld = true;
-      follow();
-    }
-
-    function handleUp(e: PointerEvent) {
-      if (e.pointerId !== down.pointerId) return;
-
-      stop();
-      if (started) {
-        point = pointOf(e);
-        finish(true);
-      }
-    }
-
-    function handleCancel() {
-      stop();
-      if (started) finish(false);
-    }
-
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && started) {
-        e.stopPropagation();
-        handleCancel();
-      }
-    }
-
-    abortPointerDrag = handleCancel;
     // the press may become a drag: it must not select text meanwhile (Safari ignores
     // an unprefixed user-select: none)
     doc.addEventListener("selectstart", preventSelection, true);
-    doc.addEventListener("pointermove", handleMove);
-    doc.addEventListener("pointerup", handleUp);
-    doc.addEventListener("pointercancel", handleCancel);
-    doc.addEventListener("keydown", handleKey, true);
+    const tracking = trackPointer(
+      down,
+      pointerThreshold,
+      {
+        // a press another gesture took never starts a drag
+        onStart: () => {
+          if (down.defaultPrevented) return false;
+          begin();
+        },
+        onMove: (e) => {
+          point = pointOf(e);
+          pointerTarget = e.target;
+          update();
+          setDraggable(point);
+          options.onDragMove?.({ type: "dragmove", ...point });
+        },
+        onEnd: (e) => {
+          point = pointOf(e);
+          finish(true);
+        },
+        onCancel: () => finish(false),
+        onStop: () => {
+          doc.removeEventListener("selectstart", preventSelection, true);
+          doc.removeEventListener("scroll", update, true);
+          if (abortPointerDrag === tracking.abort) abortPointerDrag = null;
+        },
+      },
+      touchDelay
+    );
+    abortPointerDrag = tracking.abort;
   }
 
   function preventSelection(e: Event) {
@@ -433,7 +367,7 @@ const createDragAndDropState = (
   }
 
   function registerPointerDragSource(element: HTMLElement, options: RegisterDragSourceOptions) {
-    return listen(element, {
+    const unlisten = listen(element, {
       pointerdown(e) {
         if (e.button !== 0 || !e.isPrimary || abortPointerDrag) return;
 
@@ -447,16 +381,14 @@ const createDragAndDropState = (
       dragstart(e) {
         e.preventDefault();
       },
-      // A touch on the source scrolls the page until it has held for `touchDelay`. The listener is
-      // on the source before the touch starts, else iOS sends its moves as not cancelable.
-      touchmove(e) {
-        if (touchHeld && e.cancelable) e.preventDefault();
-      },
-      // a long press opens the context menu on Android
-      contextmenu(e) {
-        if (touchHeld) e.preventDefault();
-      },
     });
+    // A touch on the source scrolls the page until it has held for `touchDelay`. The listeners are
+    // on the source before the touch starts, else iOS sends its moves as not cancelable.
+    const unblock = blockTouchScroll(element);
+    return () => {
+      unlisten();
+      unblock();
+    };
   }
 
   return {
