@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
 import { useCalendarDateUtils } from "../../date-localization";
-import { useMergedRefs, useMove, useToday } from "../../hooks";
-import type { TextDropItem } from "@weekwise/dnd";
+import { useEventCallback, useMergedRefs, useMove, useStateRef, useToday } from "../../hooks";
+import { pickDropOperation, type Coordinates } from "@weekwise/dnd";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 
 import type { CalendarDate } from "@weekwise/core";
@@ -16,6 +16,8 @@ import Portal from "../../portal";
 import {
   boundingResizableContainerModifier,
   cx,
+  getClientRect,
+  Rect,
   formatNowOffset,
   getTimeStepEqualizerModifier,
   toDayMinutes,
@@ -25,6 +27,7 @@ import {
 import PointerPopover from "../pointer-popover";
 import type { DayWeekDragItem, DayWeekViewDropTargetData } from "../day-week-view";
 import type { CSSVarStyle } from "../../utils/css";
+import { textItemsOf } from "../../utils/drag";
 
 import styles from "./DayWeekDrawer.module.css";
 
@@ -38,8 +41,18 @@ export type DayWeekDrawerProps = HTMLAttributes<HTMLDivElement> & {
 export default function DayWeekDrawer(props: DayWeekDrawerProps) {
   const { targetDate, children, ...rootProps } = props;
 
-  const { onEventChange, onEventCreate, getIsDayDisabled, pointerPreviewRenderer, eventMap, ...options } =
-    useCalendarContext();
+  const {
+    onEventChange,
+    onEventCreate,
+    getIsDayDisabled,
+    pointerPreviewRenderer,
+    eventMap,
+    eventDragType,
+    acceptsExternalDrop,
+    externalDropDuration,
+    onExternalDrop,
+    ...options
+  } = useCalendarContext();
   const { viewportRef, getTimeFrame, pxPerMinute } = useDayWeekViewContext();
   const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, hourMax, disabled } = options;
   const dateUtils = useCalendarDateUtils();
@@ -130,6 +143,29 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
 
   const [timeOffset, offLimits] = useTimeOffset(todayOrPast.isToday);
 
+  // A drag from elsewhere over the day: where it would land, `externalDropDuration` from the step
+  // under the pointer. The day's rect is measured once per drag and follows the scroll.
+  const [external, setExternal, externalRef] = useStateRef<({ top: number; duration: number } & Coordinates) | null>(
+    null
+  );
+  const externalRectRef = useRef<Rect | null>(null);
+  const placeExternal = useEventCallback((point: Coordinates) => {
+    const element = rootRef.current;
+    const blocked = disabled || getIsDayDisabled?.(targetDate) || (preventOutBoundsChanges && todayOrPast.isPast);
+    if (!element || blocked) return null;
+    externalRectRef.current ??= new Rect(getClientRect(element), element);
+    const [frameTop, frameBottom] = getTimeFrame(targetDate).map((x) => Math.ceil(x / timeStep) * timeStep);
+    const duration = Math.min(externalDropDuration, frameBottom - frameTop);
+    if (duration <= 0) return null;
+    const minute = (point.y - externalRectRef.current.top) / pxPerMinute;
+    const top = Math.min(Math.max(Math.floor(minute / timeStep) * timeStep, frameTop), frameBottom - duration);
+    return { top, duration, ...point };
+  });
+  const clearExternal = useEventCallback(() => {
+    externalRectRef.current = null;
+    if (externalRef.current) setExternal(null);
+  });
+
   useEffect(() => {
     const dropTargetElement = rootRef.current;
 
@@ -141,15 +177,16 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     return register(dropTargetElement, {
       data: dropTargetData,
       onDrop: async (e) => {
+        const own = textItemsOf(e.items, eventDragType);
+        if (own.length === 0) {
+          const place = externalRef.current;
+          clearExternal();
+          const offset = hideMinMaxTime ? hourMin * 60 : 0;
+          if (place) onExternalDrop(targetDate, { from: offset + place.top, duration: place.duration }, e.items);
+          return;
+        }
         const [eventData] = await Promise.all(
-          e.items
-            .filter(
-              (item): item is TextDropItem => item.kind === "text" && item.types.has("event") && "getText" in item
-            )
-            .map(async (item) => {
-              const data = await item.getText("event");
-              return JSON.parse(data) as DayWeekDragItem;
-            })
+          own.map(async (item) => JSON.parse(await item.getText(eventDragType)) as DayWeekDragItem)
         );
 
         const transform = getTransform();
@@ -197,8 +234,15 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
 
         actions.stop({ x: e.x, y: e.y });
       },
-      getDropOperationForPoint: (types, allowedOperations) => {
-        if (disabled || !types.has("event")) return "cancel";
+      onDropExit: clearExternal,
+      getDropOperationForPoint: (types, allowedOperations, point) => {
+        if (acceptsExternalDrop(types)) {
+          const place = placeExternal(point);
+          const current = externalRef.current;
+          if (place?.top !== current?.top || place?.x !== current?.x || place?.y !== current?.y) setExternal(place);
+          return place ? pickDropOperation(allowedOperations, "copy") : "cancel";
+        }
+        if (disabled || !types.has(eventDragType)) return "cancel";
 
         if (getIsDayDisabled && getIsDayDisabled(targetDate)) {
           return "cancel";
@@ -223,10 +267,14 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       },
     });
   }, [
+    acceptsExternalDrop,
     actions,
+    clearExternal,
     dateUtils,
     disabled,
+    eventDragType,
     eventMap,
+    externalRef,
     getIsDayDisabled,
     getTimeFrame,
     getTransform,
@@ -234,9 +282,12 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     hourMax,
     hourMin,
     onEventChange,
+    onExternalDrop,
+    placeExternal,
     preventOutBoundsChanges,
     pxPerMinute,
     register,
+    setExternal,
     targetDate,
     timeStep,
     todayOrPast,
@@ -355,6 +406,17 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       <div className={styles.root__container}>
         <DayWeekDrawerContext.Provider value={drawerContextValue}>{children}</DayWeekDrawerContext.Provider>
       </div>
+      {external && (
+        <>
+          <div
+            className={styles.root__spotlight}
+            style={{ top: external.top * pxPerMinute, height: external.duration * pxPerMinute, left: 0, width: "100%" }}
+          />
+          <PointerPopover coordinates={{ x: external.x, y: external.y }}>
+            {pointerPreviewRenderer.current?.(targetDate, external.top, external.duration)}
+          </PointerPopover>
+        </>
+      )}
       {isActive && (
         <>
           <div className={styles.root__spotlight} style={transform ? { ...transform } : undefined} />

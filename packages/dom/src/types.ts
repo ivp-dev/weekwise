@@ -12,6 +12,8 @@ import type {
   WeekDay,
 } from "@weekwise/core";
 
+import type { DragAndDropApi, DropItem, IDragTypes } from "@weekwise/dnd";
+
 import type { ViewContext } from "./views/context";
 
 /** What an event renderer may return: text or a DOM node. */
@@ -40,6 +42,13 @@ export type EventPart<TDate = Date> = {
  * the series, and what changes, this occurrence, the following ones or all, is yours to decide.
  */
 export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: EventOccurrence<TDate> };
+
+/**
+ * Something dropped on the calendar from elsewhere: where it landed, and its data. On the
+ * timeline it lasts `externalDropDuration`; on a day of the month or of the row of all-day
+ * events it is all-day. Read `items` with `getText(type)` (or `getFile()` for a file).
+ */
+export type ExternalDrop<TDate = Date> = { start: TDate; end: TDate; allDay: boolean; items: DropItem[] };
 
 /** What the month view's `renderDay` may return: content, or nothing to leave the day plain. */
 export type MonthDayContent = EventContent | null | undefined;
@@ -157,6 +166,24 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * or a day of that row was double-clicked; `kind` tells whether it is all-day.
    */
   onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind<TDate>) => void;
+  /**
+   * Whether the calendar takes a drag from elsewhere, by its types (`types.has(type)`): an item
+   * of the page dragged with the calendar's `dragAndDrop` store, an event of another calendar
+   * sharing it (`WEEKWISE_EVENT_TYPE`), or text or files from another app. Without it the
+   * calendar takes none.
+   */
+  acceptExternalDrop?: (types: IDragTypes) => boolean;
+  /** Something {@link acceptExternalDrop} took was dropped on the calendar. */
+  onExternalDrop?: (drop: ExternalDrop<TDate>) => void;
+  /** Minutes a drop from elsewhere lasts on the timeline. Defaults to `60`. */
+  externalDropDuration?: number;
+  /**
+   * The drag and drop store of the page (`createDragAndDropApi({ input: "pointer" })` of
+   * `@weekwise/dnd`), taken when the calendar is created: the page's drag sources drop on the
+   * calendar, and its events, which carry `WEEKWISE_EVENT_TYPE`, on the page's drop targets.
+   * Defaults to a store of the calendar's own.
+   */
+  dragAndDrop?: DragAndDropApi;
   /** An event was double-clicked, or Enter was pressed on it. */
   onEventEdit?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
   /** Delete or Backspace was pressed on a focused event. */

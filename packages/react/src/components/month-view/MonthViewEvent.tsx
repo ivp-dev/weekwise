@@ -63,7 +63,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     ...rootProps
   } = props;
 
-  const { disabled } = useCalendarContext();
+  const { disabled, eventDragItems } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { viewportRef } = useCalendarViewportContext();
 
@@ -136,7 +136,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
       date: dateUtils.toMillis(eventData.date),
       day: day && dateUtils.toMillis(day),
     };
-    return [{ ["event"]: JSON.stringify(item) }];
+    return eventDragItems(eventData.key, JSON.stringify(item));
   });
 
   useEffect(() => {

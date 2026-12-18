@@ -1,6 +1,7 @@
-import type { DragAndDropApi, DragAndDropState } from "@weekwise/dnd";
+import type { DragAndDropApi, DragAndDropState, DropItem, IDragTypes } from "@weekwise/dnd";
 
 import type { EventPart } from "../types";
+import { getEventDragData, WEEKWISE_EVENT_TYPE } from "@weekwise/core";
 import type {
   CalendarDate,
   CalendarMessages,
@@ -81,18 +82,35 @@ export interface ViewContext {
    * the timeline, the row of all-day events and the month's days its drop targets.
    */
   dnd: DragAndDropApi;
+  /** The drag type of this calendar's own events: their key, as in `data-key`. */
+  eventDragType: string;
+  /** Whether a drag from elsewhere, of these types, may drop on the calendar (`acceptExternalDrop`). */
+  acceptsExternalDrop(types: IDragTypes): boolean;
+  /** Minutes a drop from elsewhere lasts on the timeline. */
+  externalDropDuration: number;
+  /** Reports a drop from elsewhere, at a day and minutes into it (`onExternalDrop`). */
+  dropExternal(date: CalendarDate, info: EventChangeInfo, items: DropItem[]): void;
 }
 
-/** The type of the items of a dragged event: its key, as in `data-key`. */
-export const EVENT_DRAG_TYPE = "event";
+/**
+ * The items of a dragged event element: its key, under the calendar's own type, and the event as
+ * `WEEKWISE_EVENT_TYPE` for the drop targets of the page.
+ */
+export function eventDragItems(ctx: ViewContext, element: HTMLElement) {
+  const key = element.dataset.key ?? "";
+  const event = ctx.eventMap.get(parseKeyString(key, ctx));
+  return [
+    {
+      [ctx.eventDragType]: key,
+      ...(event && { [WEEKWISE_EVENT_TYPE]: getEventDragData(ctx.dateUtils, event) }),
+    },
+  ];
+}
 
-/** The items of a dragged event element. */
-export const eventDragItems = (element: HTMLElement) => [{ [EVENT_DRAG_TYPE]: element.dataset.key ?? "" }];
-
-/** The event the calendar's drag carries, if any. */
+/** The event of this calendar its store's drag carries, if any. */
 export function draggedEvent(ctx: ViewContext, state: DragAndDropState = ctx.dnd.getState()) {
   for (const items of state.draggable.dragTargets.values()) {
-    const raw = items[0]?.[EVENT_DRAG_TYPE];
+    const raw = items[0]?.[ctx.eventDragType];
     if (raw !== undefined) return ctx.eventMap.get(parseKeyString(raw, ctx));
   }
   return undefined;

@@ -1,10 +1,12 @@
 import type { CalendarDate, CalendarView } from "@weekwise/core";
-import { forwardRef, useEffect, useMemo, useRef } from "react";
+import { forwardRef, useMemo, useRef } from "react";
 import type { ComponentType, ForwardedRef, ReactElement } from "react";
 
 import { useCalendarDateUtils } from "./date-localization";
 import {
   buildEventMap,
+  createEventDragType,
+  getEventDragData,
   getViewList,
   getViewRange,
   getViewTimeStep,
@@ -13,12 +15,13 @@ import {
   getTimelineRange,
   resolveEventChange,
   TOUCH_HOLD_DELAY,
+  WEEKWISE_EVENT_TYPE,
 } from "@weekwise/core";
 import { useCalendarSize, useCurrentRef, useEventCallback, useMergedRefs } from "./hooks";
 
 import CalendarContext from "./contexts/CalendarContext";
 import ThemeSourceContext from "./contexts/ThemeSourceContext";
-import { createDragAndDropApi } from "@weekwise/dnd";
+import { createDragAndDropApi, type DragItem, type DropItem, type IDragTypes } from "@weekwise/dnd";
 import { DragAndDropContext } from "@weekwise/dnd/react";
 import useRefWithInit from "./hooks/useRefWithInit";
 import useCalendarValue from "./hooks/useCalendarValue";
@@ -56,6 +59,10 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     onEventChange,
     onEventDelete,
     onEventEdit,
+    acceptExternalDrop,
+    onExternalDrop,
+    externalDropDuration = 60,
+    dragAndDrop,
     eventTimeFrameResolver,
     eventKeyResolver,
     eventAllDayResolver,
@@ -103,10 +110,13 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const size = useCalendarSize(rootRef);
 
   // pointer input: the page's cursors show while dragging, and every browser auto-scrolls alike;
-  // and a touch drags an event after a long press, so a swipe still scrolls the calendar
-  const dragAndDropApi = useRefWithInit(() =>
-    createDragAndDropApi({ input: "pointer", touchDelay: TOUCH_HOLD_DELAY })
+  // and a touch drags an event after a long press, so a swipe still scrolls the calendar. A store
+  // of the page shares the drags with it.
+  const dragAndDropApi = useRefWithInit(
+    () => dragAndDrop ?? createDragAndDropApi({ input: "pointer", touchDelay: TOUCH_HOLD_DELAY })
   ).current;
+  // the type of this calendar's own events: another calendar on the store takes them from elsewhere
+  const eventDragType = useRefWithInit(createEventDragType).current;
 
   const eventMap = useMemo<EventMap<TValue, CalendarDate>>(
     () =>
@@ -143,6 +153,21 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     onEventCreate?.(start, end, { allDay });
   });
 
+  const handleExternalDrop = useEventCallback((date: CalendarDate, info: EventChangeInfo, items: DropItem[]) => {
+    const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
+    onExternalDrop?.({ start, end, allDay, items });
+  });
+
+  const acceptsExternalDrop = useEventCallback(
+    (types: IDragTypes) =>
+      !disabled && !types.has(eventDragType) && onExternalDrop !== undefined && (acceptExternalDrop?.(types) ?? false)
+  );
+
+  const eventDragItems = useEventCallback((key: EventKey, payload: string): DragItem[] => {
+    const event = eventMap.get(key);
+    return [{ [eventDragType]: payload, ...(event && { [WEEKWISE_EVENT_TYPE]: getEventDragData(dateUtils, event) }) }];
+  });
+
   const handleOnEventEdit = useEventCallback((eventKey: EventKey) => {
     const item = eventMap.get(eventKey);
     if (item) {
@@ -169,12 +194,6 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   });
 
   const eventRendererRef = useCurrentRef(eventRenderer);
-
-  useEffect(() => {
-    if (rootRef.current) {
-      return dragAndDropApi.getState().registerRootElement(rootRef.current);
-    }
-  }, [dragAndDropApi]);
 
   const rootProps = { ...restProps, ref: handleRootRef };
 
@@ -217,6 +236,11 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         onEventEdit: handleOnEventEdit,
         eventRenderer: eventRendererRef,
         pointerPreviewRenderer: pointerPreviewRendererRef,
+        eventDragType,
+        eventDragItems,
+        acceptsExternalDrop,
+        externalDropDuration,
+        onExternalDrop: handleExternalDrop,
       }) satisfies CalendarContextValue<TValue>,
     [
       disabled,
@@ -246,6 +270,11 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       handleOnEventEdit,
       eventRendererRef,
       views,
+      eventDragType,
+      eventDragItems,
+      acceptsExternalDrop,
+      externalDropDuration,
+      handleExternalDrop,
     ]
   );
 

@@ -13,16 +13,10 @@ import {
   type MonthBar as CoreMonthBar,
 } from "@weekwise/core";
 
+import { pickDropOperation, type DropItem } from "@weekwise/dnd";
+
 import { blockTouchScroll, chevron, h, setDragCursor, trackPointer } from "../dom";
-import {
-  bindEventShortcuts,
-  dragCursorOf,
-  draggedEvent,
-  EVENT_DRAG_TYPE,
-  eventDragItems,
-  parseKey,
-  type ViewContext,
-} from "./context";
+import { bindEventShortcuts, dragCursorOf, draggedEvent, eventDragItems, parseKey, type ViewContext } from "./context";
 
 type EventData = CoreEventData<unknown, CalendarDate>;
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
@@ -276,8 +270,8 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
   /** The event of the row being dragged, and the day it was grabbed by. */
   let moving: { event: EventData; grabbed: CalendarDate } | null = null;
-  // the change a drop on the row makes
-  let drop: (() => void) | null = null;
+  // what a drop on the row does
+  let drop: ((items: DropItem[]) => void) | null = null;
 
   /** Draws the dragged event where it would go in the day under `x`; returns the change, or null. */
   const showDrop = (event: EventData, x: number) => {
@@ -300,11 +294,25 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     return change;
   };
 
+  /** Shows the day under `x` that a drag from elsewhere would become an all-day event of. */
+  const showExternal = (x: number) => {
+    const index = dayIndexAt(x);
+    const day = days[index];
+    const key = canDrop(day) ? `external:${index}` : "";
+    if (drawn !== key)
+      draw(day && key ? { eventMap: ctx.eventMap, draft: [index, index] } : { eventMap: ctx.eventMap });
+    drawn = key;
+    drop = canDrop(day)
+      ? (items) => ctx.dropExternal(day, { from: 0, duration: DAY_MINUTES, allDay: true }, items)
+      : null;
+    return drop !== null;
+  };
+
   if (!ctx.disabled) {
     ctx.onCleanup(
       registerDragSource(row, {
         selector: ".ww-allday__event[data-key]",
-        getItems: eventDragItems,
+        getItems: (source) => eventDragItems(ctx, source),
         getAllowedDropOperations: () => ["move"],
         onDragStart: ({ source, x }) => {
           const event = ctx.eventMap.get(parseKey(source, ctx));
@@ -328,8 +336,9 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     ctx.onCleanup(
       registerDropTarget(row, {
         data: { allDayRow: true },
-        getDropOperationForPoint: (types, _allowed, { x }) => {
-          const event = types.has(EVENT_DRAG_TYPE) ? draggedEvent(ctx) : undefined;
+        getDropOperationForPoint: (types, allowed, { x }) => {
+          if (ctx.acceptsExternalDrop(types)) return showExternal(x) ? pickDropOperation(allowed, "copy") : "cancel";
+          const event = types.has(ctx.eventDragType) ? draggedEvent(ctx) : undefined;
           return event && showDrop(event, x) ? "move" : "cancel";
         },
         onDropExit: () => {
@@ -340,7 +349,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
             draw(moving ? { eventMap: ctx.eventMap, draggingKey: moving.event.key } : { eventMap: ctx.eventMap });
           drawn = key;
         },
-        onDrop: () => drop?.(),
+        onDrop: ({ items }) => drop?.(items),
       })
     );
   }

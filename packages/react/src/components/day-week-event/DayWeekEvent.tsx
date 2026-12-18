@@ -32,7 +32,7 @@ export type DayWeekEventTransformContext = "bottom" | "top" | "overlay";
 export default function DayWeekEvent(props: DayWeekEventProps) {
   const { eventData, children, ...rootProps } = props;
 
-  const { eventMap, ...options } = useCalendarContext();
+  const { eventMap, eventDragItems, ...options } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { timeStep, preventOutBoundsChanges, disabled } = options;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -191,7 +191,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
     }
 
     const item: DayWeekDragItem = { ...omit(eventData, "rect"), date: dateUtils.toMillis(eventData.date) };
-    const items = [{ ["event"]: JSON.stringify(item) }];
+    const items = eventDragItems(eventData.key, JSON.stringify(item));
 
     return register(rootRef.current, {
       getItems() {
@@ -210,7 +210,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         return ["move"];
       },
     });
-  }, [actions, eventData, register]);
+  }, [actions, eventData, eventDragItems, register]);
 
   const rootClassName = cx(rootProps.className, styles.root, {
     [styles.root_isDragging]: isDragginOverlay,

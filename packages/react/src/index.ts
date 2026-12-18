@@ -38,4 +38,7 @@ export {
   parseRecurrenceRule,
   resolveMessages,
   splitRecurrence,
+  WEEKWISE_EVENT_TYPE,
 } from "@weekwise/core";
+// a store to share with the page: its sources drop on the calendar, the calendar's events on its targets
+export { createDragAndDropApi } from "@weekwise/dnd";

@@ -41,7 +41,7 @@ export type AllDayEventProps = {
 export default function AllDayEvent(props: AllDayEventProps) {
   const { bar, days, resize, isAnyResizing, isPreview = false, children } = props;
 
-  const { disabled, timeStep, preventOutBoundsChanges } = useCalendarContext();
+  const { disabled, timeStep, preventOutBoundsChanges, eventDragItems } = useCalendarContext();
   const { viewportRef, pxPerMinute, getTimeFrame } = useDayWeekViewContext();
   const dateUtils = useCalendarDateUtils();
   const stepPx = timeStep * pxPerMinute;
@@ -125,7 +125,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
       date: dateUtils.toMillis(bar.date),
       day: dateUtils.toMillis(day),
     };
-    return [{ ["event"]: JSON.stringify(item) }];
+    return eventDragItems(bar.key, JSON.stringify(item));
   });
 
   useEffect(() => {

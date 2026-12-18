@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { TextDropItem } from "@weekwise/dnd";
+import { pickDropOperation, type TextDropItem } from "@weekwise/dnd";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import {
   arrangeAllDayRow,
@@ -16,6 +16,7 @@ import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useEventCallback, useItemsLayout, useMergedRefs, useMove, useRefList, useStateRef } from "../../hooks";
 import ChevronIcon from "../../icons/chevron";
 import type { CSSVarStyle } from "../../utils/css";
+import { textItemsOf } from "../../utils/drag";
 import useMonthResize from "../month-view/useMonthResize";
 
 import AllDayEvent, { type AllDayDragItem } from "./AllDayEvent";
@@ -40,7 +41,7 @@ export type AllDayRowProps = {
  * and drawing along the row (or a double click) makes a new all-day event.
  */
 export default function AllDayRow({ days }: AllDayRowProps) {
-  const { eventMap, eventRenderer, view, disabled, getIsDayDisabled, onEventChange, onEventCreate } =
+  const { eventMap, eventRenderer, view, disabled, getIsDayDisabled, onEventChange, onEventCreate, eventDragType } =
     useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
@@ -69,9 +70,21 @@ export default function AllDayRow({ days }: AllDayRowProps) {
   const dragged = useDragAndDrop(({ draggable, droppable }) => {
     const over = [...droppable.dropTargets.values()].pop() as DayWeekViewDropTargetData | undefined;
     const items = [...draggable.dragTargets.values()].shift();
-    const event = draggable.isDragging && over?.allDay ? (items?.find((item) => item.event)?.event ?? null) : null;
+    const payload = items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType];
+    const event = draggable.isDragging && over?.allDay ? (payload ?? null) : null;
     return { event, overDate: event ? over?.date : undefined };
   });
+
+  // a drag from elsewhere over a day of the row it can drop on: the day it would become an event of
+  const externalDate = useDragAndDrop(({ draggable, droppable, canDrop }) => {
+    const over = [...droppable.dropTargets.values()].pop() as DayWeekViewDropTargetData | undefined;
+    const own = [...draggable.dragTargets.values()].some((items) =>
+      items.some((item) => item[eventDragType] !== undefined)
+    );
+    return !own && over?.allDay && canDrop() ? over.date : undefined;
+  });
+  const externalIndex =
+    externalDate === undefined ? -1 : days.findIndex((day) => dateUtils.isSameDay(day, externalDate));
 
   const preview = useMemo(() => {
     if (!dragged.event || dragged.overDate === undefined) return null;
@@ -212,6 +225,9 @@ export default function AllDayRow({ days }: AllDayRowProps) {
           style={{ gridColumn: `${draftFrom + 2} / span ${Math.abs(draft.to - draft.from) + 1}` }}
         />
       )}
+      {externalIndex >= 0 && (
+        <div className={styles.root__allDayDraft} style={{ gridColumn: `${externalIndex + 2} / span 1` }} />
+      )}
       {collapsed &&
         layout.hidden.map((count, idx) =>
           count > 0 ? (
@@ -242,7 +258,16 @@ type AllDayCellProps = {
 
 /** A day of the row: events dropped on it become all-day there, or move there by days. */
 function AllDayCell({ date, column, cellRef, onDoubleClick }: AllDayCellProps) {
-  const { eventMap, disabled, getIsDayDisabled, preventOutBoundsChanges, onEventChange } = useCalendarContext();
+  const {
+    eventMap,
+    disabled,
+    getIsDayDisabled,
+    preventOutBoundsChanges,
+    onEventChange,
+    eventDragType,
+    acceptsExternalDrop,
+    onExternalDrop,
+  } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useMergedRefs<HTMLDivElement>(rootRef, cellRef);
@@ -255,7 +280,7 @@ function AllDayCell({ date, column, cellRef, onDoubleClick }: AllDayCellProps) {
 
   const handleDrop = useEventCallback(async (items: TextDropItem[]) => {
     const [item] = await Promise.all(
-      items.map(async (dropItem) => JSON.parse(await dropItem.getText("event")) as Partial<AllDayDragItem>)
+      items.map(async (dropItem) => JSON.parse(await dropItem.getText(eventDragType)) as Partial<AllDayDragItem>)
     );
     const event = item?.key !== undefined ? eventMap.get(item.key) : undefined;
     if (!item || !event || item.date === undefined) return;
@@ -270,18 +295,29 @@ function AllDayCell({ date, column, cellRef, onDoubleClick }: AllDayCellProps) {
     const data: DayWeekViewDropTargetData = { date, allDay: true };
     return register(element, {
       data,
-      onDrop: (e) =>
-        handleDrop(
-          e.items.filter(
-            (item): item is TextDropItem => item.kind === "text" && item.types.has("event") && "getText" in item
-          )
-        ),
+      onDrop: (e) => {
+        const own = textItemsOf(e.items, eventDragType);
+        // a drag from elsewhere becomes an all-day event of the day
+        if (own.length === 0) onExternalDrop(date, { from: 0, duration: DAY_MINUTES, allDay: true }, e.items);
+        else void handleDrop(own);
+      },
       getDropOperationForPoint: (types, allowedOperations) => {
-        if (disabled || !types.has("event") || getIsDayDisabled?.(date) || isPast) return "cancel";
-        return allowedOperations[0];
+        if (disabled || getIsDayDisabled?.(date) || isPast) return "cancel";
+        if (acceptsExternalDrop(types)) return pickDropOperation(allowedOperations, "copy");
+        return types.has(eventDragType) ? (allowedOperations[0] ?? "cancel") : "cancel";
       },
     });
-  }, [date, disabled, getIsDayDisabled, handleDrop, isPast, register]);
+  }, [
+    acceptsExternalDrop,
+    date,
+    disabled,
+    eventDragType,
+    getIsDayDisabled,
+    handleDrop,
+    isPast,
+    onExternalDrop,
+    register,
+  ]);
 
   return (
     <div

@@ -20,6 +20,8 @@ import {
   type MeasuredEventData as CoreMeasuredEventData,
 } from "@weekwise/core";
 
+import { pickDropOperation, type DropItem } from "@weekwise/dnd";
+
 type EventData = CoreEventData<unknown, CalendarDate>;
 type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
 
@@ -38,7 +40,6 @@ import {
   clamp,
   dragCursorOf,
   draggedEvent,
-  EVENT_DRAG_TYPE,
   eventDragItems,
   parseKey,
   type ViewContext,
@@ -534,13 +535,15 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     grabOffset: number;
     parts: HTMLElement[];
   } | null = null;
-  // what the timeline shows of a dragged event, and the change a drop makes
+  // what the timeline shows of a dragged event or a drag from elsewhere, and what a drop does
   let ghosts: ReturnType<typeof createGhosts> | null = null;
-  let drop: (() => void) | null = null;
+  const externalSpot = h("div", { class: "ww-dayweek__spotlight" });
+  let drop: ((items: DropItem[]) => void) | null = null;
 
   const hideDrop = () => {
     ghosts?.remove();
     ghosts = null;
+    externalSpot.remove();
     drop = null;
     preview.hide();
   };
@@ -593,11 +596,30 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     return valid ? range : null;
   };
 
+  /** Shows where a drag from elsewhere would land: `externalDropDuration` from the step under the pointer. */
+  const showExternal = (x: number, y: number) => {
+    const index = columnIndexAt(x);
+    const date = days[index];
+    const [frameTop, frameBottom] = frameOf(date);
+    const duration = Math.min(ctx.externalDropDuration, frameBottom - frameTop);
+    if (!canEditDay(date) || duration <= 0) {
+      hideDrop();
+      return false;
+    }
+    const top = clamp(snapDown(minuteAt(y)), frameTop, frameBottom - duration);
+    externalSpot.style.top = `${top * pxPerMinute}px`;
+    externalSpot.style.height = `${duration * pxPerMinute}px`;
+    if (externalSpot.parentElement !== drawers[index]) drawers[index].append(externalSpot);
+    previewRange(x, y, [index * DAY + offset + top, index * DAY + offset + top + duration]);
+    drop = (items) => ctx.dropExternal(date, timelineToChangeInfo(top, duration, bounds), items);
+    return true;
+  };
+
   if (!ctx.disabled) {
     ctx.onCleanup(
       registerDragSource(viewport, {
         selector: ".ww-event[data-key]",
-        getItems: eventDragItems,
+        getItems: (source) => eventDragItems(ctx, source),
         getAllowedDropOperations: () => ["move"],
         onDragStart: ({ source, y }) => {
           const event = ctx.eventMap.get(parseKey(source, ctx));
@@ -628,23 +650,27 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       registerDropTarget(body, {
         data: { timeline: true },
         // resolved, and drawn, at every point the pointer is over
-        getDropOperationForPoint: (types, _allowed, { x, y }) => {
-          const event = types.has(EVENT_DRAG_TYPE) ? draggedEvent(ctx) : undefined;
+        getDropOperationForPoint: (types, allowed, { x, y }) => {
+          if (ctx.acceptsExternalDrop(types)) return showExternal(x, y) ? pickDropOperation(allowed, "copy") : "cancel";
+          const event = types.has(ctx.eventDragType) ? draggedEvent(ctx) : undefined;
           if (!event) return "cancel";
           const range = moving?.event.key === event.key ? showMove(event, x, y) : showHour(event, x, y);
           return range ? "move" : "cancel";
         },
         onDropExit: hideDrop,
-        onDrop: () => drop?.(),
+        onDrop: ({ items }) => drop?.(items),
       })
     );
 
-    // the timeline scrolls under a drag held near its edges, but not under the row of all-day events
+    // the timeline scrolls under one of its events held near its edges, but not under the row of
+    // all-day events; under another drag of the store (the page's) only while it is over the timeline
     ctx.onCleanup(
       ctx.dnd.subscribe((state) => {
-        const overRow = allDayRow !== null && state.droppable.dropTargets.has(allDayRow.element);
         if (!autoScroll) return;
-        if (state.draggable.isDragging && !overRow) {
+        const { dropTargets } = state.droppable;
+        const own = draggedEvent(ctx, state) !== undefined;
+        const scrolls = own ? !(allDayRow !== null && dropTargets.has(allDayRow.element)) : dropTargets.has(body);
+        if (state.draggable.isDragging && scrolls) {
           autoScroll.update({ pointer: { x: state.draggable.x, y: state.draggable.y }, containers: [body] });
         } else autoScroll.stop();
       })
