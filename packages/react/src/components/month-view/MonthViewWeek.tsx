@@ -58,7 +58,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
 
   const isResizing = resizingKey !== undefined;
   const renderEvent = (bar: MonthBar<unknown, CalendarDate>) =>
-    eventRenderer.current?.(bar.value, view, { isStart: bar.isStart, isEnd: bar.isEnd });
+    eventRenderer.current?.(bar.value, view, { isStart: bar.isStart, isEnd: bar.isEnd, allDay: bar.allDay });
 
   const renderBar = (bar: MonthBar<unknown, CalendarDate>, isResizeSource = false) => (
     <MonthViewEvent

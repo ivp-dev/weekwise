@@ -201,6 +201,17 @@ button.root__dayNumber:focus-visible {
   color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
 }
 
+/* an all-day event: a solid bar, apart from the events at a time of day */
+.root__event_allDay,
+.root__event_allDay:hover {
+  background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+  color: var(--ww-all-day-text, #fff);
+}
+
+.root__event_allDay:hover {
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.16);
+}
+
 /* a bar that continues from / into another week: flat, up to the grid's edge */
 .root__event_continuesBefore {
   margin-left: 0;

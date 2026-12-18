@@ -23,9 +23,10 @@ export type { CalendarView, DayWeekViewOptions, EventChangeInfo, EventData, Even
  * Which part of an event a card shows. An event across midnight is drawn as one card per
  * day (one bar per week in the month view): `isStart` is false on the parts that continue
  * from an earlier one, `isEnd` on the parts that continue into a later one. Use it to
- * flatten the card's edges there.
+ * flatten the card's edges there. `allDay` is true for an all-day event (see
+ * `eventAllDayResolver`): its card has no time to show.
  */
-export type EventPart = { isStart: boolean; isEnd: boolean };
+export type EventPart = { isStart: boolean; isEnd: boolean; allDay: boolean };
 
 export type EventRenderer<TValue> = (data: TValue, view: CalendarView, part: EventPart) => ReactNode;
 type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: number) => ReactNode;
@@ -62,6 +63,13 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     getIsDayDisabled?: (date: TDate) => boolean;
     eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
     eventKeyResolver?: (item: TValue) => EventKey;
+    /**
+     * Whether an item is an all-day event. All-day events cover whole days, from the day of
+     * `start` to the day before an `end` at midnight (15 to 17 May: 15 May 00:00 to 18 May
+     * 00:00). The day and week views show them in a row above the timeline, given this
+     * resolver; `isWholeDays` from `@weekwise/core` tells midnight-to-midnight ranges.
+     */
+    eventAllDayResolver?: (item: TValue) => boolean;
     onEventChange?: (item: TValue, start: TDate, end: TDate) => void;
     onEventCreate?: (start: TDate, end: TDate) => void;
     onEventDelete?: (item: TValue) => void;
@@ -114,6 +122,8 @@ export type CalendarState<TValue> = {
   hourMin: number;
   hourMax: number;
   eventMap: EventMap<TValue, CalendarDate>;
+  /** Whether the day and week views show the row of all-day events: `eventAllDayResolver` is given. */
+  allDayRow: boolean;
   preventOutBoundsChanges: boolean;
   onEventCreate: (date: CalendarDate, info: EventChangeInfo) => void;
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
@@ -147,6 +157,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   CalendarState<TValue>,
   | "disabled"
   | "eventMap"
+  | "allDayRow"
   | "viewValue"
   | "selectedDate"
   | "changeViewValue"

@@ -374,3 +374,178 @@
 :where([data-ww-size]) .root__timeStep:not(:last-of-type)::before {
   display: none;
 }
+
+/* the row of all-day events above the timeline: bars across their days, in lanes */
+.root__allDay {
+  --_ww-all-day-lane: 22px;
+  --_ww-all-day-more: 20px;
+  position: relative;
+  z-index: 9;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
+      var(--calendar-column-count, 1),
+      minmax(0, 1fr)
+    );
+  grid-template-rows: var(--_ww-all-day-lane);
+  row-gap: 2px;
+  padding: 6px 0;
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
+  border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+  box-shadow: 0 4px 6px -6px rgba(24, 24, 27, 0.18);
+}
+
+.root_scrollable .root__allDay {
+  margin-right: calc(var(--scrollbar-width) * 1px);
+}
+
+.root__allDayLabel,
+.root__allDayCell {
+  grid-row: 1 / -1;
+  min-width: 0;
+  /* through the row's padding, up to its borders */
+  margin-block: -6px;
+  border-right: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+}
+
+.root__allDayLabel {
+  grid-column: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 10px 8px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+}
+
+.root__allDayCell[data-is-today] {
+  background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
+}
+
+.root__allDayToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px -4px 0 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.root__allDayToggle:hover {
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+}
+
+.root__allDayToggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+}
+
+.root__allDayToggleIcon {
+  flex: none;
+  width: 8px;
+  height: auto;
+  transition: transform 0.2s;
+}
+
+.root__allDayToggleIcon_isExpanded {
+  transform: rotate(180deg);
+}
+
+.root__allDayEvent {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 4px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--ww-all-day-text, #fff);
+  background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+}
+
+.root__allDayEventContent {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* a bar that continues from / into another week: flat at the edge, with an arrow */
+.root__allDayEvent_continuesBefore {
+  margin-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.root__allDayEvent_continuesAfter {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.root__allDayEvent_continuesBefore::before,
+.root__allDayEvent_continuesAfter::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+}
+
+.root__allDayEvent_continuesBefore::before {
+  transform: rotate(45deg);
+}
+
+.root__allDayEvent_continuesAfter::after {
+  transform: rotate(-135deg);
+}
+
+.root__allDayMore {
+  justify-self: center;
+  align-self: center;
+  max-width: calc(100% - 8px);
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
+  box-shadow:
+    0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
+    0 1px 2px rgba(24, 24, 27, 0.06);
+  cursor: pointer;
+}
+
+.root__allDayMore:hover {
+  background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+}
+
+.root__allDayMore:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+}

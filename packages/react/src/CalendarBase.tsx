@@ -57,6 +57,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     onEventEdit,
     eventTimeFrameResolver,
     eventKeyResolver,
+    eventAllDayResolver,
     getIsDayDisabled,
     pointerPreviewFormat,
     scrollable = false,
@@ -73,6 +74,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const resolversRef = useCurrentRef({
     eventTimeFrameResolver,
     eventKeyResolver,
+    eventAllDayResolver,
   });
   const dateUtils = useCalendarDateUtils();
   const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
@@ -166,6 +168,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   // its options are the ones it was made with
   const ActiveView = activeView.component as ComponentType<{ options: unknown }>;
 
+  const allDayRow = eventAllDayResolver !== undefined;
   // a time frame keeps changes inside it, and out of the past
   const preventOutBoundsChanges = Boolean(timeFrame);
   const contextValue = useMemo(
@@ -177,6 +180,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         changeView,
         changeViewValue,
         eventMap,
+        allDayRow,
         goBackward,
         goForward,
         goToday,
@@ -206,6 +210,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       changeView,
       changeViewValue,
       eventMap,
+      allDayRow,
       goBackward,
       goForward,
       goToday,
