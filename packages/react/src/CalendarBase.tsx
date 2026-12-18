@@ -146,14 +146,17 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const handleOnEventEdit = useEventCallback((eventKey: EventKey) => {
     const item = eventMap.get(eventKey);
     if (item) {
-      onEventEdit?.(item.value, item.occurrence);
+      // a second argument for an occurrence of a recurring event alone
+      if (item.occurrence) onEventEdit?.(item.value, item.occurrence);
+      else onEventEdit?.(item.value);
     }
   });
 
   const handleOnEventDelete = useEventCallback((eventKey: EventKey) => {
     const item = eventMap.get(eventKey);
     if (item) {
-      onEventDelete?.(item.value, item.occurrence);
+      if (item.occurrence) onEventDelete?.(item.value, item.occurrence);
+      else onEventDelete?.(item.value);
     }
   });
 
