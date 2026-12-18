@@ -126,14 +126,27 @@ apps; the sources keep their touch scrolling.
 
 | Option | Description |
 | --- | --- |
-| `getItems()` | Items being dragged. Each item maps types (usually mime types) to string data. |
-| `getAllowedDropOperations()` | `("move" \| "copy" \| "link")[]`. All of them when omitted. |
-| `onDragStart(e)`, `onDragMove(e)` | Pointer position in `e.x`, `e.y` (viewport pixels). |
+| `selector` | Makes the element a container of sources: a drag starts from the element in it that matches, and a press elsewhere in it starts nothing. |
+| `getItems(source)` | Items being dragged from `source`, the element dragged. Each item maps types (usually mime types) to string data. |
+| `getAllowedDropOperations(source)` | `("move" \| "copy" \| "link")[]`. All of them when omitted. |
+| `onDragStart(e)`, `onDragMove(e)` | Pointer position in `e.x`, `e.y` (viewport pixels); the element dragged in `e.source`. |
 | `onDragEnd(e)` | Called once per drag, with the operation the drop used in `e.dropOperation`, or `"cancel"`. |
 
 With native input the element itself must be `draggable`. The store offers
 `draggable.attributes` to spread on every source: `draggable` as the input needs it, and a
-`data-drag-source` marker.
+`data-drag-source` marker. A native source must be inside the root element; a pointer source
+needs none, as it finds its drop targets under the pointer.
+
+With `selector`, one registration serves a list of any length: the elements can come and go
+without registering them one by one, and `e.source`, `getItems(source)` and `isActive(element)`
+tell which one is dragged. With native input each of them needs `draggable`.
+
+```ts
+registerDragSource(list, {
+  selector: ".task",
+  getItems: (task) => [{ "application/x-task": task.dataset.id ?? "" }],
+});
+```
 
 ### `registerDropTarget(element, options)`
 
@@ -147,6 +160,34 @@ With native input the element itself must be `draggable`. The store offers
 
 `types.has(type)` tells whether the drag carries the type; pass `DIRECTORY_DRAG_TYPE` to
 check for a directory. An operation the source does not allow becomes `"cancel"`.
+
+#### Drops from elsewhere
+
+A target also takes native drags the store did not start: from another window or app, files
+from the desktop, or any `draggable` element of the page that puts its data in `dataTransfer`.
+It does so under pointer input too, so one target serves both drags inside the page and drags
+into it. The target's `getDropOperation*` decide as for the store's own drags. One that takes
+the drag gets `onDropEnter`, `onDropMove`, `onDrop` with readable `e.items`, and `onDropExit`,
+and is in `droppable.dropTargets` while the drag is over it; `draggable.isDragging` stays
+`false`, as no source of the store is dragged. A drag no target takes is left to the page.
+
+```ts
+// a list item of any framework
+item.draggable = true;
+item.addEventListener("dragstart", (e) => e.dataTransfer?.setData("application/x-task", "task-1"));
+
+registerDropTarget(day, {
+  data: { day: "2026-12-18" },
+  getDropOperation: (types) => (types.has("application/x-task") ? "copy" : "cancel"),
+  onDrop: async ({ items }) => {
+    const item = items.find((item) => item.kind === "text");
+    if (item) console.log(await item.getText("application/x-task"));
+  },
+});
+```
+
+The data of a drag from elsewhere is readable only on drop: while it moves, the browser shows
+its types alone.
 
 ### State
 
