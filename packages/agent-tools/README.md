@@ -73,3 +73,10 @@ An all-day event, such as a holiday or a trip, is passed with `allDay: true` and
 calendar exports them: `{ start: "2026-12-24", end: "2026-12-26", allDay: true }` is two days, the
 end exclusive. The days are read as midnights in the time zone. Leave out all-day events that take
 no one's time, such as birthdays.
+
+A recurring event is one item: its first occurrence, with `rrule`, the RRULE of iCalendar as
+Google Calendar and Outlook store it, and `exclude`, the starts of cancelled occurrences
+(EXDATE): `{ start: "2026-12-07T09:00", end: "2026-12-07T09:15", rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" }`.
+`find_free_slots` and `detect_conflicts` count each occurrence in the range they check;
+`detect_conflicts` takes a `range` for that, or checks the period of the events that do not
+recur. RRULE parts the tools cannot read, such as `BYHOUR`, are an error that names them.

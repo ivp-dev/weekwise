@@ -38,6 +38,28 @@ const allDay = z
       "is two days. They are read as midnights in `timeZone`."
   );
 
+const rrule = z
+  .string()
+  .max(500)
+  .optional()
+  .describe(
+    'How it repeats, as the RRULE of iCalendar (what Google Calendar and Outlook store), e.g. "FREQ=WEEKLY;BYDAY=MO,WE" ' +
+      'or "FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20271231T000000Z". `start` and `end` are then the first occurrence. Takes FREQ ' +
+      '(DAILY, WEEKLY, MONTHLY, YEARLY), INTERVAL, COUNT, UNTIL, WKST, BYDAY and BYMONTHDAY; leave out the "RRULE:" prefix or keep it.'
+  );
+
+const exclude = z
+  .array(z.string().min(1).max(64))
+  .max(INPUT_LIMITS.busy)
+  .optional()
+  .describe(
+    "With `rrule`: starts of occurrences that were cancelled (iCalendar's EXDATE), ISO 8601 like `start`; " +
+      'for an all-day event the days, "YYYY-MM-DD".'
+  );
+
+/** How an event repeats: `rrule` and its cancelled occurrences, for the events of any tool. */
+export const recurrenceFields = { rrule, exclude };
+
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected 24-hour "HH:mm", e.g. "09:00".');
 
 const weekDay = z.number().int().min(0).max(6);
@@ -78,6 +100,8 @@ export const findFreeSlotsInput = z.strictObject({
         start: dateTime,
         end: dateTime,
         allDay,
+        rrule,
+        exclude,
         id: z
           .string()
           .max(INPUT_LIMITS.text)
@@ -88,8 +112,9 @@ export const findFreeSlotsInput = z.strictObject({
     .max(INPUT_LIMITS.busy)
     .default([])
     .describe(
-      "Busy time of every participant, all in one list. Overlaps are fine. Leave out all-day events " +
-        "that do not take anyone's time, e.g. birthdays or reminders."
+      "Busy time of every participant, all in one list. Overlaps are fine. A recurring event is one item " +
+        "with its first occurrence and `rrule`. Leave out all-day events that do not take anyone's time, " +
+        "e.g. birthdays or reminders."
     ),
   workingHours: z
     .strictObject({
@@ -131,10 +156,20 @@ export const detectConflictsInput = z.strictObject({
         start: dateTime,
         end: dateTime,
         allDay,
+        rrule,
+        exclude,
       })
     )
     .max(INPUT_LIMITS.events)
-    .describe("Events to check against each other."),
+    .describe(
+      "Events to check against each other. A recurring event is one item with its first occurrence and `rrule`."
+    ),
+  range: timeRangeSchema
+    .optional()
+    .describe(
+      `Period to check recurring events in, at most ${INPUT_LIMITS.rangeDays} days. Defaults to the period the ` +
+        "events that do not recur take, e.g. a new meeting checked against a weekly standup."
+    ),
 });
 
 /** A whole number of a unit, `perYear` of which make a year, within ± INPUT_LIMITS.years years. */

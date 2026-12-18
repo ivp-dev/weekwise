@@ -1,6 +1,6 @@
 import { formatTimelineRange, type DateAdapter } from "@weekwise/core";
 
-import { AgentToolError, atTimeOfDay, getTimeZone, parseEventTimes, parseIso } from "./iso";
+import { AgentToolError, atTimeOfDay, expandEventTimes, getTimeZone, MAX_OCCURRENCES, parseIso } from "./iso";
 import { findFreeSlotsInput, INPUT_LIMITS, type FindFreeSlotsInput } from "./schemas";
 import { parseInput } from "./validate";
 
@@ -112,14 +112,18 @@ export function findFreeSlots<TDate>(adapter: DateAdapter<TDate>, input: FindFre
     throw new AgentToolError(`range is longer than ${INPUT_LIMITS.rangeDays} days: search a shorter period.`);
 
   const buffer = options.buffer * 60_000;
+  // a recurring busy period counts by its occurrences in the range, and the buffers around it
+  const searched: Interval = [range[0] - buffer, range[1] + buffer];
+  const budget = { left: MAX_OCCURRENCES };
   const busy = mergeIntervals(
-    options.busy.map((item, index): Interval => {
-      const times = parseEventTimes(adapter, item, `busy[${index}]`);
-      const start = adapter.toMillis(times.start);
-      const end = adapter.toMillis(times.end);
-      if (end < start) throw new AgentToolError(`busy[${index}]: end is earlier than start.`);
-      return [start - buffer, end + buffer];
-    })
+    options.busy.flatMap((item, index) =>
+      expandEventTimes(adapter, item, `busy[${index}]`, searched, budget).map((times): Interval => {
+        const start = adapter.toMillis(times.start);
+        const end = adapter.toMillis(times.end);
+        if (end < start) throw new AgentToolError(`busy[${index}]: end is earlier than start.`);
+        return [start - buffer, end + buffer];
+      })
+    )
   );
 
   const toSlot = ([start, end]: Interval): Slot => {
