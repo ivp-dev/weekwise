@@ -105,6 +105,14 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
       .join(" ");
 
   let shown: Shown = { eventMap: ctx.eventMap };
+  // The bar a gesture started on. A touch sends all its events to the element it started on, and
+  // they reach the document only while that element is in it: the bars drawn during the gesture
+  // leave this one in place, hidden, until the gesture ends.
+  let held: HTMLElement | null = null;
+  const release = () => {
+    held?.remove();
+    held = null;
+  };
   // the change an event of the timeline was last drawn with, so a move within a day draws nothing
   let dropDrawn = "";
 
@@ -112,8 +120,17 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
   const draw = (next: Shown) => {
     shown = next;
     row
-      .querySelectorAll(":scope > .ww-allday__event, :scope > .ww-allday__more, :scope > .ww-allday__draft")
-      .forEach((element) => element.remove());
+      .querySelectorAll<HTMLElement>(
+        ":scope > .ww-allday__event, :scope > .ww-allday__more, :scope > .ww-allday__draft"
+      )
+      .forEach((element) => {
+        if (element !== held) {
+          element.remove();
+          return;
+        }
+        element.style.display = "none";
+        element.removeAttribute("data-key");
+      });
 
     const full = arrangeAllDayRow(next.eventMap, dateUtils, days, Number.POSITIVE_INFINITY);
     const laneCount = full.bars.reduce((count, bar) => Math.max(count, bar.lane + 1), 0);
@@ -229,16 +246,18 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
   ctx.onCleanup(() => session?.abort());
 
   // Stretch an event into other days by the left or right edge of its bar.
-  const startResize = (down: PointerEvent, event: EventData, edge: "start" | "end") => {
+  const startResize = (down: PointerEvent, element: HTMLElement, event: EventData, edge: "start" | "end") => {
     let change: DayChange | null = null;
     const cleanup = () => {
       document.documentElement.classList.remove("ww-cursor-ew-resize");
       setDragCursor(null);
+      release();
       session = null;
     };
 
     session = trackPointer(down, 2, {
       onStart: () => {
+        held = element;
         document.documentElement.classList.add("ww-cursor-ew-resize");
       },
       onMove: (e) => {
@@ -263,7 +282,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
 
   // Drag an event along the row by days, by whichever of its days it was grabbed, or onto the
   // timeline, where it becomes an hour.
-  const startMove = (down: PointerEvent, event: EventData) => {
+  const startMove = (down: PointerEvent, element: HTMLElement, event: EventData) => {
     const grabbed = days[dayIndexAt(down.clientX)] ?? event.date;
     let change: DayChange | null = null;
     // what was last drawn, so a move within the same day draws nothing again
@@ -271,6 +290,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
     const cleanup = () => {
       timeline.hideHour();
       setDragCursor(null);
+      release();
       session = null;
     };
 
@@ -279,6 +299,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
       4,
       {
         onStart: () => {
+          held = element;
           setDragCursor("grabbing");
         },
         onMove: (e) => {
@@ -353,13 +374,13 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
 
     const element = target.closest<HTMLElement>(".ww-allday__event[data-key]");
     const event = element ? ctx.eventMap.get(parseKey(element, ctx)) : undefined;
-    if (event) {
+    if (element && event) {
       const handle = target.closest<HTMLElement>(".ww-allday__resize");
       if (handle) {
         down.preventDefault();
-        startResize(down, event, handle.dataset.edge === "start" ? "start" : "end");
+        startResize(down, element, event, handle.dataset.edge === "start" ? "start" : "end");
       } else {
-        startMove(down, event);
+        startMove(down, element, event);
       }
       return;
     }

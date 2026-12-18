@@ -122,3 +122,38 @@ test("draws a new all-day event along the row", async ({ page }) => {
   expect([daysFromToday(created.start!), daysFromToday(created.end!)]).toEqual([from - today, from - today + 2]);
   await expect(bar(page, "New event")).toHaveCSS("grid-column-end", "span 2");
 });
+
+test.describe("by touch", () => {
+  test.use({ hasTouch: true });
+
+  /** A finger held on `from` until the gesture takes, then moved to `to` and lifted. */
+  async function hold(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", point?: { x: number; y: number }) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [{ ...point, id: 1 }] : [] });
+    await touch("touchStart", from);
+    await page.waitForTimeout(650);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", {
+        x: from.x + ((to.x - from.x) * step) / 10,
+        y: from.y + ((to.y - from.y) * step) / 10,
+      });
+    }
+    await touch("touchEnd");
+  }
+
+  test("moves the same all-day event twice in a row", async ({ page }) => {
+    const { today, other } = await openAllDay(page);
+    const centre = async () => {
+      const box = await boxOf(bar(page, "Holiday"));
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+
+    await hold(page, await centre(), await cellCentre(page, other));
+    await expect(bar(page, "Holiday")).toHaveCSS("grid-column-start", String(other + 2));
+    // the bars drawn during the first gesture must not swallow the end of it
+    await hold(page, await centre(), await cellCentre(page, today));
+    await expect(bar(page, "Holiday")).toHaveCSS("grid-column-start", String(today + 2));
+    expect((await log(page)).filter((e) => e.type === "change")).toHaveLength(2);
+  });
+});
