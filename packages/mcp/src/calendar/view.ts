@@ -16,6 +16,7 @@ import { formatTimelineRange } from "@weekwise/core";
 import {
   createCalendarBase,
   dayView,
+  isWholeDays,
   monthView,
   weekView,
   yearView,
@@ -35,6 +36,8 @@ interface Item {
   title: string;
   start: Temporal.ZonedDateTime;
   end: Temporal.ZonedDateTime;
+  /** Busy all day, e.g. a holiday: shown in the row above the hours, not on them. */
+  allDay: boolean;
 }
 
 function getRoot(): HTMLElement {
@@ -92,19 +95,26 @@ function render(data: CalendarViewData): void {
   const t = getViewStrings(data.locale);
 
   let items: Item[] = [
-    ...data.events.map((event): Item => ({
-      id: event.id,
-      kind: "busy",
-      title: event.title,
-      start: adapter.parseISO(event.start),
-      end: adapter.parseISO(event.end),
-    })),
+    ...data.events.map((event): Item => {
+      const start = adapter.parseISO(event.start);
+      const end = adapter.parseISO(event.end);
+      // midnight to midnight is a whole day too, flagged or not
+      return {
+        id: event.id,
+        kind: "busy",
+        title: event.title,
+        start,
+        end,
+        allDay: event.allDay || isWholeDays(adapter, start, end),
+      };
+    }),
     ...data.proposals.map((proposal): Item => ({
       id: proposal.id,
       kind: "candidate",
       title: t.proposed,
       start: adapter.parseISO(proposal.start),
       end: adapter.parseISO(proposal.end),
+      allDay: false,
     })),
   ];
   let selectedId: string | undefined = data.proposals[0]?.id;
@@ -141,9 +151,6 @@ function render(data: CalendarViewData): void {
     const end = adapter.isAfter(item.end, dayEnd) && adapter.isAfter(dayEnd, start) ? dayEnd : item.end;
     return { start, end };
   };
-  const isWholeDays = (item: Item) =>
-    adapter.isEqual(item.start, adapter.getStartOfDay(item.start)) &&
-    adapter.isEqual(item.end, adapter.getStartOfDay(item.end));
 
   const dayFormat = new Intl.DateTimeFormat(data.locale, {
     weekday: "short",
@@ -218,7 +225,7 @@ function render(data: CalendarViewData): void {
     const dayTo = to === 24 ? adapter.addDays(date, 1) : adapter.setHours(date, to);
     // busy over all the hours shown, or whole days: the day has no time to offer
     const busyAllDay = busy.some(
-      (item) => isWholeDays(item) || (!adapter.isAfter(item.start, dayFrom) && !adapter.isBefore(item.end, dayTo))
+      (item) => item.allDay || (!adapter.isAfter(item.start, dayFrom) && !adapter.isBefore(item.end, dayTo))
     );
     const chosen = proposals.find((item) => item.id === selectedId);
     if (proposals.length === 0 && busy.length === 0) return null;
@@ -274,13 +281,16 @@ function render(data: CalendarViewData): void {
     items,
     eventKeyResolver: (item) => item.id,
     eventTimeFrameResolver: (item) =>
-      item.kind === "busy" ? clampToHours(item) : { start: item.start, end: item.end },
-    renderEvent: (item) => {
+      item.kind === "busy" && !item.allDay ? clampToHours(item) : { start: item.start, end: item.end },
+    // busy whole days go to the row above the hours: the hours stay clear to pick a time in
+    eventAllDayResolver: (item) => item.allDay,
+    renderEvent: (item, _view, part) => {
+      if (part.allDay) return element("span", "wwa-event-detail", item.title);
       // as many lines as the event has room for: whole lines, never half a time
       const minutes = adapter.getDifferenceInMinutes(item.end, item.start);
       const lines = minutes < 60 ? " wwa-event--one-line" : minutes < 120 ? " wwa-event--two-lines" : "";
       const content = element("span", `wwa-event${lines}`);
-      if (isWholeDays(item)) content.append(element("span", "wwa-event-time", t.allDay));
+      if (isWholeDays(adapter, item.start, item.end)) content.append(element("span", "wwa-event-time", t.allDay));
       else {
         // start and end on one line; a narrow day puts the end under the start
         const range = element("span", "wwa-event-range");
@@ -292,7 +302,7 @@ function render(data: CalendarViewData): void {
       }
       // below the time: what the busy time is, or how long a proposed time lasts
       if (item.kind === "busy") content.append(element("span", "wwa-event-detail", item.title));
-      else if (minutes >= 90 && !isWholeDays(item))
+      else if (minutes >= 90 && !isWholeDays(adapter, item.start, item.end))
         content.append(element("span", "wwa-event-detail", formatDuration(minutes)));
       return content;
     },
@@ -315,20 +325,22 @@ function render(data: CalendarViewData): void {
     // days off: no time to draw or drop there
     getIsDayDisabled: (date) => !data.workingDays.includes(adapter.getWeekDay(date)),
     scrollable: true,
-    onEventChange: (item, start, end) => {
-      // busy time is the user's real calendar: it stays where it is
-      if (item.kind === "candidate" && !sent) {
+    onEventChange: (item, start, end, { allDay }) => {
+      // busy time is the user's real calendar: it stays where it is; a time picked is a time,
+      // not whole days in the row above the hours
+      if (item.kind === "candidate" && !allDay && !sent) {
         items = items.map((other) => (other.id === item.id ? { ...other, start, end } : other));
         selectedId = item.id;
       }
       refresh();
     },
-    onEventCreate: (start, end) => {
-      // a month day is a whole day, not a time to pick: a click on it opens the day instead
-      if (sent || calendar?.view === "month" || calendar?.view === "year") return;
+    onEventCreate: (start, end, { allDay }) => {
+      // a month day, or days drawn in the row above the hours, are whole days, not a time to
+      // pick: a click on a month day opens the day instead
+      if (sent || allDay || calendar?.view === "month" || calendar?.view === "year") return;
       created += 1;
       const id = `own-${created}`;
-      items = [...items, { id, kind: "candidate", title: t.ownTime, start, end }];
+      items = [...items, { id, kind: "candidate", title: t.ownTime, start, end, allDay: false }];
       selectedId = id;
       refresh();
     },

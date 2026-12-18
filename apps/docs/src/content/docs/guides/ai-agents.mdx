@@ -84,7 +84,8 @@ all of Wednesday. Find times and let me pick one._
 
 `show_calendar` is an [MCP App](https://modelcontextprotocol.io/docs/extensions/apps): in clients
 that support them, such as Claude Desktop, it renders a weekwise calendar inside the conversation.
-The user's events are busy time, hatched and in place, each with its time first; the times the
+The user's events are busy time, hatched and in place, each with its time first; busy whole days,
+such as a holiday, are in a row above the hours, which stay clear to pick a time in. The times the
 assistant proposes can be moved, resized, or replaced by one the user draws. Days off are hatched
 too and take no times. The month tab sums up each day: how many times are proposed, the chosen
 one, and when the user is busy. The year tab opens on the chosen time's month and marks the days
@@ -107,7 +108,7 @@ client.
 
 | Input | |
 | --- | --- |
-| `events` | The user's events in the period, shown as busy time. |
+| `events` | The user's events in the period, shown as busy time. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. |
 | `proposals` | Times the assistant proposes; the first starts selected. |
 | `title` | Heading above the calendar. |
 | `view`, `date` | `"week"` (default) or `"day"`, around a `"YYYY-MM-DD"` day. |
@@ -170,3 +171,8 @@ const { slots } = findFreeSlots(new TemporalAdapter({ timeZone: "Europe/Berlin" 
 
 Times with an offset or `Z` are those instants; times without one are wall-clock times in the
 adapter's zone. Invalid input throws an `AgentToolError` that says what to fix.
+
+An all-day event, such as a holiday or a trip, is passed with `allDay: true` and its days as a
+calendar exports them: `{ start: "2026-12-24", end: "2026-12-26", allDay: true }` is two days, the
+end exclusive. The days are read as midnights in the time zone. Leave out all-day events that take
+no one's time, such as birthdays.

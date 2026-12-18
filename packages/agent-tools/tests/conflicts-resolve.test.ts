@@ -6,6 +6,20 @@ describeEachAdapter((create) => {
   const berlin = create({ timeZone: "Europe/Berlin", locale: "en-GB" });
 
   describe("detectConflicts", () => {
+    it("reads all-day events as whole days of the time zone", () => {
+      const { conflicts } = detectConflicts(berlin, {
+        events: [
+          { id: "holiday", start: "2026-12-24", end: "2026-12-25", allDay: true },
+          // 23:30 on the 23rd in UTC is already the 24th in Berlin
+          { id: "call", start: "2026-12-23T23:30:00Z", end: "2026-12-24T00:30:00Z" },
+          { id: "dinner", start: "2026-12-23T19:00", end: "2026-12-23T21:00" },
+        ],
+      });
+      expect(conflicts.map((conflict) => [...conflict.ids, conflict.start, conflict.end])).toEqual([
+        ["holiday", "call", "2026-12-24T00:30:00+01:00", "2026-12-24T01:30:00+01:00"],
+      ]);
+    });
+
     it("lists overlapping pairs with the overlap, and not events that only touch", () => {
       const { conflicts } = detectConflicts(berlin, {
         events: [

@@ -1,6 +1,6 @@
 import { formatTimelineRange, type DateAdapter } from "@weekwise/core";
 
-import { AgentToolError, getTimeZone, parseIso } from "./iso";
+import { AgentToolError, getTimeZone, parseEventTimes } from "./iso";
 import { detectConflictsInput, type DetectConflictsInput } from "./schemas";
 import { parseInput } from "./validate";
 
@@ -35,8 +35,9 @@ export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: Detec
 
   const timed = events
     .map((event, index) => {
-      const start = adapter.toMillis(parseIso(adapter, event.start, `events[${index}].start`));
-      const end = adapter.toMillis(parseIso(adapter, event.end, `events[${index}].end`));
+      const times = parseEventTimes(adapter, event, `events[${index}]`);
+      const start = adapter.toMillis(times.start);
+      const end = adapter.toMillis(times.end);
       if (end < start) throw new AgentToolError(`events[${index}] ("${event.id}"): end is earlier than start.`);
       return { id: event.id, start, end };
     })

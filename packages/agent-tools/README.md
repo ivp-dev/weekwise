@@ -68,3 +68,8 @@ Times with an offset or `Z` are those instants; times without one are wall-clock
 adapter's zone. Working hours and days follow the zone's wall clock, so a working day on which
 the clocks change still runs 09:00–18:00. Invalid input throws an `AgentToolError` that says
 what to fix.
+
+An all-day event, such as a holiday or a trip, is passed with `allDay: true` and its days as a
+calendar exports them: `{ start: "2026-12-24", end: "2026-12-26", allDay: true }` is two days, the
+end exclusive. The days are read as midnights in the time zone. Leave out all-day events that take
+no one's time, such as birthdays.

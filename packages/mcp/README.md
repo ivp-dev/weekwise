@@ -93,7 +93,7 @@ offered to every client.
 
 | Input | |
 | --- | --- |
-| `events` | The user's events in the period, shown as busy time that cannot be moved. |
+| `events` | The user's events in the period, shown as busy time that cannot be moved. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. |
 | `proposals` | Times the assistant proposes; the first starts selected. |
 | `title` | Heading above the calendar. |
 | `view`, `date` | `"week"` (default) or `"day"`, around a `"YYYY-MM-DD"` day. |

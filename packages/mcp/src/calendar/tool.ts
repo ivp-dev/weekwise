@@ -19,8 +19,8 @@ import {
   assertZoneSettings,
   getTimeZone,
   INPUT_LIMITS,
+  parseEventTimes,
   parseInput,
-  parseIso,
   zoneSettings,
   type ZoneSettings,
 } from "@weekwise/agent-tools";
@@ -86,11 +86,22 @@ const showCalendarInput = z.strictObject({
         title: z.string().max(INPUT_LIMITS.text).default("Busy"),
         start: dateTime,
         end: dateTime,
+        allDay: z
+          .boolean()
+          .optional()
+          .describe(
+            'An all-day event, e.g. a holiday or a trip: `start` and `end` are then calendar days, "YYYY-MM-DD", ' +
+              "the end exclusive (the day after the last), as calendars export them. It is shown in a row above " +
+              "the hours."
+          ),
       })
     )
     .max(INPUT_LIMITS.events)
     .default([])
-    .describe("The user's existing events in the shown period: shown as busy, not movable."),
+    .describe(
+      "The user's existing events in the shown period: shown as busy, not movable. Leave out all-day " +
+        "events that do not take the user's time, e.g. birthdays or reminders."
+    ),
   proposals: z
     .array(z.strictObject({ start: dateTime, end: dateTime }))
     .max(20)
@@ -138,19 +149,18 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
   }
   const adapter = new TemporalAdapter(settings);
 
-  const range = (start: string, end: string, field: string) => {
-    const from = parseIso(adapter, start, `${field}.start`);
-    const to = parseIso(adapter, end, `${field}.end`);
+  const range = (event: { start: string; end: string; allDay?: boolean }, field: string) => {
+    const { start: from, end: to } = parseEventTimes(adapter, event, field);
     if (!adapter.isAfter(to, from)) throw new AgentToolError(`${field}: end must be later than start.`);
     return { from, to, start: adapter.toISO(from), end: adapter.toISO(to) };
   };
 
   const events = options.events.map((event, index) => {
-    const { start, end } = range(event.start, event.end, `events[${index}]`);
-    return { id: event.id ?? `event-${index + 1}`, title: event.title, start, end };
+    const { start, end } = range(event, `events[${index}]`);
+    return { id: event.id ?? `event-${index + 1}`, title: event.title, start, end, allDay: event.allDay ?? false };
   });
   const proposals = options.proposals.map((proposal, index) => {
-    const { from, to, start, end } = range(proposal.start, proposal.end, `proposals[${index}]`);
+    const { from, to, start, end } = range(proposal, `proposals[${index}]`);
     return { id: `proposal-${index + 1}`, start, end, label: formatTimelineRange(adapter, from, to) };
   });
 
