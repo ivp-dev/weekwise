@@ -39,6 +39,10 @@ const calendar = createCalendar<Event>(element, options);
 | `pointerPreviewFormat` | `(from, to) => string` | Label shown next to the pointer while dragging. |
 | `onEventChange` | `(item, start, end, { allDay, occurrence }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. |
 | `onEventCreate` | `(start, end, { allDay }) => void` | A new event was drawn, or a day was double-clicked. |
+| `acceptExternalDrop` | `(types) => boolean` | Whether the calendar takes a drag from elsewhere, by its types (`types.has(type)`): an item of the page dragged with the `dragAndDrop` store, an event of another calendar (`WEEKWISE_EVENT_TYPE`), or text or files from another app. Without it the calendar takes none. |
+| `onExternalDrop` | `({ start, end, allDay, items }) => void` | Something `acceptExternalDrop` took was dropped: on the timeline it lasts `externalDropDuration` from the step under the pointer, on a day of the month or of the row of all-day events it is all-day. Read `items` with `getText(type)` or `getFile()`. |
+| `externalDropDuration` | `number` | Minutes a drop from elsewhere lasts on the timeline (defaults to `60`). |
+| `dragAndDrop` | `DragAndDropApi` | The page's drag and drop store (`createDragAndDropApi({ input: "pointer" })`), taken when the calendar is created: the page's drag sources drop on the calendar, its events on the page's drop targets. Defaults to a store of its own. |
 | `onEventEdit` | `(item, occurrence?) => void` | An event was double-clicked or Enter was pressed on it; `occurrence` for a recurring event. |
 | `onEventDelete` | `(item, occurrence?) => void` | Delete was pressed on an event; `occurrence` for a recurring event. |
 | `onChangeView` | `(view) => void` | The user switched the view. |
@@ -152,6 +156,8 @@ the tab order, today or 1 January; the arrow keys move between days.
 | Drag along the empty row of all-day events, or double-click a day of it | `onEventCreate` (whole days, `{ allDay: true }`) |
 | Drop an all-day event on the timeline | `onEventChange` (one hour, `{ allDay: false }`) |
 | Drop an event of the timeline in the row of all-day events | `onEventChange` (whole days, `{ allDay: true }`) |
+| Drop an item of the page, text or files of another app, or an event of another calendar | `onExternalDrop`, when `acceptExternalDrop` takes it |
+| Drag an event onto a drop target of the page (shared `dragAndDrop` store) | the target gets `WEEKWISE_EVENT_TYPE` JSON: `{ key, start, end, allDay }` |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit` |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete` |
 | <kbd>Esc</kbd> during a drag | cancels it |

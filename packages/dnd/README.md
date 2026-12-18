@@ -159,7 +159,13 @@ registerDragSource(list, {
 | `onDrop(e)` | `e.items`: text, file and directory items; `e.dropOperation`: the accepted operation. |
 
 `types.has(type)` tells whether the drag carries the type; pass `DIRECTORY_DRAG_TYPE` to
-check for a directory. An operation the source does not allow becomes `"cancel"`.
+check for a directory. An operation the source does not allow becomes `"cancel"`;
+`pickDropOperation(allowed, preferred)` returns `preferred` when the source allows it, else the
+first operation it allows, else `"cancel"`:
+
+```ts
+getDropOperation: (types, allowed) => (types.has("text/plain") ? pickDropOperation(allowed, "copy") : "cancel"),
+```
 
 #### Drops from elsewhere
 

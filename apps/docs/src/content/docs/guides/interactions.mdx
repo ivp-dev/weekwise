@@ -30,7 +30,92 @@ This is the place for validation, server calls and undo. The last argument of bo
 | Arrow keys in the year view | move between days |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit(item)` (DOM package) |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` (DOM package) |
+| Drop an item of the page, text or files of another app, or an event of another calendar | `onExternalDrop({ start, end, allDay, items })`, when `acceptExternalDrop` takes it: see [Drops from elsewhere](#drops-from-elsewhere) |
+| Drag an event onto a drop target of the page | the target gets the event as `WEEKWISE_EVENT_TYPE` JSON: see [Events dragged out](#events-dragged-out) |
 | <kbd>Esc</kbd> during a drag | cancels it |
+
+## Drops from elsewhere
+
+The calendar takes a drag it did not start when `acceptExternalDrop(types)` says so, by the
+types the drag carries. While it is over a day, the calendar shows where it would land; on drop
+it calls `onExternalDrop` with that place and the drag's `items`, and, as with other edits,
+leaves `items` to you.
+
+- On the timeline it starts at the step under the pointer and lasts `externalDropDuration`
+  minutes (60 by default), within `timeFrame`.
+- On a day of the month, or of the row of all-day events, it is all-day: `{ allDay: true }`.
+- `disabled`, `getIsDayDisabled` and `timeFrame` limit it as they limit moves.
+
+The data is readable only on drop: `items` holds text items (`getText(type)`) and files
+(`getFile()`). A drag that `acceptExternalDrop` refuses is left to the page.
+
+Items of the page, such as a list of tasks, are dragged with a store of
+[`@weekwise/dnd`](https://www.npmjs.com/package/@weekwise/dnd) that the calendar shares, given
+as `dragAndDrop`. The store is taken once, when the calendar is created.
+
+```tsx
+import Calendar, { createDragAndDropApi } from "@weekwise/react";
+
+const dnd = createDragAndDropApi({ input: "pointer" });
+
+// a task of the list
+dnd.getState().registerDragSource(taskElement, {
+  getItems: () => [{ "application/x-task": task.id }],
+  getAllowedDropOperations: () => ["copy"],
+});
+
+<Calendar
+  dragAndDrop={dnd}
+  acceptExternalDrop={(types) => types.has("application/x-task") || types.has("text/plain")}
+  onExternalDrop={async ({ start, end, allDay, items }) => {
+    const [item] = items;
+    if (item?.kind !== "text") return;
+    const id = item.types.has("application/x-task")
+      ? await item.getText("application/x-task")
+      : await addTask(await item.getText("text/plain"));
+    schedule(id, start, end, allDay);
+  }}
+  {...rest}
+/>;
+```
+
+The DOM package takes the same options:
+
+```ts
+import { createCalendar, createDragAndDropApi } from "@weekwise/dom";
+
+createCalendar(element, {
+  dragAndDrop: dnd,
+  acceptExternalDrop: (types) => types.has("application/x-task"),
+  onExternalDrop: ({ start, end, allDay, items }) => {/* … */},
+  ...rest,
+});
+```
+
+## Events dragged out
+
+With a shared `dragAndDrop` store, an event dragged off the calendar drops on the page's drop
+targets too. It carries `WEEKWISE_EVENT_TYPE` (`application/x-weekwise-event`) as JSON
+`{ key, start, end, allDay }`, with `start` and `end` in milliseconds since the epoch.
+`onEventChange` is not called: the target handles the drop.
+
+```ts
+import { WEEKWISE_EVENT_TYPE, type WeekwiseEventDragData } from "@weekwise/react";
+
+dnd.getState().registerDropTarget(trashElement, {
+  data: {},
+  getDropOperation: (types) => (types.has(WEEKWISE_EVENT_TYPE) ? "move" : "cancel"),
+  onDrop: async ({ items }) => {
+    const item = items.find((item) => item.kind === "text");
+    if (!item) return;
+    const event = JSON.parse(await item.getText(WEEKWISE_EVENT_TYPE)) as WeekwiseEventDragData;
+    deleteEvent(event.key);
+  },
+});
+```
+
+Each calendar moves only its own events. Calendars that share a store take each other's events
+as drops from elsewhere, when their `acceptExternalDrop` takes `WEEKWISE_EVENT_TYPE`.
 
 ## The selected day
 
