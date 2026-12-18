@@ -27,17 +27,18 @@ import "@weekwise/react/styles.css";
 | `eventTimeFrameResolver`    | `(item) => { start: Date; end: Date }`        | Resolves an item to its time span.                                  |
 | `eventKeyResolver`          | `(item) => string \| number`                  | Resolves an item to a unique key.                                   |
 | `eventAllDayResolver`       | `(item) => boolean`| Tells an all-day event: it shows in a row above the timeline (see All-day events). Without it there is no row. |
+| `eventRecurrenceResolver`   | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see Recurring events). Each occurrence on screen is an event of its own. |
 | `disabled`                  | `boolean`                                     | Disables interactions.                                              |
 | `scrollable`                | `boolean`                                     | Makes the timeline scrollable.                                      |
 | `getIsDayDisabled`          | `(date: Date) => boolean`                     | Disables a day for event creation/drop.                             |
-| `onEventChange`             | `(item, start, end, { allDay }) => void`      | Called when an event is moved or resized. `allDay` says whether it is all-day after the change. |
+| `onEventChange`             | `(item, start, end, { allDay, occurrence }) => void` | Called when an event is moved or resized. `allDay` says whether it is all-day after the change; `occurrence` which occurrence of a recurring event it was. |
 | `onEventCreate`             | `(start, end, { allDay }) => void`            | Called when a new event is drawn on the timeline or along the row of all-day events, or a day is double-clicked. |
-| `onEventDelete`             | `(item) => void`                              | Called when an event is deleted.                                    |
-| `onEventEdit`               | `(item) => void`                              | Called when an event is edited.                                     |
+| `onEventDelete`             | `(item, occurrence?) => void`                 | Called when an event is deleted; `occurrence` for a recurring event. |
+| `onEventEdit`               | `(item, occurrence?) => void`                 | Called when an event is edited; `occurrence` for a recurring event. |
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
-| `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd, allDay }`) says whether the card continues from / into another day, to flatten its edges there, and whether the event is all-day. |
+| `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd, allDay, occurrence? }`) says whether the card continues from / into another day, to flatten its edges there, whether the event is all-day, and which occurrence of a recurring event it is. |
 | `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
 
 Any other props are spread onto the root `div`.

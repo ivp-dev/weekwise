@@ -16,6 +16,9 @@ Day, week, month and year calendar with drag-and-drop event management, for Reac
   month view it is one bar across its days.
 - **All-day events**: with `eventAllDayResolver` holidays and trips get a row above the
   timeline; drag them along it, stretch them, or move events between the row and the timeline.
+- **Recurring events**: with `eventRecurrenceResolver` an event repeats by a rule or by RRULE
+  text (daily, weekly on given days, monthly on a day or the nth weekday, yearly); the
+  callbacks say which occurrence changed, and helpers change this one, the following ones or all.
 - **Your data stays yours**: the calendar never changes the events; it reports what the user did.
 - **Any date library, any date type**: the UI talks to dates only through an adapter. Adapters
   for date-fns, Day.js and Luxon work with `Date`; the Temporal adapter with
@@ -150,9 +153,9 @@ place for validation, server calls and undo.
 
 | Callback | When |
 | --- | --- |
-| `onEventChange(item, start, end, { allDay })` | An event was moved or resized; `allDay` says whether it is all-day after the change. |
+| `onEventChange(item, start, end, { allDay, occurrence })` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. |
 | `onEventCreate(start, end, { allDay })` | A new range was drawn on the timeline or along the row of all-day events, or a day was double-clicked. |
-| `onEventEdit(item)`, `onEventDelete(item)` | Double-click or <kbd>Enter</kbd> on an event, and <kbd>Delete</kbd> on a focused event. Currently in `@weekwise/dom` only. |
+| `onEventEdit(item, occurrence?)`, `onEventDelete(item, occurrence?)` | Double-click or <kbd>Enter</kbd> on an event, and <kbd>Delete</kbd> on a focused event. Currently in `@weekwise/dom` only. |
 | `onChangeView(view)`, `onChangeViewValue(date, view)` | The user switched the view or navigated. |
 
 The view (`"day" | "week" | "month"`) and the visible date can be controlled

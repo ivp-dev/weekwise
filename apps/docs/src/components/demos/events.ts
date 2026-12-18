@@ -1,4 +1,6 @@
 /** Demo data shared by the React and DOM examples. */
+import type { Recurrence } from "@weekwise/react";
+
 /** A colour for the light theme and one for the dark, chosen by the page's color-scheme. */
 const ld = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
 
@@ -37,7 +39,16 @@ export const COLORS = {
 
 export type EventColor = keyof typeof COLORS;
 
-export type DemoEvent = { id: string; title: string; start: Date; end: Date; color: EventColor; allDay?: boolean };
+export type DemoEvent = {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  color: EventColor;
+  allDay?: boolean;
+  /** How it repeats, if it does. */
+  rule?: Recurrence;
+};
 
 /** Midnight `dayOffset` days from today: all-day events start and end there. */
 export function day(dayOffset: number): Date {

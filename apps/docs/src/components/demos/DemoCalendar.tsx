@@ -26,16 +26,30 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
   // the adapter's zone and locale, as the grid: a browser-zone format is off in the time zone demo
   const { format } = useDateUtils();
 
+  // an occurrence of a recurring event: its own start, the series' length
+  const start = part.occurrence?.start ?? item.start;
+  const end = new Date(start.getTime() + item.end.getTime() - item.start.getTime());
+  const title = (
+    <>
+      {part.occurrence && (
+        <span aria-label="Repeats" title="Repeats" style={{ marginRight: 4 }}>
+          ↻
+        </span>
+      )}
+      {item.title}
+    </>
+  );
+
   // a bar in the row of all-day events, or in the month: its colour is the calendar's
   if (part.allDay) {
-    return <span style={{ ...ellipsis, display: "block" }}>{item.title}</span>;
+    return <span style={{ ...ellipsis, display: "block" }}>{title}</span>;
   }
 
   if (view === "month") {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 6, color: "light-dark(#18181b, #f4f4f5)" }}>
         <span style={{ flex: "none", width: 8, height: 8, borderRadius: "50%", background: color.dot }} />
-        <span style={{ ...ellipsis, fontWeight: 600 }}>{item.title}</span>
+        <span style={{ ...ellipsis, fontWeight: 600 }}>{title}</span>
       </div>
     );
   }
@@ -55,9 +69,9 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
         overflow: "hidden",
       }}
     >
-      <div style={{ ...ellipsis, fontWeight: 600 }}>{item.title}</div>
+      <div style={{ ...ellipsis, fontWeight: 600 }}>{title}</div>
       <div style={{ ...ellipsis, opacity: 0.8 }}>
-        {format(item.start, "timeShort")} – {format(item.end, "timeShort")}
+        {format(start, "timeShort")} – {format(end, "timeShort")}
       </div>
     </div>
   );
