@@ -11,7 +11,7 @@ import {
   type EventMap,
 } from "@weekwise/core";
 
-import { useEventCallback, useGlobalListeners, useItemsLayout, useStateRef } from "../../hooks";
+import { useEventCallback, useItemsLayout, useStateRef } from "../../hooks";
 
 export type MonthResizeEdge = "start" | "end";
 
@@ -51,15 +51,12 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
   const { days, viewportRef, cellsRef, dateUtils, eventMap, disabled, getIsDayDisabled, onEventChange } = params;
 
   const [session, setSession, sessionRef] = useStateRef<ResizeSession | null>(null);
-  // Escape drops the change
-  const { addGlobalListener, removeAllGlobalListeners } = useGlobalListeners();
   // the grid and its day cells, measured once a resize starts
   const layout = useItemsLayout(viewportRef, cellsRef);
 
   const end = useEventCallback((commit: boolean = true) => {
     const current = sessionRef.current;
     if (!current) return;
-    removeAllGlobalListeners();
     layout.release();
     setSession(null);
     if (commit && current.result) {
@@ -67,15 +64,10 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
     }
   });
 
-  const handleKeyDown = useEventCallback((e: KeyboardEvent) => {
-    if (e.key === "Escape") end(false);
-  });
-
   const start = useEventCallback((key: EventKey, edge: MonthResizeEdge) => {
     if (disabled || sessionRef.current) return;
     layout.measure();
     setSession({ key, edge, result: null });
-    addGlobalListener(document, "keydown", handleKeyDown, true);
   });
 
   const move = useEventCallback((x: number, y: number) => {

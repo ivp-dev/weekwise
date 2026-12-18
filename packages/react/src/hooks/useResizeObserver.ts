@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
+
+import useCurrentRef from "./useCurrentRef";
 
 /**
  * Returns a new ResizeObserver instance bound to the `onResize` callback.
  * If `ResizeObserver` is undefined in the execution environment, returns `undefined`.
  */
 export default function useResizeObserver(cb: ResizeObserverCallback, disabled = false) {
-  const cbRef = useRef(cb);
-  cbRef.current = cb;
+  const cbRef = useCurrentRef(cb);
   const resizeObserver = useMemo(() => {
     if (disabled || typeof window === "undefined" || typeof window.ResizeObserver === "undefined") {
       return undefined;
     }
-    const { current: cb } = cbRef;
     const { ResizeObserver } = window;
 
-    return new ResizeObserver(cb);
-  }, [disabled]);
+    // the latest callback, not the one the observer was made with
+    return new ResizeObserver((entries, observer) => cbRef.current(entries, observer));
+  }, [cbRef, disabled]);
 
   useEffect(() => {
     return () => resizeObserver?.disconnect();

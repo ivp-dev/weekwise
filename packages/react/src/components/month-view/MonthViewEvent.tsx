@@ -178,6 +178,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     },
     onMove: (e: { clientX: number; clientY: number }) => resize?.move(e.clientX, e.clientY),
     onMoveEnd: () => resize?.end(),
+    onMoveCancel: () => resize?.end(false),
   });
   const { listeners: resizeStartListeners } = useMove(resizeListeners("start"));
   const { listeners: resizeEndListeners } = useMove(resizeListeners("end"));

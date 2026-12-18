@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
+
+import useCurrentRef from "./useCurrentRef";
 
 /**
  * Returns a new MutationObserver instance.
  * If `MutationObserver` is undefined in the execution environment, returns `undefined`.
  */
 export function useMutationObserver(cb: MutationCallback, disabled = false) {
-  const cbRef = useRef(cb);
-  cbRef.current = cb;
+  const cbRef = useCurrentRef(cb);
 
   const mutationObserver = useMemo(() => {
     if (disabled || typeof window === "undefined" || typeof window.MutationObserver === "undefined") {
@@ -14,9 +15,9 @@ export function useMutationObserver(cb: MutationCallback, disabled = false) {
     }
 
     const { MutationObserver } = window;
-    const { current: cb } = cbRef;
-    return new MutationObserver(cb);
-  }, [disabled]);
+    // the latest callback, not the one the observer was made with
+    return new MutationObserver((records, observer) => cbRef.current(records, observer));
+  }, [cbRef, disabled]);
 
   useEffect(() => {
     return () => mutationObserver?.disconnect();

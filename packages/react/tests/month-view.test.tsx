@@ -285,16 +285,16 @@ describe("MonthView", () => {
 
     const handle = container.querySelector('[data-key="lunch"] [data-edge="end"]');
     if (!handle) throw new Error("No resize handle");
-    // the edge's useMove listens to pointer events of its pointer on the window
+    // the edge's useMove follows its pointer on the document
     fireEvent.pointerDown(handle, { button: 0, pointerId: 1, ...pointAt(14) });
-    fireEvent.pointerMove(window, { pointerId: 1, ...pointAt(16) });
+    fireEvent.pointerMove(document, { pointerId: 1, ...pointAt(16) });
 
     // the bar shows the new range while the edge is dragged; the original steps aside
     const preview = container.querySelector<HTMLElement>('[aria-hidden="true"][data-key="lunch"]');
     expect(preview?.style.getPropertyValue("--ww-span")).toBe("3");
     expect(onEventChange).not.toHaveBeenCalled();
 
-    fireEvent.pointerUp(window, { pointerId: 1, ...pointAt(16) });
+    fireEvent.pointerUp(document, { pointerId: 1, ...pointAt(16) });
     expect(onEventChange).toHaveBeenCalledTimes(1);
     const [item, start, end] = onEventChange.mock.calls[0];
     expect(item.id).toBe("lunch");
