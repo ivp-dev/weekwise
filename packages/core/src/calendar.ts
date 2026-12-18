@@ -146,6 +146,11 @@ export interface EventData<TValue = unknown, TDate = Date> {
   start: number;
   /** Duration in minutes. */
   duration: number;
+  /**
+   * An all-day event: it covers whole days, from the day of `date` to the day before its end
+   * at midnight, and is drawn in the row of all-day events instead of the timeline.
+   */
+  allDay: boolean;
   value: TValue;
 }
 
@@ -178,6 +183,22 @@ export interface EventGroup<TValue = unknown, TDate = Date> {
 export interface EventResolvers<TValue, TDate = Date> {
   eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
   eventKeyResolver?: (item: TValue) => EventKey;
+  /** Whether an item is an all-day event (see {@link EventData.allDay}); none is by default. */
+  eventAllDayResolver?: (item: TValue) => boolean;
+}
+
+/**
+ * Whether `start` and `end` are both midnights, `end` after `start`: whole days, as an all-day
+ * event from 15 May to 17 May is given (15 May 00:00 to 18 May 00:00). For data with no
+ * all-day flag: `eventAllDayResolver={(item) => isWholeDays(adapter, item.start, item.end)}`.
+ * A midnight in one time zone is not one in another: give such events in the calendar's zone.
+ */
+export function isWholeDays<TDate>(dateUtils: DateAdapter<TDate>, start: TDate, end: TDate): boolean {
+  return (
+    dateUtils.isAfter(end, start) &&
+    dateUtils.isEqual(start, dateUtils.getStartOfDay(start)) &&
+    dateUtils.isEqual(end, dateUtils.getStartOfDay(end))
+  );
 }
 
 /** Visible hour range of the day/week timeline. */
@@ -336,7 +357,9 @@ export function buildEventMap<TValue, TDate>(
         ? (startHours - bounds.hourMin) * 60 + startMinutes
         : startHours * 60 + startMinutes;
 
-      return [key, { key, date: start, duration, value: item, start: startEvent }] as const;
+      const allDay = resolvers.eventAllDayResolver?.(item) ?? false;
+
+      return [key, { key, date: start, duration, allDay, value: item, start: startEvent }] as const;
     })
   );
 }
@@ -513,7 +536,8 @@ export function splitIntoDays(start: number, end: number, dayCount: number, boun
 
 /**
  * Lays out the events of each of `days`, overlapping events side by side. Events that
- * cross midnight appear in every day they cover (see {@link splitIntoDays}).
+ * cross midnight appear in every day they cover (see {@link splitIntoDays}). All-day events
+ * are left out: they go in the row above the timeline (see {@link arrangeAllDayRow}).
  */
 export function arrangeEventsByDay<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
@@ -527,6 +551,7 @@ export function arrangeEventsByDay<TValue, TDate>(
 
   if (origin) {
     for (const event of eventMap.values()) {
+      if (event.allDay) continue;
       const start = toDayMinutes(dateUtils, origin, event.date);
       for (const segment of splitIntoDays(start, start + event.duration, days.length, bounds)) {
         parts[segment.dayIndex].push({
@@ -644,7 +669,8 @@ export interface DayEventData<TValue = unknown, TDate = Date> extends EventData<
 /**
  * Groups events by the days they cover, keyed by {@link getDayKey}. An event that crosses
  * midnight is listed in each of its days (an end at midnight does not reach the next day).
- * Each day lists events that span several days first, then the rest by start.
+ * Each day lists all-day events first, then events that span several days, then the rest
+ * by start.
  */
 export function groupEventsByDay<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
@@ -667,6 +693,7 @@ export function groupEventsByDay<TValue, TDate>(
   for (const events of map.values()) {
     events.sort(
       (left, right) =>
+        Number(right.allDay) - Number(left.allDay) ||
         Number(spansDays(right)) - Number(spansDays(left)) ||
         dateUtils.toMillis(left.date) - dateUtils.toMillis(right.date) ||
         right.duration - left.duration
@@ -675,7 +702,10 @@ export function groupEventsByDay<TValue, TDate>(
   return map;
 }
 
-/** An event in one week row of the month grid: one bar across the days it covers there. */
+/**
+ * An event in one week row of the month grid, or in the all-day row above a timeline: one bar
+ * across the days it covers there.
+ */
 export interface MonthBar<TValue = unknown, TDate = Date> extends DayEventData<TValue, TDate> {
   /** First day of the bar in the week, 0–6. `isStart` / `isEnd` say whether the event starts / ends in this week. */
   column: number;
@@ -712,12 +742,37 @@ export function getMonthLaneCount(height: number, maxLanes: number): number {
 
 /**
  * Lays out one week row of the month grid: every event that touches the week becomes one
- * bar across its days there, in the lowest lane free on all of them. Events that span
- * several days come first, then the rest by start. An end at midnight does not reach the
- * next day.
+ * bar across its days there, in the lowest lane free on all of them. All-day events come
+ * first, then events that span several days, then the rest by start. An end at midnight
+ * does not reach the next day.
  */
 export function arrangeMonthWeek<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
+  dateUtils: DateAdapter<TDate>,
+  weekDays: TDate[],
+  maxLanes: number
+): MonthWeekLayout<TValue, TDate> {
+  return arrangeBars(eventMap.values(), dateUtils, weekDays, maxLanes);
+}
+
+/**
+ * Lays out the row of all-day events above the timeline of `days` (one day or a week) like a
+ * week of the month grid: each all-day event is one bar across its days there. Other events
+ * are left out: they are on the timeline.
+ */
+export function arrangeAllDayRow<TValue, TDate>(
+  eventMap: EventMap<TValue, TDate>,
+  dateUtils: DateAdapter<TDate>,
+  days: TDate[],
+  maxLanes: number
+): MonthWeekLayout<TValue, TDate> {
+  const allDay = [...eventMap.values()].filter((event) => event.allDay);
+  return arrangeBars(allDay, dateUtils, days, maxLanes);
+}
+
+/** Bars of `events` across consecutive `weekDays`, in lanes: see {@link arrangeMonthWeek}. */
+function arrangeBars<TValue, TDate>(
+  events: Iterable<EventData<TValue, TDate>>,
   dateUtils: DateAdapter<TDate>,
   weekDays: TDate[],
   maxLanes: number
@@ -728,7 +783,7 @@ export function arrangeMonthWeek<TValue, TDate>(
   if (!origin) return { bars: [], hidden };
 
   const items: { bar: Omit<MonthBar<TValue, TDate>, "lane">; days: number }[] = [];
-  for (const event of eventMap.values()) {
+  for (const event of events) {
     const start = toDayMinutes(dateUtils, origin, event.date);
     const end = start + event.duration;
     const firstDay = Math.floor(start / DAY_MINUTES);
@@ -750,6 +805,7 @@ export function arrangeMonthWeek<TValue, TDate>(
   items.sort(
     (left, right) =>
       left.bar.column - right.bar.column ||
+      Number(right.bar.allDay) - Number(left.bar.allDay) ||
       Number(right.days > 1) - Number(left.days > 1) ||
       right.days - left.days ||
       dateUtils.toMillis(left.bar.date) - dateUtils.toMillis(right.bar.date) ||

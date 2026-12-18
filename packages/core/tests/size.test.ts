@@ -7,6 +7,7 @@ const event = (key: string, start: number, duration: number): MeasuredEventData<
   date: new Date(0),
   start,
   duration,
+  allDay: false,
   value: null,
   rect: { x: 0, y: 0, width: 100, height: 100 },
   isStart: true,

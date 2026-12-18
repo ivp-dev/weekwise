@@ -32,7 +32,10 @@ import {
   getVisibleDays,
   getWeekdayNames,
   groupEventsByDay,
+  getDayKey,
   arrangeMonthWeek,
+  arrangeAllDayRow,
+  isWholeDays,
   getMonthLaneCount,
   formatMonthName,
   getDayTarget,
@@ -517,6 +520,76 @@ describe("month week layout", () => {
     const { bars: visible, hidden } = layout(items, 3);
     expect(visible.map(({ key }) => key)).toEqual(["long", "e0", "e1"]);
     expect(hidden).toEqual([0, 0, 2, 0, 0, 0, 0]);
+  });
+});
+
+describe("all-day events", () => {
+  type Item = { id: string; start: Date; end: Date; allDay?: boolean };
+  const resolvers = {
+    eventTimeFrameResolver: ({ start, end }: Item) => ({ start, end }),
+    eventKeyResolver: ({ id }: Item) => id,
+    eventAllDayResolver: ({ allDay }: Item) => allDay ?? false,
+  };
+  // Mon 13 – Sun 19 May 2024
+  const week = Array.from({ length: 7 }, (_, idx) => new Date(2024, 4, 13 + idx));
+  const at = (date: number, hours = 0) => new Date(2024, 4, date, hours);
+  const map = (items: Item[]) => buildEventMap(items, resolvers, dateUtils, bounds);
+  const bars = (layout: { bars: { key: string | number; column: number; span: number; lane: number }[] }) =>
+    layout.bars.map(({ key, column, span, lane }) => ({ key, column, span, lane }));
+
+  // 15–17 May: the end is the midnight after the last day
+  const offsite: Item = { id: "offsite", start: at(15), end: at(18), allDay: true };
+  const meeting: Item = { id: "meeting", start: at(15, 9), end: at(15, 10) };
+
+  it("marks the events the resolver names, and none without one", () => {
+    expect(map([offsite, meeting]).get("offsite")?.allDay).toBe(true);
+    expect(map([offsite, meeting]).get("meeting")?.allDay).toBe(false);
+    const { eventAllDayResolver: _, ...plain } = resolvers;
+    expect(buildEventMap([offsite], plain, dateUtils, bounds).get("offsite")?.allDay).toBe(false);
+  });
+
+  it("isWholeDays: from a midnight to a later one", () => {
+    expect(isWholeDays(dateUtils, at(15), at(18))).toBe(true);
+    expect(isWholeDays(dateUtils, at(15), at(16))).toBe(true);
+    expect(isWholeDays(dateUtils, at(15), at(15))).toBe(false);
+    expect(isWholeDays(dateUtils, at(15), at(15, 23))).toBe(false);
+    expect(isWholeDays(dateUtils, at(15, 9), at(16))).toBe(false);
+  });
+
+  it("keeps all-day events off the timeline", () => {
+    const groups = arrangeEventsByDay(map([offsite, meeting]), dateUtils, 24 * 60, week, bounds);
+    expect(groups.map(({ events }) => events.map(({ key }) => key))).toEqual([[], [], ["meeting"], [], [], [], []]);
+  });
+
+  it("lays the row above the timeline with all-day events only, to the day before the end", () => {
+    const layout = arrangeAllDayRow(map([offsite, meeting]), dateUtils, week, 3);
+    expect(bars(layout)).toEqual([{ key: "offsite", column: 2, span: 3, lane: 0 }]);
+    expect(layout.hidden).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("cuts the row to the day of a day view", () => {
+    const [bar] = arrangeAllDayRow(map([offsite]), dateUtils, [at(16)], 3).bars;
+    expect(bar).toMatchObject({ column: 0, span: 1, isStart: false, isEnd: false });
+  });
+
+  it("counts the all-day events that do not fit per day", () => {
+    const items = ["a", "b", "c"].map((id) => ({ id, start: at(14), end: at(15), allDay: true }));
+    const { bars: visible, hidden } = arrangeAllDayRow(map(items), dateUtils, week, 2);
+    expect(visible.map(({ key }) => key)).toEqual(["a", "b"]);
+    expect(hidden).toEqual([0, 1, 0, 0, 0, 0, 0]);
+  });
+
+  it("puts all-day events first in a month week and in a day", () => {
+    const trip: Item = { id: "trip", start: at(15, 18), end: at(17, 12) };
+    const holiday: Item = { id: "holiday", start: at(15), end: at(16), allDay: true };
+    const events = map([meeting, trip, holiday]);
+    expect(bars(arrangeMonthWeek(events, dateUtils, week, 3)).map(({ key }) => key)).toEqual([
+      "holiday",
+      "trip",
+      "meeting",
+    ]);
+    const day = groupEventsByDay(events, dateUtils).get(getDayKey(dateUtils, at(15)));
+    expect(day?.map(({ key }) => key)).toEqual(["holiday", "trip", "meeting"]);
   });
 });
 
