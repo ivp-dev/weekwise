@@ -20,7 +20,8 @@ const calendar = createCalendar<Event>(element, options);
 | `items` | `TValue[]` | Event data. |
 | `eventTimeFrameResolver` | `(item) => { start: Date; end: Date }` | Resolves an item to its time span. |
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
-| `renderEvent` | `(item, view) => string \| Node` | Event content. Strings are inserted as text, never as HTML. |
+| `eventAllDayResolver` | `(item) => boolean` | Tells an all-day event: it shows in a row above the timeline. Without it there is no row. |
+| `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay }`) says which part of the event is drawn. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
@@ -35,8 +36,8 @@ const calendar = createCalendar<Event>(element, options);
 | `disabled` | `boolean` | Disables all interactions. |
 | `getIsDayDisabled` | `(date) => boolean` | Disables creating and dropping events on a day. |
 | `pointerPreviewFormat` | `(from, to) => string` | Label shown next to the pointer while dragging. |
-| `onEventChange` | `(item, start, end) => void` | An event was moved or resized. |
-| `onEventCreate` | `(start, end) => void` | A new event was drawn. |
+| `onEventChange` | `(item, start, end, { allDay }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change. |
+| `onEventCreate` | `(start, end, { allDay }) => void` | A new event was drawn, or a day was double-clicked. |
 | `onEventEdit` | `(item) => void` | An event was double-clicked or Enter was pressed on it. |
 | `onEventDelete` | `(item) => void` | Delete was pressed on an event. |
 | `onChangeView` | `(view) => void` | The user switched the view. |
@@ -146,6 +147,10 @@ the tab order, today or 1 January; the arrow keys move between days.
 | Drag an event | `onEventChange` (new day and/or time) |
 | Drag the top or bottom edge of an event | `onEventChange` (new start or end) |
 | Double-click an empty month day | `onEventCreate` (one hour, starting now) |
+| Drag a bar along the row of all-day events, or by its edge | `onEventChange` (new days, `{ allDay: true }`) |
+| Drag along the empty row of all-day events, or double-click a day of it | `onEventCreate` (whole days, `{ allDay: true }`) |
+| Drop an all-day event on the timeline | `onEventChange` (one hour, `{ allDay: false }`) |
+| Drop an event of the timeline in the row of all-day events | `onEventChange` (whole days, `{ allDay: true }`) |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit` |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete` |
 | <kbd>Esc</kbd> during a drag | cancels it |

@@ -28,6 +28,8 @@ The colours have a light and a dark default, picked by the page's `color-scheme`
 | `--ww-event-border` | `#dadffb` | `#3b3c70` | Event border (DOM package) |
 | `--ww-event-text` | `#3730a3` | `#c7d2fe` | Event text (DOM package) |
 | `--ww-event-dot` | `--ww-event-text` | `--ww-event-text` | The dot of month-view events (DOM package) |
+| `--ww-all-day-bg` | `#4f46e5` | `#4338ca` | Bars of all-day events: the row above the timeline, the month view |
+| `--ww-all-day-text` | `#fff` | `#fff` | Their text |
 | `--ww-spotlight` | `rgba(79, 70, 229, 0.08)` | `rgba(129, 140, 248, 0.14)` | Highlight under a dragged event |
 | `--ww-preview-bg` | `#18181b` | `#f4f4f5` | Drag, resize and create time label |
 | `--ww-preview-text` | `#fff` | `#18181b` | Its text |

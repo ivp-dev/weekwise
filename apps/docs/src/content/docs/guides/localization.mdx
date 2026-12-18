@@ -23,7 +23,7 @@ import { de } from "date-fns/locale/de";
 
 The visible words ("Today", "Day", "Week", "Month") come from the browser's `Intl` data, so every
 locale gets them. The screen-reader labels of the navigation buttons, the view list and the buttons to hidden
-events, and the "+3 more" label have
+events, the "+3 more" label and the "All day" label of the row of all-day events have
 built-in translations for English, Russian, Ukrainian, German, French, Spanish, Portuguese,
 Italian, Dutch, Polish, Turkish, Chinese, Japanese and Korean.
 
@@ -38,6 +38,7 @@ Switching the adapter re-renders the calendar in the new language and keeps the 
   previousMonth: "Mês anterior", nextMonth: "Próximo mês", chooseView: "Visualização",
   previousYear: "Ano anterior", nextYear: "Próximo ano", previousYears: "Anos anteriores",
   nextYears: "Próximos anos", chooseMonth: "Escolher mês", chooseYear: "Escolher ano",
+  allDay: "Dia inteiro",
   more: (count) => `+${count} mais`,
   earlier: (count) => `Eventos anteriores: ${count}`,
   later: (count) => `Eventos posteriores: ${count}`,

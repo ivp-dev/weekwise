@@ -6,6 +6,7 @@
  */
 import type { CalendarView } from "@weekwise/react";
 import { isLlmsRender } from "../llms";
+import AllDayDemo from "./demos/AllDayDemo";
 import BlockedTimeDemo from "./demos/BlockedTimeDemo";
 import LocaleDemo from "./demos/LocaleDemo";
 import ThemeDemo from "./demos/ThemeDemo";
@@ -14,7 +15,7 @@ import WeekDemo from "./demos/WeekDemo";
 import YearDemo from "./demos/YearDemo";
 
 interface Props {
-  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale" | "year";
+  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale" | "year" | "all-day";
   view?: CalendarView;
   height?: number;
 }
@@ -26,6 +27,7 @@ const skip = isLlmsRender(Astro.url);
 {!skip && name === "week" && <WeekDemo client:only="react" view={view} height={height} />}
 {!skip && name === "time-zone" && <TimeZoneDemo client:only="react" />}
 {!skip && name === "blocked-time" && <BlockedTimeDemo client:only="react" />}
+{!skip && name === "all-day" && <AllDayDemo client:only="react" />}
 {!skip && name === "theme" && <ThemeDemo client:only="react" />}
 {!skip && name === "locale" && <LocaleDemo client:only="react" />}
 {!skip && name === "year" && <YearDemo client:only="react" height={height} />}

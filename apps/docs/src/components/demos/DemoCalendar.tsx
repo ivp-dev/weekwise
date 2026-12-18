@@ -26,6 +26,11 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
   // the adapter's zone and locale, as the grid: a browser-zone format is off in the time zone demo
   const { format } = useDateUtils();
 
+  // a bar in the row of all-day events, or in the month: its colour is the calendar's
+  if (part.allDay) {
+    return <span style={{ ...ellipsis, display: "block" }}>{item.title}</span>;
+  }
+
   if (view === "month") {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 6, color: "light-dark(#18181b, #f4f4f5)" }}>
@@ -84,13 +89,13 @@ export function DemoCalendar({ initialEvents, ...props }: DemoCalendarProps) {
       items={items}
       eventKeyResolver={(item) => item.id}
       eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
-      onEventChange={(item, start, end) => {
-        setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end } : e)));
+      onEventChange={(item, start, end, { allDay }) => {
+        setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay } : e)));
       }}
-      onEventCreate={(start, end) => {
+      onEventCreate={(start, end, { allDay }) => {
         const id = String(nextId.current++);
         const color = COLOR_NAMES[Number(id) % COLOR_NAMES.length] ?? "blue";
-        setItems((prev) => [...prev, { id, title: "New event", start, end, color }]);
+        setItems((prev) => [...prev, { id, title: "New event", start, end, color, allDay }]);
       }}
       renderEvent={(item, view, part) => <EventCard item={item} view={view} part={part} />}
     />

@@ -37,7 +37,12 @@ export const COLORS = {
 
 export type EventColor = keyof typeof COLORS;
 
-export type DemoEvent = { id: string; title: string; start: Date; end: Date; color: EventColor };
+export type DemoEvent = { id: string; title: string; start: Date; end: Date; color: EventColor; allDay?: boolean };
+
+/** Midnight `dayOffset` days from today: all-day events start and end there. */
+export function day(dayOffset: number): Date {
+  return at(dayOffset, 0);
+}
 
 /** A date `dayOffset` days from today, at a wall-clock time of the browser's zone. */
 export function at(dayOffset: number, hour: number, minute = 0): Date {

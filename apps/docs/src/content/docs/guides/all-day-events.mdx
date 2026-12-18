@@ -1,0 +1,104 @@
+---
+title: All-day events
+description: A row above the timeline for holidays, trips and other events without a time of day.
+sidebar:
+  order: 5
+---
+
+import Example from "../../../components/Example.astro";
+import Demo from "../../../components/Demo.astro";
+
+An all-day event has no time of day: a holiday, a trip, a deadline. The day and week views show
+such events in a row above the timeline, each as one bar across its days. The month view draws
+them as solid bars.
+
+<Example hint="Drag a bar along the row or onto the timeline; drag a timed event into the row">
+  <Demo name="all-day" />
+</Example>
+
+## Marking events as all-day
+
+`eventAllDayResolver(item)` tells the calendar which events are all-day. Without it there is no
+row, and every event is at a time of day.
+
+```tsx
+<Calendar
+  {...props}
+  eventTimeFrameResolver={(event) => ({ start: event.start, end: event.end })}
+  eventAllDayResolver={(event) => event.allDay}
+/>
+```
+
+An all-day event starts at midnight and ends at the midnight after its last day. The end is not
+part of the event, so a one-day event on 18 December runs from 18 December 00:00 to
+19 December 00:00.
+
+If your data has no flag, `isWholeDays(adapter, start, end)` tells you whether an event runs from
+midnight to midnight:
+
+```tsx
+import { isWholeDays } from "@weekwise/react"; // or "@weekwise/dom"
+
+<Calendar
+  {...props}
+  eventAllDayResolver={(event) => isWholeDays(adapter, event.start, event.end)}
+/>
+```
+
+## The row
+
+The row shows two lanes of events at first. When there are more, each day shows "+N more"
+for the events it hides. The "All day" label then becomes a button that expands the row and
+collapses it again.
+
+| Gesture | Result |
+| --- | --- |
+| Drag a bar along the row | `onEventChange(item, start, end, { allDay: true })`: the event moves by as many days as it was dragged |
+| Drag the left or right edge of a bar | `onEventChange(…, { allDay: true })`: the event covers more or fewer days |
+| Drag along the empty row | `onEventCreate(start, end, { allDay: true })`: an event over the days drawn |
+| Double-click a day of the row | `onEventCreate(start, end, { allDay: true })`: a one-day event |
+| Drop a bar on the timeline | `onEventChange(…, { allDay: false })`: one hour from the row it was dropped on |
+| Drop an event of the timeline in the row | `onEventChange(…, { allDay: true })`: an all-day event over the days it touched |
+
+## Saving changes
+
+`onEventChange` and `onEventCreate` get a fourth argument, `{ allDay }`. It says what the event
+is after the change, so you can store the flag with the dates:
+
+```tsx
+<Calendar
+  {...props}
+  onEventChange={(event, start, end, { allDay }) => save({ ...event, start, end, allDay })}
+  onEventCreate={(start, end, { allDay }) => create({ title: "New event", start, end, allDay })}
+/>
+```
+
+An event dragged within the row stays all-day. An event dropped from the row onto the timeline
+gets `allDay: false`, and one dropped from the timeline into the row gets `allDay: true`.
+Changes on the timeline and in the month view keep what the event was.
+
+## Rendering
+
+The `part` that `renderEvent(item, view, part)` gets has `allDay: true` for an all-day event,
+both in the row and in the month view. It has no time to show:
+
+```tsx
+renderEvent={(event, view, part) =>
+  part.allDay ? event.title : <EventCard event={event} />
+}
+```
+
+The bars take their colours from `--ww-all-day-bg` and `--ww-all-day-text`: see
+[CSS variables](/reference/css-variables/). In the DOM package the row is `.ww-allday` and its bars
+are `.ww-allday__event`, while all-day bars in the month view have
+`.ww-month__event--all-day`. `eventClassName` applies to the bars too, so a class can recolour a
+single event:
+
+```css
+.event--holiday {
+  --ww-all-day-bg: #0f766e;
+}
+```
+
+The "All day" label is translated like the calendar's other strings, through the `allDay` key of
+`messages`: see [Localization](/guides/localization/).

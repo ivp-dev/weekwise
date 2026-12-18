@@ -163,17 +163,18 @@ minutes is 11px high in a compact calendar) with a container query:
 | `items`                     | `TValue[]`                                    | Event data.                                                         |
 | `eventTimeFrameResolver`    | `(item) => { start: Date; end: Date }`        | Resolves an item to its time span.                                  |
 | `eventKeyResolver`          | `(item) => string \| number`                  | Resolves an item to a unique key.                                   |
+| `eventAllDayResolver`       | `(item) => boolean`| Tells an all-day event: it shows in a row above the timeline (see All-day events). Without it there is no row. |
 | `disabled`                  | `boolean`                                     | Disables interactions.                                              |
 | `scrollable`                | `boolean`                                     | Makes the timeline scrollable.                                      |
 | `getIsDayDisabled`          | `(date: Date) => boolean`                     | Disables a day for event creation/drop.                             |
-| `onEventChange`             | `(item, start, end) => void`                  | Called when an event is moved or resized.                           |
-| `onEventCreate`             | `(start, end) => void`                        | Called when a new event is created on the timeline.                 |
+| `onEventChange`             | `(item, start, end, { allDay }) => void`      | Called when an event is moved or resized. `allDay` says whether it is all-day after the change. |
+| `onEventCreate`             | `(start, end, { allDay }) => void`            | Called when a new event is drawn on the timeline or along the row of all-day events, or a day is double-clicked. |
 | `onEventDelete`             | `(item) => void`                              | Called when an event is deleted.                                    |
 | `onEventEdit`               | `(item) => void`                              | Called when an event is edited.                                     |
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
-| `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd }`) says whether the card continues from / into another day, to flatten its edges there. |
+| `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd, allDay }`) says whether the card continues from / into another day, to flatten its edges there, and whether the event is all-day. |
 | `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
 
 Any other props are spread onto the root `div`.
