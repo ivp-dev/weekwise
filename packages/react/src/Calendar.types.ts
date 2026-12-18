@@ -30,6 +30,8 @@ export type {
   Occurrence,
   Recurrence,
   RecurrenceFrequency,
+  MonthDay,
+  WeekOfMonth,
 } from "@weekwise/core";
 
 /**

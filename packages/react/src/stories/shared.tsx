@@ -120,7 +120,7 @@ export const recurringEvents: Event[] = [
     start: new Date(2024, 3, 26, 16),
     end: new Date(2024, 3, 26, 17),
     color: "amber",
-    rule: { frequency: "monthly", weekOfMonth: -1, weekDays: [5] },
+    rule: { frequency: "monthly", weekOfMonth: -1, weekDay: 5 },
   },
   {
     id: "r5",
