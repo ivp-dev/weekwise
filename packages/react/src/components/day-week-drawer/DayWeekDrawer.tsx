@@ -137,7 +137,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       return;
     }
 
-    const dropTargetData: DayWeekViewDropTargetData = { date: targetDate };
+    const dropTargetData: DayWeekViewDropTargetData = { date: targetDate, allDay: false };
     return register(dropTargetElement, {
       data: dropTargetData,
       onDrop: async (e) => {
@@ -157,6 +157,13 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         const height = toTimelineMinutes(transform.height, pxPerMinute, timeStep);
         const offset = hideMinMaxTime ? hourMin * 60 : 0;
         const event = eventMap.get(eventData.key);
+
+        // An all-day event dropped on the timeline: an event at the row it was dropped on.
+        if (event?.allDay) {
+          onEventChange(eventData.key, targetDate, { from: offset + top, duration: height, allDay: false });
+          actions.stop({ x: e.x, y: e.y });
+          return;
+        }
 
         // An event across midnight was dragged by one of its days: it keeps its length,
         // and its start lands where the grabbed part's start was dropped.

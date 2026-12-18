@@ -9,8 +9,8 @@ import {
   getViewTimeStep,
   cx,
   formatTimelineRange,
-  getEventTimeFrameFromInfo,
   getTimelineRange,
+  resolveEventChange,
   TOUCH_HOLD_DELAY,
 } from "@weekwise/core";
 import { useCalendarSize, useCurrentRef, useEventCallback, useMergedRefs } from "./hooks";
@@ -122,12 +122,14 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const handleOnEventChange = useEventCallback((eventKey: EventKey, date: CalendarDate, info: EventChangeInfo) => {
     const item = eventMap.get(eventKey);
     if (item) {
-      onEventChange?.(item.value, ...getEventTimeFrameFromInfo(dateUtils, date, info));
+      const { start, end, allDay } = resolveEventChange(dateUtils, date, info, item.allDay);
+      onEventChange?.(item.value, start, end, { allDay });
     }
   });
 
   const handleOnEventCreate = useEventCallback((date: CalendarDate, info: EventChangeInfo) => {
-    onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info));
+    const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
+    onEventCreate?.(start, end, { allDay });
   });
 
   const handleOnEventEdit = useEventCallback((eventKey: EventKey) => {
