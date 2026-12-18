@@ -18,10 +18,11 @@ import {
   type CalendarView,
 } from "../src";
 
-type DemoEvent = { id: string; title: string; start: Date; end: Date; kind?: "meeting" };
+type DemoEvent = { id: string; title: string; start: Date; end: Date; kind?: "meeting"; allDay?: boolean };
 
 // Query parameters configure the demo for e2e tests: ?view=month&timeFrame&static&disabled&empty&locale=ru,
-// and ?year for every view with the year (createCalendarBase)
+// ?year for every view with the year (createCalendarBase), ?allDay for all-day events in a row
+// above the timeline
 const params = new URLSearchParams(location.search);
 
 const at = (dayOffset: number, hour: number, minute = 0) => {
@@ -38,6 +39,12 @@ let events: DemoEvent[] = params.has("empty")
       { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
       { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
       { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
+      ...(params.has("allDay")
+        ? [
+            { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
+            { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
+          ]
+        : []),
     ];
 
 /** Callback log, read by e2e tests. */
@@ -64,16 +71,17 @@ const options: CalendarOptions<DemoEvent> = {
   timeFrame: params.has("timeFrame") ? { hourMin: 8, hourMax: 20 } : undefined,
   eventKeyResolver: (event) => event.id,
   eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
+  eventAllDayResolver: params.has("allDay") ? (event) => event.allDay ?? false : undefined,
   eventClassName: (event) => (event.kind === "meeting" ? "event--meeting" : undefined),
   renderEvent: (event) => event.title,
-  onEventChange(event, start, end) {
-    log.push({ type: "change", id: event.id, start: start.toISOString(), end: end.toISOString() });
-    events = events.map((item) => (item.id === event.id ? { ...item, start, end } : item));
+  onEventChange(event, start, end, { allDay }) {
+    log.push({ type: "change", id: event.id, start: start.toISOString(), end: end.toISOString(), allDay });
+    events = events.map((item) => (item.id === event.id ? { ...item, start, end, allDay } : item));
     calendar.update({ items: events });
   },
-  onEventCreate(start, end) {
-    log.push({ type: "create", start: start.toISOString(), end: end.toISOString() });
-    events = [...events, { id: String(Date.now()), title: "New event", start, end }];
+  onEventCreate(start, end, { allDay }) {
+    log.push({ type: "create", start: start.toISOString(), end: end.toISOString(), allDay });
+    events = [...events, { id: String(Date.now()), title: "New event", start, end, allDay }];
     calendar.update({ items: events });
   },
   onEventEdit(event) {

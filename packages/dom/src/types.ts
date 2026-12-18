@@ -15,6 +15,21 @@ import type { ViewContext } from "./views/context";
 /** What an event renderer may return: text or a DOM node. */
 export type EventContent = string | Node;
 
+/**
+ * Which part of an event `renderEvent` draws: an event across several days is drawn once a day
+ * (or once a week in the month view), and `isStart` / `isEnd` tell whether this part holds its
+ * start or its end. `allDay` is true for an all-day event (see `eventAllDayResolver`): it has no
+ * time to show.
+ */
+export type EventPart = { isStart: boolean; isEnd: boolean; allDay: boolean };
+
+/**
+ * What an event is after the user's change: `allDay` is true when it is an all-day event (it
+ * was dropped in the row above the timeline, or was one and stays one), false when it is at a
+ * time of day. An all-day event's `start` and `end` are midnights.
+ */
+export type EventChangeKind = { allDay: boolean };
+
 /** What the month view's `renderDay` may return: content, or nothing to leave the day plain. */
 export type MonthDayContent = EventContent | null | undefined;
 
@@ -77,8 +92,14 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
   /** Resolves an item to a unique key. Defaults to the item's position. */
   eventKeyResolver?: (item: TValue) => EventKey;
-  /** Renders an event's content. Defaults to the event key. */
-  renderEvent?: (item: TValue, view: CalendarView) => EventContent;
+  /**
+   * Tells an all-day event: it shows in a row above the timeline of the day and week views,
+   * as a bar across its days. Without it every event is at a time of day. `isWholeDays` tells
+   * an event from midnight to midnight.
+   */
+  eventAllDayResolver?: (item: TValue) => boolean;
+  /** Renders an event's content, or a part of it (see {@link EventPart}). Defaults to the event key. */
+  renderEvent?: (item: TValue, view: CalendarView, part: EventPart) => EventContent;
   /**
    * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
    * `yearView()`: only those given are offered, and only their code is in your bundle. With one
@@ -112,10 +133,13 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   getIsDayDisabled?: (date: TDate) => boolean;
   /** Customizes the drag/resize/create preview label. */
   pointerPreviewFormat?: (from: TDate, to: TDate) => string;
-  /** An event was moved or resized. */
-  onEventChange?: (item: TValue, start: TDate, end: TDate) => void;
-  /** A new event was drawn on the timeline (or a month day was double-clicked). */
-  onEventCreate?: (start: TDate, end: TDate) => void;
+  /** An event was moved or resized; `kind` tells whether it is all-day now. */
+  onEventChange?: (item: TValue, start: TDate, end: TDate, kind: EventChangeKind) => void;
+  /**
+   * A new event was drawn on the timeline or along the row of all-day events, or a month day
+   * or a day of that row was double-clicked; `kind` tells whether it is all-day.
+   */
+  onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind) => void;
   /** An event was double-clicked, or Enter was pressed on it. */
   onEventEdit?: (item: TValue) => void;
   /** Delete or Backspace was pressed on a focused event. */

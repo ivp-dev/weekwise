@@ -30,6 +30,7 @@ function barClass(base: string, bar: MonthBar): string {
   return [
     base,
     multiDay && "ww-month__event--span",
+    bar.allDay && "ww-month__event--all-day",
     !bar.isStart && "ww-month__event--continued-before",
     !bar.isEnd && "ww-month__event--continued-after",
   ]
@@ -121,8 +122,9 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
               role: "button",
               tabindex: 0,
               "data-key": String(bar.key),
+              "data-all-day": bar.allDay,
             },
-            ctx.renderEventContent(bar),
+            ctx.renderEventContent(bar, { isStart: bar.isStart, isEnd: bar.isEnd, allDay: bar.allDay }),
             resizable &&
               bar.isStart &&
               h("div", { class: "ww-month__resize ww-month__resize--start", "data-edge": "start" }),
@@ -284,8 +286,16 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
           const cellWidth = cells[sourceIndex]?.getBoundingClientRect().width ?? rect.width;
           ghost = h(
             "div",
-            { class: ctx.eventClass("ww-month__event ww-month__event--ghost", event), "aria-hidden": "true" },
-            ctx.renderEventContent(event)
+            {
+              class: ctx.eventClass(
+                event.allDay
+                  ? "ww-month__event ww-month__event--ghost ww-month__event--all-day"
+                  : "ww-month__event ww-month__event--ghost",
+                event
+              ),
+              "aria-hidden": "true",
+            },
+            ctx.renderEventContent(event, { isStart: true, isEnd: true, allDay: event.allDay })
           );
           ghost.style.width = `${Math.min(rect.width, cellWidth)}px`;
           inheritTheme(element, ghost);

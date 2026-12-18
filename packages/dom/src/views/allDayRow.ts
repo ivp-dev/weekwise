@@ -1,0 +1,406 @@
+import {
+  arrangeAllDayRow,
+  dropInAllDayRow,
+  getEventTimeFrameFromInfo,
+  isPastDay,
+  resizeEventDays,
+  TOUCH_HOLD_DELAY,
+  type CalendarDate,
+  type EventChangeInfo,
+  type EventData as CoreEventData,
+  type EventKey,
+  type EventMap,
+  type MonthBar as CoreMonthBar,
+} from "@weekwise/core";
+
+import { blockTouchScroll, chevron, h, setDragCursor, trackPointer } from "../dom";
+import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
+
+type EventData = CoreEventData<unknown, CalendarDate>;
+type MonthBar = CoreMonthBar<unknown, CalendarDate>;
+
+/** Lanes the row shows until it is expanded; past them, each day counts the events it hides. */
+export const ALL_DAY_COLLAPSED_LANES = 2;
+
+const DAY_MINUTES = 24 * 60;
+
+/** A change of an event: its day and the minutes into it, as `ctx.changeEvent` takes it. */
+export type DayChange = { date: CalendarDate; info: EventChangeInfo };
+
+/** What the row needs of the timeline under it: an all-day event dragged there becomes an hour. */
+export interface AllDayTimeline {
+  /** Whether the point is over the timeline. */
+  contains(x: number, y: number): boolean;
+  /** Draws `event` as an hour at the pointer; returns the change, or null where it cannot go. */
+  showHour(event: EventData, e: PointerEvent): DayChange | null;
+  /** Removes what `showHour` drew. */
+  hideHour(): void;
+}
+
+/** The row of all-day events, and what the timeline needs of it. */
+export interface AllDayRow {
+  element: HTMLElement;
+  /** Whether the point is over the row. */
+  contains(x: number, y: number): boolean;
+  /**
+   * Draws `event`, an event of the timeline dragged over the row, where it would go as an
+   * all-day event; returns the change, or null where it cannot go.
+   */
+  showDrop(event: EventData, x: number): DayChange | null;
+  /** Removes what `showDrop` drew. */
+  hideDrop(): void;
+}
+
+/** What the row draws: the events, and what a gesture in progress shows. */
+type Shown = {
+  eventMap: EventMap<unknown, CalendarDate>;
+  /** The event whose edge is dragged. */
+  resizingKey?: EventKey;
+  /** The event dragged onto the timeline: the timeline shows it there. */
+  draggingKey?: EventKey;
+  /** An event of the timeline drawn where it would go. */
+  previewKey?: EventKey;
+  /** The days of a new event drawn along the row. */
+  draft?: [number, number];
+};
+
+/**
+ * The row of all-day events above the timeline of the day and week views: each event is one
+ * bar across its days there. Past {@link ALL_DAY_COLLAPSED_LANES} lanes the row collapses, with
+ * "+N more" under each day; its label expands it. Bars are dragged to other days, stretched by
+ * their edges or dragged onto the timeline; drawing along the row (or a double click) makes a
+ * new all-day event.
+ */
+export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline: AllDayTimeline): AllDayRow {
+  const { dateUtils } = ctx;
+
+  const canCreate = (day: CalendarDate | undefined): day is CalendarDate =>
+    day !== undefined && !ctx.disabled && !ctx.isDayDisabled(day);
+  // a time frame keeps events out of the past, as on the timeline
+  const canDrop = (day: CalendarDate | undefined): day is CalendarDate =>
+    canCreate(day) && !(ctx.preventOutBoundsChanges && isPastDay(dateUtils, day));
+
+  const label = h("div", { class: "ww-allday__label" });
+  const cells = days.map((day, idx) =>
+    h("div", {
+      class: "ww-allday__cell",
+      style: { "--ww-column": idx + 2 },
+      "data-index": idx,
+      "data-today": dateUtils.isToday(day),
+    })
+  );
+  const row = h("div", { class: "ww-allday", "data-all-day-row": true }, label, cells);
+
+  /** `base` plus the classes of a bar: continued from / into other days, and its gesture. */
+  const barClass = (bar: MonthBar, shown: Shown) =>
+    [
+      "ww-allday__event",
+      !bar.isStart && "ww-allday__event--continued-before",
+      !bar.isEnd && "ww-allday__event--continued-after",
+      bar.key === shown.resizingKey && "ww-allday__event--resizing",
+      bar.key === shown.draggingKey && "ww-allday__event--dragging",
+      bar.key === shown.previewKey && "ww-allday__event--preview",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+  let shown: Shown = { eventMap: ctx.eventMap };
+  // the change an event of the timeline was last drawn with, so a move within a day draws nothing
+  let dropDrawn = "";
+
+  /** (Re)draws the label, the bars, "+N more" and the draft from `next`. */
+  const draw = (next: Shown) => {
+    shown = next;
+    row
+      .querySelectorAll(":scope > .ww-allday__event, :scope > .ww-allday__more, :scope > .ww-allday__draft")
+      .forEach((element) => element.remove());
+
+    const full = arrangeAllDayRow(next.eventMap, dateUtils, days, Number.POSITIVE_INFINITY);
+    const laneCount = full.bars.reduce((count, bar) => Math.max(count, bar.lane + 1), 0);
+    const collapsible = laneCount > ALL_DAY_COLLAPSED_LANES;
+    const collapsed = collapsible && !ctx.allDayExpanded;
+    const layout = collapsed ? arrangeAllDayRow(next.eventMap, dateUtils, days, ALL_DAY_COLLAPSED_LANES) : full;
+    const lanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Math.max(laneCount, 1);
+    const hasHidden = collapsed && layout.hidden.some((count) => count > 0);
+    row.style.gridTemplateRows = `repeat(${lanes}, var(--_ww-all-day-lane))${hasHidden ? " var(--_ww-all-day-more)" : ""}`;
+
+    // the label expands a row that hides events, and collapses it again
+    label.replaceChildren(
+      collapsible
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "ww-allday__toggle",
+              "aria-expanded": String(ctx.allDayExpanded),
+              onclick: () => ctx.setAllDayExpanded(!ctx.allDayExpanded),
+            },
+            ctx.messages.allDay,
+            chevron(
+              ctx.allDayExpanded ? "ww-allday__toggle-icon ww-allday__toggle-icon--expanded" : "ww-allday__toggle-icon"
+            )
+          )
+        : ctx.messages.allDay
+    );
+
+    for (const bar of layout.bars) {
+      const preview = bar.key === next.previewKey;
+      const resizable = !ctx.disabled && !preview;
+      row.append(
+        h(
+          "div",
+          {
+            class: ctx.eventClass(barClass(bar, next), bar),
+            style: { "--ww-column": bar.column + 2, "--ww-span": bar.span, "--ww-row": bar.lane + 1 },
+            // where an event of the timeline would go: not the event itself
+            ...(preview ? { "aria-hidden": "true" } : { role: "button", tabindex: 0, "data-key": String(bar.key) }),
+          },
+          h(
+            "span",
+            { class: "ww-allday__content" },
+            ctx.renderEventContent(bar, { isStart: bar.isStart, isEnd: bar.isEnd, allDay: true })
+          ),
+          resizable &&
+            bar.isStart &&
+            h("div", { class: "ww-allday__resize ww-allday__resize--start", "data-edge": "start" }),
+          resizable && bar.isEnd && h("div", { class: "ww-allday__resize ww-allday__resize--end", "data-edge": "end" })
+        )
+      );
+    }
+
+    if (collapsed) {
+      layout.hidden.forEach((count, idx) => {
+        if (count === 0) return;
+        row.append(
+          h(
+            "button",
+            {
+              type: "button",
+              class: "ww-allday__more",
+              style: { "--ww-column": idx + 2, "--ww-row": lanes + 1 },
+              onclick: () => ctx.setAllDayExpanded(true),
+            },
+            ctx.messages.more(count)
+          )
+        );
+      });
+    }
+
+    if (next.draft) {
+      const [from, to] = next.draft;
+      row.append(
+        h("div", {
+          class: "ww-allday__draft",
+          style: { "--ww-column": Math.min(from, to) + 2, "--ww-span": Math.abs(to - from) + 1 },
+        })
+      );
+    }
+  };
+  draw(shown);
+
+  /** `eventMap` with `event` moved by `change`, as an all-day event. */
+  const withChange = (event: EventData, change: DayChange | null) => {
+    if (!change) return ctx.eventMap;
+    const [start] = getEventTimeFrameFromInfo(dateUtils, change.date, change.info);
+    return new Map(ctx.eventMap).set(event.key, {
+      ...event,
+      date: dateUtils.getStartOfDay(start),
+      duration: change.info.duration,
+      allDay: true,
+    });
+  };
+
+  /** Index of the day under the pointer, or of the nearest one. */
+  const dayIndexAt = (x: number) => {
+    let best = 0;
+    let bestDistance = Infinity;
+    cells.forEach((cell, idx) => {
+      const rect = cell.getBoundingClientRect();
+      const distance = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+      if (distance < bestDistance) {
+        best = idx;
+        bestDistance = distance;
+      }
+    });
+    return best;
+  };
+
+  let session: ReturnType<typeof trackPointer> | null = null;
+  ctx.onCleanup(() => session?.abort());
+
+  // Stretch an event into other days by the left or right edge of its bar.
+  const startResize = (down: PointerEvent, event: EventData, edge: "start" | "end") => {
+    let change: DayChange | null = null;
+    const cleanup = () => {
+      document.documentElement.classList.remove("ww-cursor-ew-resize");
+      setDragCursor(null);
+      session = null;
+    };
+
+    session = trackPointer(down, 2, {
+      onStart: () => {
+        document.documentElement.classList.add("ww-cursor-ew-resize");
+      },
+      onMove: (e) => {
+        const day = days[dayIndexAt(e.clientX)];
+        const allowed = canCreate(day);
+        setDragCursor(allowed ? null : "not-allowed");
+        if (!allowed) return;
+        change = resizeEventDays(dateUtils, event, edge, day);
+        draw({ eventMap: withChange(event, change), resizingKey: event.key });
+      },
+      onEnd: () => {
+        cleanup();
+        if (change) ctx.changeEvent(event.key, change.date, change.info);
+        ctx.refresh();
+      },
+      onCancel: () => {
+        cleanup();
+        draw({ eventMap: ctx.eventMap });
+      },
+    });
+  };
+
+  // Drag an event along the row by days, by whichever of its days it was grabbed, or onto the
+  // timeline, where it becomes an hour.
+  const startMove = (down: PointerEvent, event: EventData) => {
+    const grabbed = days[dayIndexAt(down.clientX)] ?? event.date;
+    let change: DayChange | null = null;
+    // what was last drawn, so a move within the same day draws nothing again
+    let drawn = "";
+    const cleanup = () => {
+      timeline.hideHour();
+      setDragCursor(null);
+      session = null;
+    };
+
+    session = trackPointer(
+      down,
+      4,
+      {
+        onStart: () => {
+          setDragCursor("grabbing");
+        },
+        onMove: (e) => {
+          if (timeline.contains(e.clientX, e.clientY)) {
+            change = timeline.showHour(event, e);
+            if (drawn !== "timeline") draw({ eventMap: ctx.eventMap, draggingKey: event.key });
+            drawn = "timeline";
+            setDragCursor(change ? "grabbing" : "not-allowed");
+            return;
+          }
+
+          timeline.hideHour();
+          const day = days[dayIndexAt(e.clientX)];
+          const allowed = canDrop(day);
+          change = allowed ? dropInAllDayRow(dateUtils, event, grabbed, day) : null;
+          const key = change ? `${dateUtils.toMillis(change.date)}:${change.info.duration}` : "";
+          if (drawn !== key) draw({ eventMap: withChange(event, change) });
+          drawn = key;
+          setDragCursor(allowed ? "grabbing" : "not-allowed");
+        },
+        onEnd: () => {
+          cleanup();
+          if (change) ctx.changeEvent(event.key, change.date, change.info);
+          ctx.refresh();
+        },
+        onCancel: () => {
+          cleanup();
+          draw({ eventMap: ctx.eventMap });
+        },
+      },
+      TOUCH_HOLD_DELAY
+    );
+  };
+
+  // Draw a new all-day event along the row, from one day to another.
+  const startCreate = (down: PointerEvent) => {
+    const from = dayIndexAt(down.clientX);
+    if (!canCreate(days[from])) return;
+    let to = from;
+
+    session = trackPointer(
+      down,
+      4,
+      {
+        onMove: (e) => {
+          const index = dayIndexAt(e.clientX);
+          // the draft does not reach into a day that cannot be edited
+          if (canCreate(days[index])) to = index;
+          draw({ eventMap: ctx.eventMap, draft: [from, to] });
+        },
+        onEnd: () => {
+          session = null;
+          draw({ eventMap: ctx.eventMap });
+          const day = days[Math.min(from, to)];
+          if (day) ctx.createEvent(day, { from: 0, duration: (Math.abs(to - from) + 1) * DAY_MINUTES, allDay: true });
+        },
+        onCancel: () => {
+          session = null;
+          draw({ eventMap: ctx.eventMap });
+        },
+      },
+      TOUCH_HOLD_DELAY
+    );
+  };
+
+  // a swipe scrolls the page; a long press moves an event or draws one
+  blockTouchScroll(row);
+  row.addEventListener("pointerdown", (down) => {
+    if (down.button !== 0 || ctx.disabled || session?.isTracking()) return;
+    const target = down.target as Element;
+    if (target.closest(".ww-allday__label, .ww-allday__more")) return;
+
+    const element = target.closest<HTMLElement>(".ww-allday__event[data-key]");
+    const event = element ? ctx.eventMap.get(parseKey(element, ctx)) : undefined;
+    if (event) {
+      const handle = target.closest<HTMLElement>(".ww-allday__resize");
+      if (handle) {
+        down.preventDefault();
+        startResize(down, event, handle.dataset.edge === "start" ? "start" : "end");
+      } else {
+        startMove(down, event);
+      }
+      return;
+    }
+
+    if (target.closest(".ww-allday__cell")) {
+      down.preventDefault();
+      startCreate(down);
+    }
+  });
+
+  // Double-click a day to create a one-day event there.
+  row.addEventListener("dblclick", (e) => {
+    const target = e.target as Element;
+    if (target.closest(".ww-allday__event")) return;
+    const cell = target.closest<HTMLElement>(".ww-allday__cell");
+    const day = cell ? days[Number(cell.dataset.index)] : undefined;
+    if (canCreate(day)) ctx.createEvent(day, { from: 0, duration: DAY_MINUTES, allDay: true });
+  });
+
+  bindEventShortcuts(row, ".ww-allday__event[data-key]", ctx);
+
+  return {
+    element: row,
+    contains: (x, y) => {
+      const rect = row.getBoundingClientRect();
+      return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+    },
+    showDrop: (event, x) => {
+      const day = days[dayIndexAt(x)];
+      const change = canDrop(day) ? dropInAllDayRow(dateUtils, event, event.date, day) : null;
+      const key = change ? `${dateUtils.toMillis(change.date)}:${change.info.duration}` : "";
+      if (key !== dropDrawn) {
+        dropDrawn = key;
+        draw(change ? { eventMap: withChange(event, change), previewKey: event.key } : { eventMap: ctx.eventMap });
+      }
+      return change;
+    },
+    hideDrop: () => {
+      if (shown.previewKey === undefined) return;
+      dropDrawn = "";
+      draw({ eventMap: ctx.eventMap });
+    },
+  };
+}

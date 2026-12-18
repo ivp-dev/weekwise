@@ -27,6 +27,9 @@ const ITEMS: Item[] = [
   { id: "b", title: "Review", start: THU(14), end: THU(15) },
 ];
 
+/** The kind of a change or a new event at a time of day. */
+const TIMED = { allDay: false };
+
 let container: HTMLElement;
 let calendar: CalendarInstance<Item> | null = null;
 
@@ -441,7 +444,7 @@ describe("keyboard and double click", () => {
     mount({ view: "month", onEventCreate });
     const day = $$(".ww-month__day").find((el) => el.textContent?.startsWith("20"))!;
     day.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 10, 0), new Date(2024, 4, 20, 11, 0));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 10, 0), new Date(2024, 4, 20, 11, 0), TIMED);
   });
 
   it("ignores input when disabled", () => {
@@ -465,14 +468,14 @@ describe("pointer interactions", () => {
     mount({ onEventCreate });
     // Friday (index 4), from 10:07 down to 11:20 → 10:00–11:30 with 15 min steps
     drag($$(".ww-dayweek__drawer")[4], [450, 607], [450, 680]);
-    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 11, 30));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 11, 30), TIMED);
   });
 
   it("snaps to the time step of the view", () => {
     const onEventCreate = vi.fn();
     mount({ onEventCreate, views: { week: { timeStep: 60 } } });
     drag($$(".ww-dayweek__drawer")[4], [450, 607], [450, 680]);
-    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0), TIMED);
   });
 
   it("does not create on a past day inside a time frame", () => {
@@ -494,7 +497,7 @@ describe("pointer interactions", () => {
     mount({ onEventChange });
     const handle = $(".ww-event[data-key='b'] .ww-event__resize--bottom");
     drag(handle, [350, 900], [350, 960]);
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), THU(16));
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), THU(16), TIMED);
   });
 
   it("resizes an event from its top edge", () => {
@@ -502,7 +505,7 @@ describe("pointer interactions", () => {
     mount({ onEventChange });
     const handle = $(".ww-event[data-key='b'] .ww-event__resize--top");
     drag(handle, [350, 840], [350, 810]);
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(13, 30), THU(15));
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(13, 30), THU(15), TIMED);
   });
 
   it("moves an event to another day and time", () => {
@@ -510,7 +513,12 @@ describe("pointer interactions", () => {
     mount({ onEventChange });
     // grab Review (Thu 14:00) and drop it on Saturday one hour later
     drag($(".ww-event[data-key='b'] .ww-event__content"), [350, 850], [550, 910]);
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], new Date(2024, 4, 18, 15, 0), new Date(2024, 4, 18, 16, 0));
+    expect(onEventChange).toHaveBeenCalledWith(
+      ITEMS[1],
+      new Date(2024, 4, 18, 15, 0),
+      new Date(2024, 4, 18, 16, 0),
+      TIMED
+    );
   });
 
   it("cancels a move with Escape", () => {
@@ -536,7 +544,12 @@ describe("pointer interactions", () => {
     const onEventChange = vi.fn();
     mount({ view: "month", onEventChange });
     drag($(".ww-month__event[data-key='a']"), monthPoint("16"), monthPoint("22"));
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], new Date(2024, 4, 22, 9, 0), new Date(2024, 4, 22, 9, 30));
+    expect(onEventChange).toHaveBeenCalledWith(
+      ITEMS[0],
+      new Date(2024, 4, 22, 9, 0),
+      new Date(2024, 4, 22, 9, 30),
+      TIMED
+    );
   });
 
   it("moves a multi-day event by the days it is dragged, from any of its days", () => {
@@ -544,14 +557,14 @@ describe("pointer interactions", () => {
     const conf = { id: "c", title: "Conference", start: new Date(2024, 4, 14, 18), end: new Date(2024, 4, 16, 12) };
     mount({ view: "month", items: [conf], onEventChange });
     drag($(".ww-month__event[data-key='c']"), monthPoint("16"), monthPoint("20"));
-    expect(onEventChange).toHaveBeenCalledWith(conf, new Date(2024, 4, 18, 18), new Date(2024, 4, 20, 12));
+    expect(onEventChange).toHaveBeenCalledWith(conf, new Date(2024, 4, 18, 18), new Date(2024, 4, 20, 12), TIMED);
   });
 
   it("stretches an event into later days by the right edge of its bar", () => {
     const onEventChange = vi.fn();
     mount({ view: "month", onEventChange });
     drag($(".ww-month__event[data-key='a'] .ww-month__resize--end"), monthPoint("16"), monthPoint("18"));
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], THU(9), new Date(2024, 4, 18, 9, 30));
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], THU(9), new Date(2024, 4, 18, 9, 30), TIMED);
   });
 
   it("moves the first day of an event by the left edge of its bar, showing the change meanwhile", () => {
@@ -565,7 +578,7 @@ describe("pointer interactions", () => {
     expect(bar.classList.contains("ww-month__event--resizing")).toBe(true);
     expect(bar.style.getPropertyValue("--ww-span")).toBe("3");
     pointer("pointerup", document, ...monthPoint("14"));
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], new Date(2024, 4, 14, 9), THU(9, 30));
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[0], new Date(2024, 4, 14, 9), THU(9, 30), TIMED);
   });
 });
 
@@ -615,7 +628,7 @@ describe("touch", () => {
 
     touch("pointermove", document, 450, 720);
     touch("pointerup", document, 450, 720);
-    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0), TIMED);
     expect(touchMoveScrolls(drawer)).toBe(true);
   });
 
@@ -649,7 +662,12 @@ describe("touch", () => {
 
     touch("pointermove", document, 550, 910);
     touch("pointerup", document, 550, 910);
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], new Date(2024, 4, 18, 15, 0), new Date(2024, 4, 18, 16, 0));
+    expect(onEventChange).toHaveBeenCalledWith(
+      ITEMS[1],
+      new Date(2024, 4, 18, 15, 0),
+      new Date(2024, 4, 18, 16, 0),
+      TIMED
+    );
   });
 
   it("resizes an event from its edge at once", () => {
@@ -661,7 +679,7 @@ describe("touch", () => {
     touch("pointermove", document, 350, 930);
     touch("pointermove", document, 350, 960);
     touch("pointerup", document, 350, 960);
-    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), THU(16));
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), THU(16), TIMED);
   });
 });
 
@@ -797,7 +815,7 @@ describe("createCalendarBase", () => {
       onEventCreate,
     });
     drag($$(".ww-dayweek__drawer")[4], [450, 607], [450, 680]);
-    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 17, 10, 0), new Date(2024, 4, 17, 12, 0), TIMED);
     instance.destroy();
   });
 

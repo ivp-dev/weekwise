@@ -23,6 +23,8 @@
  *   --ww-event-bg: #eef0ff;
  *   --ww-event-border: #dadffb;
  *   --ww-event-text: #3730a3;      also the dot of month-view events
+ *   --ww-all-day-bg: #4f46e5;      all-day events: the row above the timeline, month bars
+ *   --ww-all-day-text: #fff;
  *   --ww-spotlight: rgba(79, 70, 229, 0.08);
  *   --ww-preview-bg: #18181b;      drag / resize / create time label
  *   --ww-preview-text: #fff;
@@ -541,6 +543,238 @@
   .ww-dayweek--scrollable .ww-dayweek__head {
     scrollbar-gutter: stable;
     overflow-y: hidden;
+  }
+
+  /* the row of all-day events above the timeline: bars across their days, in lanes */
+  .ww-allday {
+    --_ww-all-day-lane: 22px;
+    --_ww-all-day-more: 20px;
+    position: relative;
+    z-index: 9;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
+        var(--ww-columns, 1),
+        minmax(0, 1fr)
+      );
+    grid-template-rows: var(--_ww-all-day-lane);
+    row-gap: 2px;
+    padding: 6px 0;
+    background-color: var(--ww-bg, light-dark(#fff, #18181b));
+    border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+    box-shadow: 0 4px 6px -6px rgba(24, 24, 27, 0.18);
+    /* a long press drags a bar or draws an event: no text selection or callout under the finger */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .ww-dayweek--scrollable .ww-allday {
+    scrollbar-gutter: stable;
+    overflow-y: hidden;
+  }
+
+  .ww-allday__label,
+  .ww-allday__cell {
+    grid-row: 1 / -1;
+    min-width: 0;
+    /* through the row's padding, up to its borders */
+    margin-block: -6px;
+    border-right: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+  }
+
+  .ww-allday__label {
+    grid-column: 1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    padding: 10px 8px 0 4px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: right;
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  }
+
+  .ww-allday__cell {
+    grid-column: var(--ww-column);
+  }
+
+  .ww-allday__cell[data-today] {
+    background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
+  }
+
+  .ww-allday__toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: -4px -4px 0 0;
+    padding: 4px;
+    border-radius: 6px;
+    text-align: inherit;
+  }
+
+  .ww-allday__toggle:hover {
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  }
+
+  .ww-allday__toggle:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  }
+
+  .ww-allday__toggle-icon {
+    flex: none;
+    width: 8px;
+    height: auto;
+    transition: transform 0.2s;
+  }
+
+  .ww-allday__toggle-icon--expanded {
+    transform: rotate(180deg);
+  }
+
+  .ww-allday__event {
+    position: relative;
+    z-index: 1;
+    grid-column: var(--ww-column) / span var(--ww-span, 1);
+    grid-row: var(--ww-row);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin: 0 4px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    color: var(--ww-all-day-text, #fff);
+    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+    cursor: grab;
+  }
+
+  .ww-allday__event:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  }
+
+  .ww-allday__content {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* a bar that continues from / into other days: flat at the edge, with an arrow */
+  .ww-allday__event--continued-before {
+    margin-left: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .ww-allday__event--continued-after {
+    margin-right: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .ww-allday__event--continued-before::before,
+  .ww-allday__event--continued-after::after {
+    content: "";
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 0 1.5px 1.5px;
+  }
+
+  .ww-allday__event--continued-before::before {
+    transform: rotate(45deg);
+  }
+
+  .ww-allday__event--continued-after::after {
+    transform: rotate(-135deg);
+  }
+
+  .ww-allday__event--resizing {
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  }
+
+  /* the bar over the timeline, where it would become an hour: the timeline shows it there */
+  .ww-allday__event--dragging {
+    opacity: 0.4;
+  }
+
+  /* an event of the timeline dragged into the row: where it would go */
+  .ww-allday__event--preview {
+    box-shadow: 0 6px 16px rgba(24, 24, 27, 0.16);
+    pointer-events: none;
+  }
+
+  /* edges that stretch the event into other days */
+  .ww-allday__resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: ew-resize;
+    /* an edge stretches the event at once: a touch on it does not scroll */
+    touch-action: none;
+  }
+
+  .ww-allday__resize--start {
+    left: 0;
+  }
+
+  .ww-allday__resize--end {
+    right: 0;
+  }
+
+  .ww-allday__more {
+    grid-column: var(--ww-column);
+    grid-row: var(--ww-row);
+    justify-self: center;
+    align-self: center;
+    max-width: calc(100% - 8px);
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    background-color: var(--ww-bg, light-dark(#fff, #18181b));
+    box-shadow:
+      0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
+      0 1px 2px rgba(24, 24, 27, 0.06);
+  }
+
+  .ww-allday__more:hover {
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  }
+
+  .ww-allday__more:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  }
+
+  /* a new all-day event drawn along the row */
+  .ww-allday__draft {
+    grid-column: var(--ww-column) / span var(--ww-span, 1);
+    grid-row: 1;
+    z-index: 2;
+    margin: 0 4px;
+    border: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
+    border-radius: 6px;
+    background-color: color-mix(in srgb, var(--ww-accent, light-dark(#4f46e5, #818cf8)) 14%, transparent);
+    pointer-events: none;
   }
 
   .ww-dayweek__day-header {
@@ -1268,6 +1502,21 @@
   }
 
   /* a bar that continues from / into another week: flat, up to the grid's edge */
+  /* an all-day event: a solid bar, apart from the events at a time of day */
+  .ww-month__event--all-day,
+  .ww-month__event--all-day:hover {
+    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+    color: var(--ww-all-day-text, #fff);
+  }
+
+  .ww-month__event--all-day:hover {
+    box-shadow: 0 2px 8px rgba(24, 24, 27, 0.16);
+  }
+
+  .ww-month__event--all-day::before {
+    display: none;
+  }
+
   .ww-month__event--continued-before {
     margin-left: 0;
     border-top-left-radius: 0;
@@ -1314,6 +1563,10 @@
     opacity: 0.95;
     background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
     box-shadow: 0 8px 20px rgba(24, 24, 27, 0.12);
+  }
+
+  .ww-month__event--ghost.ww-month__event--all-day {
+    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
   }
 
   .ww-month__more {

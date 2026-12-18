@@ -1,3 +1,4 @@
+import type { EventPart } from "../types";
 import type {
   CalendarDate,
   CalendarMessages,
@@ -38,8 +39,14 @@ export interface ViewContext {
   disabled: boolean;
   eventMap: EventMap<unknown, CalendarDate>;
   isDayDisabled(date: CalendarDate): boolean;
-  /** Content of an event, as returned by the user's `renderEvent`. */
-  renderEventContent(event: EventData<unknown, CalendarDate>): Node;
+  /** Content of an event, or of a part of it, as returned by the user's `renderEvent`. */
+  renderEventContent(event: EventData<unknown, CalendarDate>, part: EventPart): Node;
+  /** True with `eventAllDayResolver`: the day and week views show the row of all-day events. */
+  allDayRow: boolean;
+  /** The row of all-day events shows all its lanes; it stays so across views and re-renders. */
+  allDayExpanded: boolean;
+  /** Expands or collapses the row of all-day events. */
+  setAllDayExpanded(expanded: boolean): void;
   /** Content of a month day from the month view's `renderDay`; undefined without it. */
   renderMonthDay?: (date: CalendarDate, events: EventData<unknown, CalendarDate>[]) => Node | null;
   /** Reports a click on a month day; undefined without the month view's `onDayClick`. */
