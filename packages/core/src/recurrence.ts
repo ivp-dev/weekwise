@@ -6,48 +6,114 @@ import type { DateAdapter, WeekDay } from "./DateAdapter";
 import { fromDayMinutes, toDayMinutes } from "./dates";
 import { atDayMinute, DAY_MINUTES } from "./internal";
 
-export type RecurrenceFrequency = "daily" | "weekly" | "monthly" | "yearly";
+/** A day of the month: 1 to 31, or -1 for the last. */
+export type MonthDay =
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 13
+  | 14
+  | 15
+  | 16
+  | 17
+  | 18
+  | 19
+  | 20
+  | 21
+  | 22
+  | 23
+  | 24
+  | 25
+  | 26
+  | 27
+  | 28
+  | 29
+  | 30
+  | 31
+  | -1;
 
-/**
- * How an event repeats. The event itself is the first occurrence, whether or not the rule
- * would give its day; the rule gives the ones after it, at the same time of day (a wall-clock
- * time, so across a daylight saving change too).
- *
- * - `{ frequency: "daily" }`: every day.
- * - `{ frequency: "weekly", interval: 2, weekDays: [1, 3] }`: Mondays and Wednesdays of every
- *   other week.
- * - `{ frequency: "monthly", monthDay: -1 }`: the last day of every month.
- * - `{ frequency: "monthly", weekOfMonth: 2, weekDays: [2] }`: the second Tuesday of every month.
- * - `{ frequency: "yearly", count: 5 }`: on the event's date, five times in all.
- *
- * A day a month or year does not have (the 31st, 29 February) is skipped there, as RFC 5545
- * does.
- */
-export interface Recurrence<TDate = Date> {
-  frequency: RecurrenceFrequency;
+/** Which such day of the week of a month: the first to the fifth, or -1 for the last. */
+export type WeekOfMonth = 1 | 2 | 3 | 4 | 5 | -1;
+
+/** How long a series lasts, and what it leaves out: for every frequency. */
+export interface RecurrenceEnd<TDate = Date> {
   /** Every how many days, weeks, months or years: 1 (every one) by default. */
   interval?: number;
   /** How many occurrences there are in all, the event itself included. */
   count?: number;
   /** The last moment an occurrence may start at. */
   until?: TDate;
-  /**
-   * Weekly: the days of the week, 0 (Sunday) to 6 (Saturday); the event's day by default.
-   * Monthly with `weekOfMonth`: the day of the week, the first one given.
-   */
-  weekDays?: readonly WeekDay[];
-  /**
-   * Monthly: on the nth such day of the week (1 to 5, or -1 for the last) of every month,
-   * instead of on a day of the month.
-   */
-  weekOfMonth?: number;
-  /** Monthly: the day of the month (1 to 31, or -1 for the last); the event's by default. */
-  monthDay?: number;
-  /** The day weeks start on for `interval`, as RRULE's WKST: Monday (1) by default. */
-  weekStart?: WeekDay;
   /** Starts of occurrences taken out of the series (RRULE's EXDATE). */
   exclude?: readonly TDate[];
 }
+
+export interface DailyRecurrence<TDate = Date> extends RecurrenceEnd<TDate> {
+  frequency: "daily";
+}
+
+export interface WeeklyRecurrence<TDate = Date> extends RecurrenceEnd<TDate> {
+  frequency: "weekly";
+  /** The days of the week, 0 (Sunday) to 6 (Saturday); the event's day by default. */
+  weekDays?: readonly WeekDay[];
+  /** The day weeks start on, for `interval`, as RRULE's WKST: Monday (1) by default. */
+  weekStart?: WeekDay;
+}
+
+/** Monthly on a day of the month. */
+export interface MonthlyByDayRecurrence<TDate = Date> extends RecurrenceEnd<TDate> {
+  frequency: "monthly";
+  /** The day of the month: the event's by default. */
+  monthDay?: MonthDay;
+  weekOfMonth?: never;
+  weekDay?: never;
+}
+
+/** Monthly on the nth day of the week: the second Tuesday, the last Friday. */
+export interface MonthlyByWeekDayRecurrence<TDate = Date> extends RecurrenceEnd<TDate> {
+  frequency: "monthly";
+  weekOfMonth: WeekOfMonth;
+  /** The day of the week, 0 (Sunday) to 6 (Saturday): the event's by default. */
+  weekDay?: WeekDay;
+  monthDay?: never;
+}
+
+/** Yearly on the event's date. */
+export interface YearlyRecurrence<TDate = Date> extends RecurrenceEnd<TDate> {
+  frequency: "yearly";
+}
+
+/**
+ * How an event repeats. The event itself is the first occurrence, whether or not the rule
+ * would give its day; the rule gives the ones after it, at the same time of day (a wall-clock
+ * time, so across a daylight saving change too). Each frequency takes its own fields:
+ *
+ * - `{ frequency: "daily" }`: every day.
+ * - `{ frequency: "weekly", interval: 2, weekDays: [1, 3] }`: Mondays and Wednesdays of every
+ *   other week.
+ * - `{ frequency: "monthly", monthDay: -1 }`: the last day of every month.
+ * - `{ frequency: "monthly", weekOfMonth: 2, weekDay: 2 }`: the second Tuesday of every month.
+ * - `{ frequency: "yearly", count: 5 }`: on the event's date, five times in all.
+ *
+ * A day a month or year does not have (the 31st, 29 February) is skipped there, as RFC 5545
+ * does.
+ */
+export type Recurrence<TDate = Date> =
+  | DailyRecurrence<TDate>
+  | WeeklyRecurrence<TDate>
+  | MonthlyByDayRecurrence<TDate>
+  | MonthlyByWeekDayRecurrence<TDate>
+  | YearlyRecurrence<TDate>;
+
+export type RecurrenceFrequency = Recurrence["frequency"];
 
 /** One occurrence of a recurring event. */
 export interface Occurrence<TDate = Date> {
@@ -56,6 +122,11 @@ export interface Occurrence<TDate = Date> {
   /** Its start. */
   start: TDate;
 }
+
+const isWeekOfMonth = (value: number): value is WeekOfMonth =>
+  Number.isInteger(value) && value >= -1 && value <= 5 && value !== 0;
+const isMonthDay = (value: number): value is MonthDay =>
+  Number.isInteger(value) && value >= -1 && value <= 31 && value !== 0;
 
 /** At most this many dates are tried for occurrences of one rule in one range. */
 const MAX_STEPS = 100_000;
@@ -135,7 +206,7 @@ function* ruleDays<TDate>(
     }
     case "monthly": {
       const firstMonth = dateUtils.getStartOfMonth(start);
-      const weekDay = rule.weekDays?.[0] ?? dateUtils.getWeekDay(start);
+      const weekDay = rule.weekDay ?? dateUtils.getWeekDay(start);
       const monthDay = rule.monthDay ?? dateUtils.getMonthDay(start);
       let index = 1;
       for (let step = 0; ; step++) {
@@ -256,35 +327,40 @@ export function parseRecurrenceRule<TDate>(dateUtils: DateAdapter<TDate>, text: 
   };
   const frequency = frequencies[parts.get("FREQ") ?? ""];
   if (!frequency) throw new Error(`An RRULE needs FREQ=DAILY, WEEKLY, MONTHLY or YEARLY: "${text}"`);
-  const rule: Recurrence<TDate> = { frequency };
 
   const positive = (name: string) => {
     const value = Number(parts.get(name));
     if (!Number.isInteger(value) || value < 1) throw new Error(`The RRULE's ${name} is not a whole number above 0`);
     return value;
   };
-  const weekDay = (code: string) => {
+  const weekDayOf = (code: string) => {
     const day = WEEK_DAY_CODES.indexOf(code as (typeof WEEK_DAY_CODES)[number]);
     if (day < 0) throw new Error(`"${code}" is not a day of the week in the RRULE`);
     return day as WeekDay;
   };
+
+  const end: RecurrenceEnd<TDate> = {};
+  let weekDays: WeekDay[] | undefined;
+  let weekOfMonth: WeekOfMonth | undefined;
+  let monthDay: MonthDay | undefined;
+  let weekStart: WeekDay | undefined;
 
   for (const [name, value] of parts) {
     switch (name) {
       case "FREQ":
         break;
       case "INTERVAL":
-        rule.interval = positive(name);
+        end.interval = positive(name);
         break;
       case "COUNT":
-        rule.count = positive(name);
+        end.count = positive(name);
         break;
       case "UNTIL": {
         const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(value);
         if (!match) throw new Error(`The RRULE's UNTIL "${value}" is not a date`);
         const [, year, month, day, hours, minutes, seconds, utc] = match;
         const date = `${year}-${month}-${day}`;
-        rule.until =
+        end.until =
           hours === undefined
             ? // a date: the whole of that day
               dateUtils.addSeconds(dateUtils.addDays(dateUtils.getStartOfDay(dateUtils.parseISO(date)), 1), -1)
@@ -292,18 +368,19 @@ export function parseRecurrenceRule<TDate>(dateUtils: DateAdapter<TDate>, text: 
         break;
       }
       case "WKST":
-        rule.weekStart = weekDay(value);
+        // it changes nothing but weekly rules with an interval
+        weekStart = weekDayOf(value);
         break;
       case "BYDAY": {
         const days = value.split(",").map((code) => /^([+-]?\d{1,2})?([A-Z]{2})$/.exec(code));
         if (days.some((day) => day === null)) throw new Error(`Cannot read the RRULE's BYDAY "${value}"`);
         const ordinals = days.map((day) => day?.[1]).filter((ordinal) => ordinal !== undefined);
-        rule.weekDays = days.map((day) => weekDay(day?.[2] ?? ""));
+        weekDays = days.map((day) => weekDayOf(day?.[2] ?? ""));
         if (frequency === "monthly" && ordinals.length > 0) {
           if (days.length > 1) throw new Error("Monthly, the RRULE's BYDAY may name one day only, as 2TU");
           const nth = Number(ordinals[0]);
-          if (nth === 0 || nth < -1 || nth > 5) throw new Error("Monthly, the week of BYDAY is 1 to 5, or -1");
-          rule.weekOfMonth = nth;
+          if (!isWeekOfMonth(nth)) throw new Error("Monthly, the week of BYDAY is 1 to 5, or -1");
+          weekOfMonth = nth;
         } else if (frequency !== "weekly" || ordinals.length > 0) {
           throw new Error(
             `BYDAY is taken weekly, or monthly as one day with its week; not with FREQ=${parts.get("FREQ")}`
@@ -313,19 +390,35 @@ export function parseRecurrenceRule<TDate>(dateUtils: DateAdapter<TDate>, text: 
       }
       case "BYMONTHDAY": {
         const day = Number(value);
-        if (frequency !== "monthly" || !Number.isInteger(day) || day === 0 || day < -1 || day > 31) {
+        if (frequency !== "monthly" || !isMonthDay(day)) {
           throw new Error("BYMONTHDAY is taken monthly, as one day: 1 to 31, or -1");
         }
-        rule.monthDay = day;
+        monthDay = day;
         break;
       }
       default:
         throw new Error(`The RRULE part ${name} is not supported`);
     }
   }
-  return rule;
-}
 
+  switch (frequency) {
+    case "weekly":
+      return {
+        frequency,
+        ...end,
+        ...(weekDays && { weekDays }),
+        ...(weekStart !== undefined && { weekStart }),
+      };
+    case "monthly":
+      if (weekOfMonth !== undefined) {
+        if (monthDay !== undefined) throw new Error("An RRULE takes BYDAY or BYMONTHDAY monthly, not both");
+        return { frequency, ...end, weekOfMonth, ...(weekDays && { weekDay: weekDays[0] }) };
+      }
+      return { frequency, ...end, ...(monthDay !== undefined && { monthDay }) };
+    default:
+      return { frequency, ...end };
+  }
+}
 /**
  * The RRULE text of iCalendar for `rule`, without `RRULE:`: what {@link parseRecurrenceRule}
  * reads. Its `exclude` dates are not part of it (iCalendar keeps them as EXDATE).
@@ -335,19 +428,22 @@ export function formatRecurrenceRule<TDate>(dateUtils: DateAdapter<TDate>, rule:
   if (rule.interval !== undefined && rule.interval > 1) parts.push(`INTERVAL=${rule.interval}`);
   if (rule.count !== undefined) parts.push(`COUNT=${rule.count}`);
   if (rule.until !== undefined) parts.push(`UNTIL=${formatUtc(dateUtils.toMillis(rule.until))}`);
-  if (rule.weekDays?.length) {
-    const prefix = rule.frequency === "monthly" && rule.weekOfMonth !== undefined ? String(rule.weekOfMonth) : "";
-    const days = rule.frequency === "monthly" ? rule.weekDays.slice(0, 1) : rule.weekDays;
-    if (rule.frequency === "weekly" || prefix)
-      parts.push(`BYDAY=${days.map((day) => prefix + WEEK_DAY_CODES[day]).join(",")}`);
+  switch (rule.frequency) {
+    case "weekly":
+      if (rule.weekDays?.length) parts.push(`BYDAY=${rule.weekDays.map((day) => WEEK_DAY_CODES[day]).join(",")}`);
+      if (rule.weekStart !== undefined && rule.weekStart !== 1) parts.push(`WKST=${WEEK_DAY_CODES[rule.weekStart]}`);
+      break;
+    case "monthly":
+      if (rule.weekOfMonth !== undefined) {
+        // RRULE names the day: the event's is not known here, so it is written when it is given
+        if (rule.weekDay !== undefined) parts.push(`BYDAY=${rule.weekOfMonth}${WEEK_DAY_CODES[rule.weekDay]}`);
+      } else if (rule.monthDay !== undefined) {
+        parts.push(`BYMONTHDAY=${rule.monthDay}`);
+      }
+      break;
   }
-  if (rule.frequency === "monthly" && rule.weekOfMonth === undefined && rule.monthDay !== undefined) {
-    parts.push(`BYMONTHDAY=${rule.monthDay}`);
-  }
-  if (rule.weekStart !== undefined && rule.weekStart !== 1) parts.push(`WKST=${WEEK_DAY_CODES[rule.weekStart]}`);
   return parts.join(";");
 }
-
 /**
  * `rule` for its series moved, as one occurrence moved from `from` to `to`, for "all events":
  * its excluded dates and its end move as much (by wall-clock time), and its days of the week
@@ -362,15 +458,26 @@ export function moveRecurrence<TDate>(
   const shift = toDayMinutes(dateUtils, from, to) - toDayMinutes(dateUtils, from, from);
   const days = Math.round(toDayMinutes(dateUtils, from, dateUtils.getStartOfDay(to)) / DAY_MINUTES);
   const move = (date: TDate) => fromDayMinutes(dateUtils, date, toDayMinutes(dateUtils, date, date) + shift);
-  const moved: Recurrence<TDate> = { ...rule };
-  if (rule.exclude) moved.exclude = rule.exclude.map(move);
-  if (rule.until !== undefined) moved.until = move(rule.until);
-  if (rule.weekDays) moved.weekDays = rule.weekDays.map((day) => ((((day + days) % 7) + 7) % 7) as WeekDay);
-  if (rule.monthDay !== undefined && rule.monthDay > 0)
-    moved.monthDay = Math.min(31, Math.max(1, rule.monthDay + days));
-  return moved;
+  const moveDay = (day: WeekDay) => ((((day + days) % 7) + 7) % 7) as WeekDay;
+  const end = {
+    ...(rule.exclude && { exclude: rule.exclude.map(move) }),
+    ...(rule.until !== undefined && { until: move(rule.until) }),
+  };
+  switch (rule.frequency) {
+    case "weekly":
+      return { ...rule, ...end, ...(rule.weekDays && { weekDays: rule.weekDays.map(moveDay) }) };
+    case "monthly":
+      if (rule.weekOfMonth !== undefined) {
+        return { ...rule, ...end, ...(rule.weekDay !== undefined && { weekDay: moveDay(rule.weekDay) }) };
+      }
+      if (rule.monthDay !== undefined && rule.monthDay > 0) {
+        return { ...rule, ...end, monthDay: Math.min(31, Math.max(1, rule.monthDay + days)) as MonthDay };
+      }
+      return { ...rule, ...end };
+    default:
+      return { ...rule, ...end };
+  }
 }
-
 /** `rule` with the occurrence that starts at `start` taken out: "delete this event" only. */
 export function excludeOccurrence<TDate>(rule: Recurrence<TDate>, start: TDate): Recurrence<TDate> {
   return { ...rule, exclude: [...(rule.exclude ?? []), start] };
