@@ -3,7 +3,7 @@
  * occurrences in a range of dates, and the RRULE text of iCalendar (RFC 5545) for it.
  */
 import type { DateAdapter, WeekDay } from "./DateAdapter";
-import { toDayMinutes } from "./dates";
+import { fromDayMinutes, toDayMinutes } from "./dates";
 import { atDayMinute, DAY_MINUTES } from "./internal";
 
 export type RecurrenceFrequency = "daily" | "weekly" | "monthly" | "yearly";
@@ -346,6 +346,29 @@ export function formatRecurrenceRule<TDate>(dateUtils: DateAdapter<TDate>, rule:
   }
   if (rule.weekStart !== undefined && rule.weekStart !== 1) parts.push(`WKST=${WEEK_DAY_CODES[rule.weekStart]}`);
   return parts.join(";");
+}
+
+/**
+ * `rule` for its series moved, as one occurrence moved from `from` to `to`, for "all events":
+ * its excluded dates and its end move as much (by wall-clock time), and its days of the week
+ * and day of the month by as many days. The series' own start is the app's to move.
+ */
+export function moveRecurrence<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  rule: Recurrence<TDate>,
+  from: TDate,
+  to: TDate
+): Recurrence<TDate> {
+  const shift = toDayMinutes(dateUtils, from, to) - toDayMinutes(dateUtils, from, from);
+  const days = Math.round(toDayMinutes(dateUtils, from, dateUtils.getStartOfDay(to)) / DAY_MINUTES);
+  const move = (date: TDate) => fromDayMinutes(dateUtils, date, toDayMinutes(dateUtils, date, date) + shift);
+  const moved: Recurrence<TDate> = { ...rule };
+  if (rule.exclude) moved.exclude = rule.exclude.map(move);
+  if (rule.until !== undefined) moved.until = move(rule.until);
+  if (rule.weekDays) moved.weekDays = rule.weekDays.map((day) => ((((day + days) % 7) + 7) % 7) as WeekDay);
+  if (rule.monthDay !== undefined && rule.monthDay > 0)
+    moved.monthDay = Math.min(31, Math.max(1, rule.monthDay + days));
+  return moved;
 }
 
 /** `rule` with the occurrence that starts at `start` taken out: "delete this event" only. */
