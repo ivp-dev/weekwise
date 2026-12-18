@@ -5,8 +5,8 @@ API (enter/leave counting across child elements, drop operations and modifier ke
 `DataTransfer` reading and writing, files and directories, a source removed mid-drag) and
 exposes the drag session as state you can subscribe to.
 
-It does not depend on the weekwise calendar or on any framework. React bindings are in the
-`@weekwise/dnd/react` subpath.
+It is the drag and drop of the weekwise calendars, which drag their events with it, and it
+shares their constants and geometry from `@weekwise/core`. It needs no framework; React bindings are in the `@weekwise/dnd/react` subpath.
 
 ```bash
 npm install @weekwise/dnd

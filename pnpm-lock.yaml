@@ -478,6 +478,9 @@ importers:
 
   packages/dnd:
     dependencies:
+      '@weekwise/core':
+        specifier: workspace:^
+        version: link:../core
       use-sync-external-store:
         specifier: 'catalog:'
         version: 1.7.0(react@19.3.1)
