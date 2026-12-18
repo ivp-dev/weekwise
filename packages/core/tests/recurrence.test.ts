@@ -7,6 +7,7 @@ import {
   formatRecurrenceRule,
   getOccurrences,
   getViewRange,
+  moveRecurrence,
   parseRecurrenceRule,
   splitRecurrence,
   type Recurrence,
@@ -182,6 +183,23 @@ describe("editing a series", () => {
 
   it("takes one occurrence out", () => {
     expect(excludeOccurrence(rule, day(5, 16)).exclude).toEqual([day(5, 14), day(5, 20), day(5, 16)]);
+  });
+
+  it("moves a series' days, end and excluded dates with it", () => {
+    const weekly: Recurrence = {
+      frequency: "weekly",
+      weekDays: [1, 3, 6],
+      until: day(6, 30, 9),
+      exclude: [day(5, 15)],
+    };
+    // Monday 09:00 to Tuesday 10:30
+    expect(moveRecurrence(dateUtils, weekly, day(5, 13), day(5, 14, 10, 30))).toEqual({
+      frequency: "weekly",
+      weekDays: [2, 4, 0],
+      until: day(7, 1, 10, 30),
+      exclude: [day(5, 16, 10, 30)],
+    });
+    expect(moveRecurrence(dateUtils, { frequency: "monthly", monthDay: 15 }, day(5, 15), day(5, 14)).monthDay).toBe(14);
   });
 
   it("splits a series at an occurrence, by count or by date", () => {
