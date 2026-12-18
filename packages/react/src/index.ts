@@ -29,4 +29,13 @@ export type {
   CalendarMessages,
   WeekDay,
 } from "@weekwise/core";
-export { builtInMessages, isWholeDays, resolveMessages } from "@weekwise/core";
+export {
+  builtInMessages,
+  excludeOccurrence,
+  formatRecurrenceRule,
+  isWholeDays,
+  moveRecurrence,
+  parseRecurrenceRule,
+  resolveMessages,
+  splitRecurrence,
+} from "@weekwise/core";

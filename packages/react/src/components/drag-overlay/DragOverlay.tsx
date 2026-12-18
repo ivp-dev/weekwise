@@ -4,7 +4,9 @@ import type { CSSProperties, HTMLAttributes } from "react";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { cx } from "@weekwise/core";
 
-import type { EventData, EventPart } from "../../Calendar.types";
+import type { CalendarDate } from "@weekwise/core";
+
+import type { EventData, EventOccurrence, EventPart } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 import { useDocumentCursor, useIsomorphicLayoutEffect } from "../../hooks";
@@ -15,7 +17,15 @@ import PointerPopover from "../pointer-popover";
 import styles from "./DragOverlay.module.css";
 
 /** The dragged event is drawn whole, whichever of its parts was picked up. */
-const wholeEvent = (allDay: boolean): EventPart => ({ isStart: true, isEnd: true, allDay });
+const wholeEvent = (
+  allDay: boolean,
+  occurrence: EventOccurrence<CalendarDate> | undefined
+): EventPart<CalendarDate> => ({
+  isStart: true,
+  isEnd: true,
+  allDay,
+  occurrence,
+});
 
 export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
   /**
@@ -70,6 +80,7 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     source: HTMLElement;
     eventValue: unknown;
     allDay: boolean;
+    occurrence: EventOccurrence<CalendarDate> | undefined;
   } | null>(null);
   const droppedRef = useRef(false);
   // the drag has been over a day: the overlay has a place to be drawn at
@@ -79,13 +90,14 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     style: CSSProperties;
     eventValue: unknown;
     allDay: boolean;
+    occurrence: EventOccurrence<CalendarDate> | undefined;
   } | null>(null);
 
   useIsomorphicLayoutEffect(() => {
     if (isDragging) {
       droppedRef.current = canDrop;
       if (dropData && source) {
-        lastRef.current = { transform, source, eventValue, allDay };
+        lastRef.current = { transform, source, eventValue, allDay, occurrence: dragged?.occurrence };
         setIsPlaced(true);
         setReturning(null);
       }
@@ -105,6 +117,7 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
       container,
       eventValue: last.eventValue,
       allDay: last.allDay,
+      occurrence: last.occurrence,
       style: {
         left: sourceRect.left - containerRect.left,
         top: sourceRect.top - containerRect.top,
@@ -131,7 +144,7 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
           onAnimationEnd={() => setReturning(null)}
         >
           {returning.eventValue != null
-            ? eventRenderer.current?.(returning.eventValue, view, wholeEvent(returning.allDay))
+            ? eventRenderer.current?.(returning.eventValue, view, wholeEvent(returning.allDay, returning.occurrence))
             : null}
         </div>
       </Portal>
@@ -157,7 +170,7 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
         })}
         style={{ ...transform }}
       >
-        {eventValue != null ? eventRenderer.current?.(eventValue, view, wholeEvent(allDay)) : null}
+        {eventValue != null ? eventRenderer.current?.(eventValue, view, wholeEvent(allDay, dragged?.occurrence)) : null}
       </div>
       {showPreview && !isBlocked && (
         <PointerPopover coordinates={{ x, y }}>

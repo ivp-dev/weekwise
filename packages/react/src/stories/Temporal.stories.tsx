@@ -58,7 +58,7 @@ const eventStyle: CSSProperties = {
 };
 
 /** Edges of a card: rounded where the event starts and ends, flat and dashed at midnight. */
-function cardEdges({ isStart, isEnd }: EventPart, radius = 8): CSSProperties {
+function cardEdges({ isStart, isEnd }: Pick<EventPart, "isStart" | "isEnd">, radius = 8): CSSProperties {
   return {
     borderRadius: `${isStart ? radius : 0}px ${isStart ? radius : 0}px ${isEnd ? radius : 0}px ${isEnd ? radius : 0}px`,
     borderTopStyle: isStart ? "solid" : "dashed",
