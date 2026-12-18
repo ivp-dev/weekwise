@@ -91,13 +91,13 @@ describe("occurrences", () => {
       "2: 3-31 09:00",
     ]);
     // the second Tuesday: 14 May, 11 June, 9 July
-    expect(starts({ frequency: "monthly", weekOfMonth: 2, weekDays: [2] }, day(5, 1), day(8, 1), day(5, 14))).toEqual([
+    expect(starts({ frequency: "monthly", weekOfMonth: 2, weekDay: 2 }, day(5, 1), day(8, 1), day(5, 14))).toEqual([
       "0: 5-14 09:00",
       "1: 6-11 09:00",
       "2: 7-9 09:00",
     ]);
     // the last Friday: 31 May, 28 June
-    expect(starts({ frequency: "monthly", weekOfMonth: -1, weekDays: [5] }, day(5, 1), day(7, 1), day(5, 31))).toEqual([
+    expect(starts({ frequency: "monthly", weekOfMonth: -1, weekDay: 5 }, day(5, 1), day(7, 1), day(5, 31))).toEqual([
       "0: 5-31 09:00",
       "1: 6-28 09:00",
     ]);
@@ -139,9 +139,11 @@ describe("RRULE", () => {
     });
     expect(parseRecurrenceRule(dateUtils, "FREQ=MONTHLY;BYDAY=-1FR")).toEqual({
       frequency: "monthly",
-      weekDays: [5],
+      weekDay: 5,
       weekOfMonth: -1,
     });
+    // WKST changes nothing but weekly rules
+    expect(parseRecurrenceRule(dateUtils, "FREQ=MONTHLY;WKST=SU")).toEqual({ frequency: "monthly" });
     expect(parseRecurrenceRule(dateUtils, "FREQ=MONTHLY;BYMONTHDAY=-1")).toEqual({
       frequency: "monthly",
       monthDay: -1,
@@ -162,6 +164,8 @@ describe("RRULE", () => {
     expect(() => parseRecurrenceRule(dateUtils, "FREQ=MONTHLY;BYDAY=MO")).toThrow(/BYDAY/);
     expect(() => parseRecurrenceRule(dateUtils, "FREQ=WEEKLY;BYDAY=2MO")).toThrow(/BYDAY/);
     expect(() => parseRecurrenceRule(dateUtils, "FREQ=DAILY;INTERVAL=0")).toThrow(/INTERVAL/);
+    expect(() => parseRecurrenceRule(dateUtils, "FREQ=MONTHLY;BYDAY=2TU;BYMONTHDAY=3")).toThrow(/not both/);
+    expect(() => parseRecurrenceRule(dateUtils, "FREQ=MONTHLY;BYMONTHDAY=32")).toThrow(/BYMONTHDAY/);
   });
 
   it("writes a rule it reads back", () => {
@@ -175,6 +179,29 @@ describe("RRULE", () => {
     for (const rule of rules) {
       expect(formatRecurrenceRule(dateUtils, parseRecurrenceRule(dateUtils, rule))).toBe(rule);
     }
+  });
+});
+
+describe("the type of a rule", () => {
+  it("takes each frequency's own fields only", () => {
+    const rules: Recurrence[] = [
+      { frequency: "weekly", weekDays: [1, 3], weekStart: 0 },
+      { frequency: "monthly", monthDay: -1 },
+      { frequency: "monthly", weekOfMonth: 2, weekDay: 2 },
+      // @ts-expect-error: a day of the week is weekly or monthly
+      { frequency: "daily", weekDays: [1] },
+      // @ts-expect-error: the week of the month is monthly
+      { frequency: "yearly", weekOfMonth: 2 },
+      // @ts-expect-error: a day of the month, or a day of a week of the month, not both
+      { frequency: "monthly", monthDay: 3, weekOfMonth: 2 },
+      // @ts-expect-error: no month has a 32nd
+      { frequency: "monthly", monthDay: 32 },
+      // @ts-expect-error: no month has a sixth week
+      { frequency: "monthly", weekOfMonth: 6 },
+      // @ts-expect-error: the days of the week are 0 to 6
+      { frequency: "weekly", weekDays: [7] },
+    ];
+    expect(rules).toHaveLength(9);
   });
 });
 
@@ -199,7 +226,18 @@ describe("editing a series", () => {
       until: day(7, 1, 10, 30),
       exclude: [day(5, 16, 10, 30)],
     });
-    expect(moveRecurrence(dateUtils, { frequency: "monthly", monthDay: 15 }, day(5, 15), day(5, 14)).monthDay).toBe(14);
+    expect(moveRecurrence(dateUtils, { frequency: "monthly", monthDay: 15 }, day(5, 15), day(5, 14))).toEqual({
+      frequency: "monthly",
+      monthDay: 14,
+    });
+    // the last Friday, a day later: the last Saturday
+    expect(
+      moveRecurrence(dateUtils, { frequency: "monthly", weekOfMonth: -1, weekDay: 5 }, day(5, 31), day(6, 1))
+    ).toEqual({
+      frequency: "monthly",
+      weekOfMonth: -1,
+      weekDay: 6,
+    });
   });
 
   it("splits a series at an occurrence, by count or by date", () => {
