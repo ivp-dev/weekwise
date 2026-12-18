@@ -38,10 +38,10 @@ export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
 };
 
 export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...props }: DragOverlayProps) {
-  const { eventMap, eventRenderer, pointerPreviewRenderer, view } = useCalendarContext();
+  const { eventMap, eventRenderer, pointerPreviewRenderer, view, eventDragType } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
 
-  const { isDragging, canDrop, dropData, eventItem, source, x, y, ...transform } = useDragAndDrop(
+  const { isDragging, canDrop, dropData, eventPayload, source, x, y, ...transform } = useDragAndDrop(
     ({ draggable, overlay, droppable, canDrop }) => {
       const dropData = [...droppable.dropTargets.values()].shift();
       const items = [...draggable.dragTargets.values()].shift();
@@ -51,7 +51,8 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
         source: [...draggable.dragTargets.keys()].shift() ?? null,
         canDrop: canDrop(),
         dropData,
-        eventItem: items ? items.filter((item) => item.event)[0] : null,
+        // this calendar's own event, not an item of the page or of another calendar
+        eventPayload: items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType] ?? null,
         isDragging: draggable.isDragging,
         x: draggable.x,
         y: draggable.y,
@@ -60,14 +61,14 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
   );
 
   const dragged = useMemo(() => {
-    if (!eventItem) {
+    if (!eventPayload) {
       return null;
     }
 
     // the drag payload is serialized, so render the original value instead of the parsed one
-    const { key } = JSON.parse(eventItem.event) as EventData;
+    const { key } = JSON.parse(eventPayload) as EventData;
     return eventMap.get(key) ?? null;
-  }, [eventItem, eventMap]);
+  }, [eventPayload, eventMap]);
   const eventValue = dragged?.value ?? null;
   // what the event becomes where it is: the row of all-day events or the timeline say, else it stays
   const dropAllDay = (dropData as { allDay?: boolean } | undefined)?.allDay;

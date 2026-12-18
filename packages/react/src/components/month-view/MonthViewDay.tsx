@@ -3,12 +3,13 @@ import { useEffect, useRef } from "react";
 import type { HTMLAttributes, KeyboardEvent, MouseEvent, Ref } from "react";
 
 import { useCalendarDateUtils } from "../../date-localization";
-import type { TextDropItem } from "@weekwise/dnd";
+import { pickDropOperation } from "@weekwise/dnd";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMergedRefs } from "../../hooks";
 import { cx } from "@weekwise/core";
 
 import { toDayMinutes } from "@weekwise/core";
+import { textItemsOf } from "../../utils/drag";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { MonthViewDragItem } from "./MonthViewEvent";
 
@@ -32,7 +33,16 @@ export interface MonthViewDropTargetData {
 export default function MonthViewDay(props: MonthViewDayProps) {
   const { elementRef, targetDate, onDayClick, children, onDoubleClick, onClick, onKeyDown, ...rootProps } = props;
 
-  const { onEventChange, onEventCreate, getIsDayDisabled, disabled, eventMap } = useCalendarContext();
+  const {
+    onEventChange,
+    onEventCreate,
+    getIsDayDisabled,
+    disabled,
+    eventMap,
+    eventDragType,
+    acceptsExternalDrop,
+    onExternalDrop,
+  } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { getHours, getMinutes, getNow } = dateUtils;
 
@@ -54,15 +64,14 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     return register(dropTargetElement, {
       data: dropTargetData,
       onDrop: async (e) => {
+        const own = textItemsOf(e.items, eventDragType);
+        // a drag from elsewhere becomes an all-day event of the day
+        if (own.length === 0) {
+          onExternalDrop(targetDate, { from: 0, duration: 24 * 60, allDay: true }, e.items);
+          return;
+        }
         const [dragItem] = await Promise.all(
-          e.items
-            .filter(
-              (item): item is TextDropItem => item.kind === "text" && item.types.has("event") && "getText" in item
-            )
-            .map(async (item) => {
-              const data = await item.getText("event");
-              return JSON.parse(data) as MonthViewDragItem;
-            })
+          own.map(async (item) => JSON.parse(await item.getText(eventDragType)) as MonthViewDragItem)
         );
 
         const eventData = dragItem && eventMap.get(dragItem.key);
@@ -83,16 +92,25 @@ export default function MonthViewDay(props: MonthViewDayProps) {
         });
       },
       getDropOperationForPoint: (types, allowedOperations) => {
-        if (disabled || !types.has("event")) return "cancel";
-
-        if (getIsDayDisabled && getIsDayDisabled(targetDate)) {
-          return "cancel";
-        }
-
-        return allowedOperations[0];
+        if (disabled || getIsDayDisabled?.(targetDate)) return "cancel";
+        if (acceptsExternalDrop(types)) return pickDropOperation(allowedOperations, "copy");
+        return types.has(eventDragType) ? (allowedOperations[0] ?? "cancel") : "cancel";
       },
     });
-  }, [dateUtils, disabled, eventMap, getHours, getIsDayDisabled, getMinutes, onEventChange, register, targetDate]);
+  }, [
+    acceptsExternalDrop,
+    dateUtils,
+    disabled,
+    eventDragType,
+    eventMap,
+    getHours,
+    getIsDayDisabled,
+    getMinutes,
+    onEventChange,
+    onExternalDrop,
+    register,
+    targetDate,
+  ]);
 
   const handleDoubleClick = useEventCallback((event: MouseEvent<HTMLDivElement>) => {
     onDoubleClick?.(event);

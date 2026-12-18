@@ -10,3 +10,4 @@ export * from "./datePicker";
 export * from "./messages";
 export * from "./theme";
 export * from "./size";
+export * from "./drag";

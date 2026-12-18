@@ -6,6 +6,8 @@ export { dayView } from "./views/dayView";
 export { weekView } from "./views/weekView";
 export { monthView } from "./views/monthView";
 export { yearView } from "./views/yearView";
+// a store to share with the page: its sources drop on the calendar, the calendar's events on its targets
+export { createDragAndDropApi } from "@weekwise/dnd";
 export type {
   CalendarBaseInstance,
   CalendarBaseOptions,
@@ -21,6 +23,7 @@ export type {
   EventChangeKind,
   EventContent,
   EventPart,
+  ExternalDrop,
   MonthDayContent,
   MonthViewOptions,
   YearViewOptions,
@@ -32,6 +35,7 @@ export {
   moveRecurrence,
   parseRecurrenceRule,
   splitRecurrence,
+  WEEKWISE_EVENT_TYPE,
 } from "@weekwise/core";
 export type {
   CalendarView,
@@ -45,4 +49,5 @@ export type {
   MonthDay,
   WeekOfMonth,
   WeekDay,
+  WeekwiseEventDragData,
 } from "@weekwise/core";

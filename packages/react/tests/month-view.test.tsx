@@ -161,50 +161,6 @@ describe("MonthView", () => {
     expect(screen.getByText("+1 more")).toBeInTheDocument();
   });
 
-  it("moves an event to another day when dropped", async () => {
-    const onEventChange = vi.fn();
-    const items = [
-      { id: "evt-1", title: "Standup", start: new Date(2024, 4, 13, 9, 0), end: new Date(2024, 4, 13, 9, 30) },
-    ];
-    const { container } = renderWithLocalization(
-      <Calendar
-        view="month"
-        defaultViewValue={FIXED_DATE}
-        items={items}
-        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
-        eventKeyResolver={(item) => item.id}
-        onEventChange={onEventChange}
-        renderEvent={(item) => <span>{item.title}</span>}
-      />
-    );
-
-    const dayCell = getDayCell(container, 20);
-    expect(dayCell).not.toBeNull();
-
-    const dataTransfer = {
-      types: ["event"],
-      items: [{ kind: "string", type: "event" }],
-      getData: (_type: string) =>
-        JSON.stringify({
-          key: "evt-1",
-          date: new Date(2024, 4, 13, 9, 0),
-          start: 540,
-          duration: 30,
-          value: items[0],
-        }),
-    };
-
-    dropOn(dayCell!, dataTransfer);
-
-    await waitFor(() => expect(onEventChange).toHaveBeenCalledTimes(1));
-    const [item, start, end] = onEventChange.mock.calls[0];
-    expect(item.id).toBe("evt-1");
-    expect(start.getDate()).toBe(20);
-    expect(start.getHours()).toBe(9);
-    expect(start.getMinutes()).toBe(0);
-    expect(end.getTime() - start.getTime()).toBe(30 * 60 * 1000);
-  });
-
   it("draws a multi-day event as one bar across its days", () => {
     const items = [
       // starts in April, before the visible grid's first day (Mon 29 April)
@@ -320,15 +276,27 @@ describe("MonthView", () => {
       />
     );
 
+    // jsdom has no layout: each day cell is 100×100px, by its index in the grid
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const cell = this.closest<HTMLElement>("[data-day-index]");
+      const idx = Number(cell?.dataset.dayIndex ?? 0);
+      const [left, top] = cell ? [(idx % 7) * 100, Math.floor(idx / 7) * 100] : [0, 0];
+      const [width, height] = cell ? [100, 100] : [700, 600];
+      return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } as DOMRect;
+    });
+    const xOf = (day: number) => (Number(getDayCell(container, day)?.dataset.dayIndex) % 7) * 100 + 50;
+
     // grabbed on the 16th, dropped on the 20th: four days later
-    const dataTransfer = {
-      types: ["event"],
-      items: [{ kind: "string", type: "event" }],
-      getData: () => JSON.stringify({ key: "conf", date: items[0].start, day: new Date(2024, 4, 16).getTime() }),
-    };
+    const bar = getDragSource(container, "Conference");
     const target = getDayCell(container, 20);
     if (!target) throw new Error("No cell for day 20");
-    dropOn(target, dataTransfer);
+    await act(async () => {
+      firePointer(bar, "pointerdown", xOf(16), 0);
+      firePointer(target, "pointermove", xOf(20), 0);
+      firePointer(target, "pointerup", xOf(20), 0);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    vi.restoreAllMocks();
 
     await waitFor(() => expect(onEventChange).toHaveBeenCalledTimes(1));
     const [, start, end] = onEventChange.mock.calls[0];
@@ -386,10 +354,12 @@ describe("MonthView", () => {
     });
 
     expect(onEventChange).toHaveBeenCalledTimes(1);
-    const [item, start] = onEventChange.mock.calls[0];
+    const [item, start, end] = onEventChange.mock.calls[0];
     expect(item.id).toBe("evt-1");
     expect(start.getDate()).toBe(20);
     expect(start.getHours()).toBe(9);
+    expect(start.getMinutes()).toBe(0);
+    expect(end.getTime() - start.getTime()).toBe(60 * 60 * 1000);
   });
 
   it("renders the drag overlay ghost and the grabbing cursor while dragging over a day cell", async () => {

@@ -16,6 +16,8 @@ import type {
   WeekDay,
 } from "@weekwise/core";
 
+import type { DragAndDropApi, DragItem, DropItem, IDragTypes } from "@weekwise/dnd";
+
 import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
 import type { CalendarBaseViews } from "./views/types";
 
@@ -32,7 +34,15 @@ export type {
   RecurrenceFrequency,
   MonthDay,
   WeekOfMonth,
+  WeekwiseEventDragData,
 } from "@weekwise/core";
+
+/**
+ * Something dropped on the calendar from elsewhere: where it landed, and its data. On the
+ * timeline it lasts `externalDropDuration`; on a day of the month or of the row of all-day
+ * events it is all-day. Read `items` with `getText(type)` (or `getFile()` for a file).
+ */
+export type ExternalDrop<TDate = Date> = { start: TDate; end: TDate; allDay: boolean; items: DropItem[] };
 
 /**
  * Which part of an event a card shows. An event across midnight is drawn as one card per
@@ -118,6 +128,24 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     onEventChange?: (item: TValue, start: TDate, end: TDate, kind: EventChangeKind<TDate>) => void;
     /** The user drew a new event, on the timeline or in the row of all-day events (`kind.allDay`). */
     onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind<TDate>) => void;
+    /**
+     * Whether the calendar takes a drag from elsewhere, by its types (`types.has(type)`): an item
+     * of the page dragged with the calendar's `dragAndDrop` store, an event of another calendar
+     * sharing it (`WEEKWISE_EVENT_TYPE`), or text or files from another app. Without it the
+     * calendar takes none.
+     */
+    acceptExternalDrop?: (types: IDragTypes) => boolean;
+    /** Something `acceptExternalDrop` took was dropped on the calendar. */
+    onExternalDrop?: (drop: ExternalDrop<TDate>) => void;
+    /** Minutes a drop from elsewhere lasts on the timeline. Defaults to `60`. */
+    externalDropDuration?: number;
+    /**
+     * The drag and drop store of the page (`createDragAndDropApi({ input: "pointer" })` of
+     * `@weekwise/dnd`), taken on mount: the page's drag sources drop on the calendar, and its
+     * events, which carry `WEEKWISE_EVENT_TYPE`, on the page's drop targets. Defaults to a store
+     * of the calendar's own.
+     */
+    dragAndDrop?: DragAndDropApi;
     /** The user deleted an event: for a recurring one, `occurrence` is the one they deleted. */
     onEventDelete?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
     /** The user opened an event to edit: for a recurring one, `occurrence` is the one they opened. */
@@ -180,6 +208,16 @@ export type CalendarState<TValue> = {
   eventRenderer: RefObject<EventRenderer<TValue, CalendarDate>>;
   getIsDayDisabled?: (date: CalendarDate) => boolean;
   pointerPreviewRenderer: RefObject<PointerPreviewRenderer>;
+  /** The drag type of this calendar's own events: their payload, which only it moves. */
+  eventDragType: string;
+  /** The items of a dragged event: `payload` under {@link eventDragType}, and `WEEKWISE_EVENT_TYPE`. */
+  eventDragItems: (key: EventKey, payload: string) => DragItem[];
+  /** Whether a drag from elsewhere, of these types, may drop on the calendar (`acceptExternalDrop`). */
+  acceptsExternalDrop: (types: IDragTypes) => boolean;
+  /** Minutes a drop from elsewhere lasts on the timeline. */
+  externalDropDuration: number;
+  /** Reports a drop from elsewhere, at a day and minutes into it (`onExternalDrop`). */
+  onExternalDrop: (date: CalendarDate, info: EventChangeInfo, items: DropItem[]) => void;
 };
 
 export type DayWeekViewContextValue = {
@@ -230,6 +268,11 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "preventOutBoundsChanges"
   | "getIsDayDisabled"
   | "pointerPreviewRenderer"
+  | "eventDragType"
+  | "eventDragItems"
+  | "acceptsExternalDrop"
+  | "externalDropDuration"
+  | "onExternalDrop"
 >;
 
 export type CalendarContextValues = {

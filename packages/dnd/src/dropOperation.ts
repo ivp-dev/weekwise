@@ -41,3 +41,14 @@ export function resolveDropOperationForTypes(
 
   return dropOperation;
 }
+
+/**
+ * `preferred` where the drag's source allows it, else the first operation it allows, for a
+ * target's `getDropOperation*`: e.g. a copy of an item dropped from a list that also allows a move.
+ */
+export function pickDropOperation(
+  allowedOperations: readonly DropOperation[],
+  preferred: DropOperation
+): DropOperation {
+  return allowedOperations.includes(preferred) ? preferred : (allowedOperations[0] ?? "cancel");
+}

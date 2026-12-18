@@ -19,15 +19,10 @@ import {
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
 type EventData = CoreEventData<unknown, CalendarDate>;
 
+import { pickDropOperation } from "@weekwise/dnd";
+
 import { blockTouchScroll, h, inheritTheme, setDragCursor, trackPointer } from "../dom";
-import {
-  bindEventShortcuts,
-  dragCursorOf,
-  EVENT_DRAG_TYPE,
-  eventDragItems,
-  parseKey,
-  type ViewContext,
-} from "./context";
+import { bindEventShortcuts, dragCursorOf, eventDragItems, parseKey, type ViewContext } from "./context";
 
 /** Lanes of events under the day numbers; more events collapse into "+N more". */
 const MAX_LANES = 3;
@@ -283,7 +278,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     ctx.onCleanup(
       registerDragSource(body, {
         selector: ".ww-month__event[data-key]",
-        getItems: eventDragItems,
+        getItems: (source) => eventDragItems(ctx, source),
         getAllowedDropOperations: () => ["move"],
         onDragStart: ({ source: element, x, y }) => {
           const event = ctx.eventMap.get(parseKey(element, ctx));
@@ -335,13 +330,21 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       ctx.onCleanup(
         registerDropTarget(cell, {
           data: { index },
-          getDropOperation: (types) => (types.has(EVENT_DRAG_TYPE) && canEditDay(days[index]) ? "move" : "cancel"),
+          getDropOperation: (types, allowed) => {
+            if (!canEditDay(days[index])) return "cancel";
+            if (ctx.acceptsExternalDrop(types)) return pickDropOperation(allowed, "copy");
+            return types.has(ctx.eventDragType) ? "move" : "cancel";
+          },
           onDropMove: () => setOver(cell),
           onDropExit: () => {
             if (over === cell) setOver(null);
           },
-          onDrop: () => {
-            if (!moving) return;
+          onDrop: ({ items }) => {
+            // a drag from elsewhere becomes an all-day event of the day
+            if (!moving) {
+              ctx.dropExternal(days[index], { from: 0, duration: 24 * 60, allDay: true }, items);
+              return;
+            }
             const { event, sourceIndex } = moving;
             const target = days[index];
             const source = days[sourceIndex];
