@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import type { CSSProperties, HTMLAttributes } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
@@ -9,6 +9,7 @@ import type { CalendarDate } from "@weekwise/core";
 import type { EventData, EventOccurrence, EventPart } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
+import ThemeSourceContext from "../../contexts/ThemeSourceContext";
 import { useDocumentCursor, useIsomorphicLayoutEffect } from "../../hooks";
 import Portal from "../../portal";
 
@@ -40,10 +41,14 @@ export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
 export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...props }: DragOverlayProps) {
   const { eventMap, eventRenderer, pointerPreviewRenderer, view, eventDragType } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
+  const rootRef = useContext(ThemeSourceContext);
 
   const { isDragging, canDrop, dropData, eventPayload, source, x, y, ...transform } = useDragAndDrop(
     ({ draggable, overlay, droppable, canDrop }) => {
-      const dropData = [...droppable.dropTargets.values()].shift();
+      const [target, data] = [...droppable.dropTargets.entries()].shift() ?? [];
+      // a day or time of this calendar: a target of the page or of another calendar has no place
+      // for the overlay
+      const dropData = target && rootRef?.current?.contains(target) ? data : undefined;
       const items = [...draggable.dragTargets.values()].shift();
 
       return {
@@ -152,8 +157,9 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     ) : null;
   }
 
-  // over the row of all-day events, the row shows where the event goes
-  if (!isPlaced || dropAllDay === true) {
+  // over the row of all-day events, the row shows where the event goes; over a target of the page
+  // or of another calendar that takes it, that target shows it
+  if (!isPlaced || dropAllDay === true || (canDrop && !dropData)) {
     return null;
   }
 
