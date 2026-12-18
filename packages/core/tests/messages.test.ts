@@ -28,6 +28,13 @@ describe("resolveMessages", () => {
     const fi = resolveMessages("fi");
     expect(fi.previous).toBe(builtInMessages.en.previous);
     expect(fi.chooseDate).toBe(builtInMessages.en.chooseDate);
+    expect(fi.allDay).toBe("All day");
+  });
+
+  it("labels the all-day row in every built-in language", () => {
+    expect(resolveMessages("ru").allDay).toBe("Весь день");
+    expect(resolveMessages("de-AT").allDay).toBe("Ganztägig");
+    expect(resolveMessages("ja").allDay).toBe("終日");
   });
 
   it("accepts underscores and caches the generated strings", () => {
@@ -50,6 +57,7 @@ describe("resolveMessages", () => {
 
   it("has every label in every built-in language", () => {
     const labels = [
+      "allDay",
       "chooseDate",
       "chooseMonth",
       "chooseView",
