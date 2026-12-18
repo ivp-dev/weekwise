@@ -8,7 +8,7 @@ import CalendarBase from "../CalendarBase";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { DateLocalizationProvider } from "../date-localization";
-import type { CalendarView, EventPart } from "../Calendar.types";
+import type { CalendarView, EventChangeKind, EventPart } from "../Calendar.types";
 
 /**
  * Story with Ladle controls. Typed locally: importing `@ladle/react` pulls its untyped-for-us
@@ -165,16 +165,16 @@ export function useEditableEvents(
   const [items, setItems] = useState(initialEvents);
   const nextId = useRef(initialEvents.length + 1);
 
-  function createEvent(start: Date, end: Date) {
-    action("onEventCreate")({ start, end });
+  function createEvent(start: Date, end: Date, { allDay }: EventChangeKind) {
+    action("onEventCreate")({ start, end, allDay });
     const id = String(nextId.current++);
     const color = COLOR_NAMES[(Number(id) - 1) % COLOR_NAMES.length];
-    setItems((prev) => [...prev, { id, title: `New event ${id}`, start, end, color }]);
+    setItems((prev) => [...prev, { id, title: `New event ${id}`, start, end, color, allDay }]);
   }
 
-  function changeEvent(item: Event, start: Date, end: Date) {
-    action("onEventChange")({ item, start, end });
-    setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end } : e)));
+  function changeEvent(item: Event, start: Date, end: Date, { allDay }: EventChangeKind) {
+    action("onEventChange")({ item, start, end, allDay });
+    setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay } : e)));
   }
 
   function editEvent(item: Event) {

@@ -59,7 +59,9 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     return eventMap.get(key) ?? null;
   }, [eventItem, eventMap]);
   const eventValue = dragged?.value ?? null;
-  const allDay = dragged?.allDay ?? false;
+  // what the event becomes where it is: the row of all-day events or the timeline say, else it stays
+  const dropAllDay = (dropData as { allDay?: boolean } | undefined)?.allDay;
+  const allDay = dropAllDay ?? dragged?.allDay ?? false;
 
   // Released where the event cannot go, outside the calendar or by Escape: the overlay flies back
   // from where it was last over a day onto the event, which reappears under it.
@@ -136,7 +138,8 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     ) : null;
   }
 
-  if (!isPlaced) {
+  // over the row of all-day events, the row shows where the event goes
+  if (!isPlaced || dropAllDay === true) {
     return null;
   }
 

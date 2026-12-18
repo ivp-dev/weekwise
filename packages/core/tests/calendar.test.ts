@@ -36,6 +36,8 @@ import {
   arrangeMonthWeek,
   arrangeAllDayRow,
   isWholeDays,
+  resolveEventChange,
+  dropInAllDayRow,
   getMonthLaneCount,
   formatMonthName,
   getDayTarget,
@@ -577,6 +579,44 @@ describe("all-day events", () => {
     const { bars: visible, hidden } = arrangeAllDayRow(map(items), dateUtils, week, 2);
     expect(visible.map(({ key }) => key)).toEqual(["a", "b"]);
     expect(hidden).toEqual([0, 1, 0, 0, 0, 0, 0]);
+  });
+
+  it("resolveEventChange: whole days for an all-day event, the time of day for another", () => {
+    const toAllDay = resolveEventChange(dateUtils, at(16, 9), { from: 0, duration: 3 * 24 * 60, allDay: true });
+    expect(toAllDay).toEqual({ start: at(16), end: at(19), allDay: true });
+
+    // an all-day event moved by days stays all-day without saying so
+    const moved = resolveEventChange(dateUtils, at(17), { from: 0, duration: 24 * 60 }, true);
+    expect(moved).toEqual({ start: at(17), end: at(18), allDay: true });
+
+    // dropped on the timeline, it becomes an hour at the row it was dropped on
+    const timed = resolveEventChange(dateUtils, at(16), { from: 10 * 60, duration: 60, allDay: false }, true);
+    expect(timed).toEqual({ start: at(16, 10), end: at(16, 11), allDay: false });
+
+    // at least one day, and days rounded: elapsed minutes across a clock change
+    expect(resolveEventChange(dateUtils, at(16), { from: 0, duration: 30, allDay: true }).end).toEqual(at(17));
+    expect(resolveEventChange(dateUtils, at(16), { from: 0, duration: 2 * 24 * 60 - 60, allDay: true }).end).toEqual(
+      at(18)
+    );
+  });
+
+  it("dropInAllDayRow: moves an all-day event by days, makes another all-day over its days", () => {
+    const allDay = { date: at(15), duration: 3 * 24 * 60, allDay: true };
+    // grabbed by its second day, dropped two days later
+    expect(dropInAllDayRow(dateUtils, allDay, at(16), at(18))).toEqual({
+      date: at(17),
+      info: { from: 0, duration: 3 * 24 * 60, allDay: true },
+    });
+    expect(dropInAllDayRow(dateUtils, allDay, at(16), at(16, 9))).toBeNull();
+
+    // a meeting: one day; an event from 22:00 to 02:00: the two days it touches
+    const meeting = { date: at(15, 9), duration: 60, allDay: false };
+    expect(dropInAllDayRow(dateUtils, meeting, at(15), at(17))).toEqual({
+      date: at(17),
+      info: { from: 0, duration: 24 * 60, allDay: true },
+    });
+    const night = { date: at(15, 22), duration: 4 * 60, allDay: false };
+    expect(dropInAllDayRow(dateUtils, night, at(15), at(15))?.info.duration).toBe(2 * 24 * 60);
   });
 
   it("puts all-day events first in a month week and in a day", () => {

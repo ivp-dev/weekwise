@@ -29,4 +29,4 @@ export type {
   CalendarMessages,
   WeekDay,
 } from "@weekwise/core";
-export { builtInMessages, resolveMessages } from "@weekwise/core";
+export { builtInMessages, isWholeDays, resolveMessages } from "@weekwise/core";
