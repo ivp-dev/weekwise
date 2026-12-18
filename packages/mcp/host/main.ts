@@ -10,7 +10,8 @@ import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/
 import type { CalendarViewData } from "../src/calendar/data";
 import { getCalendarViewHtml } from "../src/calendar/html";
 
-// ?theme=dark&locale=ru: the host's theme and the language the model asked for (and ?temporal=none below)
+// ?theme=dark&locale=ru: the host's theme and the language the model asked for (and ?temporal=none below);
+// ?pick=days: days proposed for an offsite instead of times, ?view=month to open on the month
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "dark" ? "dark" : "light";
 
@@ -19,6 +20,7 @@ const data: CalendarViewData = {
   title: "Design review with Anna",
   timeZone: "Europe/Berlin",
   locale: params.get("locale") ?? "en-GB",
+  pick: "time",
   view: "week",
   timeStep: 15,
   date: "2026-12-08",
@@ -70,6 +72,28 @@ const data: CalendarViewData = {
   ],
 };
 
+/** What show_calendar returns when days are picked: two days for an offsite, or one more day. */
+const daysData: CalendarViewData = {
+  ...data,
+  title: "Team offsite",
+  pick: "days",
+  view: params.get("view") === "month" ? "month" : "week",
+  proposals: [
+    {
+      id: "proposal-1",
+      start: "2026-12-08T00:00:00+01:00",
+      end: "2026-12-10T00:00:00+01:00",
+      label: "8 December 2026 – 9 December 2026",
+    },
+    {
+      id: "proposal-2",
+      start: "2026-12-11T00:00:00+01:00",
+      end: "2026-12-12T00:00:00+01:00",
+      label: "11 December 2026",
+    },
+  ],
+};
+
 const chat = document.getElementById("chat");
 if (!chat) throw new Error("The host page needs #chat.");
 
@@ -106,7 +130,7 @@ bridge.oninitialized = () => {
   void bridge.sendToolInput({ arguments: {} });
   void bridge.sendToolResult({
     content: [{ type: "text", text: "Showing the calendar." }],
-    structuredContent: { ...data },
+    structuredContent: { ...(params.get("pick") === "days" ? daysData : data) },
   });
 };
 

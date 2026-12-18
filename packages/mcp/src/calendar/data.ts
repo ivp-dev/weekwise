@@ -5,7 +5,13 @@ export interface CalendarViewData {
   /** IANA time zone the calendar shows. */
   timeZone: string;
   locale: string;
-  view: "day" | "week";
+  /**
+   * What the user picks: a time on the hours, or whole days (e.g. for an offsite), as bars in
+   * the row above the hours and in the month.
+   */
+  pick: "time" | "days";
+  /** The view first shown; the month only when days are picked. */
+  view: "day" | "week" | "month";
   /** Day to show, "YYYY-MM-DD"; the week view shows the week around it. */
   date: string;
   /** Minutes the times snap to when the user moves, resizes or draws them. */
@@ -19,7 +25,10 @@ export interface CalendarViewData {
    * all-day event runs from midnight to midnight and is shown in the row above the hours.
    */
   events: { id: string; title: string; start: string; end: string; allDay: boolean }[];
-  /** Times the agent proposes; the user can pick, move or resize them, or draw another. */
+  /**
+   * Times the agent proposes, or days when `pick` is "days" (from midnight to midnight); the
+   * user can pick, move or resize them, or draw another.
+   */
   proposals: { id: string; start: string; end: string; label: string }[];
 }
 
@@ -29,4 +38,17 @@ export interface CalendarViewData {
  */
 export function formatChoiceMessage(opening: string, choice: { start: string; end: string }, timeZone: string): string {
   return `${opening} (${choice.start} – ${choice.end}, ${timeZone}).`;
+}
+
+/**
+ * Text of the message the view sends when the user confirms days: the opening in the user's
+ * language, then the days for the model as it passes them, "YYYY-MM-DD" with the end exclusive.
+ */
+export function formatDaysChoiceMessage(
+  opening: string,
+  choice: { start: string; end: string; days: number },
+  timeZone: string
+): string {
+  const days = choice.days === 1 ? "1 day" : `${choice.days} days`;
+  return `${opening} (all day: ${choice.start} – ${choice.end}, the end exclusive; ${days}, ${timeZone}).`;
 }
