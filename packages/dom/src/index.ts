@@ -18,9 +18,12 @@ export type {
   ViewDefinition,
   WeekViewDefinition,
   CalendarViews,
+  EventChangeKind,
   EventContent,
+  EventPart,
   MonthDayContent,
   MonthViewOptions,
   YearViewOptions,
 } from "./types";
+export { isWholeDays } from "@weekwise/core";
 export type { CalendarView, DateAdapter, DayWeekViewOptions, EventKey, WeekDay } from "@weekwise/core";

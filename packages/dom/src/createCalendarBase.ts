@@ -4,12 +4,12 @@ import {
   getViewTimeStep,
   formatTimelineRange,
   resolveMessages,
-  getEventTimeFrameFromInfo,
   getNavigationDay,
   getTimelineRange,
   getCalendarSize,
   getViewChangeTarget,
   normalizeViewValue,
+  resolveEventChange,
   resolveView,
   ROW_HEIGHTS,
   transferDay,
@@ -60,6 +60,8 @@ export function createCalendarBase<TValue, TDate = Date>(
   let selectedDate = options.viewValue ?? options.adapter.getToday();
   let eventMap: EventMap<TValue, CalendarDate> = new Map();
   let cleanups: (() => void)[] = [];
+  // the row of all-day events shows all its lanes: kept across views and re-renders
+  let allDayExpanded = false;
   let destroyed = false;
 
   const root = h("div", { class: "ww-calendar" });
@@ -101,7 +103,9 @@ export function createCalendarBase<TValue, TDate = Date>(
 
   function changeEvent(key: EventKey, date: CalendarDate, info: EventChangeInfo) {
     const item = eventMap.get(key);
-    if (item) options.onEventChange?.(item.value, ...getEventTimeFrameFromInfo(options.adapter, date, info));
+    if (!item) return;
+    const { start, end, allDay } = resolveEventChange(options.adapter, date, info, item.allDay);
+    options.onEventChange?.(item.value, start, end, { allDay });
   }
 
   function setView(nextView: CalendarView) {
@@ -175,9 +179,17 @@ export function createCalendarBase<TValue, TDate = Date>(
       disabled: options.disabled ?? false,
       eventMap: eventMap,
       isDayDisabled: (date) => options.getIsDayDisabled?.(date) ?? false,
-      renderEventContent: (event: EventData<unknown, CalendarDate>) => {
-        const content = options.renderEvent ? options.renderEvent(event.value as TValue, view) : String(event.key);
+      renderEventContent: (event: EventData<unknown, CalendarDate>, part) => {
+        const content = options.renderEvent
+          ? options.renderEvent(event.value as TValue, view, part)
+          : String(event.key);
         return typeof content === "string" ? document.createTextNode(content) : content;
+      },
+      allDayRow: options.eventAllDayResolver !== undefined,
+      allDayExpanded,
+      setAllDayExpanded: (expanded) => {
+        allDayExpanded = expanded;
+        render();
       },
       renderMonthDay: renderDay
         ? (date, events) =>
@@ -210,7 +222,10 @@ export function createCalendarBase<TValue, TDate = Date>(
           : formatTimelineRange(dateUtils, from, to);
       },
       changeEvent,
-      createEvent: (date, info) => options.onEventCreate?.(...getEventTimeFrameFromInfo(dateUtils, date, info)),
+      createEvent: (date, info) => {
+        const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
+        options.onEventCreate?.(start, end, { allDay });
+      },
       editEvent: (key) => {
         const item = itemOf(key);
         if (item !== undefined) options.onEventEdit?.(item);
