@@ -14,7 +14,6 @@ import {
 import { useAutoScroller } from "./useAutoScroller";
 import useRect from "./useRect";
 import { useScrollableAncestors } from "./useScrollableAncestors";
-import useScrollableAncestorsRects from "./useScrollableAncestorsRects";
 import useScrollOffsets from "./useScrollOffsets";
 import { useScrollOffsetsDelta } from "./useScrollOffsetsDelta";
 
@@ -59,7 +58,6 @@ export default function useMoveTransform<Context = unknown>({
   const containerNodeRect = useRect(state.isActive ? resolvedContainerNode : null);
   const scrollableAncestors = useScrollableAncestors(state.isActive ? resolvedActiveNode : null);
 
-  const scrollableAncestorsRects = useScrollableAncestorsRects(scrollableAncestors);
   const scrollOffsets = useScrollOffsets(scrollableAncestors);
   // Represents the scroll delta since moving was initiated
   const scrollAdjustment = useScrollOffsetsDelta(scrollOffsets);
@@ -81,13 +79,10 @@ export default function useMoveTransform<Context = unknown>({
   const pointerCoordinates = add(state.initialTranslate, state.translate);
 
   useAutoScroller({
-    // the delta between initial translate coordinates
-    delta: state.translate,
     enabled: autoScrollEnabled && state.isActive,
     activeNodeRect,
     pointerCoordinates,
     scrollableAncestors,
-    scrollableAncestorsRects,
   });
 
   const scrollAdjustmentTranslate = add(state.translate, scrollAdjustment);
