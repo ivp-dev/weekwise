@@ -36,7 +36,7 @@ export type EventColor = keyof typeof COLORS;
 
 export const COLOR_NAMES = Object.keys(COLORS) as EventColor[];
 
-export type Event = { id: string; title: string; start: Date; end: Date; color: EventColor };
+export type Event = { id: string; title: string; start: Date; end: Date; color: EventColor; allDay?: boolean };
 
 export const events: Event[] = [
   {
@@ -62,6 +62,37 @@ export const events: Event[] = [
     color: "rose",
   },
   { id: "5", title: "Retro", start: new Date(2024, 4, 17, 10), end: new Date(2024, 4, 17, 11), color: "amber" },
+];
+
+/** All-day events around the week of 13 May 2024: three lanes, two of them across its edges. */
+export const allDayEvents: Event[] = [
+  {
+    id: "a1",
+    title: "Conference",
+    start: new Date(2024, 4, 10),
+    end: new Date(2024, 4, 15),
+    color: "blue",
+    allDay: true,
+  },
+  {
+    id: "a2",
+    title: "Code freeze",
+    start: new Date(2024, 4, 14),
+    end: new Date(2024, 4, 18),
+    color: "violet",
+    allDay: true,
+  },
+  {
+    id: "a3",
+    title: "Team offsite",
+    start: new Date(2024, 4, 15),
+    end: new Date(2024, 4, 18),
+    color: "green",
+    allDay: true,
+  },
+  { id: "a4", title: "On call", start: new Date(2024, 4, 16), end: new Date(2024, 4, 19), color: "rose", allDay: true },
+  { id: "a5", title: "Trip", start: new Date(2024, 4, 18), end: new Date(2024, 4, 22), color: "amber", allDay: true },
+  { id: "a6", title: "Holiday", start: new Date(2024, 4, 19), end: new Date(2024, 4, 20), color: "blue", allDay: true },
 ];
 
 export function formatTime(date: Date) {
@@ -201,6 +232,16 @@ export function useEditableEvents(
           ×
         </button>
       );
+
+      // an all-day event: the calendar draws its bar, the content is the title alone
+      if (part.allDay) {
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            {title}
+            {deleteButton}
+          </div>
+        );
+      }
 
       if (view === "month") {
         return (
