@@ -115,6 +115,27 @@ describeEachAdapter((create) => {
       expect(result.slots.map((slot) => slot.start)).toEqual(["2026-12-07T17:00:00-05:00"]);
     });
 
+    it("keeps the days of all-day busy time free of slots, as days of the time zone", () => {
+      const result = findFreeSlots(berlin, {
+        range: { start: "2026-12-07T00:00", end: "2026-12-10T00:00" },
+        duration: 60,
+        workingHours: workday,
+        // Monday and Tuesday off, as a calendar exports it: the end is the day after
+        busy: [{ start: "2026-12-07", end: "2026-12-09", allDay: true, id: "holiday" }],
+        limit: 1,
+      });
+      expect(result.slots[0]?.start).toBe("2026-12-09T09:00:00+01:00");
+      expect(result.windows.map((window) => window.start)).toEqual(["2026-12-09T09:00:00+01:00"]);
+
+      expect(() =>
+        findFreeSlots(berlin, {
+          range: monday,
+          duration: 30,
+          busy: [{ start: "2026-12-07", end: "2026-12-07", allDay: true }],
+        })
+      ).toThrow(/busy\[0\]: an all-day event ends on the day after its last day/);
+    });
+
     it("explains invalid input", () => {
       expect(() => findFreeSlots(berlin, { range: { start: "tomorrow", end: "2026-12-08" }, duration: 30 })).toThrow(
         /range\.start: "tomorrow" is not an ISO 8601 date-time/

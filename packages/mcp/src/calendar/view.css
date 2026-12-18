@@ -242,6 +242,19 @@ body {
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
 }
 
+/* busy all day, in the row above the hours: the user's calendar, not to be moved */
+.wwa-calendar .ww-allday__event.wwa-busy {
+  color: var(--wwa-busy-text);
+  background-color: var(--wwa-busy-bg);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
+  box-shadow: inset 0 0 0 1px var(--wwa-busy-border);
+  cursor: default;
+}
+
+.wwa-busy .ww-allday__resize {
+  display: none;
+}
+
 .wwa-busy {
   --ww-event-bg: var(--wwa-busy-bg);
   --ww-event-border: var(--wwa-busy-border);

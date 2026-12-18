@@ -38,6 +38,37 @@ export function parseIso<TDate>(adapter: DateAdapter<TDate>, value: string, fiel
   return date;
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The start and end of an event or a busy period. An all-day one (`allDay`) is read by its
+ * days: `start` and `end` are calendar days, "YYYY-MM-DD" (a date-time counts by its day), the
+ * end exclusive, as calendars export them; they become midnights in the adapter's zone. `field`
+ * names the input in the error messages.
+ */
+export function parseEventTimes<TDate>(
+  adapter: DateAdapter<TDate>,
+  event: { start: string; end: string; allDay?: boolean },
+  field: string
+): { start: TDate; end: TDate } {
+  if (!event.allDay) {
+    return {
+      start: parseIso(adapter, event.start, `${field}.start`),
+      end: parseIso(adapter, event.end, `${field}.end`),
+    };
+  }
+  const day = (value: string, name: string) =>
+    adapter.getStartOfDay(parseIso(adapter, ISO_DATE.test(value) ? `${value}T00:00` : value, `${field}.${name}`));
+  const start = day(event.start, "start");
+  const end = day(event.end, "end");
+  if (!adapter.isAfter(end, start)) {
+    throw new AgentToolError(
+      `${field}: an all-day event ends on the day after its last day, e.g. start "2026-12-24" and end "2026-12-26" for two days.`
+    );
+  }
+  return { start, end };
+}
+
 /** Sets the wall-clock time of a day from "HH:mm". */
 export function atTimeOfDay<TDate>(adapter: DateAdapter<TDate>, day: TDate, time: string): TDate {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);

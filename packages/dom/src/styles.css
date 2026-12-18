@@ -588,10 +588,11 @@
     display: flex;
     justify-content: flex-end;
     align-items: flex-start;
-    padding: 10px 8px 0 4px;
+    /* from the top of the first lane: two lines of a narrow column fit one lane */
+    padding: 6px 8px 0 4px;
     font-size: 11px;
     font-weight: 600;
-    line-height: 1.2;
+    line-height: 1.1;
     text-align: right;
     color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }

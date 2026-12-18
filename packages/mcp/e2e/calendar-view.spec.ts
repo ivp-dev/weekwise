@@ -83,13 +83,32 @@ test("speaks the language the model asked for and follows the host's theme", asy
   await expect(view.getByRole("button", { name: "Подтвердить" })).toBeVisible();
   await expect(view.locator(".ww-event.wwa-selected")).toContainText("14:00–15:00");
   await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");
-  // a busy day starts before the visible hours; its title stays in view
-  await expect(view.locator(".ww-event.wwa-busy", { hasText: "Offsite" })).toContainText("весь день");
+  // a busy whole day is in the row above the hours, labelled in the language asked for
+  await expect(view.locator(".ww-allday__label")).toHaveText("Весь день");
+  await expect(view.locator(".ww-allday__event.wwa-busy")).toHaveText("Offsite");
   await view.getByRole("button", { name: "Подтвердить" }).click();
   await expect(view.getByRole("button", { name: "Выбрано" })).toBeDisabled();
   expect(await messages(page)).toEqual([
     "Выбираю 08.12.2026, 14:00 - 15:00 (2026-12-08T14:00:00+01:00 – 2026-12-08T15:00:00+01:00, Europe/Berlin).",
   ]);
+});
+
+test("shows a busy whole day above the hours and keeps it there", async ({ page }) => {
+  await page.goto("/");
+  const view = page.frameLocator("iframe");
+  const offsite = view.locator(".ww-allday__event.wwa-busy", { hasText: "Offsite" });
+  await expect(offsite).toBeVisible();
+  await expect(view.locator(".ww-dayweek__drawer .ww-event", { hasText: "Offsite" })).toHaveCount(0);
+
+  // the user's calendar is not theirs to move here: dragged along the row, it stays
+  const box = await offsite.boundingBox();
+  if (!box) throw new Error("The offsite is not visible.");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 20, box.y + box.height / 2, { steps: 3 });
+  await page.mouse.move(box.x - box.width / 2, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(offsite).toHaveCSS("grid-column-start", "5");
 });
 
 test("disables the days off", async ({ page }) => {
