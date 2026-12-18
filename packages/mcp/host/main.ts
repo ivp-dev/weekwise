@@ -94,6 +94,45 @@ const daysData: CalendarViewData = {
   ],
 };
 
+/**
+ * What show_calendar returns for recurring busy time: focus time every weekday morning, partly
+ * before the hours shown and cancelled on Wednesday 16 December, and a weekly 1:1 on Thursdays
+ * that began the week before; a proposal over the 1:1 the week after.
+ */
+const recurringData: CalendarViewData = {
+  ...data,
+  title: "Catch-up",
+  date: "2026-12-14",
+  events: [
+    {
+      id: "focus",
+      title: "Focus",
+      start: "2026-12-07T07:30:00+01:00",
+      end: "2026-12-07T08:30:00+01:00",
+      allDay: false,
+      rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+      exclude: ["2026-12-16T07:30:00+01:00"],
+    },
+    {
+      id: "one-on-one",
+      title: "1:1",
+      start: "2026-12-03T15:00:00+01:00",
+      end: "2026-12-03T16:00:00+01:00",
+      allDay: false,
+      rrule: "FREQ=WEEKLY",
+      exclude: [],
+    },
+  ],
+  proposals: [
+    {
+      id: "proposal-1",
+      start: "2026-12-17T15:30:00+01:00",
+      end: "2026-12-17T16:30:00+01:00",
+      label: "17/12/2026, 15:30 - 16:30",
+    },
+  ],
+};
+
 const chat = document.getElementById("chat");
 if (!chat) throw new Error("The host page needs #chat.");
 
@@ -130,7 +169,9 @@ bridge.oninitialized = () => {
   void bridge.sendToolInput({ arguments: {} });
   void bridge.sendToolResult({
     content: [{ type: "text", text: "Showing the calendar." }],
-    structuredContent: { ...(params.get("pick") === "days" ? daysData : data) },
+    structuredContent: {
+      ...(params.get("pick") === "days" ? daysData : params.has("recurring") ? recurringData : data),
+    },
   });
 };
 

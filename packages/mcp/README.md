@@ -102,7 +102,7 @@ offered to every client.
 
 | Input | |
 | --- | --- |
-| `events` | The user's events in the period, shown as busy time that cannot be moved. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. |
+| `events` | The user's events in the period, shown as busy time that cannot be moved. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. A recurring one is its first occurrence with `rrule` and `exclude`: it shows in every week the user opens. |
 | `proposals` | Times the assistant proposes, or days (`allDay: true`); the first starts selected. |
 | `pick` | `"time"`, or `"days"` for whole days; defaults to what the proposals are. |
 | `title` | Heading above the calendar. |

@@ -12,7 +12,14 @@ import {
 } from "@modelcontextprotocol/ext-apps";
 import "@weekwise/adapter-temporal/polyfill";
 import { TemporalAdapter } from "@weekwise/adapter-temporal";
-import { formatTimelineRange } from "@weekwise/core";
+import {
+  formatTimelineRange,
+  getOccurrences,
+  moveRecurrence,
+  parseRecurrenceRule,
+  type EventOccurrence,
+  type Recurrence,
+} from "@weekwise/core";
 import {
   createCalendarBase,
   dayView,
@@ -41,6 +48,17 @@ interface Item {
    * days proposed when days are picked.
    */
   allDay: boolean;
+  /** How busy time repeats: `start` and `end` are then its first occurrence. */
+  rule?: Recurrence<Temporal.ZonedDateTime>;
+  /** The rule from where the calendar shows the first occurrence, its start kept within the hours. */
+  shownRule?: Recurrence<Temporal.ZonedDateTime>;
+}
+
+/** Busy time on a day or over a proposed time: an event, or one occurrence of a recurring one. */
+interface Busy {
+  item: Item;
+  start: Temporal.ZonedDateTime;
+  end: Temporal.ZonedDateTime;
 }
 
 function getRoot(): HTMLElement {
@@ -99,19 +117,34 @@ function render(data: CalendarViewData): void {
   // whole days are picked, not a time: proposals are bars in the row above the hours
   const pickDays = data.pick === "days";
 
+  const { from, to } = data.hours;
+  /** Busy time shown within the visible hours, so that a busy day or morning keeps its title in view. */
+  const clampToHours = (item: Pick<Item, "start" | "end">) => {
+    const firstDay = adapter.getStartOfDay(item.start);
+    const lastDay = adapter.getStartOfDay(adapter.addMinutes(item.end, -1));
+    const dayStart = adapter.setHours(firstDay, from);
+    const dayEnd = to === 24 ? adapter.addDays(lastDay, 1) : adapter.setHours(lastDay, to);
+    const start =
+      adapter.isBefore(item.start, dayStart) && adapter.isBefore(dayStart, item.end) ? dayStart : item.start;
+    const end = adapter.isAfter(item.end, dayEnd) && adapter.isAfter(dayEnd, start) ? dayEnd : item.end;
+    return { start, end };
+  };
+
   let items: Item[] = [
     ...data.events.map((event): Item => {
       const start = adapter.parseISO(event.start);
       const end = adapter.parseISO(event.end);
       // midnight to midnight is a whole day too, flagged or not
-      return {
-        id: event.id,
-        kind: "busy",
-        title: event.title,
-        start,
-        end,
-        allDay: event.allDay || isWholeDays(adapter, start, end),
+      const allDay = event.allDay || isWholeDays(adapter, start, end);
+      const item: Item = { id: event.id, kind: "busy", title: event.title, start, end, allDay };
+      if (event.rrule === undefined) return item;
+      const rule: Recurrence<Temporal.ZonedDateTime> = {
+        ...parseRecurrenceRule(adapter, event.rrule),
+        exclude: (event.exclude ?? []).map((date) => adapter.parseISO(date)),
       };
+      // a time kept within the hours starts later: its cancelled starts and its end move with it
+      const shownRule = allDay ? rule : moveRecurrence(adapter, rule, start, clampToHours(item).start);
+      return { ...item, rule, shownRule };
     }),
     ...data.proposals.map((proposal): Item => ({
       id: proposal.id,
@@ -144,19 +177,6 @@ function render(data: CalendarViewData): void {
   confirm.type = "button";
   footer.append(choice, confirm);
   root.append(header, stage, footer);
-
-  const { from, to } = data.hours;
-  /** Busy time shown within the visible hours, so that a busy day or morning keeps its title in view. */
-  const clampToHours = (item: Item) => {
-    const firstDay = adapter.getStartOfDay(item.start);
-    const lastDay = adapter.getStartOfDay(adapter.addMinutes(item.end, -1));
-    const dayStart = adapter.setHours(firstDay, from);
-    const dayEnd = to === 24 ? adapter.addDays(lastDay, 1) : adapter.setHours(lastDay, to);
-    const start =
-      adapter.isBefore(item.start, dayStart) && adapter.isBefore(dayStart, item.end) ? dayStart : item.start;
-    const end = adapter.isAfter(item.end, dayEnd) && adapter.isAfter(dayEnd, start) ? dayEnd : item.end;
-    return { start, end };
-  };
 
   const dayFormat = new Intl.DateTimeFormat(data.locale, {
     weekday: "short",
@@ -196,14 +216,37 @@ function render(data: CalendarViewData): void {
     return `${capitalize(day)} · ${range}`;
   };
 
-  const selected = () => items.find((item) => item.id === selectedId);
-  const conflicts = (candidate: Item) =>
-    items.filter(
-      (item) =>
-        item.kind === "busy" &&
-        adapter.isBefore(item.start, candidate.end) &&
-        adapter.isBefore(candidate.start, item.end)
+  /** Busy time from `rangeStart` to `rangeEnd`: each occurrence of a recurring event there. */
+  const busyIn = (rangeStart: Temporal.ZonedDateTime, rangeEnd: Temporal.ZonedDateTime): Busy[] =>
+    items.flatMap((item): Busy[] => {
+      if (item.kind !== "busy") return [];
+      if (!item.rule) {
+        const overlaps = adapter.isBefore(item.start, rangeEnd) && adapter.isBefore(rangeStart, item.end);
+        return overlaps ? [{ item, start: item.start, end: item.end }] : [];
+      }
+      const duration = adapter.getDifferenceInMinutes(item.end, item.start);
+      return getOccurrences(adapter, item.start, duration, item.rule, rangeStart, rangeEnd).map(({ start }) => ({
+        item,
+        start,
+        end: adapter.addMinutes(start, duration),
+      }));
+    });
+  /**
+   * The times of an event as the calendar shows it: its own, or an occurrence's. The calendar
+   * keeps it within the hours; the times are the real ones, on the occurrence's day.
+   */
+  const timesOf = (item: Item, occurrence: EventOccurrence<Temporal.ZonedDateTime> | undefined) => {
+    if (!occurrence) return { start: item.start, end: item.end };
+    const days = Math.round(
+      adapter.getDifferenceInMinutes(adapter.getStartOfDay(occurrence.start), adapter.getStartOfDay(item.start)) /
+        (24 * 60)
     );
+    return { start: adapter.addDays(item.start, days), end: adapter.addDays(item.end, days) };
+  };
+
+  const selected = () => items.find((item) => item.id === selectedId);
+  /** The busy events a proposed time overlaps, each once. */
+  const conflicts = (candidate: Item) => [...new Set(busyIn(candidate.start, candidate.end).map(({ item }) => item))];
 
   const refresh = () => {
     calendar?.update({ items });
@@ -246,14 +289,15 @@ function render(data: CalendarViewData): void {
    * A month day, in place of its events: how many times are proposed in it, the chosen one, and
    * when the user is busy. Too small to move times in: a click opens the day.
    */
-  const renderMonthDay = (date: Temporal.ZonedDateTime, dayItems: Item[]) => {
+  const renderMonthDay = (date: Temporal.ZonedDateTime) => {
     const proposals = dayProposals(date);
-    const busy = dayItems.filter((item) => item.kind === "busy");
+    // occurrences too: the month gets the items of a day, not when each of them takes it
+    const busy = busyIn(date, adapter.addDays(date, 1));
     const dayFrom = adapter.setHours(date, from);
     const dayTo = to === 24 ? adapter.addDays(date, 1) : adapter.setHours(date, to);
     // busy over all the hours shown, or whole days: the day has no time to offer
     const busyAllDay = busy.some(
-      (item) => item.allDay || (!adapter.isAfter(item.start, dayFrom) && !adapter.isBefore(item.end, dayTo))
+      (time) => time.item.allDay || (!adapter.isAfter(time.start, dayFrom) && !adapter.isBefore(time.end, dayTo))
     );
     const chosen = proposals.find((item) => item.id === selectedId);
     if (proposals.length === 0 && busy.length === 0) return null;
@@ -264,7 +308,7 @@ function render(data: CalendarViewData): void {
       content.append(element("span", "wwa-day-chosen", t.chosenAt(adapter.format(chosen.start, "timeShort"))));
     if (busyAllDay) content.append(element("span", "wwa-day-busy", t.busyAllDay));
     else if (busy.length > 0) {
-      const first = busy.reduce((earliest, item) => (adapter.isBefore(item.start, earliest.start) ? item : earliest));
+      const first = busy.reduce((earliest, time) => (adapter.isBefore(time.start, earliest.start) ? time : earliest));
       const range = `${adapter.format(first.start, "timeShort")}–${adapter.format(first.end, "timeShort")}`;
       const more = busy.length > 1 ? ` +${busy.length - 1}` : "";
       content.append(element("span", "wwa-day-busy", `${t.busyAt(range)}${more}`));
@@ -312,25 +356,28 @@ function render(data: CalendarViewData): void {
       item.kind === "busy" && !item.allDay ? clampToHours(item) : { start: item.start, end: item.end },
     // busy whole days go to the row above the hours: the hours stay clear to pick a time in
     eventAllDayResolver: (item) => item.allDay,
+    // a recurring busy event is in every week the user opens
+    eventRecurrenceResolver: (item) => item.shownRule,
     renderEvent: (item, _view, part) => {
       if (part.allDay) return element("span", "wwa-event-detail", item.title);
+      const { start, end } = timesOf(item, part.occurrence);
       // as many lines as the event has room for: whole lines, never half a time
-      const minutes = adapter.getDifferenceInMinutes(item.end, item.start);
+      const minutes = adapter.getDifferenceInMinutes(end, start);
       const lines = minutes < 60 ? " wwa-event--one-line" : minutes < 120 ? " wwa-event--two-lines" : "";
       const content = element("span", `wwa-event${lines}`);
-      if (isWholeDays(adapter, item.start, item.end)) content.append(element("span", "wwa-event-time", t.allDay));
+      if (isWholeDays(adapter, start, end)) content.append(element("span", "wwa-event-time", t.allDay));
       else {
         // start and end on one line; a narrow day puts the end under the start
         const range = element("span", "wwa-event-range");
         range.append(
-          element("span", "", adapter.format(item.start, "timeShort")),
-          element("span", "", `–${adapter.format(item.end, "timeShort")}`)
+          element("span", "", adapter.format(start, "timeShort")),
+          element("span", "", `–${adapter.format(end, "timeShort")}`)
         );
         content.append(range);
       }
       // below the time: what the busy time is, or how long a proposed time lasts
       if (item.kind === "busy") content.append(element("span", "wwa-event-detail", item.title));
-      else if (minutes >= 90 && !isWholeDays(adapter, item.start, item.end))
+      else if (minutes >= 90 && !isWholeDays(adapter, start, end))
         content.append(element("span", "wwa-event-detail", formatDuration(minutes)));
       return content;
     },

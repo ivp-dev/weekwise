@@ -22,9 +22,19 @@ export interface CalendarViewData {
   workingDays: number[];
   /**
    * Existing events: busy time, shown but not movable. Times are ISO 8601 with offset; an
-   * all-day event runs from midnight to midnight and is shown in the row above the hours.
+   * all-day event runs from midnight to midnight and is shown in the row above the hours. A
+   * recurring one is its first occurrence with `rrule`, the RRULE of iCalendar, and `exclude`,
+   * the starts of its cancelled occurrences.
    */
-  events: { id: string; title: string; start: string; end: string; allDay: boolean }[];
+  events: {
+    id: string;
+    title: string;
+    start: string;
+    end: string;
+    allDay: boolean;
+    rrule?: string;
+    exclude?: string[];
+  }[];
   /**
    * Times the agent proposes, or days when `pick` is "days" (from midnight to midnight); the
    * user can pick, move or resize them, or draw another.

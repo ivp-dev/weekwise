@@ -114,6 +114,44 @@ describe("show_calendar", () => {
     });
   });
 
+  it("hands the view a recurring event's rule, with its cancelled starts in the zone's ISO times", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "show_calendar",
+      arguments: {
+        events: [
+          {
+            title: "Standup",
+            start: "2026-12-07T09:00",
+            end: "2026-12-07T09:15",
+            rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+            exclude: ["2026-12-09T08:00:00Z"],
+          },
+          { title: "Payday", start: "2026-12-01", end: "2026-12-02", allDay: true, rrule: "FREQ=MONTHLY" },
+        ],
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      events: [
+        {
+          id: "event-1",
+          start: "2026-12-07T09:00:00+01:00",
+          rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+          exclude: ["2026-12-09T09:00:00+01:00"],
+        },
+        { id: "event-2", allDay: true, rrule: "FREQ=MONTHLY", exclude: [] },
+      ],
+    });
+
+    const wrong = await client.callTool({
+      name: "show_calendar",
+      arguments: { events: [{ start: "2026-12-07T09:00", end: "2026-12-07T09:15", rrule: "FREQ=HOURLY" }] },
+    });
+    expect(wrong.isError).toBe(true);
+    expect(JSON.stringify(wrong.content)).toContain("events[0].rrule:");
+  });
+
   it("hands the view proposed days when days are picked", async () => {
     const client = await connect();
     const result = await client.callTool({

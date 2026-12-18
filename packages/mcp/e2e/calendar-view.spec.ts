@@ -222,6 +222,36 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
   await page.mouse.up();
 }
 
+test("shows recurring busy time in every week, with its own times, and warns over an occurrence", async ({ page }) => {
+  await page.goto("/?recurring");
+  const view = page.frameLocator("iframe");
+  const focus = view.locator(".ww-event.wwa-busy", { hasText: "Focus" });
+  // every weekday but the cancelled Wednesday; its real time, though the hours start at 08:00
+  await expect(focus).toHaveCount(4);
+  await expect(focus.first()).toContainText("07:30–08:30Focus");
+  await expect(view.locator(".ww-event.wwa-busy", { hasText: "1:1" })).toHaveCount(1);
+  await expect(view.locator(".wwa-choice")).toContainText("Thu 17 December · 15:30–16:30 · 1 hr");
+  await expect(view.locator(".wwa-warning")).toHaveText(" · overlaps 1:1");
+
+  // the week after: the Wednesday is back
+  await view.getByRole("button", { name: "Next" }).click();
+  await expect(focus).toHaveCount(5);
+  await expect(view.locator(".ww-event.wwa-busy", { hasText: "1:1" })).toHaveCount(1);
+});
+
+test("sums up the occurrences on each month day", async ({ page }) => {
+  await page.goto("/?recurring");
+  const view = page.frameLocator("iframe");
+  await view.getByRole("tab", { name: "Month" }).click();
+  const day = (n: number) => view.getByRole("button", { name: `${n} December 2026`, exact: true });
+  await expect(day(15)).toContainText("busy 07:30–08:30");
+  await expect(day(16)).not.toContainText("busy");
+  await expect(day(17)).toContainText("busy 07:30–08:30 +1");
+  await expect(day(24)).toContainText("busy 07:30–08:30 +1");
+  // before the series: nothing
+  await expect(day(2)).not.toContainText("busy");
+});
+
 test.describe("picking days", () => {
   test("shows the proposed days above the hours and sends the moved days", async ({ page }) => {
     await page.goto("/?pick=days");

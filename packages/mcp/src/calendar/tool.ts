@@ -19,8 +19,10 @@ import {
   assertZoneSettings,
   getTimeZone,
   INPUT_LIMITS,
+  parseEventRecurrence,
   parseEventTimes,
   parseInput,
+  recurrenceFields,
   zoneSettings,
   type ZoneSettings,
 } from "@weekwise/agent-tools";
@@ -94,12 +96,14 @@ const showCalendarInput = z.strictObject({
               "the end exclusive (the day after the last), as calendars export them. It is shown in a row above " +
               "the hours."
           ),
+        ...recurrenceFields,
       })
     )
     .max(INPUT_LIMITS.events)
     .default([])
     .describe(
-      "The user's existing events in the shown period: shown as busy, not movable. Leave out all-day " +
+      "The user's existing events in the shown period: shown as busy, not movable. A recurring event is one " +
+        "item with its first occurrence and `rrule`: it shows in every week the user opens. Leave out all-day " +
         "events that do not take the user's time, e.g. birthdays or reminders."
     ),
   proposals: z
@@ -193,8 +197,21 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
   }
 
   const events = options.events.map((event, index) => {
-    const { start, end } = range(event, `events[${index}]`);
-    return { id: event.id ?? `event-${index + 1}`, title: event.title, start, end, allDay: event.allDay ?? false };
+    const field = `events[${index}]`;
+    const { start, end } = range(event, field);
+    const rule = parseEventRecurrence(adapter, event, field);
+    return {
+      id: event.id ?? `event-${index + 1}`,
+      title: event.title,
+      start,
+      end,
+      allDay: event.allDay ?? false,
+      // the rule as sent, checked; the cancelled starts as instants, which the view reads as they are
+      ...(rule && {
+        rrule: event.rrule,
+        exclude: (rule.exclude ?? []).map((date) => adapter.toISO(date)),
+      }),
+    };
   });
   const proposals = options.proposals.map((proposal, index) => {
     // days whatever the proposal says when days are picked: a time counts by its days
