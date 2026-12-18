@@ -160,6 +160,10 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
       resize.move(e.clientX, e.clientY);
     },
     onMoveEnd: moveEndHandler,
+    onMoveCancel: () => {
+      resize.end(false);
+      actions.stop({ x: 0, y: 0 });
+    },
   });
 
   const { listeners: resizeBottomListeners } = useMove(resizeListeners("bottom"));

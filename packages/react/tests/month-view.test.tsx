@@ -7,6 +7,17 @@ import { firePointer, getDragSource, renderWithLocalization } from "./test-utils
 
 const FIXED_DATE = new Date(2024, 4, 15); // Wednesday, May 15 2024
 
+/** Drags native data onto `target` and drops it there, as the browser sends it: enter, over, drop. */
+function dropOn(target: HTMLElement, data: object) {
+  // what a browser always sets, "uninitialized" when the source set nothing
+  const dataTransfer = { effectAllowed: "uninitialized", dropEffect: "none", ...data };
+  for (const type of ["dragenter", "dragover", "drop"]) {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+    target.dispatchEvent(event);
+  }
+}
+
 function getDayCell(container: HTMLElement, day: number): HTMLElement | null {
   const dayNumbers = container.querySelectorAll<HTMLElement>('[class*="dayNumber"]');
   for (const element of dayNumbers) {
@@ -183,9 +194,7 @@ describe("MonthView", () => {
         }),
     };
 
-    const event = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
-    dayCell!.dispatchEvent(event);
+    dropOn(dayCell!, dataTransfer);
 
     await waitFor(() => expect(onEventChange).toHaveBeenCalledTimes(1));
     const [item, start, end] = onEventChange.mock.calls[0];
@@ -276,16 +285,16 @@ describe("MonthView", () => {
 
     const handle = container.querySelector('[data-key="lunch"] [data-edge="end"]');
     if (!handle) throw new Error("No resize handle");
-    // the edge's useMove listens to pointer events of its pointer on the window
+    // the edge's useMove follows its pointer on the document
     fireEvent.pointerDown(handle, { button: 0, pointerId: 1, ...pointAt(14) });
-    fireEvent.pointerMove(window, { pointerId: 1, ...pointAt(16) });
+    fireEvent.pointerMove(document, { pointerId: 1, ...pointAt(16) });
 
     // the bar shows the new range while the edge is dragged; the original steps aside
     const preview = container.querySelector<HTMLElement>('[aria-hidden="true"][data-key="lunch"]');
     expect(preview?.style.getPropertyValue("--ww-span")).toBe("3");
     expect(onEventChange).not.toHaveBeenCalled();
 
-    fireEvent.pointerUp(window, { pointerId: 1, ...pointAt(16) });
+    fireEvent.pointerUp(document, { pointerId: 1, ...pointAt(16) });
     expect(onEventChange).toHaveBeenCalledTimes(1);
     const [item, start, end] = onEventChange.mock.calls[0];
     expect(item.id).toBe("lunch");
@@ -317,11 +326,9 @@ describe("MonthView", () => {
       items: [{ kind: "string", type: "event" }],
       getData: () => JSON.stringify({ key: "conf", date: items[0].start, day: new Date(2024, 4, 16).getTime() }),
     };
-    const event = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
     const target = getDayCell(container, 20);
     if (!target) throw new Error("No cell for day 20");
-    target.dispatchEvent(event);
+    dropOn(target, dataTransfer);
 
     await waitFor(() => expect(onEventChange).toHaveBeenCalledTimes(1));
     const [, start, end] = onEventChange.mock.calls[0];
@@ -344,9 +351,7 @@ describe("MonthView", () => {
       getData: () => "plain text",
     };
 
-    const event = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
-    dayCell!.dispatchEvent(event);
+    dropOn(dayCell!, dataTransfer);
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onEventChange).not.toHaveBeenCalled();

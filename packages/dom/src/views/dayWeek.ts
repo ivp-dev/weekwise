@@ -32,8 +32,17 @@ import {
   setDragCursor,
   trackPointer,
 } from "../dom";
-import { renderAllDayRow, type AllDayTimeline, type DayChange } from "./allDayRow";
-import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context";
+import { renderAllDayRow } from "./allDayRow";
+import {
+  bindEventShortcuts,
+  clamp,
+  dragCursorOf,
+  draggedEvent,
+  EVENT_DRAG_TYPE,
+  eventDragItems,
+  parseKey,
+  type ViewContext,
+} from "./context";
 
 /** Width of the time column when `--ww-time-column` is not set, per calendar size. */
 const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
@@ -100,10 +109,10 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     });
   };
 
-  const previewRange = (e: PointerEvent, [start, end]: [number, number]) => {
+  const previewRange = (x: number, y: number, [start, end]: [number, number]) => {
     const dayIndex = Math.floor(start / DAY);
     const date = fromDayMinutes(dateUtils, days[0], dayIndex * DAY);
-    preview.show(e.clientX, e.clientY, ctx.previewText(date, start - dayIndex * DAY - offset, end - start));
+    preview.show(x, y, ctx.previewText(date, start - dayIndex * DAY - offset, end - start));
   };
 
   const canResize = (event: MeasuredEventData) => {
@@ -235,37 +244,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     : null;
   const main = h("div", { class: "ww-dayweek__main" }, body, hiddenEvents);
 
-  // An all-day event dragged from the row onto the timeline: an hour at the row under the
-  // pointer, inside the day and its time frame.
-  let hourGhosts: ReturnType<typeof createGhosts> | null = null;
-  const timelineForRow: AllDayTimeline = {
-    contains: (x, y) => {
-      const rect = body.getBoundingClientRect();
-      return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
-    },
-    showHour: (event, e) => {
-      const index = columnIndexAt(e.clientX);
-      const date = days[index];
-      const [frameTop, frameBottom] = frameOf(date);
-      const duration = Math.max(60, timeStep);
-      const top = clamp(snapDown(minuteAt(e.clientY)), frameTop, frameBottom - duration);
-      const valid = canEditDay(date) && frameBottom - frameTop >= duration;
-      const range: [number, number] = [index * DAY + offset + top, index * DAY + offset + top + duration];
-      hourGhosts ??= createGhosts(event, "ww-event--ghost");
-      hourGhosts.draw(range, !valid);
-      if (valid) previewRange(e, range);
-      else preview.hide();
-      autoScroll?.update(e.clientY);
-      return valid ? { date, info: { from: offset + top, duration, allDay: false } } : null;
-    },
-    hideHour: () => {
-      hourGhosts?.remove();
-      hourGhosts = null;
-      preview.hide();
-      autoScroll?.stop();
-    },
-  };
-  const allDayRow = ctx.allDayRow ? renderAllDayRow(ctx, days, timelineForRow) : null;
+  const allDayRow = ctx.allDayRow ? renderAllDayRow(ctx, days) : null;
 
   const root = h(
     "div",
@@ -373,7 +352,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     return best;
   };
 
-  const autoScroll = ctx.scrollable ? createAutoScroller(body, () => session?.refresh()) : null;
+  const autoScroll = ctx.scrollable ? createAutoScroller({ onScroll: () => session?.refresh() }) : null;
   let session: ReturnType<typeof trackPointer> | null = null;
   ctx.onCleanup(() => {
     session?.abort();
@@ -475,7 +454,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           spotlight.style.top = `${top * pxPerMinute}px`;
           spotlight.style.height = `${(end - top) * pxPerMinute}px`;
           preview.show(e.clientX, e.clientY, ctx.previewText(date, top, end - top));
-          autoScroll?.update(e.clientY);
+          autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
         },
         onEnd: () => {
           spotlight.remove();
@@ -524,8 +503,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         if (next) range = next;
         ghosts.draw(range);
         setDragCursor(next ? null : "not-allowed");
-        previewRange(e, range);
-        autoScroll?.update(e.clientY);
+        previewRange(e.clientX, e.clientY, range);
+        autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
       },
       onEnd: () => {
         ghosts.remove();
@@ -541,87 +520,136 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     });
   };
 
-  // Move an event to another time or day.
-  const startMove = (down: PointerEvent, element: HTMLElement) => {
-    const event = ctx.eventMap.get(parseKey(element, ctx));
-    if (!event) return;
-    const original = rangeOf(event);
-    const duration = event.duration;
-    const multiDay = isMultiDay(original);
-    const sourceIndex = drawers.findIndex((drawer) => drawer.contains(element));
-    // Where the event was grabbed, from its start: kept while it moves.
-    const grabOffset = sourceIndex * DAY + offset + minuteAt(down.clientY) - original[0];
-    const parts = partsOf(event);
-    const ghosts = createGhosts(event, "ww-event--ghost");
-    let target: [number, number] | null = null;
-    // over the row of all-day events: the event becomes all-day there
-    let rowChange: DayChange | null = null;
+  // Move an event to another time or day: an event is a drag source of the calendar's store, the
+  // timeline one of its drop targets. An event of the timeline dropped on the row of all-day
+  // events becomes all-day there; an all-day event dropped here becomes an hour.
+  const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
 
-    session = trackPointer(
-      down,
-      4,
-      {
-        onStart: () => {
-          parts.forEach((part) => part.classList.add("ww-event--dragging"));
+  /** The event of the timeline being dragged, and where it was grabbed. */
+  let moving: {
+    event: EventData;
+    original: [number, number];
+    multiDay: boolean;
+    /** Where the event was grabbed, from its start: kept while it moves. */
+    grabOffset: number;
+    parts: HTMLElement[];
+  } | null = null;
+  // what the timeline shows of a dragged event, and the change a drop makes
+  let ghosts: ReturnType<typeof createGhosts> | null = null;
+  let drop: (() => void) | null = null;
+
+  const hideDrop = () => {
+    ghosts?.remove();
+    ghosts = null;
+    drop = null;
+    preview.hide();
+  };
+
+  /** Draws the moved event at the pointer; returns its range there, or null where it cannot go. */
+  const showMove = (event: EventData, x: number, y: number) => {
+    if (!moving) return null;
+    const { multiDay, grabOffset, original } = moving;
+    const index = columnIndexAt(x);
+    const date = days[index];
+    let range: [number, number];
+    let valid: boolean;
+
+    if (multiDay) {
+      // An event across midnight keeps its days, wherever its start lands.
+      const start = snap(index * DAY + offset + minuteAt(y) - grabOffset);
+      range = [start, start + event.duration];
+      valid = crossDays && canCover(range);
+    } else {
+      // A one-day event stays in the pointer's day, inside its editable range.
+      const [frameTop, frameBottom] = frameOf(date);
+      const top = clamp(snap(minuteAt(y) - grabOffset), frameTop, frameBottom - event.duration);
+      range = [index * DAY + offset + top, index * DAY + offset + top + event.duration];
+      valid = canEditDay(date) && frameBottom - frameTop >= event.duration;
+    }
+
+    // Over a day or time the event cannot move to, the ghost stays, marked as blocked.
+    ghosts ??= createGhosts(event, "ww-event--ghost");
+    ghosts.draw(range, !valid);
+    if (valid) previewRange(x, y, range);
+    else preview.hide();
+    drop = valid && range[0] !== original[0] ? () => changeRange(event, range) : null;
+    return valid ? range : null;
+  };
+
+  /** Draws an all-day event as an hour at the pointer, inside the day and its time frame. */
+  const showHour = (event: EventData, x: number, y: number) => {
+    const index = columnIndexAt(x);
+    const date = days[index];
+    const [frameTop, frameBottom] = frameOf(date);
+    const duration = Math.max(60, timeStep);
+    const top = clamp(snapDown(minuteAt(y)), frameTop, frameBottom - duration);
+    const valid = canEditDay(date) && frameBottom - frameTop >= duration;
+    const range: [number, number] = [index * DAY + offset + top, index * DAY + offset + top + duration];
+    ghosts ??= createGhosts(event, "ww-event--ghost");
+    ghosts.draw(range, !valid);
+    if (valid) previewRange(x, y, range);
+    else preview.hide();
+    drop = valid ? () => ctx.changeEvent(event.key, date, { from: offset + top, duration, allDay: false }) : null;
+    return valid ? range : null;
+  };
+
+  if (!ctx.disabled) {
+    ctx.onCleanup(
+      registerDragSource(viewport, {
+        selector: ".ww-event[data-key]",
+        getItems: eventDragItems,
+        getAllowedDropOperations: () => ["move"],
+        onDragStart: ({ source, y }) => {
+          const event = ctx.eventMap.get(parseKey(source, ctx));
+          if (!event) return;
+          const original = rangeOf(event);
+          const sourceIndex = drawers.findIndex((drawer) => drawer.contains(source));
+          moving = {
+            event,
+            original,
+            multiDay: isMultiDay(original),
+            grabOffset: sourceIndex * DAY + offset + minuteAt(y) - original[0],
+            parts: partsOf(event),
+          };
+          moving.parts.forEach((part) => part.classList.add("ww-event--dragging"));
           setDragCursor("grabbing");
         },
-        onMove: (e) => {
-          if (allDayRow?.contains(e.clientX, e.clientY)) {
-            ghosts.remove();
-            preview.hide();
-            autoScroll?.stop();
-            target = null;
-            rowChange = allDayRow.showDrop(event, e.clientX);
-            setDragCursor(rowChange ? "grabbing" : "not-allowed");
-            return;
-          }
-          rowChange = null;
-          allDayRow?.hideDrop();
-
-          const index = columnIndexAt(e.clientX);
-          const date = days[index];
-          let range: [number, number];
-          let valid: boolean;
-
-          if (multiDay) {
-            // An event across midnight keeps its days, wherever its start lands.
-            const start = snap(index * DAY + offset + minuteAt(e.clientY) - grabOffset);
-            range = [start, start + duration];
-            valid = crossDays && canCover(range);
-          } else {
-            // A one-day event stays in the pointer's day, inside its editable range.
-            const [frameTop, frameBottom] = frameOf(date);
-            const top = clamp(snap(minuteAt(e.clientY) - grabOffset), frameTop, frameBottom - duration);
-            range = [index * DAY + offset + top, index * DAY + offset + top + duration];
-            valid = canEditDay(date) && frameBottom - frameTop >= duration;
-          }
-          target = valid ? range : null;
-
-          // Over a day or time the event cannot move to, the ghost stays, marked as blocked.
-          ghosts.draw(range, !valid);
-          setDragCursor(valid ? "grabbing" : "not-allowed");
-          if (valid) previewRange(e, range);
-          else preview.hide();
-          autoScroll?.update(e.clientY);
-        },
-        onEnd: () => {
-          ghosts.remove();
-          parts.forEach((part) => part.classList.remove("ww-event--dragging"));
+        onDragMove: () => setDragCursor(dragCursorOf(ctx)),
+        onDragEnd: ({ dropOperation }) => {
+          moving?.parts.forEach((part) => part.classList.remove("ww-event--dragging"));
+          moving = null;
           finish();
-          if (rowChange) ctx.changeEvent(event.key, rowChange.date, rowChange.info);
-          else if (target && target[0] !== original[0]) changeRange(event, target);
-          ctx.refresh();
+          if (dropOperation !== "cancel") ctx.refresh();
         },
-        onCancel: () => {
-          ghosts.remove();
-          allDayRow?.hideDrop();
-          parts.forEach((part) => part.classList.remove("ww-event--dragging"));
-          finish();
-        },
-      },
-      TOUCH_HOLD_DELAY
+      })
     );
-  };
+
+    ctx.onCleanup(
+      registerDropTarget(body, {
+        data: { timeline: true },
+        // resolved, and drawn, at every point the pointer is over
+        getDropOperationForPoint: (types, _allowed, { x, y }) => {
+          const event = types.has(EVENT_DRAG_TYPE) ? draggedEvent(ctx) : undefined;
+          if (!event) return "cancel";
+          const range = moving?.event.key === event.key ? showMove(event, x, y) : showHour(event, x, y);
+          return range ? "move" : "cancel";
+        },
+        onDropExit: hideDrop,
+        onDrop: () => drop?.(),
+      })
+    );
+
+    // the timeline scrolls under a drag held near its edges, but not under the row of all-day events
+    ctx.onCleanup(
+      ctx.dnd.subscribe((state) => {
+        const overRow = allDayRow !== null && state.droppable.dropTargets.has(allDayRow.element);
+        if (!autoScroll) return;
+        if (state.draggable.isDragging && !overRow) {
+          autoScroll.update({ pointer: { x: state.draggable.x, y: state.draggable.y }, containers: [body] });
+        } else autoScroll.stop();
+      })
+    );
+  }
 
   // a swipe scrolls the calendar; a long press creates or moves an event
   blockTouchScroll(viewport);
@@ -636,11 +664,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       return;
     }
 
-    const eventElement = target.closest<HTMLElement>(".ww-event");
-    if (eventElement) {
-      startMove(e, eventElement);
-      return;
-    }
+    // an event is moved by the store's drag
+    if (target.closest(".ww-event")) return;
 
     const drawer = target.closest<HTMLElement>(".ww-dayweek__drawer");
     if (drawer) {

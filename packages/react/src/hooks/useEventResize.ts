@@ -15,6 +15,7 @@ import {
   type TimeBounds,
 } from "@weekwise/core";
 
+import useCurrentRef from "./useCurrentRef";
 import useDocumentCursor from "./useDocumentCursor";
 import useEventCallback from "./useEventCallback";
 import useGlobalListeners from "./useGlobalListeners";
@@ -47,7 +48,8 @@ interface ResizeSession {
 export interface EventResizeActions {
   start: (key: EventKey, edge: ResizeEdge, x: number, y: number) => void;
   move: (x: number, y: number) => void;
-  end: () => void;
+  /** Applies the change; `false` drops it. */
+  end: (commit?: boolean) => void;
 }
 
 interface UseEventResizeParams {
@@ -78,8 +80,7 @@ export default function useEventResize(params: UseEventResizeParams) {
   // the timeline and its day columns, measured once a resize starts
   const layout = useItemsLayout(viewportRef, columnsRef);
 
-  const paramsRef = useRef(params);
-  paramsRef.current = params;
+  const paramsRef = useCurrentRef(params);
 
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
   const timelineMinutes = bounds.hideMinMaxTime ? (bounds.hourMax - bounds.hourMin) * 60 : DAY;
@@ -129,7 +130,7 @@ export default function useEventResize(params: UseEventResizeParams) {
       if (next) current.range = next;
       setState({ key: current.key, range: current.range, x, y, blocked: !next });
     },
-    [bounds, dateUtils, days, layout, preventOutBoundsChanges, timeStep, timelineMinutes]
+    [bounds, dateUtils, days, layout, paramsRef, preventOutBoundsChanges, timeStep, timelineMinutes]
   );
 
   // Auto-scroll moves the timeline under a still pointer: the layout follows, the time under the
@@ -151,7 +152,7 @@ export default function useEventResize(params: UseEventResizeParams) {
         setState({ key, range: original, x, y, blocked: false });
       },
       move: update,
-      end() {
+      end(commit = true) {
         const current = session.current;
         // Auto-scroll may have moved the timeline since the last scroll event (Safari sends them with
         // the next frame): the range is taken from where the timeline is now.
@@ -160,7 +161,7 @@ export default function useEventResize(params: UseEventResizeParams) {
         removeGlobalListener(document, "scroll", handleScroll, true);
         layout.release();
         setState(null);
-        if (!current) return;
+        if (!current || !commit) return;
         const [start, end] = current.range;
         if (start === current.original[0] && end === current.original[1]) return;
         const dayIndex = Math.floor(start / DAY);
@@ -170,7 +171,7 @@ export default function useEventResize(params: UseEventResizeParams) {
         });
       },
     }),
-    [addGlobalListener, dateUtils, days, handleScroll, layout, removeGlobalListener, update]
+    [addGlobalListener, dateUtils, days, handleScroll, layout, paramsRef, removeGlobalListener, update]
   );
 
   // Over a place the edge cannot go: "not allowed" cursor on the whole page.

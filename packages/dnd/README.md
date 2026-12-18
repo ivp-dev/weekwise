@@ -5,8 +5,8 @@ API (enter/leave counting across child elements, drop operations and modifier ke
 `DataTransfer` reading and writing, files and directories, a source removed mid-drag) and
 exposes the drag session as state you can subscribe to.
 
-It does not depend on the weekwise calendar or on any framework. React bindings are in the
-`@weekwise/dnd/react` subpath.
+It is the drag and drop of the weekwise calendars, which drag their events with it, and it
+shares their constants and geometry from `@weekwise/core`. It needs no framework; React bindings are in the `@weekwise/dnd/react` subpath.
 
 ```bash
 npm install @weekwise/dnd
@@ -126,14 +126,27 @@ apps; the sources keep their touch scrolling.
 
 | Option | Description |
 | --- | --- |
-| `getItems()` | Items being dragged. Each item maps types (usually mime types) to string data. |
-| `getAllowedDropOperations()` | `("move" \| "copy" \| "link")[]`. All of them when omitted. |
-| `onDragStart(e)`, `onDragMove(e)` | Pointer position in `e.x`, `e.y` (viewport pixels). |
+| `selector` | Makes the element a container of sources: a drag starts from the element in it that matches, and a press elsewhere in it starts nothing. |
+| `getItems(source)` | Items being dragged from `source`, the element dragged. Each item maps types (usually mime types) to string data. |
+| `getAllowedDropOperations(source)` | `("move" \| "copy" \| "link")[]`. All of them when omitted. |
+| `onDragStart(e)`, `onDragMove(e)` | Pointer position in `e.x`, `e.y` (viewport pixels); the element dragged in `e.source`. |
 | `onDragEnd(e)` | Called once per drag, with the operation the drop used in `e.dropOperation`, or `"cancel"`. |
 
 With native input the element itself must be `draggable`. The store offers
 `draggable.attributes` to spread on every source: `draggable` as the input needs it, and a
-`data-drag-source` marker.
+`data-drag-source` marker. A native source must be inside the root element; a pointer source
+needs none, as it finds its drop targets under the pointer.
+
+With `selector`, one registration serves a list of any length: the elements can come and go
+without registering them one by one, and `e.source`, `getItems(source)` and `isActive(element)`
+tell which one is dragged. With native input each of them needs `draggable`.
+
+```ts
+registerDragSource(list, {
+  selector: ".task",
+  getItems: (task) => [{ "application/x-task": task.dataset.id ?? "" }],
+});
+```
 
 ### `registerDropTarget(element, options)`
 
@@ -147,6 +160,34 @@ With native input the element itself must be `draggable`. The store offers
 
 `types.has(type)` tells whether the drag carries the type; pass `DIRECTORY_DRAG_TYPE` to
 check for a directory. An operation the source does not allow becomes `"cancel"`.
+
+#### Drops from elsewhere
+
+A target also takes native drags the store did not start: from another window or app, files
+from the desktop, or any `draggable` element of the page that puts its data in `dataTransfer`.
+It does so under pointer input too, so one target serves both drags inside the page and drags
+into it. The target's `getDropOperation*` decide as for the store's own drags. One that takes
+the drag gets `onDropEnter`, `onDropMove`, `onDrop` with readable `e.items`, and `onDropExit`,
+and is in `droppable.dropTargets` while the drag is over it; `draggable.isDragging` stays
+`false`, as no source of the store is dragged. A drag no target takes is left to the page.
+
+```ts
+// a list item of any framework
+item.draggable = true;
+item.addEventListener("dragstart", (e) => e.dataTransfer?.setData("application/x-task", "task-1"));
+
+registerDropTarget(day, {
+  data: { day: "2026-12-18" },
+  getDropOperation: (types) => (types.has("application/x-task") ? "copy" : "cancel"),
+  onDrop: async ({ items }) => {
+    const item = items.find((item) => item.kind === "text");
+    if (item) console.log(await item.getText("application/x-task"));
+  },
+});
+```
+
+The data of a drag from elsewhere is readable only on drop: while it moves, the browser shows
+its types alone.
 
 ### State
 
@@ -162,7 +203,78 @@ new and the previous state on every change.
 | `droppable.dropOperation` | The operation a drop would perform now, or `"cancel"`. |
 | `droppable.allowedOperations` | Bit set of `DROP_OPERATION` flags, after modifier keys. |
 | `isDragging()`, `canDrop()`, `isOver(element)`, `isActive(element)` | Shortcuts over the fields above. |
+| `cancelDrag()` | Cancels the pointer drag in progress, as Escape does, e.g. when its view goes away. A native drag goes on. |
 | `overlay.transform`, `setTransform()`, `getTransform()` | A free-form box (`x`, `y`, `left`, `top`, `width`, `height`) for drawing your own drag preview. |
+
+### `trackPointer(down, threshold, gesture, touchDelay?)`
+
+The pointer gesture under pointer input, for gestures that are not a drag onto drop targets,
+such as resizing or drawing. From the press `down`, it starts once the pointer moves
+`threshold` pixels. With a `touchDelay` in milliseconds, a touch starts it only after holding
+still that long, with a short buzz where the device can; a touch that moves earlier scrolls the
+page. Escape cancels it.
+
+```ts
+import { blockTouchScroll, trackPointer } from "@weekwise/dnd";
+
+blockTouchScroll(handle);
+handle.addEventListener("pointerdown", (down) => {
+  trackPointer(down, 4, {
+    onStart: () => {}, // return false to give the gesture up
+    onMove: (e) => resizeTo(e.clientX),
+    onEnd: (e) => commit(e.clientX),
+    onCancel: () => revert(), // Escape or a cancelled pointer
+  }, 500);
+});
+```
+
+It returns `abort()`, `refresh()` (runs `onMove` again at the last position, e.g. after the
+content scrolled) and `isTracking()`. `gesture.onStop` runs whenever the pointer stops being
+followed, whether the gesture started or not.
+
+`blockTouchScroll(element)` stops the page from scrolling, and Android's context menu from
+opening, under a touch that has held inside `element`. Call it before the first touch: iOS only
+lets a `touchmove` listener prevent scrolling if the listener was there when the touch began. It
+returns a function that removes its listeners.
+
+### `createAutoScroller(options?)`
+
+Scrolls the containers of a moved element while the move is held near their edges, faster
+closer to them. A container scrolls only toward a side the move has gone since it started, so a
+press that begins near an edge does not scroll away under it. Call `update` on every move and
+`stop` when the move ends.
+
+```ts
+import { getScrollableAncestors } from "@weekwise/core";
+import { createAutoScroller, trackPointer } from "@weekwise/dnd";
+
+let tracking;
+const scroller = createAutoScroller({ onScroll: () => tracking.refresh() });
+const containers = getScrollableAncestors(element);
+
+tracking = trackPointer(down, 4, {
+  onMove: (e) => {
+    moveTo(e.clientX, e.clientY);
+    scroller.update({ pointer: { x: e.clientX, y: e.clientY }, containers });
+  },
+  onEnd: () => drop(),
+  onStop: () => scroller.stop(),
+});
+```
+
+| Option         | Default         | Description                                                                                         |
+| -------------- | --------------- | --------------------------------------------------------------------------------------------------- |
+| `acceleration` | `10`            | Pixels scrolled per tick at the very edge.                                                          |
+| `activator`    | `"pointer"`     | What has to be near an edge: `"pointer"`, or `"draggableRect"`, the `activeRect` given to `update`. |
+| `canScroll`    | —               | `(element) => boolean`: a container it returns `false` for is skipped.                              |
+| `interval`     | `5`             | Milliseconds between ticks.                                                                         |
+| `order`        | `"treeOrder"`   | Which container is tried first: `"treeOrder"`, the outermost; `"reversedTreeOrder"`, the innermost. |
+| `threshold`    | `{x: 0.05, y: 0.05}` | The edge zone, as a fraction of the container's size on each axis.                             |
+| `onScroll`     | —               | A container scrolled: the content moved under a pointer that may be still.                          |
+
+`update({ pointer, activeRect?, containers })` takes the scrollable ancestors innermost first, as
+`getScrollableAncestors` of `@weekwise/core` returns them. They are measured once, and again when
+they resize.
 
 ## Notes
 

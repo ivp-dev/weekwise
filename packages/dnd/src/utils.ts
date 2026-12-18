@@ -313,8 +313,3 @@ export function getFallbackImage() {
 
   return fallbackImage;
 }
-
-/** Whether the node is still attached to a document (including shadow trees and iframes). */
-export function isNodeInDocument(node: Node | null | undefined): boolean {
-  return Boolean(node?.isConnected);
-}

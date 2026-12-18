@@ -14,7 +14,15 @@ import {
 } from "@weekwise/core";
 
 import { blockTouchScroll, chevron, h, setDragCursor, trackPointer } from "../dom";
-import { bindEventShortcuts, parseKey, type ViewContext } from "./context";
+import {
+  bindEventShortcuts,
+  dragCursorOf,
+  draggedEvent,
+  EVENT_DRAG_TYPE,
+  eventDragItems,
+  parseKey,
+  type ViewContext,
+} from "./context";
 
 type EventData = CoreEventData<unknown, CalendarDate>;
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
@@ -27,28 +35,9 @@ const DAY_MINUTES = 24 * 60;
 /** A change of an event: its day and the minutes into it, as `ctx.changeEvent` takes it. */
 export type DayChange = { date: CalendarDate; info: EventChangeInfo };
 
-/** What the row needs of the timeline under it: an all-day event dragged there becomes an hour. */
-export interface AllDayTimeline {
-  /** Whether the point is over the timeline. */
-  contains(x: number, y: number): boolean;
-  /** Draws `event` as an hour at the pointer; returns the change, or null where it cannot go. */
-  showHour(event: EventData, e: PointerEvent): DayChange | null;
-  /** Removes what `showHour` drew. */
-  hideHour(): void;
-}
-
-/** The row of all-day events, and what the timeline needs of it. */
+/** The row of all-day events. */
 export interface AllDayRow {
   element: HTMLElement;
-  /** Whether the point is over the row. */
-  contains(x: number, y: number): boolean;
-  /**
-   * Draws `event`, an event of the timeline dragged over the row, where it would go as an
-   * all-day event; returns the change, or null where it cannot go.
-   */
-  showDrop(event: EventData, x: number): DayChange | null;
-  /** Removes what `showDrop` drew. */
-  hideDrop(): void;
 }
 
 /** What the row draws: the events, and what a gesture in progress shows. */
@@ -56,7 +45,7 @@ type Shown = {
   eventMap: EventMap<unknown, CalendarDate>;
   /** The event whose edge is dragged. */
   resizingKey?: EventKey;
-  /** The event dragged onto the timeline: the timeline shows it there. */
+  /** The event of the row dragged onto the timeline: the timeline shows it there. */
   draggingKey?: EventKey;
   /** An event of the timeline drawn where it would go. */
   previewKey?: EventKey;
@@ -69,9 +58,10 @@ type Shown = {
  * bar across its days there. Past {@link ALL_DAY_COLLAPSED_LANES} lanes the row collapses, with
  * "+N more" under each day; its label expands it. Bars are dragged to other days, stretched by
  * their edges or dragged onto the timeline; drawing along the row (or a double click) makes a
- * new all-day event.
+ * new all-day event. The row is a drop target of the calendar's store too: an event of the
+ * timeline dropped on it becomes all-day.
  */
-export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline: AllDayTimeline): AllDayRow {
+export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayRow {
   const { dateUtils } = ctx;
 
   const canCreate = (day: CalendarDate | undefined): day is CalendarDate =>
@@ -113,8 +103,8 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
     held?.remove();
     held = null;
   };
-  // the change an event of the timeline was last drawn with, so a move within a day draws nothing
-  let dropDrawn = "";
+  // what a dragged event was last drawn as, so a move within the same day draws nothing again
+  let drawn = "";
 
   /** (Re)draws the label, the bars, "+N more" and the draft from `next`. */
   const draw = (next: Shown) => {
@@ -281,58 +271,79 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
   };
 
   // Drag an event along the row by days, by whichever of its days it was grabbed, or onto the
-  // timeline, where it becomes an hour.
-  const startMove = (down: PointerEvent, element: HTMLElement, event: EventData) => {
-    const grabbed = days[dayIndexAt(down.clientX)] ?? event.date;
-    let change: DayChange | null = null;
-    // what was last drawn, so a move within the same day draws nothing again
-    let drawn = "";
-    const cleanup = () => {
-      timeline.hideHour();
-      setDragCursor(null);
-      release();
-      session = null;
-    };
+  // timeline, where it becomes an hour: a bar is a drag source of the calendar's store, the row
+  // one of its drop targets.
+  const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
+  /** The event of the row being dragged, and the day it was grabbed by. */
+  let moving: { event: EventData; grabbed: CalendarDate } | null = null;
+  // the change a drop on the row makes
+  let drop: (() => void) | null = null;
 
-    session = trackPointer(
-      down,
-      4,
-      {
-        onStart: () => {
-          held = element;
+  /** Draws the dragged event where it would go in the day under `x`; returns the change, or null. */
+  const showDrop = (event: EventData, x: number) => {
+    const day = days[dayIndexAt(x)];
+    const own = moving?.event.key === event.key;
+    // an event of the row keeps the day it was grabbed by under the pointer
+    const change = canDrop(day)
+      ? dropInAllDayRow(dateUtils, event, own && moving ? moving.grabbed : event.date, day)
+      : null;
+    const key = change ? `${dateUtils.toMillis(change.date)}:${change.info.duration}` : "";
+    if (drawn !== key) {
+      draw(
+        change
+          ? { eventMap: withChange(event, change), previewKey: own ? undefined : event.key }
+          : { eventMap: ctx.eventMap }
+      );
+    }
+    drawn = key;
+    drop = change ? () => ctx.changeEvent(event.key, change.date, change.info) : null;
+    return change;
+  };
+
+  if (!ctx.disabled) {
+    ctx.onCleanup(
+      registerDragSource(row, {
+        selector: ".ww-allday__event[data-key]",
+        getItems: eventDragItems,
+        getAllowedDropOperations: () => ["move"],
+        onDragStart: ({ source, x }) => {
+          const event = ctx.eventMap.get(parseKey(source, ctx));
+          if (!event) return;
+          moving = { event, grabbed: days[dayIndexAt(x)] ?? event.date };
+          held = source;
           setDragCursor("grabbing");
         },
-        onMove: (e) => {
-          if (timeline.contains(e.clientX, e.clientY)) {
-            change = timeline.showHour(event, e);
-            if (drawn !== "timeline") draw({ eventMap: ctx.eventMap, draggingKey: event.key });
-            drawn = "timeline";
-            setDragCursor(change ? "grabbing" : "not-allowed");
-            return;
-          }
-
-          timeline.hideHour();
-          const day = days[dayIndexAt(e.clientX)];
-          const allowed = canDrop(day);
-          change = allowed ? dropInAllDayRow(dateUtils, event, grabbed, day) : null;
-          const key = change ? `${dateUtils.toMillis(change.date)}:${change.info.duration}` : "";
-          if (drawn !== key) draw({ eventMap: withChange(event, change) });
-          drawn = key;
-          setDragCursor(allowed ? "grabbing" : "not-allowed");
+        onDragMove: () => setDragCursor(dragCursorOf(ctx)),
+        onDragEnd: ({ dropOperation }) => {
+          moving = null;
+          drawn = "";
+          setDragCursor(null);
+          release();
+          if (dropOperation === "cancel") draw({ eventMap: ctx.eventMap });
+          else ctx.refresh();
         },
-        onEnd: () => {
-          cleanup();
-          if (change) ctx.changeEvent(event.key, change.date, change.info);
-          ctx.refresh();
-        },
-        onCancel: () => {
-          cleanup();
-          draw({ eventMap: ctx.eventMap });
-        },
-      },
-      TOUCH_HOLD_DELAY
+      })
     );
-  };
+
+    ctx.onCleanup(
+      registerDropTarget(row, {
+        data: { allDayRow: true },
+        getDropOperationForPoint: (types, _allowed, { x }) => {
+          const event = types.has(EVENT_DRAG_TYPE) ? draggedEvent(ctx) : undefined;
+          return event && showDrop(event, x) ? "move" : "cancel";
+        },
+        onDropExit: () => {
+          drop = null;
+          // an event of the row over the timeline: the timeline shows it, the row marks its bar
+          const key = moving ? "timeline" : "";
+          if (drawn !== key)
+            draw(moving ? { eventMap: ctx.eventMap, draggingKey: moving.event.key } : { eventMap: ctx.eventMap });
+          drawn = key;
+        },
+        onDrop: () => drop?.(),
+      })
+    );
+  }
 
   // Draw a new all-day event along the row, from one day to another.
   const startCreate = (down: PointerEvent) => {
@@ -376,11 +387,10 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
     const event = element ? ctx.eventMap.get(parseKey(element, ctx)) : undefined;
     if (element && event) {
       const handle = target.closest<HTMLElement>(".ww-allday__resize");
+      // a press on a bar but its edges is the store's drag
       if (handle) {
         down.preventDefault();
         startResize(down, element, event, handle.dataset.edge === "start" ? "start" : "end");
-      } else {
-        startMove(down, element, event);
       }
       return;
     }
@@ -402,26 +412,5 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[], timeline
 
   bindEventShortcuts(row, ".ww-allday__event[data-key]", ctx);
 
-  return {
-    element: row,
-    contains: (x, y) => {
-      const rect = row.getBoundingClientRect();
-      return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
-    },
-    showDrop: (event, x) => {
-      const day = days[dayIndexAt(x)];
-      const change = canDrop(day) ? dropInAllDayRow(dateUtils, event, event.date, day) : null;
-      const key = change ? `${dateUtils.toMillis(change.date)}:${change.info.duration}` : "";
-      if (key !== dropDrawn) {
-        dropDrawn = key;
-        draw(change ? { eventMap: withChange(event, change), previewKey: event.key } : { eventMap: ctx.eventMap });
-      }
-      return change;
-    },
-    hideDrop: () => {
-      if (shown.previewKey === undefined) return;
-      dropDrawn = "";
-      draw({ eventMap: ctx.eventMap });
-    },
-  };
+  return { element: row };
 }
