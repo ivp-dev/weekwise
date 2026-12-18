@@ -134,6 +134,10 @@ export default function AllDayRow({ days }: AllDayRowProps) {
       const count = Math.abs(current.to - current.from) + 1;
       if (day) onEventCreate(day, { from: 0, duration: count * DAY_MINUTES, allDay: true });
     },
+    onMoveCancel: () => {
+      layoutOfCells.release();
+      setDraft(null);
+    },
   });
 
   const handleRowRef = useMergedRefs<HTMLDivElement>(rowRef, drawRef);
