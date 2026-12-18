@@ -28,6 +28,13 @@ export type { CalendarView, DayWeekViewOptions, EventChangeInfo, EventData, Even
  */
 export type EventPart = { isStart: boolean; isEnd: boolean; allDay: boolean };
 
+/**
+ * What an event is after the user's change: `allDay` is true when it is an all-day event (it
+ * was dropped in the row above the timeline, or was one and stays one), false when it is at a
+ * time of day. An all-day event's `start` and `end` are midnights.
+ */
+export type EventChangeKind = { allDay: boolean };
+
 export type EventRenderer<TValue> = (data: TValue, view: CalendarView, part: EventPart) => ReactNode;
 type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: number) => ReactNode;
 
@@ -70,8 +77,10 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * resolver; `isWholeDays` from `@weekwise/core` tells midnight-to-midnight ranges.
      */
     eventAllDayResolver?: (item: TValue) => boolean;
-    onEventChange?: (item: TValue, start: TDate, end: TDate) => void;
-    onEventCreate?: (start: TDate, end: TDate) => void;
+    /** The user moved or resized an event; `kind.allDay` tells whether it is all-day now. */
+    onEventChange?: (item: TValue, start: TDate, end: TDate, kind: EventChangeKind) => void;
+    /** The user drew a new event, on the timeline or in the row of all-day events (`kind.allDay`). */
+    onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind) => void;
     onEventDelete?: (item: TValue) => void;
     onEventEdit?: (item: TValue) => void;
     /** Renders an event's card, in every view. */

@@ -161,6 +161,11 @@ export type EventChangeInfo = {
   from: number;
   /** Duration in minutes. */
   duration: number;
+  /**
+   * What the event becomes: an all-day event (`true`), dropped in the row above the timeline,
+   * or an event at a time of day (`false`), dropped on the timeline. Left out, it stays as it is.
+   */
+  allDay?: boolean;
 };
 
 export interface MeasuredEventData<TValue = unknown, TDate = Date> extends EventData<TValue, TDate> {
@@ -374,6 +379,53 @@ export function getEventTimeFrameFromInfo<TDate>(
   const start = fromDayMinutes(dateUtils, date, info.from);
   const end = addMinutesFromStart(dateUtils, start, info.duration);
   return [start, end] as const;
+}
+
+/**
+ * The dates of an event after a change, and whether it is all-day then (`info.allDay`, else
+ * `wasAllDay`). An all-day event covers whole days from the day of `date`: as many as
+ * `info.duration` rounds to, one at least, so a range of days keeps its days across a daylight
+ * saving change. Another event is {@link getEventTimeFrameFromInfo}.
+ */
+export function resolveEventChange<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  date: TDate,
+  info: EventChangeInfo,
+  wasAllDay = false
+): { start: TDate; end: TDate; allDay: boolean } {
+  const allDay = info.allDay ?? wasAllDay;
+  if (!allDay) {
+    const [start, end] = getEventTimeFrameFromInfo(dateUtils, date, info);
+    return { start, end, allDay };
+  }
+  const start = dateUtils.getStartOfDay(date);
+  const days = Math.max(1, Math.round(info.duration / DAY_MINUTES));
+  return { start, end: dateUtils.addDays(start, days), allDay };
+}
+
+/**
+ * Where an event dropped on the day `target` of the row of all-day events goes. An all-day
+ * event moves by as many days as it was dragged: it may be grabbed by any of its days,
+ * `grabbed`. Another event becomes all-day from `target`, over as many days as it touches.
+ * Returns the change, or `null` when nothing changes.
+ */
+export function dropInAllDayRow<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">,
+  grabbed: TDate,
+  target: TDate
+): { date: TDate; info: EventChangeInfo } | null {
+  const targetDay = dateUtils.getStartOfDay(target);
+  const eventDay = dateUtils.getStartOfDay(event.date);
+  if (event.allDay) {
+    const shift = Math.round(toDayMinutes(dateUtils, dateUtils.getStartOfDay(grabbed), targetDay) / DAY_MINUTES);
+    if (shift === 0) return null;
+    return { date: dateUtils.addDays(eventDay, shift), info: { from: 0, duration: event.duration, allDay: true } };
+  }
+  const start = toDayMinutes(dateUtils, eventDay, event.date);
+  const end = start + event.duration;
+  const days = end > start ? Math.ceil(end / DAY_MINUTES) : 1;
+  return { date: targetDay, info: { from: 0, duration: days * DAY_MINUTES, allDay: true } };
 }
 
 /**

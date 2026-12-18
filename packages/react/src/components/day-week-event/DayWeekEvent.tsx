@@ -73,6 +73,8 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   };
 
   const [{ isActive, transform, context }, actions] = useMoveTransform<DayWeekEventTransformContext>({
+    // over the row of all-day events the pointer is above the timeline: it is not to scroll
+    autoScrollEnabled: !overData?.allDay,
     activeNode: activeNodeResolver,
     containerNode: containerNodeResolver,
     modifiers: [

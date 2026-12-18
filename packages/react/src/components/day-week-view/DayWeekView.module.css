@@ -549,3 +549,57 @@
   outline: none;
   box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
+
+.root__allDayEvent {
+  cursor: grab;
+  /* a long press drags the bar: no text selection or callout under the finger */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* the bar over the timeline, where it would become an hour: the overlay shows it there */
+.root__allDayEvent_isDragging {
+  opacity: 0.4;
+}
+
+/* an event of the timeline dragged into the row: where it would go */
+.root__allDayEvent_isPreview {
+  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.16);
+  pointer-events: none;
+}
+
+/* edges that stretch the event into other days */
+.root__allDayResize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  /* an edge stretches the event at once: a touch on it does not scroll */
+  touch-action: none;
+}
+
+.root__allDayResizeStart {
+  left: 0;
+}
+
+.root__allDayResizeEnd {
+  right: 0;
+}
+
+.root__allDay_isResizing,
+.root__allDay_isResizing * {
+  cursor: ew-resize !important;
+}
+
+/* a new all-day event drawn along the row */
+.root__allDayDraft {
+  grid-row: 1;
+  z-index: 2;
+  margin: 0 4px;
+  border: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--ww-accent, light-dark(#4f46e5, #818cf8)) 14%, transparent);
+  pointer-events: none;
+}

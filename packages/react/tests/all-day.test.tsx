@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import Calendar from "../src/Calendar";
-import type { CalendarView, EventPart } from "../src/Calendar.types";
+import type { CalendarProps, CalendarView, EventPart } from "../src/Calendar.types";
 
 import { renderWithLocalization } from "./test-utils";
 
@@ -15,7 +15,10 @@ const day = (date: number, hours = 0) => new Date(2024, 4, date, hours);
 const offsite: Item = { id: "offsite", title: "Offsite", start: day(15), end: day(18), allDay: true };
 const meeting: Item = { id: "meeting", title: "Meeting", start: day(15, 9), end: day(15, 10) };
 
-function renderCalendar(items: Item[], options: { view?: CalendarView; allDay?: boolean } = {}) {
+function renderCalendar(
+  items: Item[],
+  options: { view?: CalendarView; allDay?: boolean; onEventCreate?: CalendarProps<Item>["onEventCreate"] } = {}
+) {
   const renderEvent = vi.fn((item: Item, _view: CalendarView, _part: EventPart) => item.title);
   const result = renderWithLocalization(
     <Calendar
@@ -26,6 +29,7 @@ function renderCalendar(items: Item[], options: { view?: CalendarView; allDay?: 
       eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
       eventAllDayResolver={options.allDay === false ? undefined : (item) => item.allDay ?? false}
       renderEvent={renderEvent}
+      onEventCreate={options.onEventCreate}
     />
   );
   const row = () => result.container.querySelector<HTMLElement>("[data-all-day-row]");
@@ -100,5 +104,22 @@ describe("all-day events", () => {
     expect(container.querySelector('[data-key="meeting"]')?.hasAttribute("data-all-day")).toBe(false);
     expect(partsOf(renderEvent, "Offsite").every((part) => part.allDay)).toBe(true);
     expect(screen.queryByText("All day")).toBeNull();
+  });
+
+  it("creates an all-day event by a double click on a day of the row", () => {
+    const onEventCreate = vi.fn();
+    const { row } = renderCalendar([offsite], { onEventCreate });
+    const allDay = row();
+    if (!allDay) throw new Error("no all-day row");
+
+    // Tuesday: the second column of days, after the label
+    const tuesday = [...allDay.querySelectorAll<HTMLElement>("div:not([data-key])")].find(
+      (cell) => cell.style.gridColumn === "3"
+    );
+    if (!tuesday) throw new Error("no cell for Tuesday");
+    fireEvent.doubleClick(tuesday);
+
+    expect(onEventCreate).toHaveBeenCalledTimes(1);
+    expect(onEventCreate).toHaveBeenCalledWith(day(14), day(15), { allDay: true });
   });
 });

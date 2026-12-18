@@ -74,6 +74,8 @@ export interface EventArrangedGroup {
 
 export interface DayWeekViewDropTargetData {
   date: CalendarDate;
+  /** A day of the row of all-day events (`true`), or of the timeline: what a dropped event becomes. */
+  allDay: boolean;
 }
 
 /** Width of the time column when `--ww-time-column` is not set, per calendar size. */
