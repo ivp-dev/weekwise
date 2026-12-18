@@ -1,7 +1,8 @@
 name: Release
 
 # Publishes every package whose version is not on npm yet. All packages share one
-# version: bump them all, to the tag's version, even those that did not change.
+# version: bump them all, to the tag's version, even those that did not change, and both
+# versions in packages/mcp/server.json.
 # Run it by pushing a tag (git tag v0.1.0 && git push --tags) or by hand from the Actions tab,
 # on a tag: the `npm` environment allows only v* tags.
 # npm trusted publishing, no stored token: each @weekwise package names this workflow and the
@@ -34,13 +35,21 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check that every package has the tag's version
+      - name: Check that every package and the MCP Registry entry have the tag's version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           expected="${GITHUB_REF_NAME#v}"
           status=0
           for f in packages/*/package.json packages/adapters/*/package.json; do
             version=$(node -p "require('./$f').version")
+            if [ "$version" != "$expected" ]; then
+              echo "::error file=$f::version $version, the tag is $GITHUB_REF_NAME"
+              status=1
+            fi
+          done
+          # the MCP Registry entry: its own version and its npm package's
+          f=packages/mcp/server.json
+          for version in $(node -p "const s = require('./$f'); [s.version, ...s.packages.map((p) => p.version)].join(' ')"); do
             if [ "$version" != "$expected" ]; then
               echo "::error file=$f::version $version, the tag is $GITHUB_REF_NAME"
               status=1
