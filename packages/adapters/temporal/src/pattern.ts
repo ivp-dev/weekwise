@@ -51,18 +51,52 @@ export interface DateFields {
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
+/**
+ * An `Intl` formatter in the Gregorian calendar: the adapter's fields are ISO, so names and
+ * numbers must be too. Some locales default to their own calendar (`fa` to the Persian one,
+ * `th` to the Buddhist era), which would name another month than the grid shows.
+ */
 export function intlFormatter(locale: string, timeZone: string, options: Intl.DateTimeFormatOptions) {
   const key = `${locale}|${timeZone}|${JSON.stringify(options)}`;
   let formatter = formatters.get(key);
   if (!formatter) {
+    const resolved = { ...options, calendar: "gregory", timeZone };
     try {
-      formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+      formatter = new Intl.DateTimeFormat(locale, resolved);
     } catch {
-      formatter = new Intl.DateTimeFormat("en", { ...options, timeZone });
+      formatter = new Intl.DateTimeFormat("en", resolved);
     }
     formatters.set(key, formatter);
   }
   return formatter;
+}
+
+const digitMaps = new Map<string, Map<string, string>>();
+
+/**
+ * The text with the locale's digits written as Latin ones: `Intl` writes `fa` dates as
+ * "۱۵/۰۵/۲۰۲۴", `ar-EG` as "١٥/٠٥/٢٠٢٤". Latin digits stay as they are, so both read.
+ */
+function latinDigits(locale: string, text: string): string {
+  const digits = digitMaps.get(locale) ?? localeDigits(locale);
+  digitMaps.set(locale, digits);
+  return digits.size === 0 ? text : text.replace(/\p{Nd}/gu, (char) => digits.get(char) ?? char);
+}
+
+/** The locale's own digits, other than Latin ones, mapped to Latin ones. */
+function localeDigits(locale: string): Map<string, string> {
+  const digits = new Map<string, string>();
+  let written: string[] = [];
+  try {
+    written = new Intl.NumberFormat(locale, { useGrouping: false }).format(1234567890).match(/\p{Nd}/gu) ?? [];
+  } catch {
+    // an unknown locale writes Latin digits
+  }
+  for (const [idx, char] of written.entries()) {
+    const latin = String((idx + 1) % 10);
+    if (char !== latin) digits.set(char, latin);
+  }
+  return digits;
 }
 
 const TOKEN = /'(?:[^']|'')*'|y+|M+|L+|d+|E+|c+|H+|h+|m+|s+|S+|a+/g;
@@ -133,16 +167,17 @@ function compileIntl(locale: string, options: Intl.DateTimeFormatOptions): Segme
   const formatter = intlFormatter(locale, "UTC", options);
   const { hourCycle } = formatter.resolvedOptions();
   const twoDigits = (value: string) => (value.length === 2 && value.startsWith("0") ? 2 : 0);
-  return formatter.formatToParts(SAMPLE).map((part): Segment => {
-    switch (part.type) {
+  return formatter.formatToParts(SAMPLE).map(({ type, value: written }): Segment => {
+    const value = latinDigits(locale, written);
+    switch (type) {
       case "year":
-        return { kind: "field", field: "year", width: 0, short: part.value.length === 2 };
+        return { kind: "field", field: "year", width: 0, short: value.length === 2 };
       case "month":
-        return /^\d+$/.test(part.value)
+        return /^\d+$/.test(value)
           ? { kind: "field", field: "month", width: options.month === "2-digit" ? 2 : 0 }
           : { kind: "field", field: "month", width: 0, text: { ...options, month: options.month ?? "long" } };
       case "day":
-        return { kind: "field", field: "day", width: options.day === "2-digit" || twoDigits(part.value) ? 2 : 0 };
+        return { kind: "field", field: "day", width: options.day === "2-digit" || twoDigits(value) ? 2 : 0 };
       case "weekday":
         return { kind: "field", field: "weekday", width: 0, text: { weekday: options.weekday ?? "long" } };
       case "hour":
@@ -160,7 +195,7 @@ function compileIntl(locale: string, options: Intl.DateTimeFormatOptions): Segme
       case "dayPeriod":
         return { kind: "field", field: "dayPeriod", width: 0, text: { hour: "numeric", hour12: true } };
       default:
-        return { kind: "literal", text: part.value };
+        return { kind: "literal", text: written };
     }
   });
 }
@@ -304,7 +339,7 @@ export function parsePattern(locale: string, pattern: TemporalFormat, text: stri
     });
   }
 
-  const match = new RegExp(`${source}$`, "i").exec(text.trim());
+  const match = new RegExp(`${source}$`, "i").exec(latinDigits(locale, text).trim());
   if (!match) return null;
 
   const fields: Partial<DateFields> & { pm?: boolean; hour12?: number } = {};
