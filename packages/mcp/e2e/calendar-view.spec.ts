@@ -205,6 +205,8 @@ test("brings Temporal where the browser has none", async ({ page }) => {
   await expect(view.locator("html")).toHaveJSProperty("ownerDocument.defaultView.__noTemporal", true);
   await drag(page, view.locator(".ww-event.wwa-selected"), await hourHeight(page));
   await view.getByRole("button", { name: "Confirm" }).click();
+  // the message reaches the host by postMessage: after the click, not with it
+  await expect(page.locator(".bubble--user")).toHaveCount(1);
   expect(await messages(page)).toEqual([
     "I choose 08/12/2026, 15:00 - 16:00 (2026-12-08T15:00:00+01:00 – 2026-12-08T16:00:00+01:00, Europe/Berlin).",
   ]);
