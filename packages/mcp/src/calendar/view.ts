@@ -24,7 +24,7 @@ import {
   type CalendarView,
 } from "@weekwise/dom";
 
-import { formatChoiceMessage, type CalendarViewData } from "./data";
+import { formatChoiceMessage, formatDaysChoiceMessage, type CalendarViewData } from "./data";
 import { getViewStrings } from "./strings";
 import "@weekwise/dom/styles.css";
 import "./view.css";
@@ -36,7 +36,10 @@ interface Item {
   title: string;
   start: Temporal.ZonedDateTime;
   end: Temporal.ZonedDateTime;
-  /** Busy all day, e.g. a holiday: shown in the row above the hours, not on them. */
+  /**
+   * Whole days, shown in the row above the hours and as bars in the month: a busy holiday, or
+   * days proposed when days are picked.
+   */
   allDay: boolean;
 }
 
@@ -93,6 +96,8 @@ function render(data: CalendarViewData): void {
   // the shown zone, not the viewer's: the agent gets its times back in the zone it sent
   const adapter = new TemporalAdapter({ timeZone: data.timeZone, locale: data.locale });
   const t = getViewStrings(data.locale);
+  // whole days are picked, not a time: proposals are bars in the row above the hours
+  const pickDays = data.pick === "days";
 
   let items: Item[] = [
     ...data.events.map((event): Item => {
@@ -114,7 +119,7 @@ function render(data: CalendarViewData): void {
       title: t.proposed,
       start: adapter.parseISO(proposal.start),
       end: adapter.parseISO(proposal.end),
-      allDay: false,
+      allDay: pickDays,
     })),
   ];
   let selectedId: string | undefined = data.proposals[0]?.id;
@@ -126,7 +131,8 @@ function render(data: CalendarViewData): void {
   const hint = element("p", "wwa-hint");
   /** The month and year views open a day; the day and week views pick a time. */
   const showHint = (view: CalendarView) => {
-    hint.textContent = `${view === "month" || view === "year" ? t.monthHint : t.hint} ${data.timeZone}`;
+    const text = pickDays ? t.daysHint : view === "month" || view === "year" ? t.monthHint : t.hint;
+    hint.textContent = `${text} ${data.timeZone}`;
   };
   showHint(data.view);
   header.append(hint);
@@ -168,14 +174,26 @@ function render(data: CalendarViewData): void {
     ]
       .filter(Boolean)
       .join(" ");
+  const daysFormat = new Intl.NumberFormat(data.locale, { style: "unit", unit: "day", unitDisplay: "long" });
+  /** Whole days of an item, from its start to the midnight that ends it. */
+  const countDays = (item: Item) =>
+    Math.max(1, Math.round(adapter.getDifferenceInMinutes(item.end, item.start) / (24 * 60)));
+  const capitalize = (text: string) => `${text.charAt(0).toLocaleUpperCase(data.locale)}${text.slice(1)}`;
+  /** "Thu 24 December", or "Thu 24 December – Fri 25 December": the last day, not the midnight after it. */
+  const formatDays = (item: Item) => {
+    const first = dayFormat.format(adapter.toMillis(item.start));
+    const last = dayFormat.format(adapter.toMillis(adapter.addDays(adapter.getStartOfDay(item.end), -1)));
+    return capitalize(first === last ? first : `${first} – ${last}`);
+  };
   /** "Fri 11 December · 09:30–11:45"; a time over midnight names both days. */
   const formatChoice = (item: Item) => {
+    if (pickDays) return formatDays(item);
     if (!adapter.isSameDay(item.start, adapter.addMinutes(item.end, -1))) {
       return formatTimelineRange(adapter, item.start, item.end);
     }
     const day = dayFormat.format(adapter.toMillis(item.start));
     const range = `${adapter.format(item.start, "timeShort")}–${adapter.format(item.end, "timeShort")}`;
-    return `${day.charAt(0).toLocaleUpperCase(data.locale)}${day.slice(1)} · ${range}`;
+    return `${capitalize(day)} · ${range}`;
   };
 
   const selected = () => items.find((item) => item.id === selectedId);
@@ -191,7 +209,7 @@ function render(data: CalendarViewData): void {
     calendar?.update({ items });
     const current = selected();
     if (!current) {
-      choice.textContent = t.pickTime;
+      choice.textContent = pickDays ? t.pickDays : t.pickTime;
       confirm.disabled = true;
       return;
     }
@@ -201,7 +219,11 @@ function render(data: CalendarViewData): void {
       element(
         "span",
         "wwa-choice-duration",
-        ` · ${formatDuration(adapter.getDifferenceInMinutes(current.end, current.start))}`
+        ` · ${
+          pickDays
+            ? daysFormat.format(countDays(current))
+            : formatDuration(adapter.getDifferenceInMinutes(current.end, current.start))
+        }`
       )
     );
     if (overlap.length > 0) {
@@ -210,9 +232,15 @@ function render(data: CalendarViewData): void {
     confirm.disabled = sent;
   };
 
-  /** The times proposed in a day. */
+  /** The times proposed in a day, or the proposed days that take it. */
   const dayProposals = (date: Temporal.ZonedDateTime) =>
-    items.filter((item) => item.kind === "candidate" && adapter.isSameDay(item.start, date));
+    items.filter((item) =>
+      item.kind !== "candidate"
+        ? false
+        : pickDays
+          ? !adapter.isAfter(adapter.getStartOfDay(item.start), date) && adapter.isBefore(date, item.end)
+          : adapter.isSameDay(item.start, date)
+    );
 
   /**
    * A month day, in place of its events: how many times are proposed in it, the chosen one, and
@@ -318,7 +346,8 @@ function render(data: CalendarViewData): void {
     views: {
       day: dayView(),
       week: weekView(),
-      month: monthView({ renderDay: renderMonthDay, onDayClick: openDay }),
+      // days are picked in the month too, as bars; times only in a day or a week
+      month: pickDays ? monthView() : monthView({ renderDay: renderMonthDay, onDayClick: openDay }),
       year: yearView({ renderDay: renderYearDay, onDayClick: openDay }),
     },
     onChangeView,
@@ -328,19 +357,33 @@ function render(data: CalendarViewData): void {
     onEventChange: (item, start, end, { allDay }) => {
       // busy time is the user's real calendar: it stays where it is; a time picked is a time,
       // not whole days in the row above the hours
-      if (item.kind === "candidate" && !allDay && !sent) {
+      if (item.kind === "candidate" && allDay === pickDays && !sent) {
         items = items.map((other) => (other.id === item.id ? { ...other, start, end } : other));
         selectedId = item.id;
       }
       refresh();
     },
     onEventCreate: (start, end, { allDay }) => {
-      // a month day, or days drawn in the row above the hours, are whole days, not a time to
-      // pick: a click on a month day opens the day instead
-      if (sent || allDay || calendar?.view === "month" || calendar?.view === "year") return;
+      if (sent) return;
+      const inMonth = calendar?.view === "month" || calendar?.view === "year";
+      let range = { start, end };
+      if (pickDays) {
+        // days are drawn in the row above the hours, or a month day is double-clicked: that day
+        if (inMonth) {
+          const day = adapter.getStartOfDay(start);
+          range = { start: day, end: adapter.addDays(day, 1) };
+        } else if (!allDay) return;
+      } else if (allDay || inMonth) {
+        // a month day, or days drawn in the row above the hours, are whole days, not a time to
+        // pick: a click on a month day opens the day instead
+        return;
+      }
       created += 1;
       const id = `own-${created}`;
-      items = [...items, { id, kind: "candidate", title: t.ownTime, start, end, allDay: false }];
+      items = [
+        ...items,
+        { id, kind: "candidate", title: pickDays ? t.ownDays : t.ownTime, ...range, allDay: pickDays },
+      ];
       selectedId = id;
       refresh();
     },
@@ -364,11 +407,21 @@ function render(data: CalendarViewData): void {
     confirm.textContent = t.chosen;
     // the choice is made: nothing to move any more
     calendar?.update({ disabled: true });
-    const message = formatChoiceMessage(
-      t.choice(formatTimelineRange(adapter, current.start, current.end)),
-      { start: adapter.toISO(current.start), end: adapter.toISO(current.end) },
-      data.timeZone
-    );
+    const message = pickDays
+      ? formatDaysChoiceMessage(
+          t.choice(formatDays(current)),
+          {
+            start: adapter.toISO(current.start).slice(0, 10),
+            end: adapter.toISO(current.end).slice(0, 10),
+            days: countDays(current),
+          },
+          data.timeZone
+        )
+      : formatChoiceMessage(
+          t.choice(formatTimelineRange(adapter, current.start, current.end)),
+          { start: adapter.toISO(current.start), end: adapter.toISO(current.end) },
+          data.timeZone
+        );
     void app.sendMessage({ role: "user", content: [{ type: "text", text: message }] });
   });
 

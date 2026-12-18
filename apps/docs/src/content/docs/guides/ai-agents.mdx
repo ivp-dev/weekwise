@@ -30,7 +30,7 @@ time in, right in the conversation.
 | `find_free_slots` | Times a meeting of a given length fits around everyone's busy time, optionally within working hours and days. |
 | `detect_conflicts` | Every pair of events that overlap, with the overlapping period. |
 | `resolve_datetime` | An exact ISO date-time from the parts of a request: a date or now, `+2 weeks`, the next Friday, at 15:00. |
-| `show_calendar` | An interactive calendar in the conversation, where the user picks a time. MCP server only. |
+| `show_calendar` | An interactive calendar in the conversation, where the user picks a time or days. MCP server only. |
 
 Results have ISO 8601 times with the offset of the time zone (`2026-12-11T15:00:00+01:00`) and a
 `label` to show people. The tools work offline and connect to no calendar account: the assistant
@@ -99,6 +99,15 @@ calendar's zone, so the assistant books what was chosen and nothing else:
 
 > I choose 08/12/2026, 14:00 - 15:00 (2026-12-08T14:00:00+01:00 – 2026-12-08T15:00:00+01:00, Europe/Berlin).
 
+To have the user pick whole days instead, for example when to hold a two-day offsite or which day
+to take off, the assistant proposes days (`allDay: true`, `"YYYY-MM-DD"` with the end exclusive)
+or passes `pick: "days"`. The days are bars in the row above the hours and in the month, where the
+user moves or stretches them, draws their own, or double-clicks a day; the hours stay as they
+are, to show what those days hold. The choice comes back as days, in the format they were passed
+in:
+
+> I choose Wed 9 December – Thu 10 December (all day: 2026-12-09 – 2026-12-11, the end exclusive; 2 days, Europe/Berlin).
+
 The calendar speaks the conversation's language, follows the client's light or dark theme, and
 shows only the hours and days the assistant asked for. Some clients put the message in the chat
 input for the user to send rather than sending it themselves. Clients without MCP Apps are not
@@ -109,9 +118,10 @@ client.
 | Input | |
 | --- | --- |
 | `events` | The user's events in the period, shown as busy time. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. |
-| `proposals` | Times the assistant proposes; the first starts selected. |
+| `proposals` | Times the assistant proposes, or days (`allDay: true`); the first starts selected. |
+| `pick` | `"time"`, or `"days"` for whole days; defaults to what the proposals are. |
 | `title` | Heading above the calendar. |
-| `view`, `date` | `"week"` (default) or `"day"`, around a `"YYYY-MM-DD"` day. |
+| `view`, `date` | `"week"` (default) or `"day"`, and `"month"` when days are picked, around a `"YYYY-MM-DD"` day. |
 | `hours` | Visible hours, `{ from: 7, to: 21 }` by default: times stay within them. |
 | `workingDays` | Days the user can pick, `0` = Sunday … `6` = Saturday. |
 | `timeStep` | Minutes the times snap to, 15 by default. |

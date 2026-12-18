@@ -81,6 +81,7 @@ describe("show_calendar", () => {
       title: "Design review",
       timeZone: "Europe/Berlin",
       locale: "en-GB",
+      pick: "time",
       view: "week",
       timeStep: 15,
       date: "2026-12-08",
@@ -111,6 +112,64 @@ describe("show_calendar", () => {
         },
       ],
     });
+  });
+
+  it("hands the view proposed days when days are picked", async () => {
+    const client = await connect();
+    const result = await client.callTool({
+      name: "show_calendar",
+      arguments: {
+        title: "Team offsite",
+        proposals: [
+          { start: "2026-12-08", end: "2026-12-10", allDay: true },
+          { start: "2026-12-11", end: "2026-12-12", allDay: true },
+        ],
+        view: "month",
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      pick: "days",
+      view: "month",
+      date: "2026-12-08",
+      proposals: [
+        {
+          id: "proposal-1",
+          start: "2026-12-08T00:00:00+01:00",
+          end: "2026-12-10T00:00:00+01:00",
+          label: "8 December 2026 – 9 December 2026",
+        },
+        {
+          id: "proposal-2",
+          start: "2026-12-11T00:00:00+01:00",
+          end: "2026-12-12T00:00:00+01:00",
+          label: "11 December 2026",
+        },
+      ],
+    });
+  });
+
+  it("tells the model how to propose days", async () => {
+    const client = await connect();
+    const call = async (args: Record<string, unknown>) => {
+      const result = await client.callTool({ name: "show_calendar", arguments: args });
+      expect(result.isError).toBe(true);
+      return result.content;
+    };
+    expect(
+      await call({
+        proposals: [
+          { start: "2026-12-08", end: "2026-12-09", allDay: true },
+          { start: "2026-12-08T14:00", end: "2026-12-08T15:00" },
+        ],
+      })
+    ).toEqual([{ type: "text", text: "proposals: either every proposal is days (`allDay: true`) or none is." }]);
+    expect(await call({ view: "month" })).toEqual([
+      { type: "text", text: 'view "month" shows only with `pick: "days"`: times are picked in "day" or "week".' },
+    ]);
+    expect(await call({ pick: "time", proposals: [{ start: "2026-12-08", end: "2026-12-09", allDay: true }] })).toEqual(
+      [{ type: "text", text: 'proposals are days (`allDay: true`): pass `pick: "days"`, or propose times.' }]
+    );
   });
 
   it("tells the model what is wrong with the input", async () => {

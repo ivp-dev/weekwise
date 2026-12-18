@@ -243,7 +243,8 @@ body {
 }
 
 /* busy all day, in the row above the hours: the user's calendar, not to be moved */
-.wwa-calendar .ww-allday__event.wwa-busy {
+.wwa-calendar .ww-allday__event.wwa-busy,
+.wwa-calendar .ww-month__event--all-day.wwa-busy {
   color: var(--wwa-busy-text);
   background-color: var(--wwa-busy-bg);
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
@@ -273,4 +274,23 @@ body {
   --ww-event-border: var(--wwa-accent-strong);
   --ww-event-text: var(--wwa-accent-text);
   border-style: solid;
+}
+
+/* proposed days: bars in the row above the hours and in the month, dashed until chosen */
+.wwa-calendar .ww-allday__event.wwa-candidate,
+.wwa-calendar .ww-month__event.wwa-candidate {
+  color: var(--wwa-candidate-text);
+  background-color: var(--wwa-candidate-bg);
+  border: 1px dashed var(--wwa-candidate-border);
+}
+
+.wwa-calendar .ww-allday__event.wwa-selected,
+.wwa-calendar .ww-month__event.wwa-selected {
+  color: var(--wwa-accent-text);
+  background-color: var(--wwa-accent);
+  border: 1px solid var(--wwa-accent-strong);
+}
+
+.wwa-calendar .ww-month__event.wwa-candidate::before {
+  display: none;
 }

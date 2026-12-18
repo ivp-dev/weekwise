@@ -103,11 +103,33 @@ const showCalendarInput = z.strictObject({
         "events that do not take the user's time, e.g. birthdays or reminders."
     ),
   proposals: z
-    .array(z.strictObject({ start: dateTime, end: dateTime }))
+    .array(
+      z.strictObject({
+        start: dateTime,
+        end: dateTime,
+        allDay: z
+          .boolean()
+          .optional()
+          .describe(
+            'Whole days, e.g. for an offsite or a day off: `start` and `end` are then calendar days, "YYYY-MM-DD", ' +
+              "the end exclusive. Either every proposal is days or none is."
+          ),
+      })
+    )
     .max(20)
     .default([])
-    .describe("Times you propose, e.g. from find_free_slots. The first one starts selected."),
-  view: z.enum(["day", "week"]).default("week"),
+    .describe("Times you propose, e.g. from find_free_slots, or days. The first one starts selected."),
+  pick: z
+    .enum(["time", "days"])
+    .optional()
+    .describe(
+      'What the user picks: a time ("time"), or whole days ("days"), e.g. when to hold a two-day offsite or ' +
+        'which day to take off. Defaults to "days" when the proposals are days, else "time".'
+    ),
+  view: z
+    .enum(["day", "week", "month"])
+    .default("week")
+    .describe('View shown first; "month" only with `pick: "days"`.'),
   timeStep: z
     .union([z.literal(5), z.literal(10), z.literal(15), z.literal(20), z.literal(30), z.literal(60)])
     .default(15)
@@ -135,6 +157,9 @@ const showCalendarInput = z.strictObject({
 
 type ShowCalendarInput = z.input<typeof showCalendarInput>;
 
+/** Label of days: "24 December 2026", or "24 December 2026 – 25 December 2026" for several. */
+const formatDays = (first: string, last: string) => (first === last ? first : `${first} – ${last}`);
+
 /** Validates the input and puts every time into ISO 8601 with the zone's offset. */
 export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSettings) {
   const options = parseInput(showCalendarInput, input);
@@ -155,13 +180,30 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
     return { from, to, start: adapter.toISO(from), end: adapter.toISO(to) };
   };
 
+  const proposedDays = options.proposals.filter((proposal) => proposal.allDay).length;
+  if (proposedDays > 0 && proposedDays < options.proposals.length) {
+    throw new AgentToolError("proposals: either every proposal is days (`allDay: true`) or none is.");
+  }
+  const pick = options.pick ?? (proposedDays > 0 ? "days" : "time");
+  if (pick === "time" && proposedDays > 0) {
+    throw new AgentToolError('proposals are days (`allDay: true`): pass `pick: "days"`, or propose times.');
+  }
+  if (pick === "time" && options.view === "month") {
+    throw new AgentToolError('view "month" shows only with `pick: "days"`: times are picked in "day" or "week".');
+  }
+
   const events = options.events.map((event, index) => {
     const { start, end } = range(event, `events[${index}]`);
     return { id: event.id ?? `event-${index + 1}`, title: event.title, start, end, allDay: event.allDay ?? false };
   });
   const proposals = options.proposals.map((proposal, index) => {
-    const { from, to, start, end } = range(proposal, `proposals[${index}]`);
-    return { id: `proposal-${index + 1}`, start, end, label: formatTimelineRange(adapter, from, to) };
+    // days whatever the proposal says when days are picked: a time counts by its days
+    const { from, to, start, end } = range({ ...proposal, allDay: pick === "days" }, `proposals[${index}]`);
+    const label =
+      pick === "days"
+        ? formatDays(adapter.format(from, "dateLong"), adapter.format(adapter.addDays(to, -1), "dateLong"))
+        : formatTimelineRange(adapter, from, to);
+    return { id: `proposal-${index + 1}`, start, end, label };
   });
 
   const firstProposal = proposals[0];
@@ -172,6 +214,7 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
     title: options.title,
     timeZone: getTimeZone(adapter),
     locale: adapter.locale,
+    pick,
     view: options.view,
     timeStep: options.timeStep,
     date,
@@ -250,7 +293,8 @@ export function registerCalendarApp(server: McpServer, defaults: ZoneSettings): 
         "their choice then arrives as their next message, with exact ISO times. Use it whenever the user should " +
         "choose or confirm a time themselves, e.g. after find_free_slots, instead of drawing a calendar, table or " +
         "widget of your own: this one is interactive and returns exact times. Pass `locale` in the language of the " +
-        "conversation. Do not book anything until the choice arrives.",
+        "conversation. Do not book anything until the choice arrives. To have the user pick whole days instead, " +
+        'e.g. for an offsite or a day off, propose days (`allDay: true`) or pass `pick: "days"`.',
       inputSchema: fromJsonSchema(inputSchema, passThroughValidator),
       annotations: READ_ONLY_TOOL,
       _meta: { ui: { resourceUri: CALENDAR_VIEW_URI } },
