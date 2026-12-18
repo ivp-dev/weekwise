@@ -32,6 +32,7 @@ import {
   setDragCursor,
   trackPointer,
 } from "../dom";
+import { renderAllDayRow, type AllDayTimeline, type DayChange } from "./allDayRow";
 import { bindEventShortcuts, clamp, parseKey, type ViewContext } from "./context";
 
 /** Width of the time column when `--ww-time-column` is not set, per calendar size. */
@@ -184,7 +185,11 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       },
       // Edges only where the event starts and ends, not at midnight between its days.
       resizable && event.isStart && h("div", { class: "ww-event__resize ww-event__resize--top", "data-edge": "top" }),
-      h("div", { class: "ww-event__content" }, ctx.renderEventContent(event)),
+      h(
+        "div",
+        { class: "ww-event__content" },
+        ctx.renderEventContent(event, { isStart: event.isStart, isEnd: event.isEnd, allDay: false })
+      ),
       resizable &&
         event.isEnd &&
         h("div", { class: "ww-event__resize ww-event__resize--bottom", "data-edge": "bottom" })
@@ -230,6 +235,38 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     : null;
   const main = h("div", { class: "ww-dayweek__main" }, body, hiddenEvents);
 
+  // An all-day event dragged from the row onto the timeline: an hour at the row under the
+  // pointer, inside the day and its time frame.
+  let hourGhosts: ReturnType<typeof createGhosts> | null = null;
+  const timelineForRow: AllDayTimeline = {
+    contains: (x, y) => {
+      const rect = body.getBoundingClientRect();
+      return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+    },
+    showHour: (event, e) => {
+      const index = columnIndexAt(e.clientX);
+      const date = days[index];
+      const [frameTop, frameBottom] = frameOf(date);
+      const duration = Math.max(60, timeStep);
+      const top = clamp(snapDown(minuteAt(e.clientY)), frameTop, frameBottom - duration);
+      const valid = canEditDay(date) && frameBottom - frameTop >= duration;
+      const range: [number, number] = [index * DAY + offset + top, index * DAY + offset + top + duration];
+      hourGhosts ??= createGhosts(event, "ww-event--ghost");
+      hourGhosts.draw(range, !valid);
+      if (valid) previewRange(e, range);
+      else preview.hide();
+      autoScroll?.update(e.clientY);
+      return valid ? { date, info: { from: offset + top, duration, allDay: false } } : null;
+    },
+    hideHour: () => {
+      hourGhosts?.remove();
+      hourGhosts = null;
+      preview.hide();
+      autoScroll?.stop();
+    },
+  };
+  const allDayRow = ctx.allDayRow ? renderAllDayRow(ctx, days, timelineForRow) : null;
+
   const root = h(
     "div",
     {
@@ -237,6 +274,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       style: { "--ww-columns": days.length },
     },
     head,
+    allDayRow?.element,
     main
   );
 
@@ -365,7 +403,15 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         if (segments.length !== elements.length) {
           remove();
           elements = segments.map(() =>
-            h("div", { "aria-hidden": "true" }, h("div", { class: "ww-event__content" }, ctx.renderEventContent(event)))
+            h(
+              "div",
+              { "aria-hidden": "true" },
+              h(
+                "div",
+                { class: "ww-event__content" },
+                ctx.renderEventContent(event, { isStart: true, isEnd: true, allDay: false })
+              )
+            )
           );
         }
         segments.forEach((segment, idx) => {
@@ -508,6 +554,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     const parts = partsOf(event);
     const ghosts = createGhosts(event, "ww-event--ghost");
     let target: [number, number] | null = null;
+    // over the row of all-day events: the event becomes all-day there
+    let rowChange: DayChange | null = null;
 
     session = trackPointer(
       down,
@@ -518,6 +566,18 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           setDragCursor("grabbing");
         },
         onMove: (e) => {
+          if (allDayRow?.contains(e.clientX, e.clientY)) {
+            ghosts.remove();
+            preview.hide();
+            autoScroll?.stop();
+            target = null;
+            rowChange = allDayRow.showDrop(event, e.clientX);
+            setDragCursor(rowChange ? "grabbing" : "not-allowed");
+            return;
+          }
+          rowChange = null;
+          allDayRow?.hideDrop();
+
           const index = columnIndexAt(e.clientX);
           const date = days[index];
           let range: [number, number];
@@ -548,11 +608,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           ghosts.remove();
           parts.forEach((part) => part.classList.remove("ww-event--dragging"));
           finish();
-          if (target && target[0] !== original[0]) changeRange(event, target);
+          if (rowChange) ctx.changeEvent(event.key, rowChange.date, rowChange.info);
+          else if (target && target[0] !== original[0]) changeRange(event, target);
           ctx.refresh();
         },
         onCancel: () => {
           ghosts.remove();
+          allDayRow?.hideDrop();
           parts.forEach((part) => part.classList.remove("ww-event--dragging"));
           finish();
         },
