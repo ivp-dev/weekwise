@@ -1,3 +1,5 @@
+import type { DragAndDropApi, DragAndDropState } from "@weekwise/dnd";
+
 import type { EventPart } from "../types";
 import type {
   CalendarDate,
@@ -74,7 +76,31 @@ export interface ViewContext {
   refresh(): void;
   /** Registers teardown for the current render (timers, document listeners). */
   onCleanup(fn: () => void): void;
+  /**
+   * The calendar's drag and drop (`@weekwise/dnd`, pointer input): events are its drag sources,
+   * the timeline, the row of all-day events and the month's days its drop targets.
+   */
+  dnd: DragAndDropApi;
 }
+
+/** The type of the items of a dragged event: its key, as in `data-key`. */
+export const EVENT_DRAG_TYPE = "event";
+
+/** The items of a dragged event element. */
+export const eventDragItems = (element: HTMLElement) => [{ [EVENT_DRAG_TYPE]: element.dataset.key ?? "" }];
+
+/** The event the calendar's drag carries, if any. */
+export function draggedEvent(ctx: ViewContext, state: DragAndDropState = ctx.dnd.getState()) {
+  for (const items of state.draggable.dragTargets.values()) {
+    const raw = items[0]?.[EVENT_DRAG_TYPE];
+    if (raw !== undefined) return ctx.eventMap.get(parseKeyString(raw, ctx));
+  }
+  return undefined;
+}
+
+/** The cursor of a drag: grabbing where it can drop, not allowed elsewhere. */
+export const dragCursorOf = (ctx: ViewContext) =>
+  ctx.dnd.getState().droppable.dropOperation === "cancel" ? "not-allowed" : "grabbing";
 
 export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -109,7 +135,11 @@ export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: Vie
 
 /** Event keys are stored as strings in `data-key`; map them back to the real key type. */
 export function parseKey(element: HTMLElement, ctx: ViewContext): EventKey {
-  const raw = element.dataset.key ?? "";
+  return parseKeyString(element.dataset.key ?? "", ctx);
+}
+
+/** An event key from its string form, as `data-key` and the drag items hold it. */
+function parseKeyString(raw: string, ctx: ViewContext): EventKey {
   if (ctx.eventMap.has(raw)) return raw;
   const numeric = Number(raw);
   return ctx.eventMap.has(numeric) ? numeric : raw;

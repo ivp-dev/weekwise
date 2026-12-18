@@ -191,6 +191,11 @@ export type DragAndDropState = {
   isDragging(): boolean;
   isOver(element: HTMLElement | null): boolean;
   isActive(element: HTMLElement | null): boolean;
+  /**
+   * Cancels the pointer drag in progress, as Escape does: its targets exit and its source ends
+   * with `"cancel"`. A native drag is the browser's and goes on.
+   */
+  cancelDrag(): void;
   droppable: DroppableState;
   draggable: DraggableState;
   overlay: OverlayState;
