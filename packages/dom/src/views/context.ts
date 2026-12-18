@@ -40,7 +40,7 @@ export interface ViewContext {
   eventMap: EventMap<unknown, CalendarDate>;
   isDayDisabled(date: CalendarDate): boolean;
   /** Content of an event, or of a part of it, as returned by the user's `renderEvent`. */
-  renderEventContent(event: EventData<unknown, CalendarDate>, part: EventPart): Node;
+  renderEventContent(event: EventData<unknown, CalendarDate>, part: Omit<EventPart<CalendarDate>, "occurrence">): Node;
   /** True with `eventAllDayResolver`: the day and week views show the row of all-day events. */
   allDayRow: boolean;
   /** The row of all-day events shows all its lanes; it stays so across views and re-renders. */

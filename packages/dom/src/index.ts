@@ -25,5 +25,22 @@ export type {
   MonthViewOptions,
   YearViewOptions,
 } from "./types";
-export { isWholeDays } from "@weekwise/core";
-export type { CalendarView, DateAdapter, DayWeekViewOptions, EventKey, WeekDay } from "@weekwise/core";
+export {
+  excludeOccurrence,
+  formatRecurrenceRule,
+  isWholeDays,
+  moveRecurrence,
+  parseRecurrenceRule,
+  splitRecurrence,
+} from "@weekwise/core";
+export type {
+  CalendarView,
+  DateAdapter,
+  DayWeekViewOptions,
+  EventKey,
+  EventOccurrence,
+  Occurrence,
+  Recurrence,
+  RecurrenceFrequency,
+  WeekDay,
+} from "@weekwise/core";

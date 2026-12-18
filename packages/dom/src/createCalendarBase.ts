@@ -1,5 +1,6 @@
 import {
   buildEventMap,
+  getViewRange,
   getViewList,
   getViewTimeStep,
   formatTimelineRange,
@@ -97,15 +98,16 @@ export function createCalendarBase<TValue, TDate = Date>(
     return normalizeViewValue(options.adapter, targetView, date, startWeek());
   }
 
-  function itemOf(key: EventKey) {
-    return eventMap.get(key)?.value;
-  }
-
   function changeEvent(key: EventKey, date: CalendarDate, info: EventChangeInfo) {
     const item = eventMap.get(key);
     if (!item) return;
     const { start, end, allDay } = resolveEventChange(options.adapter, date, info, item.allDay);
-    options.onEventChange?.(item.value, start, end, { allDay });
+    options.onEventChange?.(
+      item.value,
+      start,
+      end,
+      item.occurrence ? { allDay, occurrence: item.occurrence } : { allDay }
+    );
   }
 
   function setView(nextView: CalendarView) {
@@ -152,7 +154,14 @@ export function createCalendarBase<TValue, TDate = Date>(
     const hideMinMaxTime = options.hideMinMaxTime ?? false;
     const bounds = { hourMin, hourMax, hideMinMaxTime };
 
-    eventMap = buildEventMap(options.items, options, dateUtils, bounds);
+    // the occurrences of recurring events in the dates shown
+    eventMap = buildEventMap(
+      options.items,
+      options,
+      dateUtils,
+      bounds,
+      getViewRange(dateUtils, view, viewValue, startWeek())
+    );
     const views = options.views;
     const { renderDay, onDayClick } = views.month?.options ?? {};
     const yearOptions = views.year?.options ?? {};
@@ -181,7 +190,11 @@ export function createCalendarBase<TValue, TDate = Date>(
       isDayDisabled: (date) => options.getIsDayDisabled?.(date) ?? false,
       renderEventContent: (event: EventData<unknown, CalendarDate>, part) => {
         const content = options.renderEvent
-          ? options.renderEvent(event.value as TValue, view, part)
+          ? options.renderEvent(
+              event.value as TValue,
+              view,
+              event.occurrence ? { ...part, occurrence: event.occurrence } : part
+            )
           : String(event.key);
         return typeof content === "string" ? document.createTextNode(content) : content;
       },
@@ -227,12 +240,15 @@ export function createCalendarBase<TValue, TDate = Date>(
         options.onEventCreate?.(start, end, { allDay });
       },
       editEvent: (key) => {
-        const item = itemOf(key);
-        if (item !== undefined) options.onEventEdit?.(item);
+        const event = eventMap.get(key);
+        // a second argument for an occurrence of a recurring event alone
+        if (event?.occurrence) options.onEventEdit?.(event.value, event.occurrence);
+        else if (event) options.onEventEdit?.(event.value);
       },
       deleteEvent: (key) => {
-        const item = itemOf(key);
-        if (item !== undefined) options.onEventDelete?.(item);
+        const event = eventMap.get(key);
+        if (event?.occurrence) options.onEventDelete?.(event.value, event.occurrence);
+        else if (event) options.onEventDelete?.(event.value);
       },
       setView,
       setViewValue,
