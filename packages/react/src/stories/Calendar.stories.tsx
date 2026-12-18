@@ -52,6 +52,8 @@ import {
   type Event,
   events,
   allDayEvents,
+  recurringEvents,
+  type SeriesScope,
   formatTime,
   ellipsisStyle,
   cardEdges,
@@ -78,6 +80,33 @@ export const AllDay = () => (
     />
   </Demo>
 );
+
+/**
+ * Recurring events: every weekday, every other week, ten days but one, the last Friday of each
+ * month, and an all-day one monthly. Moving, resizing or deleting an occurrence changes what the
+ * select says: the occurrence alone, it and the following ones, or the whole series.
+ */
+export const Recurring = () => {
+  const [scope, setScope] = useState<SeriesScope>("this");
+  return (
+    <Demo>
+      <label style={{ display: "inline-flex", gap: 8, alignItems: "center", marginBottom: 12, fontSize: 14 }}>
+        Change
+        <select value={scope} onChange={(e) => setScope(e.target.value as SeriesScope)} aria-label="Change">
+          <option value="this">this event</option>
+          <option value="following">this and following events</option>
+          <option value="all">all events</option>
+        </select>
+      </label>
+      <EditableCalendar
+        defaultViewValue={new Date(2024, 4, 15)}
+        initialEvents={recurringEvents}
+        eventAllDayResolver={(event) => event.allDay ?? false}
+        seriesScope={scope}
+      />
+    </Demo>
+  );
+};
 
 export const Day = () => (
   <Demo>

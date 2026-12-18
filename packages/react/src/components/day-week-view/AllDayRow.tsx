@@ -194,7 +194,12 @@ export default function AllDayRow({ days }: AllDayRowProps) {
           isAnyResizing={resize.resizingKey !== undefined}
           isPreview={preview?.fromTimeline === true && preview.key === bar.key}
         >
-          {eventRenderer.current?.(bar.value, view, { isStart: bar.isStart, isEnd: bar.isEnd, allDay: true })}
+          {eventRenderer.current?.(bar.value, view, {
+            isStart: bar.isStart,
+            isEnd: bar.isEnd,
+            allDay: true,
+            occurrence: bar.occurrence,
+          })}
         </AllDayEvent>
       ))}
       {draft && draftFrom !== null && (

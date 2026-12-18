@@ -6,6 +6,7 @@ import { useCalendarDateUtils } from "./date-localization";
 import {
   buildEventMap,
   getViewList,
+  getViewRange,
   getViewTimeStep,
   cx,
   formatTimelineRange,
@@ -58,6 +59,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     eventTimeFrameResolver,
     eventKeyResolver,
     eventAllDayResolver,
+    eventRecurrenceResolver,
     getIsDayDisabled,
     pointerPreviewFormat,
     scrollable = false,
@@ -75,6 +77,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     eventTimeFrameResolver,
     eventKeyResolver,
     eventAllDayResolver,
+    eventRecurrenceResolver,
   });
   const dateUtils = useCalendarDateUtils();
   const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
@@ -106,8 +109,16 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   ).current;
 
   const eventMap = useMemo<EventMap<TValue, CalendarDate>>(
-    () => buildEventMap(items, resolversRef.current, dateUtils, { hourMin, hideMinMaxTime }),
-    [dateUtils, hideMinMaxTime, hourMin, items, resolversRef]
+    () =>
+      buildEventMap(
+        items,
+        resolversRef.current,
+        dateUtils,
+        { hourMin, hideMinMaxTime },
+        // the occurrences of recurring events in the dates shown
+        getViewRange(dateUtils, view, viewValue, startWeek)
+      ),
+    [dateUtils, hideMinMaxTime, hourMin, items, resolversRef, view, viewValue, startWeek]
   );
 
   const { goBackward, goForward, goToday } = useNavigation({
@@ -123,7 +134,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     const item = eventMap.get(eventKey);
     if (item) {
       const { start, end, allDay } = resolveEventChange(dateUtils, date, info, item.allDay);
-      onEventChange?.(item.value, start, end, { allDay });
+      onEventChange?.(item.value, start, end, item.occurrence ? { allDay, occurrence: item.occurrence } : { allDay });
     }
   });
 
@@ -135,14 +146,14 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const handleOnEventEdit = useEventCallback((eventKey: EventKey) => {
     const item = eventMap.get(eventKey);
     if (item) {
-      onEventEdit?.(item.value);
+      onEventEdit?.(item.value, item.occurrence);
     }
   });
 
   const handleOnEventDelete = useEventCallback((eventKey: EventKey) => {
     const item = eventMap.get(eventKey);
     if (item) {
-      onEventDelete?.(item.value);
+      onEventDelete?.(item.value, item.occurrence);
     }
   });
 

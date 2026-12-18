@@ -158,7 +158,8 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
     () => (resizing ? splitIntoDays(resizing.range[0], resizing.range[1], days.length, bounds) : []),
     [resizing, days.length, bounds]
   );
-  const resizingValue = resizing ? eventMap.get(resizing.key)?.value : undefined;
+  const resizingEvent = resizing ? eventMap.get(resizing.key) : undefined;
+  const resizingValue = resizingEvent?.value;
 
   const getTimeFrame = useCallback<(date: CalendarDate) => [number, number]>(
     (targetDate: CalendarDate) => getDayTimeFrame(dateUtils, targetDate, { hourMin, hourMax, hideMinMaxTime }),
@@ -214,6 +215,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
           isStart: eventData.isStart,
           isEnd: eventData.isEnd,
           allDay: false,
+          occurrence: eventData.occurrence,
         })}
       </DayWeekEvent>
     );
@@ -325,6 +327,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                                     isStart: part.isStart,
                                     isEnd: part.isEnd,
                                     allDay: false,
+                                    occurrence: resizingEvent?.occurrence,
                                   })
                                 : null}
                             </DayWeekEventPreview>

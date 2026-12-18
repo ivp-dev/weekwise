@@ -7,8 +7,10 @@ import Calendar from "../Calendar";
 import CalendarBase from "../CalendarBase";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
+import { excludeOccurrence, moveRecurrence, splitRecurrence } from "@weekwise/core";
+
 import { DateLocalizationProvider } from "../date-localization";
-import type { CalendarView, EventChangeKind, EventPart } from "../Calendar.types";
+import type { CalendarView, EventChangeKind, EventOccurrence, EventPart, Recurrence } from "../Calendar.types";
 
 /**
  * Story with Ladle controls. Typed locally: importing `@ladle/react` pulls its untyped-for-us
@@ -36,7 +38,28 @@ export type EventColor = keyof typeof COLORS;
 
 export const COLOR_NAMES = Object.keys(COLORS) as EventColor[];
 
-export type Event = { id: string; title: string; start: Date; end: Date; color: EventColor; allDay?: boolean };
+export type Event = {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  color: EventColor;
+  allDay?: boolean;
+  /** How it repeats, if it does. */
+  rule?: Recurrence;
+};
+
+/** What a change to one occurrence of a recurring event changes. */
+export type SeriesScope = "this" | "following" | "all";
+
+const seriesAdapter = new DateFnsAdapter();
+
+/** The start and end of the part shown: an occurrence's own, else the event's. */
+export function occurrenceTimes(item: Event, part: EventPart): { start: Date; end: Date } {
+  if (!part.occurrence) return { start: item.start, end: item.end };
+  const start = part.occurrence.start;
+  return { start, end: new Date(start.getTime() + item.end.getTime() - item.start.getTime()) };
+}
 
 export const events: Event[] = [
   {
@@ -65,6 +88,51 @@ export const events: Event[] = [
 ];
 
 /** All-day events around the week of 13 May 2024: three lanes, two of them across its edges. */
+/** Recurring events of the week of 13 May 2024, started before it. */
+export const recurringEvents: Event[] = [
+  {
+    id: "r1",
+    title: "Standup",
+    start: new Date(2024, 4, 6, 9),
+    end: new Date(2024, 4, 6, 9, 30),
+    color: "blue",
+    rule: { frequency: "weekly", weekDays: [1, 2, 3, 4, 5] },
+  },
+  {
+    id: "r2",
+    title: "1:1 with Ana",
+    start: new Date(2024, 3, 30, 14),
+    end: new Date(2024, 3, 30, 15),
+    color: "violet",
+    rule: { frequency: "weekly", interval: 2 },
+  },
+  {
+    id: "r3",
+    title: "Gym",
+    start: new Date(2024, 4, 13, 7),
+    end: new Date(2024, 4, 13, 8),
+    color: "green",
+    rule: { frequency: "daily", count: 10, exclude: [new Date(2024, 4, 15, 7)] },
+  },
+  {
+    id: "r4",
+    title: "Monthly review",
+    start: new Date(2024, 3, 26, 16),
+    end: new Date(2024, 3, 26, 17),
+    color: "amber",
+    rule: { frequency: "monthly", weekOfMonth: -1, weekDays: [5] },
+  },
+  {
+    id: "r5",
+    title: "Payday",
+    start: new Date(2024, 3, 15),
+    end: new Date(2024, 3, 16),
+    color: "rose",
+    allDay: true,
+    rule: { frequency: "monthly" },
+  },
+];
+
 export const allDayEvents: Event[] = [
   {
     id: "a1",
@@ -118,7 +186,7 @@ export const ellipsisStyle: CSSProperties = {
 };
 
 /** Edges of a card: rounded where the event starts and ends, flat and dashed at midnight. */
-export function cardEdges({ isStart, isEnd }: EventPart, radius = 8): CSSProperties {
+export function cardEdges({ isStart, isEnd }: Pick<EventPart, "isStart" | "isEnd">, radius = 8): CSSProperties {
   return {
     borderRadius: `${isStart ? radius : 0}px ${isStart ? radius : 0}px ${isEnd ? radius : 0}px ${isEnd ? radius : 0}px`,
     borderTopStyle: isStart ? "solid" : "dashed",
@@ -141,6 +209,8 @@ export type EditableCalendarProps = Omit<
   initialEvents?: Event[];
   /** Replaces the default event content. */
   renderEvent?: (item: Event, view: CalendarView, part: EventPart) => ReactNode;
+  /** What a change to one occurrence of a recurring event changes. */
+  seriesScope?: SeriesScope;
 };
 
 export type EditableCalendarBaseProps = Omit<
@@ -160,10 +230,56 @@ export const NO_EVENTS: Event[] = [];
  */
 export function useEditableEvents(
   initialEvents: Event[],
-  renderEvent?: (item: Event, view: CalendarView, part: EventPart) => ReactNode
+  renderEvent?: (item: Event, view: CalendarView, part: EventPart) => ReactNode,
+  scope: SeriesScope = "this"
 ) {
   const [items, setItems] = useState(initialEvents);
   const nextId = useRef(initialEvents.length + 1);
+
+  /**
+   * Changes one occurrence of a recurring event, by `scope`: the occurrence alone leaves the
+   * series as an event of its own, the following ones start a new series from it, all of them
+   * move the series. `change` is the occurrence's new start and end, or null to delete it.
+   */
+  function changeSeries(
+    item: Event,
+    occurrence: EventOccurrence,
+    change: { start: Date; end: Date; allDay?: boolean } | null
+  ) {
+    const rule = item.rule;
+    if (!rule) return;
+    const id = String(nextId.current++);
+    const shift = (date: Date) =>
+      new Date(date.getTime() + (change ? change.start.getTime() - occurrence.start.getTime() : 0));
+    setItems((prev) =>
+      prev.flatMap((e) => {
+        if (e.id !== item.id) return [e];
+        const whole = scope === "all" || (scope === "following" && occurrence.index === 0);
+        if (whole) {
+          if (!change) return [];
+          const length = change.end.getTime() - change.start.getTime();
+          const start = shift(e.start);
+          return [
+            {
+              ...e,
+              start,
+              end: new Date(start.getTime() + length),
+              allDay: change.allDay ?? e.allDay,
+              // its excluded dates and days of the week move with it
+              rule: moveRecurrence(seriesAdapter, rule, occurrence.start, change.start),
+            },
+          ];
+        }
+        if (scope === "this") {
+          const series = { ...e, rule: excludeOccurrence(rule, occurrence.start) };
+          return change ? [series, { ...e, id, rule: undefined, ...change }] : [series];
+        }
+        const { before, after } = splitRecurrence(seriesAdapter, rule, occurrence);
+        const series = { ...e, rule: before };
+        return change ? [series, { ...e, id, ...change, rule: after }] : [series];
+      })
+    );
+  }
 
   function createEvent(start: Date, end: Date, { allDay }: EventChangeKind) {
     action("onEventCreate")({ start, end, allDay });
@@ -172,8 +288,12 @@ export function useEditableEvents(
     setItems((prev) => [...prev, { id, title: `New event ${id}`, start, end, color, allDay }]);
   }
 
-  function changeEvent(item: Event, start: Date, end: Date, { allDay }: EventChangeKind) {
-    action("onEventChange")({ item, start, end, allDay });
+  function changeEvent(item: Event, start: Date, end: Date, { allDay, occurrence }: EventChangeKind) {
+    action("onEventChange")({ item, start, end, allDay, occurrence });
+    if (occurrence) {
+      changeSeries(item, occurrence, { start, end, allDay });
+      return;
+    }
     setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay } : e)));
   }
 
@@ -185,8 +305,12 @@ export function useEditableEvents(
     }
   }
 
-  function deleteEvent(item: Event) {
-    action("onEventDelete")(item);
+  function deleteEvent(item: Event, occurrence?: EventOccurrence) {
+    action("onEventDelete")({ item, occurrence });
+    if (occurrence) {
+      changeSeries(item, occurrence, null);
+      return;
+    }
     setItems((prev) => prev.filter((e) => e.id !== item.id));
   }
 
@@ -194,6 +318,7 @@ export function useEditableEvents(
     items,
     eventTimeFrameResolver: (item: Event) => ({ start: item.start, end: item.end }),
     eventKeyResolver: (item: Event) => item.id,
+    eventRecurrenceResolver: (item: Event) => item.rule,
     onEventCreate: createEvent,
     onEventChange: changeEvent,
     onEventEdit: editEvent,
@@ -213,6 +338,11 @@ export function useEditableEvents(
             editEvent(item);
           }}
         >
+          {part.occurrence && (
+            <span aria-label="Repeats" title="Repeats" style={{ marginRight: 4 }}>
+              ↻
+            </span>
+          )}
           {item.title}
         </span>
       );
@@ -225,7 +355,7 @@ export function useEditableEvents(
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
-            deleteEvent(item);
+            deleteEvent(item, part.occurrence);
           }}
           style={deleteButtonStyle}
         >
@@ -277,7 +407,7 @@ export function useEditableEvents(
             {deleteButton}
           </div>
           <div className={storyStyles.card__time}>
-            {formatTime(item.start)} – {formatTime(item.end)}
+            {formatTime(occurrenceTimes(item, part).start)} – {formatTime(occurrenceTimes(item, part).end)}
           </div>
         </div>
       );
@@ -286,8 +416,13 @@ export function useEditableEvents(
 }
 
 /** `Calendar` with the events of {@link useEditableEvents}. */
-export function EditableCalendar({ initialEvents = NO_EVENTS, renderEvent, ...props }: EditableCalendarProps) {
-  const editable = useEditableEvents(initialEvents, renderEvent);
+export function EditableCalendar({
+  initialEvents = NO_EVENTS,
+  renderEvent,
+  seriesScope,
+  ...props
+}: EditableCalendarProps) {
+  const editable = useEditableEvents(initialEvents, renderEvent, seriesScope);
   return (
     <Calendar
       onChangeView={action("onChangeView")}

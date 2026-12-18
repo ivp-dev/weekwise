@@ -8,8 +8,10 @@ import type {
   EventChangeInfo,
   EventKey,
   EventMap,
+  EventOccurrence,
   MonthViewOptions as CoreMonthViewOptions,
   YearViewOptions as CoreYearViewOptions,
+  Recurrence,
   ViewsOption,
   WeekDay,
 } from "@weekwise/core";
@@ -17,25 +19,49 @@ import type {
 import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
 import type { CalendarBaseViews } from "./views/types";
 
-export type { CalendarView, DayWeekViewOptions, EventChangeInfo, EventData, EventKey, EventMap } from "@weekwise/core";
+export type {
+  CalendarView,
+  DayWeekViewOptions,
+  EventChangeInfo,
+  EventData,
+  EventKey,
+  EventMap,
+  EventOccurrence,
+  Occurrence,
+  Recurrence,
+  RecurrenceFrequency,
+} from "@weekwise/core";
 
 /**
  * Which part of an event a card shows. An event across midnight is drawn as one card per
  * day (one bar per week in the month view): `isStart` is false on the parts that continue
  * from an earlier one, `isEnd` on the parts that continue into a later one. Use it to
  * flatten the card's edges there. `allDay` is true for an all-day event (see
- * `eventAllDayResolver`): its card has no time to show.
+ * `eventAllDayResolver`): its card has no time to show. `occurrence` is set on each occurrence
+ * of a recurring event (see `eventRecurrenceResolver`): the item is the series, and
+ * `occurrence.start` is this one's start, for its time and for acting on it alone.
  */
-export type EventPart = { isStart: boolean; isEnd: boolean; allDay: boolean };
+export type EventPart<TDate = Date> = {
+  isStart: boolean;
+  isEnd: boolean;
+  allDay: boolean;
+  occurrence?: EventOccurrence<TDate>;
+};
 
 /**
  * What an event is after the user's change: `allDay` is true when it is an all-day event (it
  * was dropped in the row above the timeline, or was one and stays one), false when it is at a
- * time of day. An all-day event's `start` and `end` are midnights.
+ * time of day. An all-day event's `start` and `end` are midnights. `occurrence` is set when the
+ * user changed one occurrence of a recurring event (see `eventRecurrenceResolver`): the item is
+ * the series, and what changes, this occurrence, the following ones or all, is yours to decide.
  */
-export type EventChangeKind = { allDay: boolean };
+export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: EventOccurrence<TDate> };
 
-export type EventRenderer<TValue> = (data: TValue, view: CalendarView, part: EventPart) => ReactNode;
+export type EventRenderer<TValue, TDate = Date> = (
+  data: TValue,
+  view: CalendarView,
+  part: EventPart<TDate>
+) => ReactNode;
 type PointerPreviewRenderer = (date: CalendarDate, start: number, duration: number) => ReactNode;
 
 /** Options of the month view: see `views` in {@link CalendarProps} and `monthView()`. */
@@ -77,14 +103,25 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * resolver; `isWholeDays` from `@weekwise/core` tells midnight-to-midnight ranges.
      */
     eventAllDayResolver?: (item: TValue) => boolean;
-    /** The user moved or resized an event; `kind.allDay` tells whether it is all-day now. */
-    onEventChange?: (item: TValue, start: TDate, end: TDate, kind: EventChangeKind) => void;
+    /**
+     * How an item repeats, if it does: a `Recurrence` (`{ frequency: "weekly", weekDays: [1, 3] }`)
+     * or RRULE text (`"FREQ=WEEKLY;BYDAY=MO,WE"`). Each occurrence in the dates shown is then an
+     * event of its own, and the callbacks get the occurrence the user acted on.
+     */
+    eventRecurrenceResolver?: (item: TValue) => Recurrence<TDate> | string | null | undefined;
+    /**
+     * The user moved or resized an event; `kind.allDay` tells whether it is all-day now, and
+     * `kind.occurrence` which occurrence it was, for a recurring event.
+     */
+    onEventChange?: (item: TValue, start: TDate, end: TDate, kind: EventChangeKind<TDate>) => void;
     /** The user drew a new event, on the timeline or in the row of all-day events (`kind.allDay`). */
-    onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind) => void;
-    onEventDelete?: (item: TValue) => void;
-    onEventEdit?: (item: TValue) => void;
+    onEventCreate?: (start: TDate, end: TDate, kind: EventChangeKind<TDate>) => void;
+    /** The user deleted an event: for a recurring one, `occurrence` is the one they deleted. */
+    onEventDelete?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
+    /** The user opened an event to edit: for a recurring one, `occurrence` is the one they opened. */
+    onEventEdit?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
     /** Renders an event's card, in every view. */
-    renderEvent: EventRenderer<TValue>;
+    renderEvent: EventRenderer<TValue, TDate>;
     /**
      * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
      * `yearView()`: only those given are offered, and only their code is in your bundle. With one
@@ -138,7 +175,7 @@ export type CalendarState<TValue> = {
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
   onEventEdit: (key: EventKey) => void;
   onEventDelete: (key: EventKey) => void;
-  eventRenderer: RefObject<EventRenderer<TValue>>;
+  eventRenderer: RefObject<EventRenderer<TValue, CalendarDate>>;
   getIsDayDisabled?: (date: CalendarDate) => boolean;
   pointerPreviewRenderer: RefObject<PointerPreviewRenderer>;
 };
