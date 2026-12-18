@@ -124,7 +124,7 @@ export class DragSourceWatcher {
     this._setState = setState;
   }
 
-  dragStart(e: DragEvent, options: RegisterDragSourceOptions) {
+  dragStart(e: DragEvent, options: RegisterDragSourceOptions, source: HTMLElement) {
     if (this._dragSource) {
       this.teardown();
     }
@@ -134,9 +134,9 @@ export class DragSourceWatcher {
     }, SOURCE_REMOVAL_CHECK_DELAY);
 
     this._options = options;
-    this._dragSource = e.target;
+    this._dragSource = source;
 
-    options.onDragStart?.({ type: "dragstart", ...pointOf(e) });
+    options.onDragStart?.({ type: "dragstart", ...pointOf(e), source });
   }
 
   dragOver(e: DragEvent) {
@@ -151,7 +151,9 @@ export class DragSourceWatcher {
       },
     }));
 
-    this._options?.onDragMove?.({ type: "dragmove", ...pointOf(e) });
+    if (this._dragSource) {
+      this._options?.onDragMove?.({ type: "dragmove", ...pointOf(e), source: this._dragSource });
+    }
   }
 
   dragEnd(e: DragEvent) {
@@ -162,6 +164,7 @@ export class DragSourceWatcher {
     this._options?.onDragEnd?.({
       type: "dragend",
       ...pointOf(e),
+      source: this._dragSource,
       dropOperation: this._getState().droppable.dropOperation,
     });
 
@@ -181,20 +184,21 @@ export class DragSourceWatcher {
   // dragend is not dispatched if the source node was moved or removed during the drag session
   // https://bugzilla.mozilla.org/show_bug.cgi?id=460801
   private _endDragIfSourceWasRemoved = (e: MouseEvent): void => {
-    const node = this._dragSource as Node | null;
+    const node = this._dragSource;
 
     if (node === null || isNodeInDocument(node)) {
       return;
     }
 
     // a drop would have ended the drag already, so the drag was cancelled
-    this._options?.onDragEnd?.({ type: "dragend", ...pointOf(e), dropOperation: "cancel" });
+    this._options?.onDragEnd?.({ type: "dragend", ...pointOf(e), source: node, dropOperation: "cancel" });
     this._onEndDrag?.();
 
     this.teardown();
   };
 
-  private _dragSource: EventTarget | null = null;
+  /** The element being dragged. */
+  private _dragSource: HTMLElement | null = null;
   private _options: RegisterDragSourceOptions | null = null;
   private _rootElement: HTMLElement;
   private _timeout: ReturnType<typeof setTimeout> | null = null;

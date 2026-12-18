@@ -184,6 +184,7 @@ describe("createDragAndDropApi", () => {
       type: "dragend",
       x: 1,
       y: 2,
+      source,
       dropOperation: "cancel",
     });
     expect(api.getState().isDragging()).toBe(false);
@@ -336,7 +337,7 @@ describe("createDragAndDropApi with pointer input", () => {
     pointer(source, "pointermove", 20, 10);
     expect(api.getState().isDragging()).toBe(true);
     expect(api.getState().isActive(source)).toBe(true);
-    expect(onDragStart).toHaveBeenCalledWith({ type: "dragstart", x: 10, y: 10 });
+    expect(onDragStart).toHaveBeenCalledWith({ type: "dragstart", x: 10, y: 10, source });
 
     pointer(source, "pointerup", 20, 10);
     expect(api.getState().isDragging()).toBe(false);
@@ -352,7 +353,7 @@ describe("createDragAndDropApi with pointer input", () => {
 
     expect(a.onDropEnter).toHaveBeenCalledTimes(1);
     expect(a.onDropMove).toHaveBeenCalledWith({ type: "dropmove", x: 30, y: 40 });
-    expect(onDragMove).toHaveBeenCalledWith({ type: "dragmove", x: 30, y: 40 });
+    expect(onDragMove).toHaveBeenCalledWith({ type: "dragmove", x: 30, y: 40, source });
     expect([...api.getState().droppable.dropTargets.values()]).toEqual([{ day: 1 }]);
     expect(api.getState().canDrop()).toBe(true);
 
@@ -610,12 +611,12 @@ describe("createDragAndDropApi with a touch delay", () => {
 
     vi.advanceTimersByTime(1);
     expect(api.getState().isDragging()).toBe(true);
-    expect(onDragStart).toHaveBeenCalledWith({ type: "dragstart", x: 10, y: 10 });
-    expect(onDragMove).toHaveBeenCalledWith({ type: "dragmove", x: 10, y: 10 });
+    expect(onDragStart).toHaveBeenCalledWith({ type: "dragstart", x: 10, y: 10, source });
+    expect(onDragMove).toHaveBeenCalledWith({ type: "dragmove", x: 10, y: 10, source });
     expect(touchMoveScrolls()).toBe(false);
 
     pointer(source, "pointermove", 10, 60);
-    expect(onDragMove).toHaveBeenLastCalledWith({ type: "dragmove", x: 10, y: 60 });
+    expect(onDragMove).toHaveBeenLastCalledWith({ type: "dragmove", x: 10, y: 60, source });
 
     pointer(source, "pointerup", 10, 60);
     expect(onDragEnd).toHaveBeenCalledTimes(1);

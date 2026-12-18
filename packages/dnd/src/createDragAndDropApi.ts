@@ -55,6 +55,20 @@ function listen(element: HTMLElement, bubble: Listeners, capture: Listeners = {}
 }
 
 /**
+ * The element a drag starts from, for an event at `target` in a registered source: the source
+ * itself, or with `selector` the closest element in it that matches, if any.
+ */
+function sourceOf(
+  element: HTMLElement,
+  options: RegisterDragSourceOptions,
+  target: EventTarget | null
+): HTMLElement | null {
+  if (options.selector === undefined) return element;
+  const match = target instanceof Element ? target.closest(options.selector) : null;
+  return match instanceof HTMLElement && match !== element && element.contains(match) ? match : null;
+}
+
+/**
  * The drop operation a target accepts: `current` when the allowed operations did not change
  * (`null` to compute it again), then narrowed by the target's `getDropOperation*` callbacks.
  */
@@ -152,6 +166,23 @@ const createDragAndDropState = (
 
   let dragSourceWatcher: DragSourceWatcher | null = null;
 
+  // A native drag this store did not start (from another window, an app, or an element that is
+  // no source of it) that a drop target accepted: it is over the targets until it leaves them all
+  // or drops.
+  let foreignDrag = false;
+  let foreignEndTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function endForeignDrag() {
+    if (foreignEndTimer !== null) {
+      clearTimeout(foreignEndTimer);
+      foreignEndTimer = null;
+    }
+    if (!foreignDrag) return;
+    foreignDrag = false;
+    resetEnterLeave();
+    setDroppable({ allowedOperations: DROP_OPERATION.none, dropOperation: "cancel", dropTargets: new Map() });
+  }
+
   function isDragging() {
     return getState().draggable.isDragging;
   }
@@ -165,7 +196,7 @@ const createDragAndDropState = (
   }
 
   function canDrop() {
-    return isDragging() && getState().droppable.dropOperation !== "cancel";
+    return (isDragging() || foreignDrag) && getState().droppable.dropOperation !== "cancel";
   }
 
   function setDropEffect(e: DragEvent) {
@@ -174,6 +205,20 @@ const createDragAndDropState = (
         ? DROP_OPERATION_TO_DROP_EFFECT[getState().droppable.dropOperation]
         : "none";
     }
+  }
+
+  /**
+   * Lets a drag from elsewhere drop on `target`, when it accepts it. With no root element to
+   * collect the targets on the way, the target publishes itself.
+   */
+  function acceptForeign(e: DragEvent, target: HTMLElement, data: DropTargetData) {
+    if (!dragSourceWatcher) {
+      setDroppable({ dropTargets: new Map([[target, data]]) });
+    }
+    if (canDrop()) {
+      e.preventDefault();
+    }
+    setDropEffect(e);
   }
 
   function getTransform() {
@@ -286,9 +331,9 @@ const createDragAndDropState = (
     }
 
     function begin() {
-      items = options.getItems();
+      items = options.getItems(element);
       types = new ItemDragTypes(items);
-      allowedBits = operationsToBits(options.getAllowedDropOperations?.());
+      allowedBits = operationsToBits(options.getAllowedDropOperations?.(element));
       cancelDragEndAfterDrop();
       resetEnterLeave();
       doc.getSelection()?.removeAllRanges();
@@ -296,7 +341,7 @@ const createDragAndDropState = (
       const start = pointOf(down);
       setDroppable({ allowedOperations: allowedBits });
       setDraggable({ isDragging: true, dragTargets: new Map([[element, items]]), ...start });
-      options.onDragStart?.({ type: "dragstart", ...start });
+      options.onDragStart?.({ type: "dragstart", ...start, source: element });
 
       // the content scrolls under a still pointer (e.g. auto-scroll): it may be over another target
       doc.addEventListener("scroll", update, true);
@@ -316,7 +361,7 @@ const createDragAndDropState = (
         dropTargetOptions.get(target)?.onDropExit?.({ type: "dropexit", ...point });
       }
 
-      options.onDragEnd?.({ type: "dragend", ...point, dropOperation });
+      options.onDragEnd?.({ type: "dragend", ...point, source: element, dropOperation });
 
       setDroppable({
         allowedOperations: DROP_OPERATION.none,
@@ -338,13 +383,14 @@ const createDragAndDropState = (
         onStart: () => {
           if (down.defaultPrevented) return false;
           begin();
+          return true;
         },
         onMove: (e) => {
           point = pointOf(e);
           pointerTarget = e.target;
           update();
           setDraggable(point);
-          options.onDragMove?.({ type: "dragmove", ...point });
+          options.onDragMove?.({ type: "dragmove", ...point, source: element });
         },
         onEnd: (e) => {
           point = pointOf(e);
@@ -366,16 +412,14 @@ const createDragAndDropState = (
     e.preventDefault();
   }
 
+  // a pointer drag needs no root element: it finds its drop targets under the pointer
   function registerPointerDragSource(element: HTMLElement, options: RegisterDragSourceOptions) {
     const unlisten = listen(element, {
       pointerdown(e) {
         if (e.button !== 0 || !e.isPrimary || abortPointerDrag) return;
 
-        if (!dragSourceWatcher) {
-          throw new Error("A drag source must be inside the element registered with registerRootElement");
-        }
-
-        trackPointerDrag(element, options, e);
+        const source = sourceOf(element, options, e.target);
+        if (source) trackPointerDrag(source, options, e);
       },
       // an image or a link in the source would start a native drag and cancel the pointer
       dragstart(e) {
@@ -455,7 +499,7 @@ const createDragAndDropState = (
 
             const targets = take(overTargets);
 
-            if (isDragging()) {
+            if (isDragging() || foreignDrag) {
               setDroppable({ dropTargets: targets });
             }
 
@@ -515,24 +559,33 @@ const createDragAndDropState = (
 
       const unlisten = listen(element, {
         dragenter(e) {
-          enteredTargets.unshift([element, options.data]);
+          // collected for the root element to publish, when there is one
+          if (dragSourceWatcher) enteredTargets.unshift([element, options.data]);
 
           enterLeaveCounter.enter(e.target);
 
           // moving between descendants of this target is not a new enter
-          if (!targetEnterLeaveCounter.enter(e.target) || !isDragging()) {
+          if (!targetEnterLeaveCounter.enter(e.target)) {
+            return;
+          }
+
+          const allowedOperations = getAllowedOperations(e);
+          const dropOperation = resolveDropOperation(options, e, allowedOperations, null);
+          // a drag from elsewhere: only one this target takes
+          const foreign = !isDragging();
+          if (foreign && (!e.dataTransfer || dropOperation === "cancel")) {
             return;
           }
 
           isEntered = true;
+          if (foreign) {
+            foreignDrag = true;
+          }
 
-          const allowedOperations = getAllowedOperations(e);
-
-          setDroppable({
-            allowedOperations,
-            dropOperation: resolveDropOperation(options, e, allowedOperations, null),
-            ...pointOf(e),
-          });
+          setDroppable({ allowedOperations, dropOperation, ...pointOf(e) });
+          if (foreign) {
+            acceptForeign(e, element, options.data);
+          }
 
           options.onDropEnter?.({ type: "dropenter", ...pointOf(e) });
         },
@@ -546,6 +599,7 @@ const createDragAndDropState = (
 
           // the drag left every drop target
           if (enterLeaveCounter.leave(e.target)) {
+            foreignDrag = false;
             setDroppable({
               allowedOperations: DROP_OPERATION.none,
               dropTargets: new Map(),
@@ -555,13 +609,20 @@ const createDragAndDropState = (
           }
         },
         dragover(e) {
-          overTargets.unshift([element, options.data]);
+          if (dragSourceWatcher) overTargets.unshift([element, options.data]);
+
+          // a drag from elsewhere no target took
+          if (!isDragging() && !foreignDrag) {
+            return;
+          }
 
           const { droppable } = getState();
           const allowedOperations = getAllowedOperations(e);
           const isSameOperations = allowedOperations === droppable.allowedOperations;
 
           if (isSameOperations && e.clientX === droppable.x && e.clientY === droppable.y) {
+            // nothing changed, but every dragover must accept a drag from elsewhere again
+            if (!isDragging()) acceptForeign(e, element, options.data);
             return;
           }
 
@@ -574,13 +635,28 @@ const createDragAndDropState = (
 
           setDroppable({ allowedOperations, dropOperation, ...pointOf(e) });
 
-          dragSourceWatcher?.dragOver(e);
+          if (isDragging()) {
+            dragSourceWatcher?.dragOver(e);
+          } else {
+            acceptForeign(e, element, options.data);
+          }
 
           if (dropOperation !== "cancel") {
             options.onDropMove?.({ type: "dropmove", ...pointOf(e) });
           }
         },
         drop(e) {
+          if (!isDragging()) {
+            // a drag from elsewhere drops only where it was taken: the page must not get it then
+            if (!isEntered || !canDrop()) {
+              reset();
+              return;
+            }
+            e.preventDefault();
+            // after every target on the way has had the drop
+            foreignEndTimer ??= setTimeout(endForeignDrag);
+          }
+
           if (options.onDrop && e.dataTransfer) {
             options.onDrop({
               type: "drop",
@@ -611,9 +687,17 @@ const createDragAndDropState = (
         return registerPointerDragSource(element, options);
       }
 
+      // the element dragged, from dragstart to dragend
+      let dragged: HTMLElement | null = null;
+
       return listen(element, {
         dragstart(e) {
           if (e.defaultPrevented) {
+            return;
+          }
+
+          const source = sourceOf(element, options, e.target);
+          if (!source) {
             return;
           }
 
@@ -621,27 +705,29 @@ const createDragAndDropState = (
             throw new Error("A drag source must be inside the element registered with registerRootElement");
           }
 
-          const items = options.getItems();
-          dragTargets.unshift([element, items]);
+          dragged = source;
+          const items = options.getItems(source);
+          dragTargets.unshift([source, items]);
 
-          const allowedOperations = operationsToBits(options.getAllowedDropOperations?.());
+          const allowedOperations = operationsToBits(options.getAllowedDropOperations?.(source));
 
           if (e.dataTransfer) {
             writeToDataTransfer(e.dataTransfer, items);
             e.dataTransfer.effectAllowed = BITS_TO_EFFECT_ALLOWED[allowedOperations] ?? "none";
           }
 
-          dragSourceWatcher.dragStart(e, options);
+          dragSourceWatcher.dragStart(e, options, source);
 
           setDroppable({ allowedOperations });
           setDraggable(pointOf(e));
         },
         drag() {
-          dragTargets.unshift([element, options.getItems()]);
+          if (dragged) dragTargets.unshift([dragged, options.getItems(dragged)]);
         },
         dragend(e) {
           // options.onDragEnd is invoked by DragSourceWatcher
           dragSourceWatcher?.dragEnd(e);
+          dragged = null;
         },
       });
     },
