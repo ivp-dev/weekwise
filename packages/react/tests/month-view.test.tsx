@@ -259,6 +259,110 @@ describe("MonthView", () => {
     vi.restoreAllMocks();
   });
 
+  it("gives the new days to an event stretched by its edge", () => {
+    // jsdom has no layout: each day cell is 100×100px, by its index in the grid
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const cell = this.closest<HTMLElement>("[data-day-index]");
+      const idx = Number(cell?.dataset.dayIndex ?? 0);
+      const [left, top] = cell ? [(idx % 7) * 100, Math.floor(idx / 7) * 100] : [0, 0];
+      const [width, height] = cell ? [100, 100] : [700, 600];
+      return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } as DOMRect;
+    });
+    const pointAt = (day: number) => {
+      const cell = getDayCell(container, day);
+      if (!cell) throw new Error(`No cell for day ${day}`);
+      const idx = Number(cell.dataset.dayIndex);
+      return { clientX: (idx % 7) * 100 + 50, clientY: Math.floor(idx / 7) * 100 + 50 };
+    };
+    const items = [{ id: "lunch", title: "Lunch", start: new Date(2024, 4, 14, 12), end: new Date(2024, 4, 14, 13) }];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item, _view, { preview }) => (
+          <span>{preview ? `${item.title} ${preview.start.getDate()}-${preview.end.getDate()}` : item.title}</span>
+        )}
+      />
+    );
+
+    const handle = container.querySelector('[data-key="lunch"] [data-edge="end"]');
+    if (!handle) throw new Error("No resize handle");
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, ...pointAt(14) });
+    fireEvent.pointerMove(document, { pointerId: 1, ...pointAt(16) });
+
+    const preview = container.querySelector<HTMLElement>('[aria-hidden="true"][data-key="lunch"]');
+    expect(preview?.textContent).toBe("Lunch 14-16");
+    fireEvent.pointerUp(document, { pointerId: 1, ...pointAt(16) });
+    vi.restoreAllMocks();
+  });
+
+  it("gives the day it is over to the drag overlay of a moved event", async () => {
+    const items = [
+      { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item, _view, { preview }) => (
+          <span>{preview ? `${item.title} ${preview.start.getDate()} ${preview.start.getHours()}` : item.title}</span>
+        )}
+      />
+    );
+    const dayCell = getDayCell(container, 20);
+    if (!dayCell) throw new Error("No cell of May 20");
+
+    await act(async () => {
+      firePointer(getDragSource(container, "Standup"), "pointerdown", 0, 0);
+      firePointer(dayCell, "pointermove", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText("Standup 20 9")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  });
+
+  it("gives the drag overlay to an event across midnight too", async () => {
+    const items = [
+      { id: "evt-1", title: "Deploy", start: new Date(2024, 4, 15, 22, 0), end: new Date(2024, 4, 16, 2, 0) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item, _view, { preview }) => (
+          <span>{preview ? `${item.title} ${preview.start.getDate()}-${preview.end.getDate()}` : item.title}</span>
+        )}
+      />
+    );
+    const dayCell = getDayCell(container, 20);
+    if (!dayCell) throw new Error("No cell of May 20");
+
+    await act(async () => {
+      firePointer(getDragSource(container, "Deploy"), "pointerdown", 0, 0);
+      firePointer(dayCell, "pointermove", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText("Deploy 20-21")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  });
+
   it("moves a multi-day event by the days it is dragged, from any of its days", async () => {
     const onEventChange = vi.fn();
     const items = [

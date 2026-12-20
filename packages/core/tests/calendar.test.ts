@@ -8,10 +8,15 @@ import { zhCN } from "date-fns/locale/zh-CN";
 import { DateFnsAdapter } from "../../adapters/date-fns/src";
 import {
   ALL_VIEWS,
+  canCoverDates,
   getViewList,
   getViewTimeStep,
   resolveView,
   arrangeEventsByDay,
+  getChangedEventPreview,
+  getEventPreview,
+  getRangePreview,
+  moveToDay,
   buildEventMap,
   buildTimeRows,
   formatDateTimeLong,
@@ -413,6 +418,23 @@ describe("events across midnight", () => {
     expect(groups[1].events[0].date).toEqual(new Date(2024, 4, 14));
   });
 
+  it("keeps an event from the day before left of one starting at midnight, however long", () => {
+    const map = buildEventMap(
+      [
+        // Tuesday 00:00–03:00, longer than what is left of the night event
+        { id: "early", start: new Date(2024, 4, 14), end: new Date(2024, 4, 14, 3) },
+        // Monday 22:00 to Tuesday 02:00
+        { id: "night", start: new Date(2024, 4, 13, 22), end: new Date(2024, 4, 14, 2) },
+      ],
+      resolvers,
+      dateUtils,
+      bounds
+    );
+    const groups = arrangeEventsByDay(map, dateUtils, DAY, getVisibleDays(dateUtils, "week", MON), bounds);
+    const [first, second] = [...groups[1].events].sort((a, b) => a.rect.x - b.rect.x);
+    expect([first.key, second.key]).toEqual(["night", "early"]);
+  });
+
   it("drags the bottom edge into a later day", () => {
     // Mon 10:00–11:00, bottom edge to Wed 09:00
     expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 540, resize())).toEqual([600, 2 * DAY + 540]);
@@ -768,5 +790,78 @@ describe("year view", () => {
     expect(getDayTarget(ALL_VIEWS, "week")).toBe("day");
     expect(getDayTarget(["week", "month"], "week")).toBeUndefined();
     expect(getDayTarget(ALL_VIEWS, "day")).toBeUndefined();
+  });
+});
+
+describe("event previews", () => {
+  const MON = new Date(2024, 4, 13);
+  const DAY = 24 * 60;
+  const meeting = { date: new Date(2024, 4, 14, 9), duration: 90, allDay: false };
+
+  it("gives an event's start and end, whole days for an all-day one", () => {
+    expect(getEventPreview(dateUtils, meeting)).toEqual({
+      start: new Date(2024, 4, 14, 9),
+      end: new Date(2024, 4, 14, 10, 30),
+      allDay: false,
+    });
+    expect(getEventPreview(dateUtils, { date: new Date(2024, 4, 14), duration: 2 * DAY, allDay: true })).toEqual({
+      start: new Date(2024, 4, 14),
+      end: new Date(2024, 4, 16),
+      allDay: true,
+    });
+  });
+
+  it("gives a preview only to an event a gesture changed", () => {
+    expect(getChangedEventPreview(dateUtils, meeting, meeting)).toBeUndefined();
+    expect(getChangedEventPreview(dateUtils, { ...meeting }, meeting)).toBeUndefined();
+    expect(getChangedEventPreview(dateUtils, { ...meeting, duration: 60 }, meeting)).toMatchObject({
+      end: new Date(2024, 4, 14, 10),
+    });
+    expect(getChangedEventPreview(dateUtils, undefined, meeting)).toBeUndefined();
+  });
+
+  it("reads a range of the timeline, across midnight too", () => {
+    expect(getRangePreview(dateUtils, MON, [DAY + 22 * 60, 2 * DAY + 2 * 60])).toEqual({
+      start: new Date(2024, 4, 14, 22),
+      end: new Date(2024, 4, 15, 2),
+      allDay: false,
+    });
+  });
+
+  it("moves an event by the days it was dragged, by whichever day it was grabbed", () => {
+    // a two-day event grabbed by its second day, dropped two days later
+    const event = { date: new Date(2024, 4, 14, 22), duration: 4 * 60 };
+    expect(moveToDay(dateUtils, event, new Date(2024, 4, 15), new Date(2024, 4, 17))).toEqual({
+      date: new Date(2024, 4, 16),
+      info: { from: 22 * 60, duration: 4 * 60 },
+    });
+    expect(moveToDay(dateUtils, event, new Date(2024, 4, 15), new Date(2024, 4, 15))).toBeNull();
+  });
+});
+
+describe("canCoverDates", () => {
+  const WED = new Date(2024, 4, 15);
+  const isWed = (day: Date) => day.getDate() === 15;
+  const DAY = 24 * 60;
+
+  it("checks every day an event would reach", () => {
+    // all-day Tue–Thu, over the disabled Wednesday
+    expect(
+      canCoverDates(dateUtils, new Date(2024, 4, 14), { from: 0, duration: 3 * DAY, allDay: true }, (d) => !isWed(d))
+    ).toBe(false);
+    expect(
+      canCoverDates(dateUtils, new Date(2024, 4, 16), { from: 0, duration: 3 * DAY, allDay: true }, (d) => !isWed(d))
+    ).toBe(true);
+    // 22:00 Tue – 02:00 Wed
+    expect(
+      canCoverDates(dateUtils, new Date(2024, 4, 14), { from: 22 * 60, duration: 240, allDay: false }, (d) => !isWed(d))
+    ).toBe(false);
+  });
+
+  it("leaves out the day an event ends at the midnight of", () => {
+    expect(
+      canCoverDates(dateUtils, new Date(2024, 4, 14), { from: 22 * 60, duration: 120, allDay: false }, (d) => !isWed(d))
+    ).toBe(true);
+    expect(canCoverDates(dateUtils, WED, { from: 0, duration: DAY, allDay: true }, (d) => !isWed(d))).toBe(false);
   });
 });

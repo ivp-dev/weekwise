@@ -9,16 +9,20 @@ import type {
   EventKey,
   EventMap,
   EventOccurrence,
+  EventPreview,
+  EventSegment,
   MonthViewOptions as CoreMonthViewOptions,
   YearViewOptions as CoreYearViewOptions,
   Recurrence,
   ViewsOption,
   WeekDay,
+  WeekwiseEventDragData,
 } from "@weekwise/core";
 
 import type { DragAndDropApi, DragItem, DropItem, IDragTypes } from "@weekwise/dnd";
 
 import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
+import type { TimelineDropActions } from "./hooks/useTimelineDrop";
 import type { CalendarBaseViews } from "./views/types";
 
 export type {
@@ -29,6 +33,7 @@ export type {
   EventKey,
   EventMap,
   EventOccurrence,
+  EventPreview,
   Occurrence,
   Recurrence,
   RecurrenceFrequency,
@@ -40,7 +45,11 @@ export type {
 /**
  * Something dropped on the calendar from elsewhere: where it landed, and its data. On the
  * timeline it lasts `externalDropDuration`; on a day of the month or of the row of all-day
- * events it is all-day. Read `items` with `getText(type)` (or `getFile()` for a file).
+ * events it is all-day. An event of another calendar on the same `dragAndDrop` store lands as a
+ * move would: on the timeline it keeps its length and the point it was grabbed at stays under the
+ * pointer, one across midnight reaching into the days after (refused where a time frame leaves
+ * out the hours it passes); in the row it keeps its days, and on a day of the month its time of
+ * day too. Read `items` with `getText(type)` (or `getFile()` for a file).
  */
 export type ExternalDrop<TDate = Date> = { start: TDate; end: TDate; allDay: boolean; items: DropItem[] };
 
@@ -51,13 +60,17 @@ export type ExternalDrop<TDate = Date> = { start: TDate; end: TDate; allDay: boo
  * flatten the card's edges there. `allDay` is true for an all-day event (see
  * `eventAllDayResolver`): its card has no time to show. `occurrence` is set on each occurrence
  * of a recurring event (see `eventRecurrenceResolver`): the item is the series, and
- * `occurrence.start` is this one's start, for its time and for acting on it alone.
+ * `occurrence.start` is this one's start, for its time and for acting on it alone. `preview` is
+ * set while the event is moved or resized: where it would be, were it dropped now, so the card
+ * can show its new time.
  */
 export type EventPart<TDate = Date> = {
   isStart: boolean;
   isEnd: boolean;
   allDay: boolean;
   occurrence?: EventOccurrence<TDate>;
+  /** Where the event would be while it is moved or resized: its new start, end and all-day flag. */
+  preview?: EventPreview<TDate>;
 };
 
 /**
@@ -68,6 +81,12 @@ export type EventPart<TDate = Date> = {
  * the series, and what changes, this occurrence, the following ones or all, is yours to decide.
  */
 export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: EventOccurrence<TDate> };
+
+/**
+ * A drag from elsewhere over the calendar, for `renderExternalDrop`: its types, and the event of
+ * another calendar on the same store that it carries (`WEEKWISE_EVENT_TYPE`), if any.
+ */
+export type ExternalDrag = { types: IDragTypes; event: WeekwiseEventDragData | null };
 
 export type EventRenderer<TValue, TDate = Date> = (
   data: TValue,
@@ -140,6 +159,14 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     /** Minutes a drop from elsewhere lasts on the timeline. Defaults to `60`. */
     externalDropDuration?: number;
     /**
+     * Content of a drag from elsewhere where it would land, on the timeline or on a day of the
+     * month: drawn as a moved event is, in every day it reaches, so an event of another calendar
+     * looks as itself there.
+     * `part.preview` is where it would be. Without it, or when it returns nothing, the place is
+     * highlighted instead.
+     */
+    renderExternalDrop?: (drag: ExternalDrag, view: CalendarView, part: EventPart<TDate>) => ReactNode;
+    /**
      * The drag and drop store of the page (`createDragAndDropApi({ input: "pointer" })` of
      * `@weekwise/dnd`), taken on mount: the page's drag sources drop on the calendar, and its
      * events, which carry `WEEKWISE_EVENT_TYPE`, on the page's drop targets. Defaults to a store
@@ -210,12 +237,24 @@ export type CalendarState<TValue> = {
   pointerPreviewRenderer: RefObject<PointerPreviewRenderer>;
   /** The drag type of this calendar's own events: their payload, which only it moves. */
   eventDragType: string;
-  /** The items of a dragged event: `payload` under {@link eventDragType}, and `WEEKWISE_EVENT_TYPE`. */
-  eventDragItems: (key: EventKey, payload: string) => DragItem[];
+  /**
+   * The items of a dragged event: `payload` under {@link eventDragType}, and `WEEKWISE_EVENT_TYPE`,
+   * grabbed `grab` minutes after its start on a timeline.
+   */
+  eventDragItems: (key: EventKey, payload: string, grab?: number) => DragItem[];
   /** Whether a drag from elsewhere, of these types, may drop on the calendar (`acceptExternalDrop`). */
   acceptsExternalDrop: (types: IDragTypes) => boolean;
   /** Minutes a drop from elsewhere lasts on the timeline. */
   externalDropDuration: number;
+  /** Content of a drag from elsewhere on the timeline or a day of the month (`renderExternalDrop`). */
+  externalDropRenderer: RefObject<
+    ((drag: ExternalDrag, view: CalendarView, part: EventPart<CalendarDate>) => ReactNode) | undefined
+  >;
+  /**
+   * The event of another calendar on the store that the drag carries, if any: a drop of it keeps
+   * its length, and its time of day on a day of the month.
+   */
+  getDraggedFromElsewhere: () => WeekwiseEventDragData | null;
   /** Reports a drop from elsewhere, at a day and minutes into it (`onExternalDrop`). */
   onExternalDrop: (date: CalendarDate, info: EventChangeInfo, items: DropItem[]) => void;
 };
@@ -237,6 +276,10 @@ export type DayWeekViewContextValue = {
   resize: EventResizeActions;
   /** The event being resized, if any. */
   resizing: ResizeState | null;
+  /** Places and drops a drag from elsewhere, or an event across midnight moved, on the timeline. */
+  timelineDrop: TimelineDropActions;
+  /** Where a drag from elsewhere would land: one part per day it reaches. */
+  externalParts: EventSegment[];
 };
 
 export type CalendarContextValue<TValue = unknown> = Pick<
@@ -272,6 +315,8 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "eventDragItems"
   | "acceptsExternalDrop"
   | "externalDropDuration"
+  | "externalDropRenderer"
+  | "getDraggedFromElsewhere"
   | "onExternalDrop"
 >;
 

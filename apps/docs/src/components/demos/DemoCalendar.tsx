@@ -26,9 +26,10 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
   // the adapter's zone and locale, as the grid: a browser-zone format is off in the time zone demo
   const { format } = useDateUtils();
 
-  // an occurrence of a recurring event: its own start, the series' length
-  const start = part.occurrence?.start ?? item.start;
-  const end = new Date(start.getTime() + item.end.getTime() - item.start.getTime());
+  // moved or resized: where it would be; an occurrence of a recurring event: its own start, the
+  // series' length
+  const start = part.preview?.start ?? part.occurrence?.start ?? item.start;
+  const end = part.preview?.end ?? new Date(start.getTime() + item.end.getTime() - item.start.getTime());
   const title = (
     <>
       {part.occurrence && (

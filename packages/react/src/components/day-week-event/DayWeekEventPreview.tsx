@@ -9,16 +9,18 @@ export type DayWeekEventPreviewProps = {
   part: EventSegment;
   /** Length of the timeline in minutes: the part is placed in percent of it. */
   timelineMinutes: number;
+  /** Where the event cannot go: drawn, marked as blocked. */
+  blocked?: boolean;
   children?: ReactNode;
 };
 
-/** An event while it is resized: one per day its new range covers, across the full width. */
-export default function DayWeekEventPreview({ part, timelineMinutes, children }: DayWeekEventPreviewProps) {
+/** An event while it is resized or moved: one per day its new range covers, across the full width. */
+export default function DayWeekEventPreview({ part, timelineMinutes, blocked, children }: DayWeekEventPreviewProps) {
   const percent = (minutes: number) => `${(minutes / timelineMinutes) * 100}%`;
   return (
     <div
       aria-hidden="true"
-      className={`${styles.root} ${styles.root_isResizing} ${styles.root_isPreview}`}
+      className={`${styles.root} ${styles.root_isResizing} ${styles.root_isPreview}${blocked ? ` ${styles.root_isBlocked}` : ""}`}
       data-continues-before={part.isStart ? undefined : ""}
       data-continues-after={part.isEnd ? undefined : ""}
       style={{ top: percent(part.start), height: percent(part.duration), left: 0, width: "100%" }}

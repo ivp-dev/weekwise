@@ -115,6 +115,12 @@
   pointer-events: none;
 }
 
+/* where a moved event cannot go, as the drag overlay marks it */
+.root_isBlocked {
+  filter: grayscale(1);
+  outline-color: var(--ww-now, light-dark(#d93d42, #f0575c));
+}
+
 /* the event's own parts while its preview is resized */
 .root_isResizeSource {
   visibility: hidden;

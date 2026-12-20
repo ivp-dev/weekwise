@@ -1,5 +1,11 @@
 import {
+  EXTERNAL_DROP_KEY,
   arrangeMonthWeek,
+  canCoverDates,
+  externalDropEvent,
+  getEventPreview,
+  getChangedEventPreview,
+  getExternalDayDrop,
   getMonthLaneCount,
   getEventTimeFrameFromInfo,
   getMonthGrid,
@@ -7,22 +13,32 @@ import {
   getDayTarget,
   getWeekdayNames,
   groupEventsByDay,
+  moveToDay,
   resizeEventDays,
-  toDayMinutes,
+  resolveEventChange,
   type CalendarDate,
   type EventData as CoreEventData,
   type EventKey,
   type EventMap,
+  type EventPreview,
   type MonthBar as CoreMonthBar,
 } from "@weekwise/core";
 
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
 type EventData = CoreEventData<unknown, CalendarDate>;
 
-import { pickDropOperation } from "@weekwise/dnd";
+import { pickDropOperation, type IDragTypes } from "@weekwise/dnd";
+import type { ExternalDrag } from "../types";
 
 import { blockTouchScroll, h, inheritTheme, setDragCursor, trackPointer } from "../dom";
-import { bindEventShortcuts, dragCursorOf, eventDragItems, parseKey, type ViewContext } from "./context";
+import {
+  bindEventShortcuts,
+  dragCursorOf,
+  draggedFromElsewhere,
+  eventDragItems,
+  parseKey,
+  type ViewContext,
+} from "./context";
 
 /** Lanes of events under the day numbers; more events collapse into "+N more". */
 const MAX_LANES = 3;
@@ -99,6 +115,14 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   // lanes that fit into a week row: a short calendar shows more "+N more" instead of cut bars
   let lanes = MAX_LANES;
   let drawn: { eventMap: EventMap<unknown, CalendarDate>; resizingKey?: EventKey } = { eventMap: ctx.eventMap };
+  /** A drag from elsewhere `renderExternalDrop` draws on the day `index` it is over. */
+  let external: {
+    index: number;
+    drag: ExternalDrag;
+    preview: EventPreview<CalendarDate>;
+    /** What `renderExternalDrop` gave for the whole event, drawn first. */
+    first: Node | null;
+  } | null = null;
 
   /** (Re)draws the bars and "+N more" labels of every week from `eventMap`. */
   const drawEvents = (eventMap: EventMap<unknown, CalendarDate>, resizingKey?: EventKey) => {
@@ -110,6 +134,10 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       week.querySelectorAll(":scope > .ww-month__event, :scope > .ww-month__more").forEach((el) => el.remove());
       const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], lanes);
       for (const bar of bars) {
+        if (bar.key === EXTERNAL_DROP_KEY) {
+          if (external) week.append(externalBar(bar, external));
+          continue;
+        }
         const resizable = !ctx.disabled;
         week.append(
           h(
@@ -127,7 +155,13 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
               "data-key": String(bar.key),
               "data-all-day": bar.allDay,
             },
-            ctx.renderEventContent(bar, { isStart: bar.isStart, isEnd: bar.isEnd, allDay: bar.allDay }),
+            ctx.renderEventContent(bar, {
+              isStart: bar.isStart,
+              isEnd: bar.isEnd,
+              allDay: bar.allDay,
+              // resized: where it would be
+              preview: getChangedEventPreview(dateUtils, eventMap.get(bar.key), ctx.eventMap.get(bar.key)),
+            }),
             resizable &&
               bar.isStart &&
               h("div", { class: "ww-month__resize ww-month__resize--start", "data-edge": "start" }),
@@ -147,6 +181,22 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         }
       });
     });
+  };
+  /** The bar of a drag from elsewhere where it would land, drawn by `renderExternalDrop`. */
+  const externalBar = (bar: MonthBar, shown: NonNullable<typeof external>) => {
+    const { drag, preview, first } = shown;
+    shown.first = null;
+    const whole = first && bar.isStart && bar.isEnd ? first : null;
+    return h(
+      "div",
+      {
+        class: `${barClass("ww-month__event", bar)} ww-month__event--resizing`,
+        style: { "--ww-column": bar.column + 1, "--ww-span": bar.span, "--ww-row": bar.lane + 2 },
+        "aria-hidden": "true",
+        "data-external": "",
+      },
+      whole ?? ctx.renderExternalDrop(drag, { isStart: bar.isStart, isEnd: bar.isEnd, allDay: bar.allDay, preview })
+    );
   };
   const body = h("div", { class: "ww-month__body" }, weeks);
   const root = h(
@@ -268,6 +318,31 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   /** The dragged event, the day it was grabbed by, and its ghost under the pointer. */
   let moving: { event: EventData; element: HTMLElement; sourceIndex: number; ghost: HTMLElement } | null = null;
   let over: HTMLElement | null = null;
+  // the types of the drag over the days, read when a day shows a drag from elsewhere
+  let dragTypes: IDragTypes | null = null;
+
+  /** Draws a drag from elsewhere on the day `index` as the event it would make, if `renderExternalDrop` draws it. */
+  const showExternal = (index: number) => {
+    const day = days[index];
+    if (!dragTypes || !day) return;
+    const event = draggedFromElsewhere(ctx);
+    const drop = externalDropEvent(dateUtils, day, getExternalDayDrop(dateUtils, event));
+    const drag: ExternalDrag = { types: dragTypes, event };
+    const preview = getEventPreview(dateUtils, drop);
+    // where it draws nothing, the highlighted day shows where it would land
+    const first = ctx.renderExternalDrop(drag, { isStart: true, isEnd: true, allDay: drop.allDay, preview });
+    if (!first) {
+      hideExternal();
+      return;
+    }
+    external = { index, drag, preview, first };
+    drawEvents(new Map(ctx.eventMap).set(EXTERNAL_DROP_KEY, drop));
+  };
+  const hideExternal = (index?: number) => {
+    if (!external || (index !== undefined && external.index !== index)) return;
+    external = null;
+    drawEvents(ctx.eventMap);
+  };
   const setOver = (cell: HTMLElement | null) => {
     over?.classList.remove("ww-month__day--over");
     over = cell;
@@ -332,28 +407,52 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
           data: { index },
           getDropOperation: (types, allowed) => {
             if (!canEditDay(days[index])) return "cancel";
-            if (ctx.acceptsExternalDrop(types)) return pickDropOperation(allowed, "copy");
+            if (ctx.acceptsExternalDrop(types)) {
+              // an event of another calendar lands on every day it covers
+              const drop = getExternalDayDrop(dateUtils, draggedFromElsewhere(ctx));
+              if (!canCoverDates(dateUtils, days[index], drop, canEditDay)) {
+                hideExternal(index);
+                return "cancel";
+              }
+              dragTypes = types;
+              return pickDropOperation(allowed, "copy");
+            }
             return types.has(ctx.eventDragType) ? "move" : "cancel";
           },
-          onDropMove: () => setOver(cell),
+          onDropMove: () => {
+            if (over === cell) return;
+            setOver(cell);
+            if (!moving) {
+              showExternal(index);
+              return;
+            }
+            // the ghost shows the time the event would have on this day
+            const { event, sourceIndex, ghost } = moving;
+            const move = moveToDay(dateUtils, event, days[sourceIndex], days[index]);
+            ghost.replaceChildren(
+              ctx.renderEventContent(event, {
+                isStart: true,
+                isEnd: true,
+                allDay: event.allDay,
+                preview: move ? resolveEventChange(dateUtils, move.date, move.info, event.allDay) : undefined,
+              })
+            );
+          },
           onDropExit: () => {
             if (over === cell) setOver(null);
+            hideExternal(index);
           },
           onDrop: ({ items }) => {
-            // a drag from elsewhere becomes an all-day event of the day
+            // a drag from elsewhere lands on the day: an event of another calendar keeps its time
+            // and length, anything else becomes an all-day event
             if (!moving) {
-              ctx.dropExternal(days[index], { from: 0, duration: 24 * 60, allDay: true }, items);
+              hideExternal();
+              ctx.dropExternal(days[index], getExternalDayDrop(dateUtils, draggedFromElsewhere(ctx)), items);
               return;
             }
             const { event, sourceIndex } = moving;
-            const target = days[index];
-            const source = days[sourceIndex];
-            const shift = target && source ? toDayMinutes(dateUtils, source, target) / (24 * 60) : 0;
-            if (shift === 0) return;
-            ctx.changeEvent(event.key, dateUtils.addDays(dateUtils.getStartOfDay(event.date), shift), {
-              from: dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date),
-              duration: event.duration,
-            });
+            const move = moveToDay(dateUtils, event, days[sourceIndex], days[index]);
+            if (move) ctx.changeEvent(event.key, move.date, move.info);
           },
         })
       );

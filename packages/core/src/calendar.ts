@@ -475,6 +475,78 @@ export function resolveEventChange<TDate>(
 }
 
 /**
+ * Where an event being moved or resized would be, were it dropped now: the event's content reads
+ * it as `part.preview` to show its new time while it is dragged.
+ */
+export interface EventPreview<TDate = Date> {
+  start: TDate;
+  end: TDate;
+  allDay: boolean;
+}
+
+/** The dates of an event as an {@link EventPreview}: an all-day event covers whole days. */
+export function getEventPreview<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">
+): EventPreview<TDate> {
+  const from = dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date);
+  return resolveEventChange(dateUtils, event.date, { from, duration: event.duration, allDay: event.allDay });
+}
+
+/**
+ * The {@link EventPreview} of an event drawn as `shown` while a gesture changes it, `original`
+ * being the event as it is; `undefined` when the gesture leaves it where it is.
+ */
+export function getChangedEventPreview<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  shown: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay"> | undefined,
+  original: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay"> | undefined
+): EventPreview<TDate> | undefined {
+  if (!shown || !original || shown === original) return undefined;
+  const same =
+    dateUtils.toMillis(shown.date) === dateUtils.toMillis(original.date) &&
+    shown.duration === original.duration &&
+    shown.allDay === original.allDay;
+  return same ? undefined : getEventPreview(dateUtils, shown);
+}
+
+/**
+ * The {@link EventPreview} of a range of the timeline: `[start, end]` in {@link toDayMinutes}
+ * from `origin`, the first visible day.
+ */
+export function getRangePreview<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  origin: TDate,
+  [start, end]: readonly [number, number]
+): EventPreview<TDate> {
+  const dayIndex = Math.floor(start / DAY_MINUTES);
+  const date = fromDayMinutes(dateUtils, origin, dayIndex * DAY_MINUTES);
+  return resolveEventChange(dateUtils, date, { from: start - dayIndex * DAY_MINUTES, duration: end - start });
+}
+
+/**
+ * Where an event dragged from the day `grabbed` to the day `target` of the month goes: it moves
+ * by as many days, its time of day and length kept, whichever of its days it was grabbed by.
+ * `null` when it stays.
+ */
+export function moveToDay<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: Pick<EventData<unknown, TDate>, "date" | "duration">,
+  grabbed: TDate,
+  target: TDate
+): { date: TDate; info: EventChangeInfo } | null {
+  const shift = toDayMinutes(dateUtils, grabbed, target) / DAY_MINUTES;
+  if (shift === 0) return null;
+  return {
+    date: dateUtils.addDays(dateUtils.getStartOfDay(event.date), shift),
+    info: {
+      from: dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date),
+      duration: event.duration,
+    },
+  };
+}
+
+/**
  * Where an event dropped on the day `target` of the row of all-day events goes. An all-day
  * event moves by as many days as it was dragged: it may be grabbed by any of its days,
  * `grabbed`. Another event becomes all-day from `target`, over as many days as it touches.
@@ -669,7 +741,7 @@ export function arrangeEventsByDay<TValue, TDate>(
   days: TDate[],
   bounds: TimeBounds
 ): EventGroup<TValue, TDate>[] {
-  const parts: Omit<MeasuredEventData<TValue, TDate>, "rect">[][] = days.map(() => []);
+  const parts: (Omit<MeasuredEventData<TValue, TDate>, "rect"> & { origin: number })[][] = days.map(() => []);
   const origin = days[0];
 
   if (origin) {
@@ -684,6 +756,8 @@ export function arrangeEventsByDay<TValue, TDate>(
           duration: segment.duration,
           isStart: segment.isStart,
           isEnd: segment.isEnd,
+          // where the event really starts on this day's timeline: before it, for a later day
+          origin: start - segment.dayIndex * DAY_MINUTES - (bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0),
         });
       }
     }
@@ -692,7 +766,14 @@ export function arrangeEventsByDay<TValue, TDate>(
   return days.map((date, idx) => ({
     date,
     events: arrangeRects(
-      parts[idx].map((event) => ({ bag: event, height: event.duration, width: 100, x: 0, y: event.start })),
+      parts[idx].map(({ origin, ...event }) => ({
+        bag: event,
+        height: event.duration,
+        width: 100,
+        x: 0,
+        y: event.start,
+        origin,
+      })),
       100,
       timelineHeight,
       // half an hour shows the title of the event below
@@ -757,12 +838,87 @@ export function resizeEventRange(
       ? [Math.min(pointer, event.end - timeStep), event.end]
       : [event.start, Math.max(pointer, event.start + timeStep)];
 
-  const first = Math.max(Math.floor(range[0] / DAY_MINUTES), 0);
-  const last = Math.min(Math.ceil(range[1] / DAY_MINUTES) - 1, dayCount - 1);
+  return canCoverDays(range, dayCount, canEditDay) ? range : null;
+}
+
+/** Whether `[start, end]`, in {@link toDayMinutes}, reaches past the midnight after its start. */
+export function isMultiDayRange([start, end]: readonly [number, number]): boolean {
+  return end > start && Math.floor(start / DAY_MINUTES) !== Math.ceil(end / DAY_MINUTES) - 1;
+}
+
+/** Whether every one of `dayCount` visible days that `[start, end]` covers can be edited. */
+export function canCoverDays(
+  [start, end]: readonly [number, number],
+  dayCount: number,
+  canEditDay: (dayIndex: number) => boolean
+): boolean {
+  const first = Math.max(Math.floor(start / DAY_MINUTES), 0);
+  const last = Math.min((end > start ? Math.ceil(end / DAY_MINUTES) : first + 1) - 1, dayCount - 1);
   for (let idx = first; idx <= last; idx++) {
-    if (!canEditDay(idx)) return null;
+    if (!canEditDay(idx)) return false;
   }
-  return range;
+  return true;
+}
+
+/**
+ * Whether every day an event at `date` changed by `info` reaches can be edited, as
+ * {@link canCoverDays} does on the timeline: a drop that would cover a disabled day is refused.
+ */
+export function canCoverDates<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  date: TDate,
+  info: EventChangeInfo,
+  canEditDay: (day: TDate) => boolean
+): boolean {
+  const { start, end } = resolveEventChange(dateUtils, date, info);
+  let day = dateUtils.getStartOfDay(start);
+  do {
+    if (!canEditDay(day)) return false;
+    day = dateUtils.addDays(day, 1);
+  } while (dateUtils.isBefore(day, end));
+  return true;
+}
+
+/** A range placed on the timeline, and whether it may go there. */
+export interface PlacedRange {
+  /** `[start, end]` in {@link toDayMinutes} from the first visible day. */
+  range: [number, number];
+  valid: boolean;
+}
+
+/**
+ * Where an event `length` minutes long goes when moved to the pointer, `pointerDay` and
+ * `pointerMinute` (timeline minutes in that day), the point `grab` minutes after its start
+ * kept under the pointer and its start on the nearest step. An event within one day
+ * (`multiDay` false) stays in the pointer's day, inside its editable range; one across
+ * midnight keeps its length and its days, valid only when it may cross days and every
+ * day it covers can be edited. A range that is not valid is where it would be drawn, blocked.
+ */
+export function placeEventRange(
+  length: number,
+  grab: number,
+  multiDay: boolean,
+  pointerDay: number,
+  pointerMinute: number,
+  options: ResizeOptions
+): PlacedRange {
+  const { bounds, timeStep, crossDays, getFrame, canEditDay, dayCount } = options;
+  const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
+  const snap = (m: number) => Math.round(m / timeStep) * timeStep;
+  const dayStart = pointerDay * DAY_MINUTES + offset;
+
+  if (multiDay) {
+    const start = snap(dayStart + pointerMinute - grab);
+    const range: [number, number] = [start, start + length];
+    return { range, valid: crossDays && canCoverDays(range, dayCount, canEditDay) };
+  }
+
+  const [frameTop, frameBottom] = getFrame(pointerDay);
+  const top = Math.min(Math.max(snap(pointerMinute - grab), frameTop), frameBottom - length);
+  return {
+    range: [dayStart + top, dayStart + top + length],
+    valid: canEditDay(pointerDay) && frameBottom - frameTop >= length,
+  };
 }
 
 /** Days shown by the day (1) or week (7) view. */

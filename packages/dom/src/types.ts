@@ -4,12 +4,14 @@ import type {
   DateAdapter,
   EventKey,
   EventOccurrence,
+  EventPreview,
   Recurrence,
   MonthViewOptions as CoreMonthViewOptions,
   YearViewOptions as CoreYearViewOptions,
   DayWeekViewOptions,
   ViewsOption,
   WeekDay,
+  WeekwiseEventDragData,
 } from "@weekwise/core";
 
 import type { DragAndDropApi, DropItem, IDragTypes } from "@weekwise/dnd";
@@ -25,13 +27,16 @@ export type EventContent = string | Node;
  * start or its end. `allDay` is true for an all-day event (see `eventAllDayResolver`): it has no
  * time to show. `occurrence` is set on each occurrence of a recurring event (see
  * `eventRecurrenceResolver`): the item is the series, and `occurrence.start` is this one's start,
- * for its time and for acting on it alone.
+ * for its time and for acting on it alone. `preview` is set while the event is moved or resized:
+ * where it would be, were it dropped now, so the content can show its new time.
  */
 export type EventPart<TDate = Date> = {
   isStart: boolean;
   isEnd: boolean;
   allDay: boolean;
   occurrence?: EventOccurrence<TDate>;
+  /** Where the event would be while it is moved or resized: its new start, end and all-day flag. */
+  preview?: EventPreview<TDate>;
 };
 
 /**
@@ -46,9 +51,19 @@ export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: Even
 /**
  * Something dropped on the calendar from elsewhere: where it landed, and its data. On the
  * timeline it lasts `externalDropDuration`; on a day of the month or of the row of all-day
- * events it is all-day. Read `items` with `getText(type)` (or `getFile()` for a file).
+ * events it is all-day. An event of another calendar on the same `dragAndDrop` store lands as a
+ * move would: on the timeline it keeps its length and the point it was grabbed at stays under the
+ * pointer, one across midnight reaching into the days after (refused where a time frame leaves
+ * out the hours it passes); in the row it keeps its days, and on a day of the month its time of
+ * day too. Read `items` with `getText(type)` (or `getFile()` for a file).
  */
 export type ExternalDrop<TDate = Date> = { start: TDate; end: TDate; allDay: boolean; items: DropItem[] };
+
+/**
+ * A drag from elsewhere over the calendar, for `renderExternalDrop`: its types, and the event of
+ * another calendar on the same store that it carries (`WEEKWISE_EVENT_TYPE`), if any.
+ */
+export type ExternalDrag = { types: IDragTypes; event: WeekwiseEventDragData | null };
 
 /** What the month view's `renderDay` may return: content, or nothing to leave the day plain. */
 export type MonthDayContent = EventContent | null | undefined;
@@ -177,6 +192,18 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   onExternalDrop?: (drop: ExternalDrop<TDate>) => void;
   /** Minutes a drop from elsewhere lasts on the timeline. Defaults to `60`. */
   externalDropDuration?: number;
+  /**
+   * Content of a drag from elsewhere where it would land, on the timeline or on a day of the
+   * month: drawn as a moved event is, in every day it reaches, so an event of another calendar
+   * looks as itself there.
+   * `part.preview` is where it would be. Without it, or when it returns nothing, the place is
+   * highlighted instead. Strings are inserted as text.
+   */
+  renderExternalDrop?: (
+    drag: ExternalDrag,
+    view: CalendarView,
+    part: EventPart<TDate>
+  ) => EventContent | null | undefined;
   /**
    * The drag and drop store of the page (`createDragAndDropApi({ input: "pointer" })` of
    * `@weekwise/dnd`), taken when the calendar is created: the page's drag sources drop on the

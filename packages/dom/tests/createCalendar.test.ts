@@ -590,6 +590,58 @@ describe("pointer interactions", () => {
   });
 });
 
+describe("where an event would be, shown in it while it changes", () => {
+  const hhmm = (date: Date) => date.toTimeString().slice(0, 5);
+  /** The title, and the day and times a gesture would give it. */
+  const renderEvent: CalendarOptions<Item>["renderEvent"] = (item, _view, { preview }) =>
+    preview
+      ? `${item.title} ${preview.start.getDate()} ${hhmm(preview.start)}-${preview.end.getDate()} ${hhmm(preview.end)}`
+      : item.title;
+
+  beforeEach(() => {
+    mockLayout();
+    vi.setSystemTime(NOW);
+  });
+
+  it("gives the new time to the ghost of an event moved on the timeline, not to the event", () => {
+    mount({ renderEvent });
+    pointer("pointerdown", $(".ww-event[data-key='b'] .ww-event__content"), 350, 850);
+    pointer("pointermove", document, 450, 880);
+    pointer("pointermove", document, 550, 910);
+    expect($(".ww-event--ghost").textContent).toBe("Review 18 15:00-18 16:00");
+    expect($(".ww-event[data-key='b']").textContent).toBe("Review");
+    pointer("pointerup", document, 550, 910);
+  });
+
+  it("gives the new time to an event resized on the timeline", () => {
+    mount({ renderEvent });
+    pointer("pointerdown", $(".ww-event[data-key='b'] .ww-event__resize--bottom"), 350, 900);
+    pointer("pointermove", document, 350, 930);
+    pointer("pointermove", document, 350, 960);
+    expect($(".ww-event--ghost").textContent).toBe("Review 16 14:00-16 16:00");
+    pointer("pointerup", document, 350, 960);
+  });
+
+  it("gives the day it is over to an event moved in the month view", () => {
+    mount({ view: "month", renderEvent });
+    pointer("pointerdown", $(".ww-month__event[data-key='a']"), ...monthPoint("16"));
+    pointer("pointermove", document, ...monthPoint("21"));
+    pointer("pointermove", document, ...monthPoint("22"));
+    const ghost = document.querySelector(".ww-month__event--ghost");
+    expect(ghost?.textContent).toBe("Standup 22 09:00-22 09:30");
+    pointer("pointerup", document, ...monthPoint("22"));
+  });
+
+  it("gives the new days to an event stretched in the month view", () => {
+    mount({ view: "month", renderEvent });
+    pointer("pointerdown", $(".ww-month__event[data-key='a'] .ww-month__resize--end"), ...monthPoint("16"));
+    pointer("pointermove", document, ...monthPoint("17"));
+    pointer("pointermove", document, ...monthPoint("18"));
+    expect($(".ww-month__event[data-key='a']").textContent).toBe("Standup 16 09:00-18 09:30");
+    pointer("pointerup", document, ...monthPoint("18"));
+  });
+});
+
 describe("touch", () => {
   const HOLD = 500;
 

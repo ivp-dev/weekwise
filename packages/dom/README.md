@@ -61,7 +61,7 @@ event snaps back.
 | Drop an all-day event on the timeline | `onEventChange` (one hour, `{ allDay: false }`) |
 | Drop an event of the timeline in the row of all-day events | `onEventChange` (whole days, `{ allDay: true }`) |
 | Drop an item of the page, text or files of another app, or an event of another calendar | `onExternalDrop`, when `acceptExternalDrop` takes it |
-| Drag an event onto a drop target of the page (shared `dragAndDrop` store) | the target gets `WEEKWISE_EVENT_TYPE` JSON: `{ key, start, end, allDay }` |
+| Drag an event onto a drop target of the page (shared `dragAndDrop` store) | the target gets `WEEKWISE_EVENT_TYPE` JSON: `{ key, start, end, allDay, grab? }` (`grab`: minutes from the start to where it was grabbed on the timeline) |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit` |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete` |
 | <kbd>Esc</kbd> during a drag | cancels it |
@@ -76,7 +76,7 @@ event snaps back.
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
 | `eventAllDayResolver` | `(item) => boolean` | Tells an all-day event: it shows in a row above the timeline. Without it there is no row. |
 | `eventRecurrenceResolver` | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see Recurring events). Each occurrence on screen is an event of its own. |
-| `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence? }`) says which part of the event is drawn, and which occurrence of a recurring event. |
+| `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
@@ -94,8 +94,9 @@ event snaps back.
 | `onEventChange` | `(item, start, end, { allDay, occurrence }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. |
 | `onEventCreate` | `(start, end, { allDay }) => void` | A new event was drawn, or a day was double-clicked. |
 | `acceptExternalDrop` | `(types) => boolean` | Whether the calendar takes a drag from elsewhere, by its types (`types.has(type)`): an item of the page dragged with the `dragAndDrop` store, an event of another calendar (`WEEKWISE_EVENT_TYPE`), or text or files from another app. Without it the calendar takes none. |
-| `onExternalDrop` | `({ start, end, allDay, items }) => void` | Something `acceptExternalDrop` took was dropped: on the timeline it lasts `externalDropDuration` from the step under the pointer, on a day of the month or of the row of all-day events it is all-day. Read `items` with `getText(type)` or `getFile()`. |
-| `externalDropDuration` | `number` | Minutes a drop from elsewhere lasts on the timeline (defaults to `60`). |
+| `onExternalDrop` | `({ start, end, allDay, items }) => void` | Something `acceptExternalDrop` took was dropped: on the timeline it lasts `externalDropDuration` from the step under the pointer, on a day of the month or of the row of all-day events it is all-day. An event of another calendar on the same store keeps its length (on the timeline, with the point it was grabbed at under the pointer, across midnight into the days after), its days, and on a month day its time; it is not cut to fit, so it is refused over hours a time frame leaves out or over a disabled day it would reach. Read `items` with `getText(type)` or `getFile()`. |
+| `externalDropDuration` | `number` | Minutes a drop from elsewhere lasts on the timeline (defaults to `60`); an event of another calendar keeps its own. |
+| `renderExternalDrop` | `(drag, view, part) => string \| Node \| null` | Content of a drag from elsewhere where it would land, on the timeline or on a day of the month, drawn as a moved event is, in every day it reaches. `drag` is `{ types, event }`, `event` the `WEEKWISE_EVENT_TYPE` data of another calendar's event or `null`; `part.preview` is where it would be. Returning nothing highlights the place instead. |
 | `dragAndDrop` | `DragAndDropApi` | The page's drag and drop store (`createDragAndDropApi({ input: "pointer" })`), taken when the calendar is created: the page's drag sources drop on the calendar, its events on the page's drop targets. Defaults to a store of its own. |
 | `onEventEdit` | `(item, occurrence?) => void` | An event was double-clicked or Enter was pressed on it; `occurrence` for a recurring event. |
 | `onEventDelete` | `(item, occurrence?) => void` | Delete was pressed on an event; `occurrence` for a recurring event. |

@@ -34,6 +34,20 @@ This is the place for validation, server calls and undo. The last argument of bo
 | Drag an event onto a drop target of the page | the target gets the event as `WEEKWISE_EVENT_TYPE` JSON: see [Events dragged out](#events-dragged-out) |
 | <kbd>Esc</kbd> during a drag | cancels it |
 
+## The new time while dragging
+
+While an event is moved or resized, the calendar draws it where it would go, in every day it
+reaches. `renderEvent` draws it there too, so the item's own dates would show the old time: the
+part it gets says where the event would be instead, as `part.preview` (`{ start, end, allDay }`).
+It is set only during the gesture.
+
+```ts
+renderEvent: (item, view, part) => {
+  const { start, end } = part.preview ?? item;
+  return `${item.title} ${format(start)}–${format(end)}`;
+};
+```
+
 ## Drops from elsewhere
 
 The calendar takes a drag it did not start when `acceptExternalDrop(types)` says so, by the
@@ -79,6 +93,22 @@ dnd.getState().registerDragSource(taskElement, {
 />;
 ```
 
+While it is over the timeline or a day of the month, the place it would land is highlighted.
+With `renderExternalDrop(drag, view, part)` it is drawn instead as a moved event is, in every day
+it reaches: `drag` holds its `types` and, for an event of another calendar, its
+`WEEKWISE_EVENT_TYPE` data as `event`; `part.preview` is where it would be. Calendars that share
+their items can draw each other's events as themselves:
+
+```tsx
+<Calendar
+  renderExternalDrop={(drag, view, part) => {
+    const item = drag.event && otherItems.find((item) => item.id === drag.event?.key);
+    return item ? renderEvent(item, view, part) : null;
+  }}
+  {...rest}
+/>
+```
+
 The DOM package takes the same options:
 
 ```ts
@@ -96,7 +126,8 @@ createCalendar(element, {
 
 With a shared `dragAndDrop` store, an event dragged off the calendar drops on the page's drop
 targets too. It carries `WEEKWISE_EVENT_TYPE` (`application/x-weekwise-event`) as JSON
-`{ key, start, end, allDay }`, with `start` and `end` in milliseconds since the epoch.
+`{ key, start, end, allDay, grab? }`, with `start` and `end` in milliseconds since the epoch and
+`grab` the minutes from the start to the point an event grabbed on the timeline was grabbed at.
 `onEventChange` is not called: the target handles the drop.
 
 ```ts
@@ -115,7 +146,15 @@ dnd.getState().registerDropTarget(trashElement, {
 ```
 
 Each calendar moves only its own events. Calendars that share a store take each other's events
-as drops from elsewhere, when their `acceptExternalDrop` takes `WEEKWISE_EVENT_TYPE`.
+as drops from elsewhere, when their `acceptExternalDrop` takes `WEEKWISE_EVENT_TYPE`. Such an
+event lands as a move would: on the timeline it keeps its length, and the point it was grabbed
+at stays under the pointer. An event across midnight lands whole, reaching into the days after.
+In the row of all-day events an all-day event keeps its days, and on a day of the month an event
+keeps its time of day and length.
+
+Since it keeps its length, such an event is not cut to fit: it cannot be dropped where a time
+frame leaves out hours it would take, or where a day it would reach is disabled. An event longer
+than the hours `timeFrame` shows cannot be dropped on the timeline at all.
 
 ## The selected day
 

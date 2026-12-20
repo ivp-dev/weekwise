@@ -1,6 +1,10 @@
 import {
   arrangeAllDayRow,
+  canCoverDates,
+  getExternalAllDayDrop,
+  getExternalDropDays,
   dropInAllDayRow,
+  getChangedEventPreview,
   getEventTimeFrameFromInfo,
   isPastDay,
   resizeEventDays,
@@ -16,7 +20,15 @@ import {
 import { pickDropOperation, type DropItem } from "@weekwise/dnd";
 
 import { blockTouchScroll, chevron, h, setDragCursor, trackPointer } from "../dom";
-import { bindEventShortcuts, dragCursorOf, draggedEvent, eventDragItems, parseKey, type ViewContext } from "./context";
+import {
+  bindEventShortcuts,
+  dragCursorOf,
+  draggedEvent,
+  draggedFromElsewhere,
+  eventDragItems,
+  parseKey,
+  type ViewContext,
+} from "./context";
 
 type EventData = CoreEventData<unknown, CalendarDate>;
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
@@ -25,6 +37,8 @@ type MonthBar = CoreMonthBar<unknown, CalendarDate>;
 export const ALL_DAY_COLLAPSED_LANES = 2;
 
 const DAY_MINUTES = 24 * 60;
+/** A bar of an event in the row: the store's drag source, and what a press or a shortcut acts on. */
+const EVENT_SELECTOR = ".ww-allday__event[data-key]";
 
 /** A change of an event: its day and the minutes into it, as `ctx.changeEvent` takes it. */
 export type DayChange = { date: CalendarDate; info: EventChangeInfo };
@@ -159,7 +173,13 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
           h(
             "span",
             { class: "ww-allday__content" },
-            ctx.renderEventContent(bar, { isStart: bar.isStart, isEnd: bar.isEnd, allDay: true })
+            ctx.renderEventContent(bar, {
+              isStart: bar.isStart,
+              isEnd: bar.isEnd,
+              allDay: true,
+              // moved or resized: where it would be
+              preview: getChangedEventPreview(dateUtils, next.eventMap.get(bar.key), ctx.eventMap.get(bar.key)),
+            })
           ),
           resizable &&
             bar.isStart &&
@@ -294,24 +314,30 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     return change;
   };
 
-  /** Shows the day under `x` that a drag from elsewhere would become an all-day event of. */
+  /**
+   * Shows the days from the one under `x` that a drag from elsewhere would become an all-day event
+   * of: an all-day event of another calendar keeps its days, anything else covers one.
+   */
   const showExternal = (x: number) => {
     const index = dayIndexAt(x);
     const day = days[index];
-    const key = canDrop(day) ? `external:${index}` : "";
-    if (drawn !== key)
-      draw(day && key ? { eventMap: ctx.eventMap, draft: [index, index] } : { eventMap: ctx.eventMap });
+    const data = draggedFromElsewhere(ctx);
+    const info = getExternalAllDayDrop(data);
+    const span = getExternalDropDays(data);
+    // an all-day event of another calendar lands on every day it covers
+    const can = canDrop(day) && canCoverDates(dateUtils, day, info, canCreate);
+    const key = can ? `external:${index}:${span}` : "";
+    const last = Math.min(index + span, days.length) - 1;
+    if (drawn !== key) draw(day && key ? { eventMap: ctx.eventMap, draft: [index, last] } : { eventMap: ctx.eventMap });
     drawn = key;
-    drop = canDrop(day)
-      ? (items) => ctx.dropExternal(day, { from: 0, duration: DAY_MINUTES, allDay: true }, items)
-      : null;
+    drop = can && day ? (items) => ctx.dropExternal(day, info, items) : null;
     return drop !== null;
   };
 
   if (!ctx.disabled) {
     ctx.onCleanup(
       registerDragSource(row, {
-        selector: ".ww-allday__event[data-key]",
+        selector: EVENT_SELECTOR,
         getItems: (source) => eventDragItems(ctx, source),
         getAllowedDropOperations: () => ["move"],
         onDragStart: ({ source, x }) => {
@@ -392,7 +418,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     const target = down.target as Element;
     if (target.closest(".ww-allday__label, .ww-allday__more")) return;
 
-    const element = target.closest<HTMLElement>(".ww-allday__event[data-key]");
+    const element = target.closest<HTMLElement>(EVENT_SELECTOR);
     const event = element ? ctx.eventMap.get(parseKey(element, ctx)) : undefined;
     if (element && event) {
       const handle = target.closest<HTMLElement>(".ww-allday__resize");
@@ -419,7 +445,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     if (canCreate(day)) ctx.createEvent(day, { from: 0, duration: DAY_MINUTES, allDay: true });
   });
 
-  bindEventShortcuts(row, ".ww-allday__event[data-key]", ctx);
+  bindEventShortcuts(row, EVENT_SELECTOR, ctx);
 
   return { element: row };
 }
