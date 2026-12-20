@@ -1,10 +1,10 @@
 import { blockTouchScroll, trackPointer, type PointerGesture } from "../src";
 
-function pointer(target: EventTarget, type: string, clientX = 0, clientY = 0, pointerType = "mouse") {
+function pointer(target: EventTarget, type: string, clientX = 0, clientY = 0, pointerType = "mouse", pointerId = 1) {
   const event = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
-    pointerId: 1,
+    pointerId,
     isPrimary: true,
     button: 0,
     pointerType,
@@ -57,6 +57,19 @@ describe("trackPointer", () => {
     // no longer followed
     pointer(document, "pointermove", 20, 0);
     expect(session.onMove).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels on its own pointer's cancel, not on another pointer's", () => {
+    const session = gesture();
+    trackPointer(pointer(element, "pointerdown", 0, 0, "touch"), 4, session);
+    pointer(document, "pointermove", 10, 0, "touch");
+
+    // a second finger's pan
+    pointer(document, "pointercancel", 50, 50, "touch", 2);
+    expect(session.onCancel).not.toHaveBeenCalled();
+
+    pointer(document, "pointercancel", 10, 0, "touch");
+    expect(session.onCancel).toHaveBeenCalledTimes(1);
   });
 
   it("ends a press that never moved without a gesture", () => {

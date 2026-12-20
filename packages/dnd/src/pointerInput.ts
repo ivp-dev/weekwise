@@ -127,14 +127,14 @@ class PointerDrag {
   private _begin() {
     const context = this._context;
     const source = this._source;
-    this._items = this._options.getItems(source);
+    const start = pointOf(this._down);
+    this._items = this._options.getItems(source, start);
     this._types = new ItemDragTypes(this._items);
     this._allowedBits = operationsToBits(this._options.getAllowedDropOperations?.(source));
     context.cancelDragEndAfterDrop();
     context.resetEnterLeave();
     this._doc.getSelection()?.removeAllRanges();
 
-    const start = pointOf(this._down);
     context.setDroppable({ allowedOperations: this._allowedBits });
     context.setDraggable({ isDragging: true, dragTargets: new Map([[source, this._items]]), ...start });
     this._options.onDragStart?.({ type: "dragstart", ...start, source });

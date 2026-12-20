@@ -127,7 +127,7 @@ apps; the sources keep their touch scrolling.
 | Option | Description |
 | --- | --- |
 | `selector` | Makes the element a container of sources: a drag starts from the element in it that matches, and a press elsewhere in it starts nothing. |
-| `getItems(source)` | Items being dragged from `source`, the element dragged. Each item maps types (usually mime types) to string data. |
+| `getItems(source, point)` | Items being dragged from `source`, the element dragged, grabbed at `point` (where the drag started, in client coordinates). Each item maps types (usually mime types) to string data. |
 | `getAllowedDropOperations(source)` | `("move" \| "copy" \| "link")[]`. All of them when omitted. |
 | `onDragStart(e)`, `onDragMove(e)` | Pointer position in `e.x`, `e.y` (viewport pixels); the element dragged in `e.source`. |
 | `onDragEnd(e)` | Called once per drag, with the operation the drop used in `e.dropOperation`, or `"cancel"`. |

@@ -118,8 +118,11 @@ export type RegisterDragSourceOptions = {
   onDragMove?: (e: DragMoveEvent) => void;
   /** Handler that is called when the drag operation is ended, either as a result of a drop or a cancellation. */
   onDragEnd?: (e: DragEndEvent) => void;
-  /** A function that returns the items being dragged from `source`, the element dragged. */
-  getItems: (source: HTMLElement) => DragItem[];
+  /**
+   * A function that returns the items being dragged from `source`, the element dragged, grabbed at
+   * `point` (where the drag started, in client coordinates).
+   */
+  getItems: (source: HTMLElement, point: Coordinates) => DragItem[];
   /** Function that returns the drop operations that are allowed for the dragged items. If not provided, all drop operations are allowed. */
   getAllowedDropOperations?: (source: HTMLElement) => DropOperation[];
 };
@@ -201,6 +204,8 @@ export type DragAndDropState = {
   overlay: OverlayState;
 };
 
+// any, not unknown: an app reads the data of its own targets, e.g. `dropTargets.get(el).date`
+// oxlint-disable-next-line typescript/no-explicit-any
 type AnyData = Record<string, any>;
 
 export type DropTargetData<T = AnyData> = T & AnyData;

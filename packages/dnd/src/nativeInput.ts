@@ -2,7 +2,7 @@ import { BITS_TO_EFFECT_ALLOWED } from "./const";
 import type { DragAndDropContext } from "./context";
 import { listen, sourceOf } from "./dom";
 import type { DragInput } from "./input";
-import type { RegisterDragSourceOptions } from "./types";
+import type { DragItem, RegisterDragSourceOptions } from "./types";
 import { getFallbackImage, operationsToBits, pointOf, writeToDataTransfer } from "./utils";
 
 /** The browser's drag and drop: a drag can leave the page and carry its data to other apps. */
@@ -20,8 +20,9 @@ function registerNativeDragSource(
   element: HTMLElement,
   options: RegisterDragSourceOptions
 ): () => void {
-  // the element dragged, from dragstart to dragend
-  let dragged: HTMLElement | null = null;
+  // the element dragged, from dragstart to dragend, and its items, read once where it was grabbed:
+  // a source may measure the point against a layout that scrolls as the drag goes on
+  let dragged: { source: HTMLElement; items: DragItem[] } | null = null;
 
   return listen(element, {
     dragstart(e) {
@@ -39,8 +40,9 @@ function registerNativeDragSource(
         throw new Error("A drag source must be inside the element registered with registerRootElement");
       }
 
-      dragged = source;
-      const items = options.getItems(source);
+      const grabbed = pointOf(e);
+      const items = options.getItems(source, grabbed);
+      dragged = { source, items };
       context.sources.add(source, items);
 
       const allowedOperations = operationsToBits(options.getAllowedDropOperations?.(source));
@@ -53,10 +55,10 @@ function registerNativeDragSource(
       watcher.dragStart(e, options, source);
 
       context.setDroppable({ allowedOperations });
-      context.setDraggable(pointOf(e));
+      context.setDraggable(grabbed);
     },
     drag() {
-      if (dragged) context.sources.add(dragged, options.getItems(dragged));
+      if (dragged) context.sources.add(dragged.source, dragged.items);
     },
     dragend(e) {
       // options.onDragEnd is invoked by DragSourceWatcher

@@ -112,6 +112,18 @@ describe("createDragAndDropApi", () => {
     expect(onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ dropOperation: "move" }));
   });
 
+  it("reads the items once, where the drag started, however long it goes on", () => {
+    const getItems = vi.fn(() => [{ event: "data" }]);
+    registerSource({ getItems });
+
+    fire(source, "dragstart", dt, { clientX: 3, clientY: 4 });
+    fire(source, "drag", dt, { clientX: 30, clientY: 40 });
+    fire(source, "drag", dt, { clientX: 50, clientY: 60 });
+
+    expect(getItems).toHaveBeenCalledTimes(1);
+    expect(getItems).toHaveBeenCalledWith(source, { x: 3, y: 4 });
+  });
+
   it("reports pointer coordinates in onDropMove", () => {
     registerSource();
     const a = registerTarget(targetA);
@@ -322,6 +334,16 @@ describe("createDragAndDropApi with pointer input", () => {
     api.getState().registerDropTarget(element, { data, ...callbacks });
     return callbacks;
   }
+
+  it("reads the items of the source with the point it was grabbed at", () => {
+    const getItems = vi.fn(() => [{ event: "data" }]);
+    api.getState().registerDragSource(source, { getItems });
+
+    pointer(source, "pointerdown", 10, 15);
+    pointer(source, "pointermove", 20, 30);
+
+    expect(getItems).toHaveBeenCalledWith(source, { x: 10, y: 15 });
+  });
 
   it("marks drag sources as not natively draggable", () => {
     expect(api.getState().draggable.attributes).toEqual({ draggable: false, "data-drag-source": "" });
