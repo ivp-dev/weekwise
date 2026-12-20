@@ -97,7 +97,7 @@ export function trackPointer(
     tracking = false;
     doc.removeEventListener("pointermove", handleMove);
     doc.removeEventListener("pointerup", handleUp);
-    doc.removeEventListener("pointercancel", handleCancel);
+    doc.removeEventListener("pointercancel", handlePointerCancel);
     doc.removeEventListener("keydown", handleKey, true);
     gesture.onStop?.();
   }
@@ -125,6 +125,11 @@ export function trackPointer(
     if (started) gesture.onEnd(e);
   }
 
+  // another pointer's cancel, as a second finger's pan, is not this gesture's
+  function handlePointerCancel(e: PointerEvent) {
+    if (e.pointerId === down.pointerId) handleCancel();
+  }
+
   function handleCancel() {
     // once: an abort after the gesture ended cancels nothing
     const active = tracking && started;
@@ -141,7 +146,7 @@ export function trackPointer(
 
   doc.addEventListener("pointermove", handleMove);
   doc.addEventListener("pointerup", handleUp);
-  doc.addEventListener("pointercancel", handleCancel);
+  doc.addEventListener("pointercancel", handlePointerCancel);
   doc.addEventListener("keydown", handleKey, true);
 
   return {

@@ -133,35 +133,23 @@ export function readFromDataTransfer(dataTransfer: DataTransfer) {
         // as a type, the mime type is unknown. Map to a generic mime type instead.
         stringItems.set(item.type || GENERIC_TYPE, dataTransfer.getData(item.type));
       } else if (item.kind === "file") {
-        // Despite the name, webkitGetAsEntry is also implemented in Firefox and Edge.
-        // In the future, we may use getAsFileSystemHandle instead, but that's currently
-        // only implemented in Chrome.
-        if (item && typeof item.webkitGetAsEntry === "function") {
-          const entry: FileSystemEntry | null = item.webkitGetAsEntry();
+        // Despite the name, webkitGetAsEntry is also implemented in Firefox and Edge: it tells a
+        // directory from a file. In the future, we may use getAsFileSystemHandle instead, but
+        // that's currently only implemented in Chrome.
+        const entry: FileSystemEntry | null =
+          typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null;
+        if (entry?.isDirectory) {
+          items.push(createDirectoryItem(entry));
+          continue;
+        }
 
-          if (!entry) {
-            // For some reason, Firefox includes an item with type image/png when copy
-            // and pasting any file or directory (no matter the type), but returns `null` for both
-            // item.getAsFile() and item.webkitGetAsEntry(). Safari works as expected. Ignore this
-            // item if this happens. See https://bugzilla.mozilla.org/show_bug.cgi?id=1699743.
-            // This was recently fixed in Chrome Canary: https://bugs.chromium.org/p/chromium/issues/detail?id=1175483.
-            continue;
-          }
-
-          if (entry.isFile) {
-            const file = item.getAsFile();
-            if (file) {
-              items.push(createFileItem(file));
-            }
-          } else if (entry.isDirectory) {
-            items.push(createDirectoryItem(entry));
-          }
-        } else {
-          const file = item.getAsFile();
-          if (file) {
-            items.push(createFileItem(file));
-          }
-          // Assume it's a file.
+        // A file, or an item with no entry: a file a page put in the data transfer has none.
+        // Firefox includes an item with type image/png when copy and pasting any file or
+        // directory, with neither an entry nor a file: it is left out
+        // (https://bugzilla.mozilla.org/show_bug.cgi?id=1699743).
+        const file = item.getAsFile();
+        if (file) {
+          items.push(createFileItem(file));
         }
       }
     }
@@ -201,27 +189,31 @@ function createDirectoryItem(entry: FileSystemEntry): DirectoryDropItem {
 async function* getEntries(item: FileSystemDirectoryEntry): AsyncIterable<FileDropItem | DirectoryDropItem> {
   const reader = item.createReader();
 
-  // We must call readEntries repeatedly because there may be a limit to the
-  // number of entries that are returned at once.
-  let entries: FileSystemEntry[];
-  do {
-    // each readEntries call continues where the previous one stopped, so they cannot run in parallel
+  // readEntries gives the entries in batches, until an empty one: each call continues where the
+  // previous one stopped, so the batches cannot be read in parallel
+  for (;;) {
     // oxlint-disable-next-line no-await-in-loop
-    entries = await new Promise((resolve, reject) => {
-      reader.readEntries(resolve, reject);
-    });
+    const batch = await readBatch(reader);
+    if (!batch) return;
+    yield* batch;
+  }
+}
 
-    for (const entry of entries) {
-      if (entry.isFile) {
-        // entries are yielded one by one as the consumer asks for them
-        // oxlint-disable-next-line no-await-in-loop
-        const file = await getEntryFile(entry as FileSystemFileEntry);
-        yield createFileItem(file);
-      } else if (entry.isDirectory) {
-        yield createDirectoryItem(entry);
-      }
-    }
-  } while (entries.length > 0);
+/**
+ * The next batch of a directory's entries as items, `null` past the last one. Its files are asked
+ * for at once: a File is a handle, its content is read later. A file that cannot be read (removed
+ * since) is left out, as are entries neither file nor directory.
+ */
+async function readBatch(reader: FileSystemDirectoryReader): Promise<(FileDropItem | DirectoryDropItem)[] | null> {
+  const entries = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+  if (entries.length === 0) return null;
+  const results = await Promise.allSettled(
+    entries.map(async (entry) => {
+      if (entry.isFile) return createFileItem(await getEntryFile(entry as FileSystemFileEntry));
+      return entry.isDirectory ? createDirectoryItem(entry) : null;
+    })
+  );
+  return results.flatMap((result) => (result.status === "fulfilled" && result.value ? [result.value] : []));
 }
 
 function getEntryFile(entry: FileSystemFileEntry): Promise<File> {
