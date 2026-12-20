@@ -177,6 +177,12 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       return undefined;
     }
 
+    /** Whether the event drawn at `transform` lies in the day's time frame, all of it. */
+    const fitsTimeFrame = ({ top, height }: { top: number; height: number }) => {
+      const [frameTop, frameBottom] = getTimeFrame(targetDate).map((x) => x * pxPerMinute);
+      return top >= frameTop && top + height <= frameBottom;
+    };
+
     const dropTargetData: DayWeekViewDropTargetData = { date: targetDate, allDay: false };
     return register(dropTargetElement, {
       data: dropTargetData,
@@ -194,6 +200,11 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         );
 
         const transform = getTransform();
+        // the operation was resolved on the move before: the place drawn now decides
+        if (preventOutBoundsChanges && !fitsTimeFrame(transform)) {
+          actions.stop({ x: e.x, y: e.y });
+          return;
+        }
         const top = toTimelineMinutes(transform.top, pxPerMinute, timeStep);
         const height = toTimelineMinutes(transform.height, pxPerMinute, timeStep);
         const offset = hideMinMaxTime ? hourMin * 60 : 0;
@@ -242,12 +253,8 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
             return "cancel";
           }
 
-          const [top, bottom] = getTimeFrame(targetDate).map((x) => x * pxPerMinute);
-
-          const transform = getTransform();
-          if (transform.y < top || transform.y > bottom || (isToday && transform.height > bottom - top)) {
-            return "cancel";
-          }
+          // the overlay is under the pointer: the event goes where it is drawn, if all of it fits
+          if (!fitsTimeFrame(getTransform())) return "cancel";
         }
 
         return allowedOperations[0];

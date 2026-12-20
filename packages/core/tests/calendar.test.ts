@@ -23,6 +23,7 @@ import {
   formatNowOffset,
   formatTimelineRange,
   fromDayMinutes,
+  placeEventRange,
   resizeEventRange,
   splitIntoDays,
   toDayMinutes,
@@ -471,6 +472,30 @@ describe("events across midnight", () => {
       DAY + 8 * 60,
       DAY + 660,
     ]);
+  });
+
+  it("places a moved event inside the time frame, or under the pointer when it follows it", () => {
+    const options = resize({ getFrame: () => [8 * 60, 19 * 60], canEditDay: (day) => day !== 2 });
+    // grabbed at its start, an hour long, the pointer at 18:30 of Tuesday
+    expect(placeEventRange(60, 0, false, 1, 18 * 60 + 30, options)).toEqual({
+      range: [DAY + 18 * 60, DAY + 19 * 60],
+      valid: true,
+    });
+    expect(placeEventRange(60, 0, false, 1, 18 * 60 + 30, options, true)).toEqual({
+      range: [DAY + 18 * 60 + 30, DAY + 19 * 60 + 30],
+      valid: false,
+    });
+    expect(placeEventRange(60, 0, false, 1, 10 * 60, options, true)).toEqual({
+      range: [DAY + 10 * 60, DAY + 11 * 60],
+      valid: true,
+    });
+    // a day that cannot be edited: under the pointer, blocked
+    expect(placeEventRange(60, 0, false, 2, 10 * 60, options, true)).toEqual({
+      range: [2 * DAY + 10 * 60, 2 * DAY + 11 * 60],
+      valid: false,
+    });
+    // kept inside the timeline
+    expect(placeEventRange(60, 0, false, 1, 23 * 60 + 30, options, true).range).toEqual([DAY + 23 * 60, 2 * DAY]);
   });
 
   it("shows the end's date in the preview label when it is another day", () => {

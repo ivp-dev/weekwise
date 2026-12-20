@@ -204,3 +204,45 @@ test("drops a month event on a day where the pointer is over another event's but
 
   await expect.poll(() => column(standup)).toBe(reviewDay);
 });
+
+test("draws a dragged event under the pointer, blocked, over days it cannot go to", async ({ page }) => {
+  // May 2024 is in the past, and a time frame keeps edits out of the past: no day takes the event.
+  // Tall enough for the whole day: the timeline does not scroll under the pointer.
+  await page.setViewportSize({ width: 1280, height: 1800 });
+  await page.goto("/?story=calendar--working-hours");
+  const event = page.locator("[data-drag-source]", { hasText: "Morning standup" });
+  const before = await boxOf(event);
+  const columns = page.locator("[data-day-index]");
+  const first = await boxOf(columns.nth(0));
+  const second = await boxOf(columns.nth(1));
+  const hour = first.height / 24;
+  // the drag overlay: placed in pixels, unlike the events of the timeline
+  const overlay = page.locator('div[class*="root_isDragging"][style*="px"]');
+
+  const x = before.x + before.width / 2;
+  const grabbedAt = before.y + 10;
+  await page.mouse.move(x, grabbedAt);
+  await page.mouse.down();
+  // on its own day, three hours later
+  await page.mouse.move(x, grabbedAt + 3 * hour, { steps: 10 });
+  await expect(overlay).toHaveClass(/root_isBlocked/);
+  let box = await boxOf(overlay);
+  expect(Math.abs(box.y - (before.y + 3 * hour))).toBeLessThan(hour / 2);
+
+  // the next day, the same time: it moves along with the pointer
+  await page.mouse.move(x + second.x - first.x, grabbedAt + 3 * hour, { steps: 10 });
+  box = await boxOf(overlay);
+  expect(Math.abs(box.x - second.x)).toBeLessThan(5);
+  expect(Math.abs(box.y - (before.y + 3 * hour))).toBeLessThan(hour / 2);
+  await expect(overlay).toHaveClass(/root_isBlocked/);
+
+  // past the end of the time frame, at 21:00: still under the pointer, not held at its end
+  const at21 = first.y + 21 * hour;
+  await page.mouse.move(x + second.x - first.x, at21 + 10, { steps: 10 });
+  box = await boxOf(overlay);
+  expect(Math.abs(box.y - at21)).toBeLessThan(hour / 2);
+
+  await page.mouse.up();
+  // nothing moved
+  await expect.poll(async () => (await boxOf(event)).y).toBeCloseTo(before.y, 0);
+});
