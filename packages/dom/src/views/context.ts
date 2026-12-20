@@ -1,7 +1,7 @@
 import type { DragAndDropApi, DragAndDropState, DropItem, IDragTypes } from "@weekwise/dnd";
 
-import type { EventPart } from "../types";
-import { getEventDragData, WEEKWISE_EVENT_TYPE } from "@weekwise/core";
+import type { EventPart, ExternalDrag } from "../types";
+import { getEventDragData, readEventDragData, WEEKWISE_EVENT_TYPE } from "@weekwise/core";
 import type {
   CalendarDate,
   CalendarMessages,
@@ -88,21 +88,28 @@ export interface ViewContext {
   acceptsExternalDrop(types: IDragTypes): boolean;
   /** Minutes a drop from elsewhere lasts on the timeline. */
   externalDropDuration: number;
+  /** Content of a drag from elsewhere on the timeline or a day of the month (`renderExternalDrop`), or null for none. */
+  renderExternalDrop(drag: ExternalDrag, part: EventPart<CalendarDate>): Node | null;
   /** Reports a drop from elsewhere, at a day and minutes into it (`onExternalDrop`). */
   dropExternal(date: CalendarDate, info: EventChangeInfo, items: DropItem[]): void;
 }
 
 /**
  * The items of a dragged event element: its key, under the calendar's own type, and the event as
- * `WEEKWISE_EVENT_TYPE` for the drop targets of the page.
+ * `WEEKWISE_EVENT_TYPE` for the drop targets of the page, grabbed `grab` minutes after its start
+ * on a timeline.
  */
-export function eventDragItems(ctx: ViewContext, element: HTMLElement) {
+export function eventDragItems(
+  ctx: ViewContext,
+  element: HTMLElement,
+  grab?: (event: EventData<unknown, CalendarDate>) => number
+) {
   const key = element.dataset.key ?? "";
   const event = ctx.eventMap.get(parseKeyString(key, ctx));
   return [
     {
       [ctx.eventDragType]: key,
-      ...(event && { [WEEKWISE_EVENT_TYPE]: getEventDragData(ctx.dateUtils, event) }),
+      ...(event && { [WEEKWISE_EVENT_TYPE]: getEventDragData(ctx.dateUtils, event, grab?.(event)) }),
     },
   ];
 }
@@ -114,6 +121,15 @@ export function draggedEvent(ctx: ViewContext, state: DragAndDropState = ctx.dnd
     if (raw !== undefined) return ctx.eventMap.get(parseKeyString(raw, ctx));
   }
   return undefined;
+}
+
+/**
+ * The event of another calendar on the store that its drag carries, if any: a drop of it keeps its
+ * length, and its time of day on a day of the month.
+ */
+export function draggedFromElsewhere(ctx: ViewContext) {
+  const [items] = ctx.dnd.getState().draggable.dragTargets.values();
+  return readEventDragData(items);
 }
 
 /** The cursor of a drag: grabbing where it can drop, not allowed elsewhere. */

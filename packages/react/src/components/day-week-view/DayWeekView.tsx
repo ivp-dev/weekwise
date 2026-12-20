@@ -5,9 +5,10 @@ import type { HTMLAttributes } from "react";
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useMergedRefs, useRefList, useScrollBarSize, useToday } from "../../hooks";
 import useEventResize from "../../hooks/useEventResize";
+import useTimelineDrop from "../../hooks/useTimelineDrop";
 import useOpenDay from "../../hooks/useOpenDay";
 
-import type { EventData } from "../../Calendar.types";
+import type { EventData, ExternalDrag } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 import DayWeekViewContext from "../../contexts/DayWeekViewContext";
@@ -16,9 +17,12 @@ import {
   buildTimeRows,
   cx,
   getTimeFrame as getDayTimeFrame,
+  getRangePreview,
   getVisibleDays,
+  resolveEventChange,
   ROW_HEIGHTS,
   splitIntoDays,
+  type EventSegment,
   type MeasuredEventData as CoreMeasuredEventData,
   type TimeRowData,
 } from "@weekwise/core";
@@ -29,6 +33,7 @@ import DragOverlay from "../drag-overlay";
 import PointerPopover from "../pointer-popover";
 import { DayWeekEventPreview } from "../day-week-event";
 import type { CSSVarStyle } from "../../utils/css";
+import { hasContent } from "../../utils/content";
 
 import AllDayRow from "./AllDayRow";
 import HiddenEvents from "./HiddenEvents";
@@ -78,6 +83,8 @@ export interface DayWeekViewDropTargetData {
   allDay: boolean;
 }
 
+const NO_PARTS: EventSegment[] = [];
+
 /** Width of the time column when `--ww-time-column` is not set, per calendar size. */
 const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
 
@@ -99,6 +106,10 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
     getIsDayDisabled,
     onEventChange,
     pointerPreviewRenderer,
+    externalDropDuration,
+    getDraggedFromElsewhere,
+    externalDropRenderer,
+    onExternalDrop,
   } = useCalendarContext();
 
   const dateUtils = useCalendarDateUtils();
@@ -158,6 +169,74 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
     () => (resizing ? splitIntoDays(resizing.range[0], resizing.range[1], days.length, bounds) : []),
     [resizing, days.length, bounds]
   );
+  // A drag from elsewhere, or an event across midnight moved, over the timeline: where it would
+  // land, one part per day it reaches.
+  const {
+    state: dropping,
+    actions: timelineDrop,
+    previewOf: dropPreviewOf,
+  } = useTimelineDrop({
+    days,
+    dateUtils,
+    bounds,
+    timeStep,
+    preventOutBoundsChanges,
+    disabled,
+    getIsDayDisabled,
+    eventMap,
+    externalDropDuration,
+    getDraggedFromElsewhere,
+    onEventChange,
+    onExternalDrop,
+  });
+  const dropParts = useMemo(
+    () => (dropping ? splitIntoDays(dropping.range[0], dropping.range[1], days.length, bounds) : []),
+    [dropping, days.length, bounds]
+  );
+  const movingEvent = dropping?.key !== undefined ? eventMap.get(dropping.key) : undefined;
+
+  // where the resized or moved event would be: its content shows that time
+  const resizePreview = useMemo(
+    () => (resizing && days[0] ? getRangePreview(dateUtils, days[0], resizing.range) : undefined),
+    [dateUtils, days, resizing]
+  );
+  const dropPreview = useMemo(
+    () => (dropping && days[0] ? getRangePreview(dateUtils, days[0], dropping.range) : undefined),
+    [dateUtils, days, dropping]
+  );
+  // A drag from elsewhere is drawn by `renderExternalDrop`, as a moved event is; where it draws
+  // nothing, the place it would land is highlighted.
+  const draggedTypes = dropping?.key === undefined ? dropping?.types : undefined;
+  const externalDrag = useMemo<ExternalDrag | null>(
+    () => (draggedTypes ? { types: draggedTypes, event: getDraggedFromElsewhere() } : null),
+    [draggedTypes, getDraggedFromElsewhere]
+  );
+  const renderExternal = (part: { isStart: boolean; isEnd: boolean }) =>
+    externalDrag
+      ? externalDropRenderer.current?.(externalDrag, view, {
+          isStart: part.isStart,
+          isEnd: part.isEnd,
+          allDay: false,
+          preview: dropPreview,
+        })
+      : undefined;
+  const externalContent = renderExternal({ isStart: true, isEnd: true });
+  const drawsExternal = hasContent(externalContent);
+  const externalParts = draggedTypes && !drawsExternal ? dropParts : NO_PARTS;
+  // a single-day event moved: the drag overlay shows the time at the step it is over
+  const getOverlayPreview = useCallback(
+    (target: DayWeekViewDropTargetData, transform: { top: number; height: number }) => {
+      const minutes = (px: number) => Math.round(px / (rowHeight / 60) / timeStep) * timeStep;
+      const offset = hideMinMaxTime ? hourMin * 60 : 0;
+      return resolveEventChange(dateUtils, target.date, {
+        from: offset + minutes(transform.top),
+        duration: minutes(transform.height),
+        allDay: false,
+      });
+    },
+    [dateUtils, hideMinMaxTime, hourMin, rowHeight, timeStep]
+  );
+
   const resizingEvent = resizing ? eventMap.get(resizing.key) : undefined;
   const resizingValue = resizingEvent?.value;
 
@@ -170,19 +249,21 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
     () =>
       days.map<DayWeekHeaderCellData>((date, idx) => {
         const weekDayNumber = getWeekDay(date);
-        const today = isToday(date);
+        const dayIsToday = isToday(date);
         const eventsByDay = eventGroups[idx]?.events ?? [];
         return {
-          attributes: today ? { ["data-is-today"]: true } : undefined,
+          attributes: dayIsToday ? { ["data-is-today"]: true } : undefined,
           events: eventsByDay,
           day: getMonthDay(date),
-          isToday: today,
+          isToday: dayIsToday,
           targetDate: date,
           weekDayName: weekDayShortName(weekDayNumber),
           weekDayNumber,
         };
       }),
-    [today, dateUtils, days, eventGroups, getMonthDay, getWeekDay, isToday, weekDayShortName]
+    // `today` marks another day when the date rolls over at midnight
+    // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps
+    [today, days, eventGroups, getMonthDay, getWeekDay, isToday, weekDayShortName]
   );
 
   const scrollbarSize = useScrollBarSize();
@@ -202,8 +283,16 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
   const handleViewportRef = useMergedRefs(viewportRef);
 
   const contextValue = useMemo(
-    () => ({ viewportRef, getTimeFrame, pxPerMinute: rowHeight / 60, resize, resizing }),
-    [viewportRef, getTimeFrame, rowHeight, resize, resizing]
+    () => ({
+      viewportRef,
+      getTimeFrame,
+      pxPerMinute: rowHeight / 60,
+      resize,
+      resizing,
+      timelineDrop,
+      externalParts,
+    }),
+    [viewportRef, getTimeFrame, rowHeight, resize, resizing, timelineDrop, externalParts]
   );
 
   const viewportContextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
@@ -316,7 +405,11 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                       data-day-index={dayIndex}
                       {...weekDay.attributes}
                     >
-                      <DayWeekDrawer id={`${weekDay.weekDayNumber}`} targetDate={weekDay.targetDate}>
+                      <DayWeekDrawer
+                        id={`${weekDay.weekDayNumber}`}
+                        targetDate={weekDay.targetDate}
+                        dayIndex={dayIndex}
+                      >
                         {weekDay.events.map((eventData, idx) => renderEvent(eventData, idx))}
                         {resizeParts
                           .filter((part) => part.dayIndex === dayIndex)
@@ -328,10 +421,34 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                                     isEnd: part.isEnd,
                                     allDay: false,
                                     occurrence: resizingEvent?.occurrence,
+                                    preview: resizePreview,
                                   })
                                 : null}
                             </DayWeekEventPreview>
                           ))}
+                        {(movingEvent || drawsExternal) &&
+                          dropParts
+                            .filter((part) => part.dayIndex === dayIndex)
+                            .map((part) => (
+                              <DayWeekEventPreview
+                                key="move"
+                                part={part}
+                                timelineMinutes={timeRows.length * 60}
+                                blocked={!dropping?.valid}
+                              >
+                                {movingEvent
+                                  ? eventRenderer.current?.(movingEvent.value, view, {
+                                      isStart: part.isStart,
+                                      isEnd: part.isEnd,
+                                      allDay: false,
+                                      occurrence: movingEvent.occurrence,
+                                      preview: dropPreview,
+                                    })
+                                  : part.isStart && part.isEnd
+                                    ? externalContent
+                                    : renderExternal(part)}
+                              </DayWeekEventPreview>
+                            ))}
                       </DayWeekDrawer>
                     </div>
                   ))}
@@ -341,7 +458,15 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
             </div>
           </div>
 
-          <DragOverlay pxPerMinute={rowHeight / 60} />
+          <DragOverlay pxPerMinute={rowHeight / 60} drawsAcrossDays getPreview={getOverlayPreview} />
+          {dropping?.valid && (
+            <PointerPopover coordinates={{ x: dropping.x, y: dropping.y }}>
+              {(() => {
+                const { date, top, duration } = dropPreviewOf(dropping.range);
+                return pointerPreviewRenderer.current?.(date, top, duration);
+              })()}
+            </PointerPopover>
+          )}
           {resizing && !resizing.blocked && (
             <PointerPopover coordinates={{ x: resizing.x, y: resizing.y }}>
               {(() => {

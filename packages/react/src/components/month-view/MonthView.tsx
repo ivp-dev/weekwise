@@ -1,26 +1,39 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 
 import {
+  EXTERNAL_DROP_KEY,
   arrangeMonthWeek,
+  externalDropEvent,
+  getEventPreview,
+  getExternalDayDrop,
   cx,
   getDayKey,
   getMonthGrid,
   getWeekdayNames,
   groupEventsByDay,
+  moveToDay,
+  resolveEventChange,
   type CalendarDate,
+  type EventData,
+  type EventKey,
   type MonthBar,
   type MonthWeekLayout,
 } from "@weekwise/core";
 
 import { useCalendarDateUtils } from "../../date-localization";
-import { useCurrentRef, useEventCallback, useRefList, useToday } from "../../hooks";
+import { useCurrentRef, useEventCallback, useRefList, useStateRef, useToday } from "../../hooks";
+import { hasContent } from "../../utils/content";
+import type { ExternalDrag } from "../../Calendar.types";
+import type { IDragTypes } from "@weekwise/dnd";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 
 import DragOverlay from "../drag-overlay";
 
 import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
+import type { MonthExternalDropActions, MonthViewDropTargetData } from "./MonthViewDay";
+import type { MonthViewDragItem } from "./MonthViewEvent";
 import MonthViewWeek from "./MonthViewWeek";
 import useMonthLanes from "./useMonthLanes";
 import useMonthResize from "./useMonthResize";
@@ -44,7 +57,16 @@ const NO_LAYOUT: MonthWeekLayout<unknown, CalendarDate> = { bars: NO_BARS, hidde
 export default function MonthView(props: MonthViewProps) {
   const { className, style, renderDay, onDayClick, ...rootProps } = props;
 
-  const { viewValue, eventMap, startWeek, disabled, getIsDayDisabled, onEventChange } = useCalendarContext();
+  const {
+    viewValue,
+    eventMap,
+    startWeek,
+    disabled,
+    getIsDayDisabled,
+    onEventChange,
+    getDraggedFromElsewhere,
+    externalDropRenderer,
+  } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   // re-render at midnight so the highlighted day follows the date
   useToday();
@@ -56,6 +78,18 @@ export default function MonthView(props: MonthViewProps) {
   const days = useMemo(() => getMonthGrid(dateUtils, viewValue, startWeek), [dateUtils, startWeek, viewValue]);
   const weeks = useMemo(() => splitIntoWeeks(days), [days]);
   const weekdayNames = useMemo(() => getWeekdayNames(dateUtils, startWeek), [dateUtils, startWeek]);
+
+  // a moved event: the drag overlay shows the time it would have on the day it is over
+  const getOverlayPreview = useCallback(
+    (target: MonthViewDropTargetData, _transform: unknown, payload: string) => {
+      const item = JSON.parse(payload) as MonthViewDragItem;
+      const event = eventMap.get(item.key);
+      if (!event) return undefined;
+      const move = moveToDay(dateUtils, event, dateUtils.fromMillis(item.day ?? item.date), target.date);
+      return move ? resolveEventChange(dateUtils, move.date, move.info, event.allDay) : undefined;
+    },
+    [dateUtils, eventMap]
+  );
 
   const resize = useMonthResize({
     days,
@@ -91,14 +125,54 @@ export default function MonthView(props: MonthViewProps) {
           (dayEvents.get(getDayKey(dateUtils, day)) ?? []).map((event) => event.value)
         )
     : undefined;
-  // while an event is resized, the grid shows its new range
-  const shownLayouts = useMemo(
-    () =>
-      resize.eventMap === eventMap || hasDayRenderer
-        ? layouts
-        : weeks.map((week) => arrangeMonthWeek(resize.eventMap, dateUtils, week, lanes)),
-    [dateUtils, eventMap, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]
+
+  // a drag from elsewhere over a day: `renderExternalDrop` draws it there as an event
+  const [dropping, setDropping, droppingRef] = useStateRef<{ date: CalendarDate; types: IDragTypes } | null>(null);
+  const externalDrop = useMemo<MonthExternalDropActions>(
+    () => ({
+      show: (date, types) => {
+        const current = droppingRef.current;
+        if (current?.types === types && dateUtils.toMillis(current.date) === dateUtils.toMillis(date)) return;
+        setDropping({ date, types });
+      },
+      hide: (date) => {
+        const current = droppingRef.current;
+        if (current && dateUtils.toMillis(current.date) === dateUtils.toMillis(date)) setDropping(null);
+      },
+    }),
+    [dateUtils, droppingRef, setDropping]
   );
+  const external = useMemo(() => {
+    if (!dropping) return undefined;
+    const event = getDraggedFromElsewhere();
+    const drop = externalDropEvent(dateUtils, dropping.date, getExternalDayDrop(dateUtils, event));
+    const drag: ExternalDrag = { types: dropping.types, event };
+    return { drop, drag, preview: getEventPreview(dateUtils, drop) };
+  }, [dateUtils, dropping, getDraggedFromElsewhere]);
+  const renderExternalPart = (bar: { isStart: boolean; isEnd: boolean }) =>
+    external
+      ? externalDropRenderer.current?.(external.drag, "month", {
+          isStart: bar.isStart,
+          isEnd: bar.isEnd,
+          allDay: external.drop.allDay,
+          preview: external.preview,
+        })
+      : undefined;
+  // where it draws nothing, the day is highlighted as before; what it gives for the whole event is
+  // drawn on a bar that is whole
+  const externalContent = renderExternalPart({ isStart: true, isEnd: true });
+  const shownDrop = external && hasContent(externalContent) ? external.drop : undefined;
+  const renderExternal = (bar: { isStart: boolean; isEnd: boolean }) =>
+    bar.isStart && bar.isEnd ? externalContent : renderExternalPart(bar);
+
+  // while an event is resized, the grid shows its new range
+  const shownLayouts = useMemo(() => {
+    if (hasDayRenderer || (resize.eventMap === eventMap && !shownDrop)) return layouts;
+    const shown: Map<EventKey, EventData<unknown, CalendarDate>> = shownDrop
+      ? new Map(resize.eventMap).set(EXTERNAL_DROP_KEY, shownDrop)
+      : resize.eventMap;
+    return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes));
+  }, [dateUtils, eventMap, shownDrop, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]);
 
   const contextValue = useMemo(() => ({ viewportRef }), []);
 
@@ -137,12 +211,14 @@ export default function MonthView(props: MonthViewProps) {
                 resize={resize.actions}
                 renderDayContent={renderDayContent}
                 onDayClick={onDayClick ? handleDayClick : undefined}
+                externalDrop={externalDrop}
+                renderExternal={renderExternal}
               />
             ))}
           </div>
         </div>
       </div>
-      <DragOverlay className={styles.root__dragOverlay} showPreview={false} />
+      <DragOverlay className={styles.root__dragOverlay} showPreview={false} getPreview={getOverlayPreview} />
     </CalendarViewportContext.Provider>
   );
 }

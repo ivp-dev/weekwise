@@ -54,8 +54,12 @@ export type SeriesScope = "this" | "following" | "all";
 
 const seriesAdapter = new DateFnsAdapter();
 
-/** The start and end of the part shown: an occurrence's own, else the event's. */
+/**
+ * The start and end of the part shown: where it would be while it is moved or resized, else an
+ * occurrence's own, else the event's.
+ */
 export function occurrenceTimes(item: Event, part: EventPart): { start: Date; end: Date } {
+  if (part.preview) return part.preview;
   if (!part.occurrence) return { start: item.start, end: item.end };
   const start = part.occurrence.start;
   return { start, end: new Date(start.getTime() + item.end.getTime() - item.start.getTime()) };
@@ -281,11 +285,11 @@ export function useEditableEvents(
     );
   }
 
-  function createEvent(start: Date, end: Date, { allDay }: EventChangeKind) {
+  function createEvent(start: Date, end: Date, { allDay }: EventChangeKind, title?: string) {
     action("onEventCreate")({ start, end, allDay });
     const id = String(nextId.current++);
     const color = COLOR_NAMES[(Number(id) - 1) % COLOR_NAMES.length];
-    setItems((prev) => [...prev, { id, title: `New event ${id}`, start, end, color, allDay }]);
+    setItems((prev) => [...prev, { id, title: title ?? `New event ${id}`, start, end, color, allDay }]);
   }
 
   function changeEvent(item: Event, start: Date, end: Date, { allDay, occurrence }: EventChangeKind) {

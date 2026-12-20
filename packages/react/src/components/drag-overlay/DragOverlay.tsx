@@ -2,14 +2,15 @@ import { useContext, useMemo, useRef, useState } from "react";
 import type { CSSProperties, HTMLAttributes } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
-import { cx } from "@weekwise/core";
+import { cx, isMultiDayRange, toDayMinutes } from "@weekwise/core";
 
 import type { CalendarDate } from "@weekwise/core";
 
-import type { EventData, EventOccurrence, EventPart } from "../../Calendar.types";
+import type { EventData, EventOccurrence, EventPart, EventPreview } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 import ThemeSourceContext from "../../contexts/ThemeSourceContext";
+import { useCalendarDateUtils } from "../../date-localization";
 import { useDocumentCursor, useIsomorphicLayoutEffect } from "../../hooks";
 import Portal from "../../portal";
 
@@ -20,15 +21,18 @@ import styles from "./DragOverlay.module.css";
 /** The dragged event is drawn whole, whichever of its parts was picked up. */
 const wholeEvent = (
   allDay: boolean,
-  occurrence: EventOccurrence<CalendarDate> | undefined
+  occurrence: EventOccurrence<CalendarDate> | undefined,
+  preview?: EventPreview<CalendarDate>
 ): EventPart<CalendarDate> => ({
   isStart: true,
   isEnd: true,
   allDay,
   occurrence,
+  preview,
 });
 
-export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
+/** Props of the overlay; `TTarget` is the data of the view's drop targets (its days). */
+export type DragOverlayProps<TTarget = unknown> = HTMLAttributes<HTMLDivElement> & {
   /**
    * Whether to render the pointer time preview popover while dragging.
    * Disabled in views where the overlay transform does not map to minutes.
@@ -36,12 +40,33 @@ export type DragOverlayProps = HTMLAttributes<HTMLDivElement> & {
   showPreview?: boolean;
   /** Height of a minute in pixels, to read the overlay transform as minutes for the preview. */
   pxPerMinute?: number;
+  /**
+   * The view draws a timed event across midnight itself, in every day it reaches (the timeline,
+   * see useTimelineDrop): the overlay leaves such an event out.
+   */
+  drawsAcrossDays?: boolean;
+  /**
+   * Where the dragged event would be over the day `target` (its drop target's data), the
+   * overlay at `transform`: the event's content shows that time. Read from the drag's own item.
+   */
+  getPreview?: (
+    target: TTarget,
+    transform: { top: number; height: number },
+    payload: string
+  ) => EventPreview<CalendarDate> | undefined;
 };
 
-export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...props }: DragOverlayProps) {
+export default function DragOverlay<TTarget = unknown>({
+  showPreview = true,
+  pxPerMinute = 1,
+  drawsAcrossDays = false,
+  getPreview,
+  ...props
+}: DragOverlayProps<TTarget>) {
   const { eventMap, eventRenderer, pointerPreviewRenderer, view, eventDragType } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
   const rootRef = useContext(ThemeSourceContext);
+  const dateUtils = useCalendarDateUtils();
 
   const { isDragging, canDrop, dropData, eventPayload, source, x, y, ...transform } = useDragAndDrop(
     ({ draggable, overlay, droppable, canDrop }) => {
@@ -50,15 +75,17 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
       // for the overlay
       const dropData = target && rootRef?.current?.contains(target) ? data : undefined;
       const items = [...draggable.dragTargets.values()].shift();
+      // this calendar's own event, not an item of the page or of another calendar
+      const eventPayload = items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType] ?? null;
 
       return {
         ...overlay.transform,
         source: [...draggable.dragTargets.keys()].shift() ?? null,
         canDrop: canDrop(),
         dropData,
-        // this calendar's own event, not an item of the page or of another calendar
-        eventPayload: items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType] ?? null,
-        isDragging: draggable.isDragging,
+        eventPayload,
+        // the overlay follows only the calendar's own events: other drags draw their own way
+        isDragging: draggable.isDragging && eventPayload !== null,
         x: draggable.x,
         y: draggable.y,
       };
@@ -75,6 +102,12 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
     return eventMap.get(key) ?? null;
   }, [eventPayload, eventMap]);
   const eventValue = dragged?.value ?? null;
+  // An event across midnight is drawn by the timeline, in every day it reaches (see useTimelineDrop).
+  const acrossDays = useMemo(() => {
+    if (!drawsAcrossDays || !dragged || dragged.allDay) return false;
+    const from = toDayMinutes(dateUtils, dragged.date, dragged.date);
+    return isMultiDayRange([from, from + dragged.duration]);
+  }, [dateUtils, dragged, drawsAcrossDays]);
   // what the event becomes where it is: the row of all-day events or the timeline say, else it stays
   const dropAllDay = (dropData as { allDay?: boolean } | undefined)?.allDay;
   const allDay = dropAllDay ?? dragged?.allDay ?? false;
@@ -102,7 +135,7 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
   useIsomorphicLayoutEffect(() => {
     if (isDragging) {
       droppedRef.current = canDrop;
-      if (dropData && source) {
+      if (dropData && source && !acrossDays) {
         lastRef.current = { transform, source, eventValue, allDay, occurrence: dragged?.occurrence };
         setIsPlaced(true);
         setReturning(null);
@@ -159,7 +192,7 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
 
   // over the row of all-day events, the row shows where the event goes; over a target of the page
   // or of another calendar that takes it, that target shows it
-  if (!isPlaced || dropAllDay === true || (canDrop && !dropData)) {
+  if (!isPlaced || acrossDays || dropAllDay === true || (canDrop && !dropData)) {
     return null;
   }
 
@@ -168,6 +201,8 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
   const isBlocked = !canDrop;
 
   return (
+    // a drag runs after mount: the viewport is there
+    // oxlint-disable-next-line react/refs
     <Portal container={viewportRef.current}>
       <div
         {...props}
@@ -177,7 +212,18 @@ export default function DragOverlay({ showPreview = true, pxPerMinute = 1, ...pr
         })}
         style={{ ...transform }}
       >
-        {eventValue != null ? eventRenderer.current?.(eventValue, view, wholeEvent(allDay, dragged?.occurrence)) : null}
+        {eventValue != null
+          ? eventRenderer.current?.(
+              eventValue,
+              view,
+              wholeEvent(
+                allDay,
+                dragged?.occurrence,
+                // where it was last placed: the time it would have, blocked or not
+                dropData && eventPayload ? getPreview?.(dropData as TTarget, transform, eventPayload) : undefined
+              )
+            )
+          : null}
       </div>
       {showPreview && !isBlocked && (
         <PointerPopover coordinates={{ x, y }}>

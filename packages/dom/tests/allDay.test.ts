@@ -187,6 +187,26 @@ describe("the row of all-day events", () => {
     expect(onEventChange).toHaveBeenCalledWith(holiday, day(19, 3), day(19, 4), { allDay: false });
   });
 
+  it("gives the new days to an event moved along the row, and to one of the timeline over it", () => {
+    mockLayout();
+    // the days a gesture would give it, the last one the day before the end
+    const renderEvent: CalendarOptions<Item>["renderEvent"] = (item, _view, { preview }) =>
+      preview ? `${item.title} ${preview.start.getDate()}-${preview.end.getDate() - 1}` : item.title;
+    mount([offsite, meeting], { renderEvent });
+
+    pointer("pointerdown", bar("offsite"), 350, -50);
+    pointer("pointermove", document, 400, -50);
+    pointer("pointermove", document, 450, -50);
+    expect(bar("offsite").textContent).toBe("Offsite 16-18");
+    pointer("pointerup", document, 450, -50);
+
+    pointer("pointerdown", $('.ww-dayweek__drawer .ww-event[data-key="meeting"]'), 250, 560);
+    pointer("pointermove", document, 150, 200);
+    pointer("pointermove", document, 50, -50);
+    expect($(".ww-allday__event--preview").textContent).toBe("Meeting 13-13");
+    pointer("pointerup", document, 50, -50);
+  });
+
   it("makes an event of the timeline dropped in the row all-day", () => {
     mockLayout();
     const onEventChange = vi.fn();

@@ -11,6 +11,7 @@ import {
   getViewRange,
   getViewTimeStep,
   cx,
+  readEventDragData,
   formatTimelineRange,
   getTimelineRange,
   resolveEventChange,
@@ -62,6 +63,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     acceptExternalDrop,
     onExternalDrop,
     externalDropDuration = 60,
+    renderExternalDrop,
     dragAndDrop,
     eventTimeFrameResolver,
     eventKeyResolver,
@@ -122,6 +124,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     () =>
       buildEventMap(
         items,
+        // the latest resolvers: inline functions would rebuild the map on every render
+        // oxlint-disable-next-line react/refs
         resolversRef.current,
         dateUtils,
         { hourMin, hideMinMaxTime },
@@ -163,9 +167,16 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       !disabled && !types.has(eventDragType) && onExternalDrop !== undefined && (acceptExternalDrop?.(types) ?? false)
   );
 
-  const eventDragItems = useEventCallback((key: EventKey, payload: string): DragItem[] => {
+  const getDraggedFromElsewhere = useEventCallback(() => {
+    const [items] = dragAndDropApi.getState().draggable.dragTargets.values();
+    return readEventDragData(items);
+  });
+
+  const eventDragItems = useEventCallback((key: EventKey, payload: string, grab?: number): DragItem[] => {
     const event = eventMap.get(key);
-    return [{ [eventDragType]: payload, ...(event && { [WEEKWISE_EVENT_TYPE]: getEventDragData(dateUtils, event) }) }];
+    return [
+      { [eventDragType]: payload, ...(event && { [WEEKWISE_EVENT_TYPE]: getEventDragData(dateUtils, event, grab) }) },
+    ];
   });
 
   const handleOnEventEdit = useEventCallback((eventKey: EventKey) => {
@@ -194,6 +205,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   });
 
   const eventRendererRef = useCurrentRef(eventRenderer);
+  const externalDropRendererRef = useCurrentRef(renderExternalDrop);
 
   const rootProps = { ...restProps, ref: handleRootRef };
 
@@ -240,6 +252,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         eventDragItems,
         acceptsExternalDrop,
         externalDropDuration,
+        externalDropRenderer: externalDropRendererRef,
+        getDraggedFromElsewhere,
         onExternalDrop: handleExternalDrop,
       }) satisfies CalendarContextValue<TValue>,
     [
@@ -274,6 +288,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       eventDragItems,
       acceptsExternalDrop,
       externalDropDuration,
+      externalDropRendererRef,
+      getDraggedFromElsewhere,
       handleExternalDrop,
     ]
   );

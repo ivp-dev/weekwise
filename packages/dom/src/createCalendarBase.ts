@@ -277,6 +277,11 @@ export function createCalendarBase<TValue, TDate = Date>(
         options.onExternalDrop !== undefined &&
         (options.acceptExternalDrop?.(types) ?? false),
       externalDropDuration: options.externalDropDuration ?? 60,
+      renderExternalDrop: (drag, part) => {
+        const content = options.renderExternalDrop?.(drag, view, part);
+        if (content === null || content === undefined || content === "") return null;
+        return typeof content === "string" ? document.createTextNode(content) : content;
+      },
       dropExternal: (date, info, items) => {
         const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
         options.onExternalDrop?.({ start, end, allDay, items });

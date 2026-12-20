@@ -120,15 +120,25 @@ function hasVerticalIntersection(rect1: LayoutRect, rect2: LayoutRect) {
   return rect1.y < rect2.y + rect2.height && rect1.y + rect1.height > rect2.y;
 }
 
-function compareFn(left: LayoutRect, right: LayoutRect) {
-  if (left.y > right.y || (left.y === right.y && left.height < right.height)) {
-    return 1;
-  }
-  return -1;
+/**
+ * By top; at the same top the one that really started first (an event continued from the day
+ * before keeps the left), then the longer one.
+ */
+function compareFn(left: LayoutRectWithBag<unknown>, right: LayoutRectWithBag<unknown>) {
+  if (left.y !== right.y) return left.y - right.y;
+  const leftOrigin = left.origin ?? left.y;
+  const rightOrigin = right.origin ?? right.y;
+  if (leftOrigin !== rightOrigin) return leftOrigin - rightOrigin;
+  return right.height - left.height;
 }
 
 interface LayoutRectWithBag<T> extends LayoutRect {
   bag: T;
+  /**
+   * Where the event really starts, in `y` units, when it starts before `y`: a part of an event
+   * across midnight in a later day. Only orders events starting at the same `y`.
+   */
+  origin?: number;
 }
 
 export interface LayoutRect {

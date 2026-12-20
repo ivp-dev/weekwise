@@ -51,6 +51,10 @@ function mockLayout() {
     if (el.closest("[data-far]")) return rect(2000, 2000, 50, 50);
     const drawer = el.closest<HTMLElement>(".ww-dayweek__drawer");
     if (drawer) return rect(Number(drawer.dataset.index) * 100, 0, 100, 1440);
+    // the row of all-day events is 100px tall above the timeline
+    const allDayCell = el.closest<HTMLElement>(".ww-allday__cell");
+    if (allDayCell) return rect(Number(allDayCell.dataset.index) * 100, -100, 100, 100);
+    if (el.closest(".ww-allday")) return rect(0, -100, 700, 100);
     const day = el.closest<HTMLElement>(".ww-month__day");
     if (day) {
       const idx = Number(day.dataset.index);
@@ -95,13 +99,13 @@ function nativeDrop(target: Element, data: Record<string, string>, x: number, y:
   }
 }
 
-/** A task of the page, a drag source of `store`. */
-function task(store: ReturnType<typeof createDragAndDropApi>, id: string) {
+/** A task of the page, a drag source of `store`; `extra` items go with it. */
+function task(store: ReturnType<typeof createDragAndDropApi>, id: string, extra: Record<string, string> = {}) {
   const element = document.createElement("div");
   element.dataset.far = "";
   document.body.append(element);
   store.getState().registerDragSource(element, {
-    getItems: () => [{ [TASK]: id }],
+    getItems: () => [{ [TASK]: id, ...extra }],
     getAllowedDropOperations: () => ["copy"],
   });
   return element;
@@ -154,6 +158,40 @@ describe("drops from elsewhere", () => {
 
     expect(onExternalDrop).toHaveBeenCalledWith(
       expect.objectContaining({ start: new Date(2024, 4, 14, 9), end: new Date(2024, 4, 14, 9, 30) })
+    );
+  });
+
+  it("refuses an all-day event of another calendar on the row of all-day events over a disabled day", () => {
+    const store = createDragAndDropApi({ input: "pointer" });
+    const onExternalDrop = vi.fn();
+    mount({
+      dragAndDrop: store,
+      eventAllDayResolver: () => false,
+      acceptExternalDrop: () => true,
+      onExternalDrop,
+      getIsDayDisabled: (day) => day.getDate() === 15,
+    });
+    // three days, Tuesday to Thursday, over the disabled Wednesday
+    const offsite = JSON.stringify({
+      key: "o",
+      start: +new Date(2024, 4, 14),
+      end: +new Date(2024, 4, 17),
+      allDay: true,
+    });
+    const source = task(store, "t1", { [WEEKWISE_EVENT_TYPE]: offsite });
+
+    pointer("pointerdown", source, 2010, 2010);
+    pointer("pointermove", document, 150, -50);
+    expect(container.querySelector(".ww-allday__draft")).toBeNull();
+    pointer("pointerup", document, 150, -50);
+    expect(onExternalDrop).not.toHaveBeenCalled();
+
+    // from Thursday it covers no disabled day
+    pointer("pointerdown", source, 2010, 2010);
+    pointer("pointermove", document, 350, -50);
+    pointer("pointerup", document, 350, -50);
+    expect(onExternalDrop).toHaveBeenCalledWith(
+      expect.objectContaining({ start: new Date(2024, 4, 16), end: new Date(2024, 4, 19), allDay: true })
     );
   });
 
@@ -224,14 +262,17 @@ describe("events dragged out", () => {
       start: new Date(2024, 4, 16, 14).getTime(),
       end: new Date(2024, 4, 16, 15).getTime(),
       allDay: false,
+      // grabbed at 14:10, 1px a minute
+      grab: 10,
     });
     expect(onEventChange).not.toHaveBeenCalled();
   });
 
-  it("drops an event of one calendar on another sharing the store as a drop from elsewhere", async () => {
+  /** This calendar's week beside another one's month, sharing a drag and drop store. */
+  function besideMonth(options: Partial<CalendarOptions<Item>> = {}, items = ITEMS) {
     const store = createDragAndDropApi({ input: "pointer" });
     const onEventChange = vi.fn();
-    mount({ dragAndDrop: store, onEventChange });
+    mount({ dragAndDrop: store, onEventChange, items });
     const other = document.createElement("div");
     other.dataset.far = "";
     document.body.append(other);
@@ -245,10 +286,11 @@ describe("events dragged out", () => {
         acceptExternalDrop: (types) => types.has(WEEKWISE_EVENT_TYPE),
         onExternalDrop,
         onEventChange: onOtherChange,
+        ...options,
       },
       other
     );
-    // the other calendar's first month cell is where the pointer lands
+    // the other calendar's month cells sit from x 2000, 10px each
     vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
       const el = this as HTMLElement;
       const rect = (left: number, top: number, width: number, height: number) =>
@@ -260,15 +302,184 @@ describe("events dragged out", () => {
       if (drawer) return rect(Number(drawer.dataset.index) * 100, 0, 100, 1440);
       return rect(0, 0, 1000, 1440);
     });
+    return { other, onEventChange, onExternalDrop, onOtherChange };
+  }
 
+  it("drops an event of one calendar on another sharing the store as a drop from elsewhere", async () => {
+    const { onEventChange, onExternalDrop, onOtherChange } = besideMonth();
+    // the pointer lands on the third cell of the other calendar, 1 May
     pointer("pointerdown", $(".ww-event[data-key='b'] .ww-event__content"), 350, 850);
     pointer("pointermove", document, 2025, 2005);
     pointer("pointerup", document, 2025, 2005);
 
     expect(onExternalDrop).toHaveBeenCalledTimes(1);
     const [drop] = onExternalDrop.mock.calls[0] as [ExternalDrop];
+    // on a day of the month it keeps its time and length, as a move in the month view does
+    expect(drop).toMatchObject({ start: new Date(2024, 4, 1, 14), end: new Date(2024, 4, 1, 15), allDay: false });
     expect(JSON.parse(await textOf(drop, WEEKWISE_EVENT_TYPE))).toMatchObject({ key: "b" });
     expect(onEventChange).not.toHaveBeenCalled();
     expect(onOtherChange).not.toHaveBeenCalled();
+  });
+
+  it("draws an event of another calendar over a day of the month by renderExternalDrop", () => {
+    const hhmm = (date: Date) => date.toTimeString().slice(0, 5);
+    const render = vi.fn<NonNullable<CalendarOptions<Item>["renderExternalDrop"]>>((drag, view, { preview }) =>
+      drag.event && preview
+        ? `${view} #${drag.event.key} ${preview.start.getDate()} ${hhmm(preview.start)}-${hhmm(preview.end)}`
+        : null
+    );
+    const { other } = besideMonth({ renderExternalDrop: render });
+    const drawn = () => [...other.querySelectorAll(".ww-month__event[data-external]")].map((bar) => bar.textContent);
+
+    pointer("pointerdown", $(".ww-event[data-key='b'] .ww-event__content"), 350, 850);
+    pointer("pointermove", document, 2025, 2005);
+    expect(drawn()).toEqual(["month #b 1 14:00-15:00"]);
+    pointer("pointermove", document, 2035, 2005);
+    expect(drawn()).toEqual(["month #b 2 14:00-15:00"]);
+    // once a day it is over: what it gave is what is drawn
+    expect(render).toHaveBeenCalledTimes(2);
+
+    pointer("pointerup", document, 2035, 2005);
+    expect(drawn()).toEqual([]);
+  });
+
+  it("refuses an event of another calendar on a day of the month when a day it reaches is disabled", () => {
+    // Thursday 22:00 to Friday 02:00
+    const night: Item = { id: "n", title: "Deploy", start: new Date(2024, 4, 16, 22), end: new Date(2024, 4, 17, 2) };
+    const { other, onExternalDrop } = besideMonth(
+      {
+        getIsDayDisabled: (day) => day.getDate() === 2,
+        renderExternalDrop: (drag) => (drag.event ? "drawn" : null),
+      },
+      [night]
+    );
+
+    // over 1 May it would reach the disabled 2 May
+    pointer("pointerdown", $(".ww-event[data-key='n'] .ww-event__content"), 350, 22 * 60 + 10);
+    pointer("pointermove", document, 2025, 2005);
+    expect(other.querySelector(".ww-month__event[data-external]")).toBeNull();
+    pointer("pointerup", document, 2025, 2005);
+    expect(onExternalDrop).not.toHaveBeenCalled();
+  });
+
+  it("keeps the length of an event of another calendar dropped on the timeline, and where it was grabbed", () => {
+    const store = createDragAndDropApi({ input: "pointer" });
+    const long: Item = {
+      id: "l",
+      title: "Workshop",
+      start: new Date(2024, 4, 16, 9),
+      end: new Date(2024, 4, 16, 10, 30),
+    };
+    mount({ dragAndDrop: store, items: [long] });
+    const other = document.createElement("div");
+    other.dataset.far = "";
+    document.body.append(other);
+    const onExternalDrop = vi.fn();
+    mount({ items: [], rowHeight: 60, dragAndDrop: store, acceptExternalDrop: () => true, onExternalDrop }, other);
+    // the other calendar's days sit from x 2000, 100px each; 1px = 1 minute from y 2000
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      const el = this as HTMLElement;
+      const rect = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+      const drawer = el.closest<HTMLElement>(".ww-dayweek__drawer");
+      const origin = other.contains(el) ? 2000 : 0;
+      if (drawer) return rect(origin + Number(drawer.dataset.index) * 100, origin, 100, 1440);
+      return rect(origin, origin, 1000, 1440);
+    });
+
+    // grabbed an hour after its start: that point stays under the pointer
+    pointer("pointerdown", $(".ww-event[data-key='l'] .ww-event__content"), 350, 10 * 60);
+    pointer("pointermove", document, 2150, 2000 + 14 * 60 + 5);
+    const spotlight = $(".ww-dayweek__spotlight", other);
+    expect([spotlight.style.top, spotlight.style.height]).toEqual([`${13 * 60}px`, "90px"]);
+    pointer("pointerup", document, 2150, 2000 + 14 * 60 + 5);
+
+    expect(onExternalDrop).toHaveBeenCalledWith(
+      expect.objectContaining({ start: new Date(2024, 4, 14, 13), end: new Date(2024, 4, 14, 14, 30), allDay: false })
+    );
+  });
+
+  describe("an event of another calendar across midnight", () => {
+    // Thursday 22:00 to Friday 02:00
+    const night: Item = { id: "n", title: "Deploy", start: new Date(2024, 4, 16, 22), end: new Date(2024, 4, 17, 2) };
+
+    function mountPair(options: Partial<CalendarOptions<Item>>) {
+      const store = createDragAndDropApi({ input: "pointer" });
+      mount({ dragAndDrop: store, items: [night] });
+      const other = document.createElement("div");
+      other.dataset.far = "";
+      document.body.append(other);
+      const onExternalDrop = vi.fn();
+      mount(
+        { items: [], rowHeight: 60, dragAndDrop: store, acceptExternalDrop: () => true, onExternalDrop, ...options },
+        other
+      );
+      // the other calendar's days sit from x 2000, 100px each; 1px = 1 minute from y 2000
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+        const el = this as HTMLElement;
+        const rect = (left: number, top: number, width: number, height: number) =>
+          ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+        const drawer = el.closest<HTMLElement>(".ww-dayweek__drawer");
+        const origin = other.contains(el) ? 2000 : 0;
+        if (drawer) return rect(origin + Number(drawer.dataset.index) * 100, origin, 100, 1440);
+        return rect(origin, origin, 1000, 1440);
+      });
+      // grabbed at its start, on Thursday
+      pointer("pointerdown", $(".ww-event[data-key='n'] .ww-event__content"), 350, 22 * 60);
+      return { other, onExternalDrop };
+    }
+
+    it("lands whole, in every day it reaches", () => {
+      const { other, onExternalDrop } = mountPair({});
+
+      // at 23:00 on Saturday
+      pointer("pointermove", document, 2550, 2000 + 23 * 60);
+      const spots = [...other.querySelectorAll<HTMLElement>(".ww-dayweek__spotlight")];
+      expect(
+        spots.map((spot) => [
+          spot.closest<HTMLElement>(".ww-dayweek__drawer")?.dataset.index,
+          spot.style.top,
+          spot.style.height,
+        ])
+      ).toEqual([
+        ["5", `${23 * 60}px`, "60px"],
+        ["6", "0px", "180px"],
+      ]);
+      pointer("pointerup", document, 2550, 2000 + 23 * 60);
+
+      expect(onExternalDrop).toHaveBeenCalledWith(
+        expect.objectContaining({ start: new Date(2024, 4, 18, 23), end: new Date(2024, 4, 19, 3), allDay: false })
+      );
+    });
+
+    it("is drawn by renderExternalDrop in every day it reaches, with the time it would have", () => {
+      const hhmm = (date: Date) => date.toTimeString().slice(0, 5);
+      const { other } = mountPair({
+        renderExternalDrop: (drag, _view, { preview }) =>
+          drag.event && preview ? `#${drag.event.key} ${hhmm(preview.start)}-${hhmm(preview.end)}` : null,
+      });
+
+      pointer("pointermove", document, 2550, 2000 + 23 * 60);
+      const ghosts = [...other.querySelectorAll<HTMLElement>(".ww-event--ghost")];
+      expect(
+        ghosts.map((ghost) => [ghost.closest<HTMLElement>(".ww-dayweek__drawer")?.dataset.index, ghost.textContent])
+      ).toEqual([
+        ["5", "#n 23:00-03:00"],
+        ["6", "#n 23:00-03:00"],
+      ]);
+      expect(other.querySelector(".ww-dayweek__spotlight")).toBeNull();
+      pointer("pointerup", document, 2550, 2000 + 23 * 60);
+      expect(other.querySelector(".ww-event--ghost")).toBeNull();
+    });
+
+    it("is refused where a time frame leaves out the hours it passes", () => {
+      const { other, onExternalDrop } = mountPair({ timeFrame: { hourMin: 8, hourMax: 20 } });
+
+      pointer("pointermove", document, 2550, 2000 + 18 * 60);
+      expect(other.querySelector(".ww-dayweek__spotlight")).toBeNull();
+      pointer("pointerup", document, 2550, 2000 + 18 * 60);
+
+      expect(onExternalDrop).not.toHaveBeenCalled();
+    });
   });
 });

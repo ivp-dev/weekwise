@@ -55,6 +55,8 @@ let events: DemoEvent[] = params.has("empty")
             { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
           ]
         : []),
+      // across midnight: drawn in both days it reaches
+      ...(params.has("night") ? [{ id: "8", title: "Night deploy", start: at(-1, 22), end: at(0, 2) }] : []),
       ...(params.has("recurring")
         ? [
             {
@@ -95,7 +97,11 @@ const options: CalendarOptions<DemoEvent> = {
   eventAllDayResolver: params.has("allDay") ? (event) => event.allDay ?? false : undefined,
   eventRecurrenceResolver: (event) => event.rule,
   eventClassName: (event) => (event.kind === "meeting" ? "event--meeting" : undefined),
-  renderEvent: (event) => event.title,
+  // while an event is moved or resized, its time there too
+  renderEvent: (event, _view, { preview }) =>
+    preview && !preview.allDay
+      ? `${event.title} · ${preview.start.toTimeString().slice(0, 5)}–${preview.end.toTimeString().slice(0, 5)}`
+      : event.title,
   onEventChange(event, start, end, { allDay, occurrence }) {
     log.push({
       type: "change",

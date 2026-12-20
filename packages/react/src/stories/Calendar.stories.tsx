@@ -55,6 +55,7 @@ import {
   recurringEvents,
   type SeriesScope,
   formatTime,
+  occurrenceTimes,
   ellipsisStyle,
   cardEdges,
   Demo,
@@ -590,7 +591,7 @@ function renderThemedEvent(item: Event, view: CalendarView, part: EventPart) {
         <span style={{ ...ellipsisStyle, flex: 1, fontWeight: 600 }}>{item.title}</span>
       </div>
       <div className={storyStyles.card__time}>
-        {formatTime(item.start)} – {formatTime(item.end)}
+        {formatTime(occurrenceTimes(item, part).start)} – {formatTime(occurrenceTimes(item, part).end)}
       </div>
     </div>
   );

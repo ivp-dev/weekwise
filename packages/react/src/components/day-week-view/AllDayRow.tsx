@@ -3,9 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { pickDropOperation, type TextDropItem } from "@weekwise/dnd";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import {
+  getChangedEventPreview,
   arrangeAllDayRow,
   cx,
+  canCoverDates,
   dropInAllDayRow,
+  getExternalAllDayDrop,
+  getExternalDropDays,
+  readEventDragData,
   TOUCH_HOLD_DELAY,
   type CalendarDate,
   type EventMap,
@@ -76,15 +81,17 @@ export default function AllDayRow({ days }: AllDayRowProps) {
   });
 
   // a drag from elsewhere over a day of the row it can drop on: the day it would become an event of
-  const externalDate = useDragAndDrop(({ draggable, droppable, canDrop }) => {
+  // The days a drag from elsewhere would cover, from the one it is over: an index, as the store
+  // compares what it selects by its fields, and a date has none. An all-day event of another
+  // calendar keeps its days.
+  const external = useDragAndDrop(({ draggable, droppable, canDrop }) => {
     const over = [...droppable.dropTargets.values()].pop() as DayWeekViewDropTargetData | undefined;
-    const own = [...draggable.dragTargets.values()].some((items) =>
-      items.some((item) => item[eventDragType] !== undefined)
-    );
-    return !own && over?.allDay && canDrop() ? over.date : undefined;
+    const [items] = draggable.dragTargets.values();
+    const own = items?.some((item) => item[eventDragType] !== undefined) ?? false;
+    if (own || !over?.allDay || !canDrop()) return { index: -1, span: 0 };
+    const index = days.findIndex((day) => dateUtils.isSameDay(day, over.date));
+    return { index, span: Math.min(getExternalDropDays(readEventDragData(items)), days.length - index) };
   });
-  const externalIndex =
-    externalDate === undefined ? -1 : days.findIndex((day) => dateUtils.isSameDay(day, externalDate));
 
   const preview = useMemo(() => {
     if (!dragged.event || dragged.overDate === undefined) return null;
@@ -216,6 +223,8 @@ export default function AllDayRow({ days }: AllDayRowProps) {
             isEnd: bar.isEnd,
             allDay: true,
             occurrence: bar.occurrence,
+            // moved or resized: where it would be
+            preview: getChangedEventPreview(dateUtils, bar, eventMap.get(bar.key)),
           })}
         </AllDayEvent>
       ))}
@@ -225,8 +234,11 @@ export default function AllDayRow({ days }: AllDayRowProps) {
           style={{ gridColumn: `${draftFrom + 2} / span ${Math.abs(draft.to - draft.from) + 1}` }}
         />
       )}
-      {externalIndex >= 0 && (
-        <div className={styles.root__allDayDraft} style={{ gridColumn: `${externalIndex + 2} / span 1` }} />
+      {external.index >= 0 && (
+        <div
+          className={styles.root__allDayDraft}
+          style={{ gridColumn: `${external.index + 2} / span ${external.span}` }}
+        />
       )}
       {collapsed &&
         layout.hidden.map((count, idx) =>
@@ -266,6 +278,7 @@ function AllDayCell({ date, column, cellRef, onDoubleClick }: AllDayCellProps) {
     onEventChange,
     eventDragType,
     acceptsExternalDrop,
+    getDraggedFromElsewhere,
     onExternalDrop,
   } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
@@ -290,28 +303,38 @@ function AllDayCell({ date, column, cellRef, onDoubleClick }: AllDayCellProps) {
 
   useEffect(() => {
     const element = rootRef.current;
-    if (!element) return;
+    if (!element) return undefined;
 
     const data: DayWeekViewDropTargetData = { date, allDay: true };
     return register(element, {
       data,
       onDrop: (e) => {
         const own = textItemsOf(e.items, eventDragType);
-        // a drag from elsewhere becomes an all-day event of the day
-        if (own.length === 0) onExternalDrop(date, { from: 0, duration: DAY_MINUTES, allDay: true }, e.items);
-        else void handleDrop(own);
+        // a drag from elsewhere becomes an all-day event from the day: an all-day event of another
+        // calendar keeps its days
+        if (own.length === 0) {
+          onExternalDrop(date, getExternalAllDayDrop(getDraggedFromElsewhere()), e.items);
+        } else void handleDrop(own);
       },
       getDropOperationForPoint: (types, allowedOperations) => {
         if (disabled || getIsDayDisabled?.(date) || isPast) return "cancel";
-        if (acceptsExternalDrop(types)) return pickDropOperation(allowedOperations, "copy");
+        if (acceptsExternalDrop(types)) {
+          // an all-day event of another calendar lands on every day it covers
+          const drop = getExternalAllDayDrop(getDraggedFromElsewhere());
+          return canCoverDates(dateUtils, date, drop, (day) => !getIsDayDisabled?.(day))
+            ? pickDropOperation(allowedOperations, "copy")
+            : "cancel";
+        }
         return types.has(eventDragType) ? (allowedOperations[0] ?? "cancel") : "cancel";
       },
     });
   }, [
     acceptsExternalDrop,
     date,
+    dateUtils,
     disabled,
     eventDragType,
+    getDraggedFromElsewhere,
     getIsDayDisabled,
     handleDrop,
     isPast,

@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMove } from "../../hooks";
 import type { MoveEndEvent } from "../../hooks/useMove.types";
-import { cx, mergeCallbacks, omit } from "@weekwise/core";
+import { cx, mergeCallbacks, omit, toDayMinutes } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekDrawerContext } from "../../contexts/DayWeekDrawerContext";
@@ -32,9 +32,11 @@ export type DayWeekEventTransformContext = "bottom" | "top" | "overlay";
 export default function DayWeekEvent(props: DayWeekEventProps) {
   const { eventData, children, ...rootProps } = props;
 
-  const { eventMap, eventDragItems, ...options } = useCalendarContext();
+  const { eventMap, eventDragItems, eventDragType, ...options } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
-  const { timeStep, preventOutBoundsChanges, disabled } = options;
+  const { timeStep, preventOutBoundsChanges, disabled, hideMinMaxTime, hourMin } = options;
+  // the timeline starts at `hourMin` when the hours outside the time frame are hidden
+  const offset = hideMinMaxTime ? hourMin * 60 : 0;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
   const bottomBarRef = useRef<HTMLDivElement | null>(null);
@@ -45,12 +47,15 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   // The whole event's start: a part shown today may belong to an event from yesterday.
   const canResize = useCanResizeEvent(eventMap.get(eventData.key) ?? eventData);
 
-  const { attributes, isDragging, overElement, overData, register, setOverlayTransform } = useDragAndDrop(
-    ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
+  const { attributes, isDragging, draggedPayload, overElement, overData, register, setOverlayTransform } =
+    useDragAndDrop(({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
       const isDragging = isActive(rootRef.current);
       const [overElement, overData] = isDragging ? ([...droppable.dropTargets].pop() ?? [null, null]) : [null, null];
+      // the calendar's own event being dragged, by whichever of its parts
+      const items = draggable.isDragging ? [...draggable.dragTargets.values()].shift() : undefined;
 
       return {
+        draggedPayload: items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType] ?? null,
         attributes: draggable.attributes,
         overElement,
         overData,
@@ -58,7 +63,11 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         register: registerDragSource,
         setOverlayTransform: setTransform,
       };
-    }
+    });
+  // every part of a dragged event across midnight looks dragged, not only the one picked up
+  const isDraggedEvent = useMemo(
+    () => draggedPayload !== null && (JSON.parse(draggedPayload) as DayWeekDragItem).key === eventData.key,
+    [draggedPayload, eventData.key]
   );
 
   const activeDrawerRect = useRect(isDragging ? overElement : null);
@@ -182,20 +191,25 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
   useEffect(() => {
     syncTransform(transform);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncTransform, ...Object.values(transform)]);
+  }, [syncTransform, transform]);
 
   useEffect(() => {
     if (!rootRef.current) {
-      return;
+      return undefined;
     }
 
     const item: DayWeekDragItem = { ...omit(eventData, "rect"), date: dateUtils.toMillis(eventData.date) };
-    const items = eventDragItems(eventData.key, JSON.stringify(item));
+    const payload = JSON.stringify(item);
 
     return register(rootRef.current, {
-      getItems() {
-        return items;
+      // the point grabbed, in minutes from the start of the whole event: a part shown today may
+      // belong to an event from yesterday
+      getItems(_source, point) {
+        const day = drawerRef.current;
+        if (!day) return eventDragItems(eventData.key, payload);
+        const event = eventMap.get(eventData.key) ?? eventData;
+        const minute = offset + (point.y - day.getBoundingClientRect().top) / pxPerMinute;
+        return eventDragItems(eventData.key, payload, minute - toDayMinutes(dateUtils, eventData.date, event.date));
       },
       onDragStart(e) {
         actions.start({ x: e.x, y: e.y }, "overlay");
@@ -210,10 +224,10 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         return ["move"];
       },
     });
-  }, [actions, eventData, eventDragItems, register]);
+  }, [actions, dateUtils, drawerRef, eventData, eventDragItems, eventMap, offset, pxPerMinute, register]);
 
   const rootClassName = cx(rootProps.className, styles.root, {
-    [styles.root_isDragging]: isDragginOverlay,
+    [styles.root_isDragging]: isDragginOverlay || isDraggedEvent,
     [styles.root_isResizeSource]: isResizeSource,
     [styles.root_isDisabled]: disabled,
   });

@@ -3,9 +3,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import {
-  fromDayMinutes,
-  getTimeFrame,
-  isPastDay,
   resizeEventRange,
   toDayMinutes,
   type DateAdapter,
@@ -20,8 +17,7 @@ import useDocumentCursor from "./useDocumentCursor";
 import useEventCallback from "./useEventCallback";
 import useGlobalListeners from "./useGlobalListeners";
 import useItemsLayout from "./useItemsLayout";
-
-const DAY = 24 * 60;
+import useTimelinePlacement from "./useTimelinePlacement";
 
 export type ResizeEdge = "top" | "bottom";
 
@@ -73,7 +69,7 @@ interface UseEventResizeParams {
  * to midnight. The view draws the event from {@link ResizeState} while it changes.
  */
 export default function useEventResize(params: UseEventResizeParams) {
-  const { days, viewportRef, columnsRef, dateUtils, bounds, timeStep, preventOutBoundsChanges } = params;
+  const { days, viewportRef, columnsRef, dateUtils, timeStep } = params;
   const [state, setState] = useState<ResizeState | null>(null);
   const session = useRef<ResizeSession | null>(null);
   const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
@@ -82,8 +78,7 @@ export default function useEventResize(params: UseEventResizeParams) {
 
   const paramsRef = useCurrentRef(params);
 
-  const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
-  const timelineMinutes = bounds.hideMinMaxTime ? (bounds.hourMax - bounds.hourMin) * 60 : DAY;
+  const { getOptions, previewOf, changeOf, timelineMinutes } = useTimelinePlacement(params);
 
   const update = useCallback(
     (x: number, y: number) => {
@@ -93,7 +88,6 @@ export default function useEventResize(params: UseEventResizeParams) {
       current.x = x;
       current.y = y;
 
-      const { disabled, getIsDayDisabled } = paramsRef.current;
       const snap = (minute: number) => Math.round(minute / timeStep) * timeStep;
       const minute = snap(
         Math.min(Math.max(((y - viewport.top) / viewport.height) * timelineMinutes, 0), timelineMinutes)
@@ -107,30 +101,12 @@ export default function useEventResize(params: UseEventResizeParams) {
         current.edge,
         dayIndex,
         minute,
-        {
-          dayCount: days.length,
-          bounds,
-          timeStep,
-          // An event across midnight passes hours a time frame leaves out.
-          crossDays: !preventOutBoundsChanges || (bounds.hourMin <= 0 && bounds.hourMax >= 24),
-          getFrame: (idx) => {
-            if (!preventOutBoundsChanges) return [0, timelineMinutes];
-            const [top, bottom] = getTimeFrame(dateUtils, days[idx], bounds);
-            return [
-              Math.ceil(top / timeStep) * timeStep,
-              Math.min(Math.ceil(bottom / timeStep) * timeStep, timelineMinutes),
-            ];
-          },
-          canEditDay: (idx) =>
-            !disabled &&
-            !getIsDayDisabled?.(days[idx]) &&
-            !(preventOutBoundsChanges && isPastDay(dateUtils, days[idx])),
-        }
+        getOptions()
       );
       if (next) current.range = next;
       setState({ key: current.key, range: current.range, x, y, blocked: !next });
     },
-    [bounds, dateUtils, days, layout, paramsRef, preventOutBoundsChanges, timeStep, timelineMinutes]
+    [getOptions, layout, timeStep, timelineMinutes]
   );
 
   // Auto-scroll moves the timeline under a still pointer: the layout follows, the time under the
@@ -164,28 +140,15 @@ export default function useEventResize(params: UseEventResizeParams) {
         if (!current || !commit) return;
         const [start, end] = current.range;
         if (start === current.original[0] && end === current.original[1]) return;
-        const dayIndex = Math.floor(start / DAY);
-        paramsRef.current.onEventChange(current.key, fromDayMinutes(dateUtils, days[0], dayIndex * DAY), {
-          from: start - dayIndex * DAY,
-          duration: end - start,
-        });
+        const { date, info } = changeOf(current.range);
+        paramsRef.current.onEventChange(current.key, date, info);
       },
     }),
-    [addGlobalListener, dateUtils, days, handleScroll, layout, paramsRef, removeGlobalListener, update]
+    [addGlobalListener, changeOf, dateUtils, days, handleScroll, layout, paramsRef, removeGlobalListener, update]
   );
 
   // Over a place the edge cannot go: "not allowed" cursor on the whole page.
   useDocumentCursor(state?.blocked ? "not-allowed" : null);
-
-  /** Start of the range: its day and the timeline position in it, for the time preview. */
-  const previewOf = (range: [number, number]) => {
-    const dayIndex = Math.floor(range[0] / DAY);
-    return {
-      date: fromDayMinutes(dateUtils, days[0], dayIndex * DAY),
-      top: range[0] - dayIndex * DAY - offset,
-      duration: range[1] - range[0],
-    };
-  };
 
   return { state, actions, previewOf };
 }
