@@ -112,6 +112,9 @@
   border-radius: 8px;
 }
 .root_isPreview {
+  /* where a dragged or resized event would be: over the now line (4) and a drop's spotlight (5),
+     as the drag overlay is */
+  z-index: 6;
   pointer-events: none;
 }
 

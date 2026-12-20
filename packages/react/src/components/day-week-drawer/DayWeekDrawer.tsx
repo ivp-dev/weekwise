@@ -161,6 +161,12 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     const minute = minuteAt(point);
     return minute !== null && timelineDrop.showExternal(dayIndex, point, minute, types);
   });
+  // an event within one day, drawn under the pointer: whether all of it is in the time frame, from
+  // the pointer itself (the overlay is placed after the move)
+  const fitsUnderPointer = useEventCallback((point: Coordinates) => {
+    const minute = minuteAt(point);
+    return minute === null ? undefined : timelineDrop.fitsUnderPointer(dayIndex, minute);
+  });
   const showMove = useEventCallback((point: Coordinates) => {
     const minute = minuteAt(point);
     return minute === null ? undefined : timelineDrop.showMove(dayIndex, point, minute);
@@ -254,7 +260,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           }
 
           // the overlay is under the pointer: the event goes where it is drawn, if all of it fits
-          if (!fitsTimeFrame(getTransform())) return "cancel";
+          if (!(fitsUnderPointer(point) ?? fitsTimeFrame(getTransform()))) return "cancel";
         }
 
         return allowedOperations[0];
@@ -270,6 +276,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     eventMap,
     getIsDayDisabled,
     getTimeFrame,
+    fitsUnderPointer,
     getTransform,
     hideMinMaxTime,
     hourMin,

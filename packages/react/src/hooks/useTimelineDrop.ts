@@ -44,6 +44,12 @@ export interface TimelineDropActions {
    * day `dayIndex`; whether it can go there, `undefined` when the drag is not such an event.
    */
   showMove: (dayIndex: number, point: Coordinates, minute: number) => boolean | undefined;
+  /**
+   * Whether the calendar's own event within one day, drawn under the pointer at `minute` of day
+   * `dayIndex`, lies all in that day's time frame; `undefined` when the drag is not such an event.
+   * Read from the pointer, not from the drag overlay, which is placed after the move.
+   */
+  fitsUnderPointer: (dayIndex: number, minute: number) => boolean | undefined;
   /** The drag left day `dayIndex`: what that day showed goes. */
   hide: (dayIndex: number) => void;
   /** Applies the drop on day `dayIndex` where it was shown; whether that day showed one. */
@@ -116,6 +122,13 @@ export default function useTimelineDrop(params: UseTimelineDropParams) {
         const { range, valid } = placeEventRange(event.duration, data.grab ?? 0, true, dayIndex, minute, getOptions());
         place({ range, dayIndex, x, y, key: event.key, valid });
         return valid;
+      },
+      fitsUnderPointer(dayIndex, minute) {
+        const { eventMap, getDraggedFromElsewhere } = paramsRef.current;
+        const data = getDraggedFromElsewhere();
+        const event = data ? eventMap.get(data.key) : undefined;
+        if (!data || !event || event.allDay) return undefined;
+        return placeEventRange(event.duration, data.grab ?? 0, false, dayIndex, minute, getOptions(), true).valid;
       },
       // the drag may enter the next day before it leaves this one
       hide(dayIndex) {

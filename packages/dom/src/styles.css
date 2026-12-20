@@ -1243,6 +1243,8 @@
   }
 
   .ww-event--ghost {
+    /* over the now line and its marker (4) and a drop's spotlight */
+    z-index: 6;
     pointer-events: none;
   }
 

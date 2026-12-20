@@ -6,7 +6,9 @@
   position: absolute;
   -webkit-user-select: none;
   user-select: none;
-  z-index: 3;
+  /* over the events, the now line (4) and the spotlight of a drop (5); under the hidden-events
+     buttons (9) and the head (10) */
+  z-index: 6;
   /* the dragged event's content, as in the event: see DayWeekEvent's container */
   container: ww-event / size;
 }
