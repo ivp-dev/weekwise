@@ -17,6 +17,9 @@
     // private class members are written as `private _name`, not `#name`
     "no-underscore-dangle": ["warn", { "allowAfterThis": true }],
 
+    // a copy per element of a short array costs nothing, and copying keeps outside data untouched
+    "oxc/no-map-spread": "off",
+
     "import/no-cycle": "error",
     "import/no-unassigned-import": "off",
 

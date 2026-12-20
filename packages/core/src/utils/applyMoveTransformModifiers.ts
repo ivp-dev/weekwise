@@ -1,10 +1,8 @@
 import type { MoveTransform, MoveTransformModifier } from "../types";
 
-type FirstArgument<T> = T extends (firstArg: infer U, ...args: any[]) => any ? U : never;
-
 export default function applyMoveTransformModifiers<Context>(
   modifiers: MoveTransformModifier<Context>[] | undefined,
-  { transform, ...args }: FirstArgument<MoveTransformModifier<Context>>
+  { transform, ...args }: Parameters<MoveTransformModifier<Context>>[0]
 ): MoveTransform {
   return modifiers?.length
     ? modifiers.reduce<MoveTransform>((accumulator, modifier) => {

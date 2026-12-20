@@ -50,7 +50,7 @@ export default function DateNavigator({
 
   useEffect(() => {
     if (!open) {
-      return;
+      return undefined;
     }
 
     const handlePointerDown = (event: PointerEvent) => {

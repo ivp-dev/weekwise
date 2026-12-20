@@ -16,12 +16,12 @@ export default function useGlobalListeners(): GlobalListeners {
         typeof options !== "boolean" && options?.once
           ? (event: Event) => {
               globalListeners.current.delete(listener);
-              if (target instanceof Document) listener.call(target, event);
-              else (listener as EventListener)(event);
+              Reflect.apply(listener, target, [event]);
             }
           : listener;
 
-      target.addEventListener(type, listener, options);
+      // the wrapper, so that removeGlobalListener takes off what was added
+      target.addEventListener(type, fn, options);
       globalListeners.current.set(listener, { type, target, fn, options });
     }
     function removeGlobalListener(
@@ -59,7 +59,7 @@ interface GlobalListeners {
   addGlobalListener<K extends keyof DocumentEventMap>(
     el: EventTarget,
     type: K,
-    listener: (this: Document, ev: DocumentEventMap[K]) => any,
+    listener: (this: Document, ev: DocumentEventMap[K]) => unknown,
     options?: boolean | AddEventListenerOptions
   ): void;
   addGlobalListener(
@@ -71,7 +71,7 @@ interface GlobalListeners {
   removeGlobalListener<K extends keyof DocumentEventMap>(
     el: EventTarget,
     type: K,
-    listener: (this: Document, ev: DocumentEventMap[K]) => any,
+    listener: (this: Document, ev: DocumentEventMap[K]) => unknown,
     options?: boolean | EventListenerOptions
   ): void;
   removeGlobalListener(
@@ -91,4 +91,4 @@ type ListenerMetadata = {
 };
 
 type GeneralEventListener =
-  EventListener | (<K extends keyof DocumentEventMap>(this: Document, ev: DocumentEventMap[K]) => any);
+  EventListener | (<K extends keyof DocumentEventMap>(this: Document, ev: DocumentEventMap[K]) => unknown);

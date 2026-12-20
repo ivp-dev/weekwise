@@ -55,7 +55,8 @@ export default function useControlled<T>(params: UseControlledParams<T> | UseCon
   const isControlled = useIsControlled(controlled);
 
   if (isDevEnvironment) {
-    // oxlint-disable-next-line react-hooks/rules-of-hooks
+    // isDevEnvironment never changes while the page runs: the order of hooks stays the same
+    // oxlint-disable-next-line react-hooks/rules-of-hooks, react/hooks
     useAssert(isControlled, controlled, defaultValue, defaultValueProp);
   }
 

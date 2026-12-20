@@ -3,6 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 type LogEntry = { type: string; id?: string; start?: string; end?: string; view?: string };
 
 const log = (page: Page) => page.evaluate(() => (window as unknown as { __weekwiseLog: LogEntry[] }).__weekwiseLog);
+
+/** The first entry of a type in the log: the test fails without one. */
+async function first(page: Page, type: LogEntry["type"]) {
+  const entry = (await log(page)).find((e) => e.type === type);
+  if (!entry) throw new Error(`No ${type} in the log`);
+  return entry;
+}
 const localTime = (iso: string) => {
   const date = new Date(iso);
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -64,7 +71,7 @@ test("creates an event by dragging on the timeline", async ({ page }) => {
   await page.mouse.move(x, box.y + 14 * 60 - 5, { steps: 5 });
   await page.mouse.up();
 
-  const [created] = (await log(page)).filter((e) => e.type === "create");
+  const created = await first(page, "create");
   expect([localTime(created.start!), localTime(created.end!)]).toEqual(["13:00", "14:00"]);
   await expect(page.locator(".ww-event", { hasText: "New event" })).toBeVisible();
 });
@@ -82,7 +89,7 @@ test("moves an event to a later time", async ({ page }) => {
   await page.mouse.move(x, y + 60, { steps: 5 });
   await page.mouse.up();
 
-  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const change = await first(page, "change");
   expect([localTime(change.start!), localTime(change.end!)]).toEqual(["10:00", "10:30"]);
 });
 
@@ -99,7 +106,7 @@ test("resizes an event from its bottom edge", async ({ page }) => {
   await page.mouse.move(x, y + 30, { steps: 6 });
   await page.mouse.up();
 
-  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const change = await first(page, "change");
   expect([localTime(change.start!), localTime(change.end!)]).toEqual(["9:00", "10:00"]);
 });
 
@@ -122,7 +129,7 @@ test("resizes an event into a later day and moves it with all its days", async (
   await expect(page.locator(".ww-event--ghost")).toHaveCount(3);
   await page.mouse.up();
 
-  let [change] = (await log(page)).filter((e) => e.type === "change");
+  let change = await first(page, "change");
   expect(new Date(change.start!)).toEqual(new Date(2024, 4, 14, 14));
   expect(new Date(change.end!)).toEqual(new Date(2024, 4, 16, 15));
   await expect(parts).toHaveCount(3);
@@ -153,7 +160,7 @@ test("moves an event to another day in the month view", async ({ page }) => {
   if (!box) throw new Error("No layout");
   await source.dragTo(target, { targetPosition: { x: box.width / 2, y: box.height - 6 } });
 
-  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const change = await first(page, "change");
   const start = new Date(change.start!);
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -178,7 +185,7 @@ test("stretches an event into later days by the right edge of its bar in the mon
   await expect(page.locator(".ww-month__event--resizing")).not.toHaveCount(0);
   await page.mouse.up();
 
-  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const change = await first(page, "change");
   const inTwoDays = new Date();
   inTwoDays.setDate(inTwoDays.getDate() + 2);
   if (!change.start || !change.end) throw new Error("No change logged");

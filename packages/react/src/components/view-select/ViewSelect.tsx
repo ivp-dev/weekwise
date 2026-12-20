@@ -57,7 +57,7 @@ export default function ViewSelect({ className }: ViewSelectProps) {
   }, [open, active]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       const reference = refs.reference.current;

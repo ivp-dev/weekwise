@@ -2,7 +2,7 @@ import { useState, type RefObject } from "react";
 
 import { getCalendarSize, type CalendarSize } from "@weekwise/core";
 
-import useIsomorphicLayoutEffect from "./useIsomorphicLayoutEffect";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 import useResizeObserver from "./useResizeObserver";
 
 /**
@@ -20,7 +20,7 @@ export default function useCalendarSize(ref: RefObject<HTMLElement | null>): Cal
 
   useIsomorphicLayoutEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element) return undefined;
     // before the first paint, so the regular layout does not flash
     setSize(getCalendarSize(element.getBoundingClientRect().width));
     observer?.observe(element);

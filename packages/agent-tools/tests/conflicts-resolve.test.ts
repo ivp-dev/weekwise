@@ -15,7 +15,7 @@ describeEachAdapter((create) => {
           { id: "dinner", start: "2026-12-23T19:00", end: "2026-12-23T21:00" },
         ],
       });
-      expect(conflicts.map((conflict) => [...conflict.ids, conflict.start, conflict.end])).toEqual([
+      expect(conflicts.map((conflict) => conflict.ids.concat(conflict.start, conflict.end))).toEqual([
         ["holiday", "call", "2026-12-24T00:30:00+01:00", "2026-12-24T01:30:00+01:00"],
       ]);
     });

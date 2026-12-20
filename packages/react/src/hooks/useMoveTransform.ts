@@ -13,6 +13,7 @@ import {
 
 import { useAutoScroller } from "./useAutoScroller";
 import useRect from "./useRect";
+import useShallowStable from "./useShallowStable";
 import { useScrollableAncestors } from "./useScrollableAncestors";
 import useScrollOffsets from "./useScrollOffsets";
 import { useScrollOffsetsDelta } from "./useScrollOffsetsDelta";
@@ -89,22 +90,25 @@ export default function useMoveTransform<Context = unknown>({
   const scrollAdjustmentActiveNodeRect = adjustScrollRect(activeNodeRect, scrollAdjustment);
   const scrollAdjustmentContainerNodeRect = adjustScrollRect(containerNodeRect, scrollAdjustment);
 
-  const transform: MoveTransform = applyMoveTransformModifiers(modifiers, {
-    // the delta between previous translate coordinates
-    delta: state.delta,
-    transform: {
-      ...state.translate,
-      left: state.translate.x,
-      top: state.translate.y,
-      height: activeNodeRect?.height || 0,
-      width: activeNodeRect?.width || 0,
-    },
-    context: state.context as Context,
-    activeNodeRect,
-    containerNodeRect,
-    translate: scrollAdjustmentTranslate,
-    initialTranslate: state.initialTranslate,
-  });
+  // the same object while its fields are: effects of the transform run when it moves
+  const transform: MoveTransform = useShallowStable(
+    applyMoveTransformModifiers(modifiers, {
+      // the delta between previous translate coordinates
+      delta: state.delta,
+      transform: {
+        ...state.translate,
+        left: state.translate.x,
+        top: state.translate.y,
+        height: activeNodeRect?.height || 0,
+        width: activeNodeRect?.width || 0,
+      },
+      context: state.context as Context,
+      activeNodeRect,
+      containerNodeRect,
+      translate: scrollAdjustmentTranslate,
+      initialTranslate: state.initialTranslate,
+    })
+  );
 
   return [
     {
