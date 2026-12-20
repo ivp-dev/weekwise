@@ -3,6 +3,13 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 type LogEntry = { type: string; id?: string; start?: string; end?: string; allDay?: boolean };
 
 const log = (page: Page) => page.evaluate(() => (window as unknown as { __weekwiseLog: LogEntry[] }).__weekwiseLog);
+
+/** The first entry of a type in the log: the test fails without one. */
+async function first(page: Page, type: LogEntry["type"]) {
+  const entry = (await log(page)).find((e) => e.type === type);
+  if (!entry) throw new Error(`No ${type} in the log`);
+  return entry;
+}
 const localTime = (iso: string) => {
   const date = new Date(iso);
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -62,7 +69,7 @@ test("moves an all-day event along the row", async ({ page }) => {
   const box = await boxOf(bar(page, "Holiday"));
   await drag(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, await cellCentre(page, other));
 
-  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const change = await first(page, "change");
   expect(change).toMatchObject({ id: "5", allDay: true });
   expect([daysFromToday(change.start!), daysFromToday(change.end!)]).toEqual([other - today, other - today + 1]);
   expect(localTime(change.start!)).toBe("0:00");
@@ -86,7 +93,7 @@ test("makes an all-day event dropped on the timeline an hour there", async ({ pa
   await page.mouse.move(x, y, { steps: 3 });
   await page.mouse.up();
 
-  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const change = await first(page, "change");
   expect(change).toMatchObject({ id: "5", allDay: false });
   expect([localTime(change.start!), localTime(change.end!)]).toEqual(["11:00", "12:00"]);
   await expect(bar(page, "Holiday")).toHaveCount(0);
@@ -101,7 +108,7 @@ test("makes an event of the timeline dropped in the row all-day", async ({ page 
 
   await drag(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, await cellCentre(page, other));
 
-  const [change] = (await log(page)).filter((e) => e.type === "change");
+  const change = await first(page, "change");
   expect(change).toMatchObject({ id: "1", allDay: true });
   expect([daysFromToday(change.start!), daysFromToday(change.end!)]).toEqual([other - today, other - today + 1]);
   await expect(bar(page, "Standup")).toHaveCSS("grid-column-start", String(other + 2));
@@ -117,7 +124,7 @@ test("draws a new all-day event along the row", async ({ page }) => {
 
   await drag(page, { x: start.x, y }, { x: end.x, y });
 
-  const [created] = (await log(page)).filter((e) => e.type === "create");
+  const created = await first(page, "create");
   expect(created.allDay).toBe(true);
   expect([daysFromToday(created.start!), daysFromToday(created.end!)]).toEqual([from - today, from - today + 2]);
   await expect(bar(page, "New event")).toHaveCSS("grid-column-end", "span 2");

@@ -126,8 +126,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   useEffect(() => {
     syncTransform(transform);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncTransform, ...Object.values(transform)]);
+  }, [syncTransform, transform]);
 
   const getDragItems = useEventCallback(() => {
     const day = grabbedDayRef.current ?? weekDays[eventData.column];
@@ -141,7 +140,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   useEffect(() => {
     if (!rootRef.current || disabled) {
-      return;
+      return undefined;
     }
 
     return register(rootRef.current, {

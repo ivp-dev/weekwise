@@ -109,8 +109,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
 
   useEffect(() => {
     syncTransform(transform);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncTransform, ...Object.values(transform)]);
+  }, [syncTransform, transform]);
 
   const getDragItems = useEventCallback(() => {
     const day = grabbedDayRef.current ?? days[bar.column] ?? bar.date;
@@ -130,7 +129,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
 
   useEffect(() => {
     if (!rootRef.current || disabled || isPreview) {
-      return;
+      return undefined;
     }
 
     return register(rootRef.current, {

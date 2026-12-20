@@ -9,7 +9,7 @@ export type DocumentCursor = "grabbing" | "not-allowed";
  */
 export default function useDocumentCursor(cursor: DocumentCursor | null) {
   useEffect(() => {
-    if (!cursor) return;
+    if (!cursor) return undefined;
 
     const className = `ww-cursor-${cursor}`;
     const root = document.documentElement;

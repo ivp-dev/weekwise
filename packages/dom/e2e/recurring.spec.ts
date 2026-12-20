@@ -4,6 +4,13 @@ type LogEntry = { type: string; id?: string; start?: string; occurrence?: number
 
 const log = (page: Page) => page.evaluate(() => (window as unknown as { __weekwiseLog: LogEntry[] }).__weekwiseLog);
 
+/** The first entry of a type in the log: the test fails without one. */
+async function first(page: Page, type: LogEntry["type"]) {
+  const entry = (await log(page)).find((e) => e.type === type);
+  if (!entry) throw new Error(`No ${type} in the log`);
+  return entry;
+}
+
 /** Gym, every day at 07:00 from three days ago, but tomorrow. Returns today's column. */
 async function openRecurring(page: Page) {
   await page.setViewportSize({ width: 1280, height: 1000 });
@@ -32,7 +39,7 @@ test("deletes one occurrence from the keyboard, and tells which", async ({ page 
   await page.keyboard.press("Delete");
 
   await expect(gymIn(page, today)).toHaveCount(0);
-  const [deleted] = (await log(page)).filter((entry) => entry.type === "delete");
+  const deleted = await first(page, "delete");
   // today is the fourth: the series started three days ago
   expect(deleted).toMatchObject({ id: "7", occurrence: 3 });
   for (let index = 0; index < 7; index++) {

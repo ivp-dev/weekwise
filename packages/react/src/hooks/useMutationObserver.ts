@@ -15,7 +15,8 @@ export function useMutationObserver(cb: MutationCallback, disabled = false) {
     }
 
     const { MutationObserver } = window;
-    // the latest callback, not the one the observer was made with
+    // the latest callback, not the one the observer was made with; read when the observer calls
+    // oxlint-disable-next-line react/refs
     return new MutationObserver((records, observer) => cbRef.current(records, observer));
   }, [cbRef, disabled]);
 

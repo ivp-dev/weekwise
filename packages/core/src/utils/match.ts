@@ -11,12 +11,15 @@
  */
 export default function match<TValue extends string | number = string, TReturnValue = unknown>(
   value: TValue,
-  lookup: Record<TValue, TReturnValue | ((...args: any[]) => TReturnValue)>,
-  ...args: any[]
+  // never[]: a handler of any parameters, each of the values it handles
+  lookup: Record<TValue, TReturnValue | ((...args: never[]) => TReturnValue)>,
+  ...args: unknown[]
 ): TReturnValue {
   if (value in lookup) {
     const returnValue = lookup[value];
-    return typeof returnValue === "function" ? returnValue(...args) : (returnValue as TReturnValue);
+    return typeof returnValue === "function"
+      ? (returnValue as (...args: unknown[]) => TReturnValue)(...args)
+      : (returnValue as TReturnValue);
   }
 
   const error = new Error(

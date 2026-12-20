@@ -14,7 +14,8 @@ export default function useResizeObserver(cb: ResizeObserverCallback, disabled =
     }
     const { ResizeObserver } = window;
 
-    // the latest callback, not the one the observer was made with
+    // the latest callback, not the one the observer was made with; read when the observer calls
+    // oxlint-disable-next-line react/refs
     return new ResizeObserver((entries, observer) => cbRef.current(entries, observer));
   }, [cbRef, disabled]);
 

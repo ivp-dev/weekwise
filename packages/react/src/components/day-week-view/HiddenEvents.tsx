@@ -43,7 +43,7 @@ export default function HiddenEvents({ scrollerRef, columns, rowHeight }: Hidden
 
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller) return;
+    if (!scroller) return undefined;
     measure();
     addGlobalListener(scroller, "scroll", measure, { passive: true });
     resizeObserver?.observe(scroller);
@@ -99,6 +99,8 @@ export default function HiddenEvents({ scrollerRef, columns, rowHeight }: Hidden
     <div className={styles.root__hiddenEventsLayer}>
       <div />
       {hidden.map(({ above, below }, idx) => (
+        // a column of the grid, by its place: the columns never reorder
+        // oxlint-disable-next-line react/no-array-index-key
         <div key={idx} className={styles.root__hiddenEventsColumn}>
           {renderButton(above, "above")}
           {renderButton(below, "below")}

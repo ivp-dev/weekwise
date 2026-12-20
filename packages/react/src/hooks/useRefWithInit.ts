@@ -17,7 +17,10 @@ export default function useRefWithInit<T>(
 ): { readonly current: T } {
   const ref = useRef<unknown>(UNINITIALIZED);
 
+  // lazy initialization, once: the pattern React documents for useRef
+  // oxlint-disable-next-line react/refs
   if (ref.current === UNINITIALIZED) {
+    // oxlint-disable-next-line react/refs
     ref.current = init(initArg);
   }
 
