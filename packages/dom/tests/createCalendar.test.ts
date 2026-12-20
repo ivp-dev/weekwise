@@ -613,6 +613,34 @@ describe("where an event would be, shown in it while it changes", () => {
     pointer("pointerup", document, 550, 910);
   });
 
+  it("keeps the ghost under the pointer over a day the event cannot go to, blocked", () => {
+    const onEventChange = vi.fn();
+    mount({ renderEvent, onEventChange, getIsDayDisabled: (date) => date.getDate() === 17 });
+    pointer("pointerdown", $(".ww-event[data-key='b'] .ww-event__content"), 350, 850);
+    pointer("pointermove", document, 350, 880);
+    // over Friday, which is disabled
+    pointer("pointermove", document, 450, 940);
+    const ghost = $(".ww-event--ghost");
+    expect(ghost.textContent).toBe("Review 17 15:30-17 16:30");
+    expect(ghost.closest(".ww-dayweek__drawer")?.getAttribute("data-index")).toBe("4");
+    expect(ghost.classList.contains("ww-event--blocked")).toBe(true);
+    pointer("pointerup", document, 450, 940);
+    expect(onEventChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the ghost under the pointer past the end of the time frame, blocked", () => {
+    const onEventChange = vi.fn();
+    mount({ renderEvent, onEventChange, timeFrame: { hourMin: 8, hourMax: 19 } });
+    pointer("pointerdown", $(".ww-event[data-key='b'] .ww-event__content"), 350, 850);
+    // 18:40 would end at 19:40, past the frame: drawn there, not moved up to 18:00
+    pointer("pointermove", document, 350, 18 * 60 + 40);
+    const ghost = $(".ww-event--ghost");
+    expect(ghost.textContent).toBe("Review 16 18:30-16 19:30");
+    expect(ghost.classList.contains("ww-event--blocked")).toBe(true);
+    pointer("pointerup", document, 350, 18 * 60 + 40);
+    expect(onEventChange).not.toHaveBeenCalled();
+  });
+
   it("gives the new time to an event resized on the timeline", () => {
     mount({ renderEvent });
     pointer("pointerdown", $(".ww-event[data-key='b'] .ww-event__resize--bottom"), 350, 900);

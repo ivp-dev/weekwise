@@ -34,13 +34,13 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
   const { eventMap, eventDragItems, eventDragType, ...options } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
-  const { timeStep, preventOutBoundsChanges, disabled, hideMinMaxTime, hourMin } = options;
+  const { timeStep, disabled, hideMinMaxTime, hourMin } = options;
   // the timeline starts at `hourMin` when the hours outside the time frame are hidden
   const offset = hideMinMaxTime ? hourMin * 60 : 0;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
   const bottomBarRef = useRef<HTMLDivElement | null>(null);
-  const { viewportRef, getTimeFrame, pxPerMinute, resize, resizing } = useDayWeekViewContext();
+  const { viewportRef, pxPerMinute, resize, resizing } = useDayWeekViewContext();
   // a time step on screen: the rows are shorter than 60px an hour in a compact calendar
   const stepPx = timeStep * pxPerMinute;
   const { drawerRef } = useDayWeekDrawerContext();
@@ -123,28 +123,6 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
         return transform;
       },
-      function boundingDragTimeFrameModifier({ transform, context }) {
-        if (!preventOutBoundsChanges) {
-          return transform;
-        }
-
-        if (context !== "overlay" || !overData) {
-          return transform;
-        }
-
-        const [top, bottom] = getTimeFrame(overData.date).map((x) => Math.ceil(x / timeStep) * stepPx);
-        // top edge
-        if (transform.top < top) {
-          transform.top = top;
-        }
-
-        // bottom edge
-        if (transform.top + transform.height > bottom) {
-          transform.top = bottom - transform.height;
-        }
-
-        return transform;
-      },
       getEventTransformModifiers(stepPx),
     ],
   });
@@ -182,7 +160,8 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   // While resized, the view draws the event's new range; its own parts step aside.
   const isResizeSource = resizing?.key === eventData.key;
 
-  // Away from every day the overlay keeps its last place: the transform has no day to fit in.
+  // The overlay follows the pointer over every day, marked as blocked where the event cannot go;
+  // away from every day it keeps its last place: the transform has no day to fit in.
   const syncTransform = useEventCallback((transform: MoveTransform) => {
     if (context === "overlay" && overElement) {
       setOverlayTransform(transform);

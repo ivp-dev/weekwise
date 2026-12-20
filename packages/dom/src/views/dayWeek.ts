@@ -582,10 +582,11 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       multiDay,
       columnIndexAt(x),
       minuteAt(y),
-      placement
+      placement,
+      true
     );
 
-    // Over a day or time the event cannot move to, the ghost stays, marked as blocked.
+    // The ghost follows the pointer; over a day or time the event cannot move to, it is blocked.
     ghosts ??= eventGhosts(event, "ww-event--ghost");
     ghosts.draw(range, !valid);
     if (valid) previewRange(x, y, range);
@@ -594,14 +595,18 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     return valid ? range : null;
   };
 
-  /** Draws an all-day event as an hour at the pointer, inside the day and its time frame. */
+  /**
+   * Draws an all-day event as an hour at the pointer, inside the timeline: blocked where the day or
+   * its time frame does not take all of it.
+   */
   const showHour = (event: EventData, x: number, y: number) => {
     const index = columnIndexAt(x);
     const date = days[index];
     const [frameTop, frameBottom] = frameOf(date);
     const duration = Math.max(60, timeStep);
-    const top = clamp(snapDown(minuteAt(y)), frameTop, frameBottom - duration);
-    const valid = canEditDay(date) && frameBottom - frameTop >= duration;
+    const timeline = (bounds.hideMinMaxTime ? bounds.hourMax - bounds.hourMin : 24) * 60;
+    const top = clamp(snapDown(minuteAt(y)), 0, timeline - duration);
+    const valid = canEditDay(date) && top >= frameTop && top + duration <= frameBottom;
     const range: [number, number] = [index * DAY + offset + top, index * DAY + offset + top + duration];
     ghosts ??= eventGhosts(event, "ww-event--ghost");
     ghosts.draw(range, !valid);

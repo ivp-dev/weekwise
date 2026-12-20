@@ -890,9 +890,11 @@ export interface PlacedRange {
  * Where an event `length` minutes long goes when moved to the pointer, `pointerDay` and
  * `pointerMinute` (timeline minutes in that day), the point `grab` minutes after its start
  * kept under the pointer and its start on the nearest step. An event within one day
- * (`multiDay` false) stays in the pointer's day, inside its editable range; one across
- * midnight keeps its length and its days, valid only when it may cross days and every
- * day it covers can be edited. A range that is not valid is where it would be drawn, blocked.
+ * (`multiDay` false) stays in the pointer's day: moved inside its editable range, or, with
+ * `followPointer`, left under the pointer (inside the timeline) and valid only when all of it is
+ * in that range. One across midnight keeps its length and its days, valid only when it may cross
+ * days and every day it covers can be edited. A range that is not valid is where it would be
+ * drawn, blocked.
  */
 export function placeEventRange(
   length: number,
@@ -900,7 +902,8 @@ export function placeEventRange(
   multiDay: boolean,
   pointerDay: number,
   pointerMinute: number,
-  options: ResizeOptions
+  options: ResizeOptions,
+  followPointer = false
 ): PlacedRange {
   const { bounds, timeStep, crossDays, getFrame, canEditDay, dayCount } = options;
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
@@ -914,6 +917,14 @@ export function placeEventRange(
   }
 
   const [frameTop, frameBottom] = getFrame(pointerDay);
+  if (followPointer) {
+    const timeline = (bounds.hideMinMaxTime ? bounds.hourMax - bounds.hourMin : 24) * 60;
+    const top = Math.min(Math.max(snap(pointerMinute - grab), 0), timeline - length);
+    return {
+      range: [dayStart + top, dayStart + top + length],
+      valid: canEditDay(pointerDay) && top >= frameTop && top + length <= frameBottom,
+    };
+  }
   const top = Math.min(Math.max(snap(pointerMinute - grab), frameTop), frameBottom - length);
   return {
     range: [dayStart + top, dayStart + top + length],
