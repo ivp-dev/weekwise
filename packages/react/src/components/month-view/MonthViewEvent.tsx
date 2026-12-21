@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@weekwise/core";
+import type { CalendarDate, EventKey } from "@weekwise/core";
 import { useEffect, useRef } from "react";
 import type { HTMLAttributes, PointerEvent, RefObject } from "react";
 
@@ -9,7 +9,6 @@ import { cx, type MonthBar } from "@weekwise/core";
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarDateUtils } from "../../date-localization";
-import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 
 import { cssVariables } from "./MonthView.utils";
 import type { MonthResizeActions, MonthResizeEdge } from "./useMonthResize";
@@ -31,6 +30,10 @@ export type MonthViewEventProps = HTMLAttributes<HTMLDivElement> & {
   isResizeSource?: boolean;
   /** Some event is being resized: no bar is draggable meanwhile. */
   isAnyResizing?: boolean;
+  /** The event is dragged, by this bar or another of its bars: its ring is active. */
+  isDragging?: boolean;
+  /** A drag of the event starts from this bar. */
+  onEventDragStart?: (key: EventKey) => void;
 };
 
 /**
@@ -53,34 +56,26 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     resize,
     isResizeSource = false,
     isAnyResizing = false,
+    isDragging = false,
+    onEventDragStart,
     children,
     ...rootProps
   } = props;
 
   const { disabled, eventDragItems } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
-  const { viewportRef } = useCalendarViewportContext();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   // the day under the pointer when the bar was pressed: a multi-day event moves by the
   // days it is dragged, by whichever of its days it was grabbed
   const grabbedDayRef = useRef<CalendarDate | null>(null);
 
-  const { attributes, isDragging, register } = useDragAndDrop(({ registerDragSource, draggable }) => {
-    // the bar dragged, or another bar of its event in this view (an event across weeks)
-    const [source] = draggable.dragTargets.keys();
-    const isDragging =
-      draggable.isDragging &&
-      source !== undefined &&
-      (source === rootRef.current ||
-        (source.dataset.key === String(eventData.key) && Boolean(viewportRef.current?.contains(source))));
-    return {
-      attributes: draggable.attributes,
-      // the view draws it where it would land (see useMonthDrop): the bar stays, its ring active
-      isDragging,
-      register: registerDragSource,
-    };
-  });
+  const { attributes, register } = useDragAndDrop(({ registerDragSource, draggable }) => ({
+    attributes: draggable.attributes,
+    register: registerDragSource,
+  }));
+  // the view draws it where it would land (see useMonthDrop): its bars stay, their ring active
+  const handleDragStart = useEventCallback(() => onEventDragStart?.(eventData.key));
 
   const getDragItems = useEventCallback(() => {
     const day = grabbedDayRef.current ?? weekDays[eventData.column];
@@ -99,11 +94,12 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
     return register(rootRef.current, {
       getItems: getDragItems,
+      onDragStart: handleDragStart,
       getAllowedDropOperations() {
         return ["move"];
       },
     });
-  }, [disabled, getDragItems, register]);
+  }, [disabled, getDragItems, handleDragStart, register]);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
