@@ -350,6 +350,8 @@ describe("Calendar", () => {
       { id: "shift", title: "Shift", start: new Date(2024, 4, 16, 18), end: new Date(2024, 4, 17, 9) },
       { id: "deploy", title: "Deploy", start: new Date(2024, 4, 16, 22), end: new Date(2024, 4, 17, 2) },
       { id: "evening", title: "Evening", start: new Date(2024, 4, 16, 20), end: new Date(2024, 4, 16, 21) },
+      // resized to the frame's end and start: 19:00 to Friday 08:00
+      { id: "night", title: "Night", start: new Date(2024, 4, 16, 19), end: new Date(2024, 4, 17, 8) },
     ];
     const { container } = renderWithLocalization(
       <Calendar
@@ -370,6 +372,7 @@ describe("Calendar", () => {
     expect(resizeEdges("Shift")).toBe(2);
     expect(resizeEdges("Deploy")).toBe(0);
     expect(resizeEdges("Evening")).toBe(0);
+    expect(resizeEdges("Night")).toBe(2);
     vi.useRealTimers();
   });
 
