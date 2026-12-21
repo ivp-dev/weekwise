@@ -428,6 +428,15 @@ describe("navigation", () => {
     instance.destroy();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
+
+  it("closes the popover on a press that the calendar keeps to itself", () => {
+    mount({ view: "month" });
+    button("Choose date").click();
+    // a bar's resize handle stops the press from reaching the document
+    pointer("pointerdown", $(".ww-month__event[data-key='a'] .ww-month__resize--end"), ...monthPoint("16"));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    pointer("pointerup", document, ...monthPoint("16"));
+  });
 });
 
 describe("keyboard and double click", () => {

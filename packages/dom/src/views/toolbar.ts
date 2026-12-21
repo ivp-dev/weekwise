@@ -177,7 +177,8 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
     toggle.setAttribute("aria-expanded", "true");
     toggle.setAttribute("aria-controls", listId);
     focus(ctx.view);
-    document.addEventListener("pointerdown", handleOutside);
+    // capture: a press that the timeline or an event stops still closes it
+    document.addEventListener("pointerdown", handleOutside, true);
     window.addEventListener("resize", position);
   }
 
@@ -187,7 +188,7 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
     list = null;
     toggle.setAttribute("aria-expanded", "false");
     toggle.removeAttribute("aria-controls");
-    document.removeEventListener("pointerdown", handleOutside);
+    document.removeEventListener("pointerdown", handleOutside, true);
     window.removeEventListener("resize", position);
     if (returnFocus) toggle.focus();
   }
@@ -404,7 +405,8 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
     show(openDatePicker(pickerCtx), focus);
     position();
     toggle.setAttribute("aria-expanded", "true");
-    document.addEventListener("pointerdown", handleOutside);
+    // capture: a press that the timeline or an event stops still closes it
+    document.addEventListener("pointerdown", handleOutside, true);
     window.addEventListener("resize", position);
   }
 
@@ -413,7 +415,7 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
     popover.remove();
     popover = null;
     toggle.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", handleOutside);
+    document.removeEventListener("pointerdown", handleOutside, true);
     window.removeEventListener("resize", position);
     if (returnFocus) toggle.focus({ preventScroll: true });
   }
