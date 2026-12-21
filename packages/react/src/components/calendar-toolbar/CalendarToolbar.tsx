@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
 import { useEventCallback } from "../../hooks";
 import { cx } from "@weekwise/core";
@@ -13,9 +13,12 @@ import ViewSelect from "../view-select";
 
 import styles from "./CalendarToolbar.module.css";
 
-export type CalendarToolbarProps = HTMLAttributes<HTMLDivElement>;
+export type CalendarToolbarProps = HTMLAttributes<HTMLDivElement> & {
+  /** In place of the date navigator: see `renderDateNavigator` of the calendar. */
+  renderDateNavigator?: () => ReactNode;
+};
 
-export default function CalendarToolbar(props: CalendarToolbarProps) {
+export default function CalendarToolbar({ renderDateNavigator, ...props }: CalendarToolbarProps) {
   const { goToday, changeView, view, views } = useCalendarContext();
   const messages = useMessages();
 
@@ -38,7 +41,7 @@ export default function CalendarToolbar(props: CalendarToolbarProps) {
 
   return (
     <div {...rootProps} className={cx(rootProps.className, styles.root)}>
-      <DateNavigator />
+      {renderDateNavigator ? renderDateNavigator() : <DateNavigator />}
 
       <div className={styles.root__navigationPane} role="group">
         <NavBtn direction="backward" />

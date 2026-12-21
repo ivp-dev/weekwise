@@ -51,6 +51,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     disabled = false,
     renderEvent: eventRenderer,
     views: viewsProp,
+    renderDateNavigator,
     hideMinMaxTime = false,
     timeFrame,
     allowAcrossMidnight = true,
@@ -314,7 +315,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         <DragAndDropContext.Provider value={dragAndDropApi}>
           <ThemeSourceContext.Provider value={rootRef}>
             <div className={styles.root__head}>
-              <CalendarToolbar />
+              <CalendarToolbar renderDateNavigator={renderDateNavigator} />
             </div>
             <div className={styles.root__body}>
               <ActiveView options={activeView.options} />

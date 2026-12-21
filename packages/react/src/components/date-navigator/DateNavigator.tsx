@@ -16,11 +16,20 @@ import styles from "./DateNavigator.module.css";
 
 export type DateNavigatorProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   renderHeading?: (date: CalendarDate, view: CalendarView) => ReactNode;
+  /**
+   * Opens the date picker in a popover. `false`: the heading alone, e.g. with the date picker in a
+   * column of yours (`DatePicker`). Defaults to `true`.
+   */
+  picker?: boolean;
 };
 
-/** The toolbar heading: a button that opens the date picker at the calendar view's level. */
+/**
+ * The toolbar heading: a button that opens the date picker at the calendar view's level, or the
+ * heading alone (`picker={false}`).
+ */
 export default function DateNavigator({
   renderHeading,
+  picker = true,
   type = "button",
   onClick,
   onKeyDown,
@@ -80,6 +89,16 @@ export default function DateNavigator({
     // the day itself, not its period's first: it stays selected in the other views
     changeViewValue(date, view);
   };
+
+  if (!picker) {
+    return (
+      <div className={styles.root}>
+        <span className={cx(className, styles.root__toggle, styles.root__toggle_static)}>
+          <span className={styles.root__toggleLabel}>{heading}</span>
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div ref={rootRef} className={styles.root}>

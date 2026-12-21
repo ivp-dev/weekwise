@@ -35,5 +35,6 @@ The colours have a light and a dark default, picked by the page's `color-scheme`
 | `--ww-preview-text` | `#fff` | `#18181b` | Its text |
 | `--ww-time-column` | `64px` | — | Width of the hour column (`44px` in a compact calendar, `40px` in a narrow one) |
 | `--ww-radius` | `18px` | — | Corner radius of the card (`14px` in a compact calendar) |
+| `--ww-sidebar-width` | `248px` | — | Width of an element of yours in the calendar's, e.g. a column with the date picker, unless it sets its own |
 
 The hour column is wide enough for 12-hour locales; it grows by itself when a label does not fit.

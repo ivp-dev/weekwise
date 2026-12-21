@@ -101,6 +101,37 @@ export interface CalendarBaseViews<TValue, TDate = Date> {
   year?: YearViewDefinition<TValue, TDate>;
 }
 
+/** Options of `datePicker()` in `renderDateNavigator`. */
+export interface DatePickerOptions {
+  /** Smaller, its title before the arrows: e.g. for a column beside the calendar. Defaults to `false`. */
+  compact?: boolean;
+  /** A date was picked, after the calendar moved there: e.g. to close your drawer. */
+  onPick?: () => void;
+}
+
+/** Options of `dateNavigator()` in `renderDateNavigator`. */
+export interface DateNavigatorOptions {
+  /**
+   * Opens the date picker in a popover. `false`: the heading alone, e.g. with the date picker in a
+   * column of yours. Defaults to `true`.
+   */
+  picker?: boolean;
+}
+
+/**
+ * What `renderDateNavigator` gets: the parts of the date navigator, each an element that follows
+ * the calendar, updated in place.
+ */
+export interface DateNavigatorRenderProps {
+  /** The period's heading, a button with the date picker in a popover, or alone. */
+  dateNavigator(options?: DateNavigatorOptions): HTMLElement;
+  /** The date picker, always open: days, months or years, as the calendar's view. */
+  datePicker(options?: DatePickerOptions): HTMLElement;
+}
+
+/** What `renderDateNavigator` may return: content for the toolbar, or nothing. */
+export type DateNavigatorContent = EventContent | null | undefined;
+
 /** The views offered: see `views` in {@link CalendarOptions}. */
 export type CalendarViews<TValue, TDate = Date> = ViewsOption<TValue, TDate, MonthDayContent>;
 
@@ -147,6 +178,13 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * view the switch is hidden. The tabs always go day, week, month, year.
    */
   views: CalendarBaseViews<TValue, TDate>;
+  /**
+   * In place of the toolbar's date navigator (the period's heading with the date picker in a
+   * popover): your content, built from `dateNavigator()` and `datePicker()`, e.g. the heading alone
+   * with the date picker in a column beside the calendar or in a drawer of yours. Called once, as
+   * the calendar is made: the parts follow the calendar, and your content stays across its renders.
+   */
+  renderDateNavigator?: (props: DateNavigatorRenderProps) => DateNavigatorContent;
   /** Extra CSS class(es) for an event element, e.g. to color events by category. */
   eventClassName?: (item: TValue) => string | undefined;
   /**

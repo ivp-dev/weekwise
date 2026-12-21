@@ -2,6 +2,10 @@ export { default } from "./Calendar";
 export { default as Calendar } from "./Calendar";
 export { default as CalendarBase } from "./CalendarBase";
 export { dayView, monthView, weekView, yearView } from "./views";
+export { default as DateNavigator } from "./components/date-navigator";
+export type { DateNavigatorProps } from "./components/date-navigator";
+export { default as DatePicker } from "./components/calendar-date-picker";
+export type { CalendarDatePickerProps as DatePickerProps } from "./components/calendar-date-picker";
 export type {
   CalendarBaseViews,
   DayViewDefinition,
