@@ -1,7 +1,10 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
+import { themesPlugin } from "../../vite.themes.ts";
+
 export default defineConfig({
+  plugins: [themesPlugin()],
   build: {
     lib: {
       entry: resolve(import.meta.dirname, "src/index.ts"),

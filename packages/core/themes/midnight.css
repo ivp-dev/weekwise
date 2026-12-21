@@ -1,0 +1,32 @@
+/*
+ * Midnight: a dark theme with a lavender accent, dark whatever the page's color-scheme.
+ * Put the class on the calendar's container or any element around it:
+ *   <div class="ww-theme-midnight">…</div>
+ * In the `weekwise` layer, so your own variables still win.
+ */
+@layer weekwise {
+  .ww-theme-midnight {
+    color-scheme: dark;
+    --ww-accent: #8b9cff;
+    --ww-accent-soft: #1f2545;
+    --ww-now: #ff6b6b;
+    --ww-border: #232834;
+    --ww-border-soft: #1a1e27;
+    --ww-control-border: #2a303d;
+    --ww-muted: #9097a7;
+    --ww-text: #e7e9ef;
+    --ww-bg: #13161d;
+    --ww-surface: #0c0e13;
+    --ww-bg-muted: #101319;
+    --ww-bg-blocked: #101319;
+    --ww-today-bg: #161a26;
+    --ww-event-bg: #1f2545;
+    --ww-event-border: #333c70;
+    --ww-event-text: #cdd3ff;
+    --ww-all-day-bg: #5b6cf0;
+    --ww-all-day-text: #fff;
+    --ww-spotlight: rgba(139, 156, 255, 0.12);
+    --ww-preview-bg: #e7e9ef;
+    --ww-preview-text: #0c0e13;
+  }
+}

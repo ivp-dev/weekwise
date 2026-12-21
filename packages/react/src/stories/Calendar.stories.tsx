@@ -2,6 +2,9 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 
 import storyStyles from "./Calendar.stories.module.css";
+import "../../../core/themes/fjord.css";
+import "../../../core/themes/paper.css";
+import "../../../core/themes/midnight.css";
 
 import { de } from "date-fns/locale/de";
 import { enGB } from "date-fns/locale/en-GB";
@@ -597,60 +600,60 @@ function renderThemedEvent(item: Event, view: CalendarView, part: EventPart) {
   );
 }
 
-const THEMES = {
-  Violet: {
-    "--ww-accent": "#7c3aed",
-    "--ww-accent-soft": "#f1ebff",
-    "--ww-now": "#f97316",
-    "--ww-event-bg": "#ede9fe",
-    "--ww-event-border": "#ddd6fe",
-    "--ww-event-text": "#4c1d95",
-    "--ww-radius": "8px",
+/** The optional themes, a class on the calendar or any ancestor; `--ww-*` variables on top. */
+const THEMES: Record<string, { className?: string; style?: CSSProperties }> = {
+  Indigo: {},
+  Fjord: { className: "ww-theme-fjord" },
+  Paper: { className: "ww-theme-paper" },
+  Midnight: { className: "ww-theme-midnight" },
+  "Custom variables": {
+    style: {
+      "--ww-accent": "#7c3aed",
+      "--ww-accent-soft": "#f1ebff",
+      "--ww-now": "#f97316",
+      "--ww-event-bg": "#ede9fe",
+      "--ww-event-border": "#ddd6fe",
+      "--ww-event-text": "#4c1d95",
+      "--ww-radius": "8px",
+    } as CSSProperties,
   },
-  Dark: {
-    "--ww-accent": "#a5b4fc",
-    "--ww-accent-soft": "#312e81",
-    "--ww-now": "#f87171",
-    "--ww-text": "#e4e4e7",
-    "--ww-muted": "#a1a1aa",
-    "--ww-bg": "#18181b",
-    "--ww-surface": "#09090b",
-    "--ww-bg-muted": "#27272a",
-    "--ww-bg-blocked": "#202023",
-    "--ww-today-bg": "#1e1b4b55",
-    "--ww-border": "#27272a",
-    "--ww-border-soft": "#222225",
-    "--ww-control-border": "#3f3f46",
-    "--ww-event-bg": "#1e293b",
-    "--ww-event-border": "#334155",
-    "--ww-event-text": "#bfdbfe",
-    "--ww-preview-bg": "#e4e4e7",
-    "--ww-preview-text": "#18181b",
-  },
-} as Record<string, CSSProperties>;
+};
 
-/** Theming with the `--ww-*` CSS variables, set on the calendar or any ancestor. */
+/** Theming: a ready theme (`@weekwise/react/themes/<name>.css`) or `--ww-*` CSS variables. */
 export const Theming = () => {
-  const [theme, setTheme] = useState("Dark");
+  const [theme, setTheme] = useState("Fjord");
+  const [dark, setDark] = useState(false);
+  const { className, style } = THEMES[theme] ?? {};
 
   return (
     <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
-      <label style={{ display: "inline-flex", gap: 8, marginBottom: 12 }}>
-        Theme
-        <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-          {Object.keys(THEMES).map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-      </label>
-      <Demo>
-        <EditableCalendar
-          style={THEMES[theme]}
-          defaultViewValue={MAY_15}
-          initialEvents={events}
-          renderEvent={renderThemedEvent}
-        />
-      </Demo>
+      <div style={{ display: "flex", gap: 16, marginBottom: 12 }}>
+        <label style={{ display: "inline-flex", gap: 8 }}>
+          Theme
+          <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+            {Object.keys(THEMES).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: "inline-flex", gap: 8 }}>
+          <input type="checkbox" checked={dark} onChange={(e) => setDark(e.target.checked)} />
+          Dark
+        </label>
+      </div>
+      {/* Midnight sets its own color-scheme, so the class goes inside the one chosen here */}
+      <div style={{ colorScheme: dark ? "dark" : "light" }}>
+        <div className={className}>
+          <Demo>
+            <EditableCalendar
+              style={style}
+              defaultViewValue={MAY_15}
+              initialEvents={events}
+              renderEvent={renderThemedEvent}
+            />
+          </Demo>
+        </div>
+      </div>
     </div>
   );
 };

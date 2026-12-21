@@ -135,7 +135,9 @@ Change single strings, or polish a language without a built-in translation, with
 `useMessages()` returns the resolved strings for your own components, e.g. an event editor.
 The hour column is 64px wide, enough for 12-hour locales (`en-US`, `zh-CN`); change it with `--ww-time-column`.
 Colors, the surface around the card and the "now" line use the same `--ww-*` theme variables as
-`@weekwise/dom` (listed in its README). Event content is yours: style it in the render function.
+`@weekwise/dom` (listed in its README).
+Ready themes: import `@weekwise/react/themes/fjord.css` (also `paper`, `midnight`) and put
+`ww-theme-fjord` on an element around the calendar; your own variables still win. Event content is yours: style it in the render function.
 The part of an event that continues from or into another day has `data-continues-before` /
 `data-continues-after` on its element, e.g. to square its corners there.
 A day/week event is a size container named `ww-event`, so content can fit short events (15
