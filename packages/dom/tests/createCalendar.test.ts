@@ -650,14 +650,50 @@ describe("where an event would be, shown in it while it changes", () => {
     pointer("pointerup", document, 350, 960);
   });
 
-  it("gives the day it is over to an event moved in the month view", () => {
+  it("draws an event moved in the month view on the day it is over, the event itself dimmed", () => {
     mount({ view: "month", renderEvent });
     pointer("pointerdown", $(".ww-month__event[data-key='a']"), ...monthPoint("16"));
     pointer("pointermove", document, ...monthPoint("21"));
     pointer("pointermove", document, ...monthPoint("22"));
-    const ghost = document.querySelector(".ww-month__event--ghost");
-    expect(ghost?.textContent).toBe("Standup 22 09:00-22 09:30");
+    const bars = [...document.querySelectorAll(".ww-month__event[data-move]")];
+    expect(bars.map((bar) => bar.textContent)).toEqual(["Standup 22 09:00-22 09:30"]);
+    expect($(".ww-month__event[data-key='a']").classList.contains("ww-month__event--dragging")).toBe(true);
     pointer("pointerup", document, ...monthPoint("22"));
+    expect(document.querySelector(".ww-month__event[data-move]")).toBeNull();
+    expect(document.querySelector(".ww-month__event--dragging")).toBeNull();
+  });
+
+  it("draws an event across midnight moved in the month view whole, into the next week", () => {
+    const night: Item = { id: "n", title: "Deploy", start: THU(22), end: new Date(2024, 4, 17, 2) };
+    mount({ view: "month", renderEvent, items: [night] });
+    pointer("pointerdown", $(".ww-month__event[data-key='n']"), ...monthPoint("16"));
+    pointer("pointermove", document, ...monthPoint("18"));
+    pointer("pointermove", document, ...monthPoint("19"));
+    const bars = [...document.querySelectorAll(".ww-month__event[data-move]")];
+    // a bar in each week it covers, at its full length
+    expect(bars.map((bar) => bar.textContent)).toEqual(["Deploy 19 22:00-20 02:00", "Deploy 19 22:00-20 02:00"]);
+    pointer("pointercancel", document, ...monthPoint("19"));
+    expect(document.querySelector(".ww-month__event[data-move]")).toBeNull();
+  });
+
+  it("draws an event moved in the month view blocked where a day it reaches is disabled, and keeps it", () => {
+    const onEventChange = vi.fn();
+    const night: Item = { id: "n", title: "Deploy", start: THU(22), end: new Date(2024, 4, 17, 2) };
+    mount({
+      view: "month",
+      renderEvent,
+      items: [night],
+      onEventChange,
+      getIsDayDisabled: (day) => day.getDate() === 23,
+    });
+    pointer("pointerdown", $(".ww-month__event[data-key='n']"), ...monthPoint("16"));
+    pointer("pointermove", document, ...monthPoint("21"));
+    pointer("pointermove", document, ...monthPoint("22"));
+    const bars = [...document.querySelectorAll(".ww-month__event[data-move]")];
+    expect(bars.length).toBeGreaterThan(0);
+    expect(bars.every((bar) => bar.classList.contains("ww-month__event--blocked"))).toBe(true);
+    pointer("pointerup", document, ...monthPoint("22"));
+    expect(onEventChange).not.toHaveBeenCalled();
   });
 
   it("gives the new days to an event stretched in the month view", () => {

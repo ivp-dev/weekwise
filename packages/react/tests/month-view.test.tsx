@@ -299,7 +299,7 @@ describe("MonthView", () => {
     vi.restoreAllMocks();
   });
 
-  it("gives the day it is over to the drag overlay of a moved event", async () => {
+  it("draws a moved event on the day it is over, with the time it would have there", async () => {
     const items = [
       { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
     ];
@@ -331,7 +331,7 @@ describe("MonthView", () => {
     });
   });
 
-  it("gives the drag overlay to an event across midnight too", async () => {
+  it("draws a moved event across midnight whole, into the next week, the event itself dimmed", async () => {
     const items = [
       { id: "evt-1", title: "Deploy", start: new Date(2024, 4, 15, 22, 0), end: new Date(2024, 4, 16, 2, 0) },
     ];
@@ -347,6 +347,48 @@ describe("MonthView", () => {
         )}
       />
     );
+    // Sunday 19 May: it would end on Monday 20, in the next week
+    const dayCell = getDayCell(container, 19);
+    if (!dayCell) throw new Error("No cell of May 19");
+    const source = getDragSource(container, "Deploy");
+
+    await act(async () => {
+      firePointer(source, "pointerdown", 0, 0);
+      firePointer(dayCell, "pointermove", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    // a bar in each week it covers, at its full length
+    expect(screen.getAllByText("Deploy 19-20")).toHaveLength(2);
+    expect(source.className).toContain("isDragging");
+
+    // Escape cancels the drag: the bars go
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.queryByText("Deploy 19-20")).toBeNull();
+  });
+
+  it("draws a moved event blocked where a day it reaches is disabled, and keeps it", async () => {
+    const onEventChange = vi.fn();
+    const items = [
+      { id: "evt-1", title: "Deploy", start: new Date(2024, 4, 15, 22, 0), end: new Date(2024, 4, 16, 2, 0) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        getIsDayDisabled={(day) => day.getDate() === 21}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        onEventChange={onEventChange}
+        renderEvent={(item, _view, { preview }) => (
+          <span>{preview ? `${item.title} ${preview.start.getDate()}-${preview.end.getDate()}` : item.title}</span>
+        )}
+      />
+    );
+    // over 20 May it would reach the disabled 21 May
     const dayCell = getDayCell(container, 20);
     if (!dayCell) throw new Error("No cell of May 20");
 
@@ -355,12 +397,16 @@ describe("MonthView", () => {
       firePointer(dayCell, "pointermove", 10, 10);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(screen.getByText("Deploy 20-21")).toBeInTheDocument();
+    const bar = screen.getByText("Deploy 20-21").closest("[aria-hidden=true]");
+    expect(bar?.className).toContain("isBlocked");
+    expect(document.documentElement).toHaveClass("ww-cursor-not-allowed");
 
     await act(async () => {
-      fireEvent.keyDown(document, { key: "Escape" });
+      firePointer(dayCell, "pointerup", 10, 10);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+    expect(onEventChange).not.toHaveBeenCalled();
+    expect(screen.queryByText("Deploy 20-21")).toBeNull();
   });
 
   it("moves a multi-day event by the days it is dragged, from any of its days", async () => {
@@ -528,7 +574,7 @@ describe("MonthView", () => {
     expect(end.getTime() - start.getTime()).toBe(60 * 60 * 1000);
   });
 
-  it("renders the drag overlay ghost and the grabbing cursor while dragging over a day cell", async () => {
+  it("draws the moved event in the grid and the grabbing cursor while dragging over a day cell", async () => {
     const items = [
       { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
     ];
@@ -555,7 +601,7 @@ describe("MonthView", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    // the ghost renders the event inside the viewport portal
+    // the event where it would move, besides the event itself
     expect(screen.getAllByText("Standup")).toHaveLength(2);
     expect(document.documentElement).toHaveClass("ww-cursor-grabbing");
 

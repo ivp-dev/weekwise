@@ -459,7 +459,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
             </div>
           </div>
 
-          <DragOverlay pxPerMinute={rowHeight / 60} drawsAcrossDays getPreview={getOverlayPreview} />
+          <DragOverlay pxPerMinute={rowHeight / 60} drawsEvents="acrossDays" getPreview={getOverlayPreview} />
           {dropping?.valid && (
             <PointerPopover coordinates={{ x: dropping.x, y: dropping.y }}>
               {(() => {

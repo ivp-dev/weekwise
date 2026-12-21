@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 
 import {
   EXTERNAL_DROP_KEY,
+  MOVE_DROP_KEY,
   getChangedEventPreview,
+  getEventPreview,
   type EventKey,
   type MonthBar,
   type MonthWeekLayout,
@@ -15,7 +17,8 @@ import { useCalendarContext } from "../../contexts/CalendarContext";
 import useOpenDay from "../../hooks/useOpenDay";
 
 import { cssVariables } from "./MonthView.utils";
-import MonthViewDay, { type MonthExternalDropActions } from "./MonthViewDay";
+import MonthViewDay from "./MonthViewDay";
+import type { MonthDropActions } from "./useMonthDrop";
 import { hasContent } from "../../utils/content";
 import MonthViewEvent from "./MonthViewEvent";
 import MonthViewEventPreview from "./MonthViewEventPreview";
@@ -44,10 +47,12 @@ export interface MonthViewWeekProps {
   renderDayContent?: (day: CalendarDate) => ReactNode;
   /** Reports a click on a day; without it the day cells are not buttons. */
   onDayClick?: (date: CalendarDate) => void;
-  /** Where a drag from elsewhere is over the days. */
-  externalDrop?: MonthExternalDropActions;
+  /** Where a drag is over the days. */
+  drop: MonthDropActions;
   /** Content of the bar of a drag from elsewhere (`EXTERNAL_DROP_KEY`), by `renderExternalDrop`. */
   renderExternal?: (bar: MonthBar<unknown, CalendarDate>) => ReactNode;
+  /** The drag drawn where it would land (`EXTERNAL_DROP_KEY`, `MOVE_DROP_KEY`) cannot land there. */
+  dropBlocked?: boolean;
 }
 
 /** The user's content of a day, under its number; nothing when the content is empty. */
@@ -69,8 +74,9 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
     resize,
     renderDayContent,
     onDayClick,
-    externalDrop,
+    drop,
     renderExternal,
+    dropBlocked = false,
   } = props;
   const weekRef = useRef<HTMLDivElement>(null);
 
@@ -82,14 +88,17 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
   const messages = useMessages();
 
   const isResizing = resizingKey !== undefined;
-  const renderEvent = (bar: MonthBar<unknown, CalendarDate>) =>
+  const renderEvent = (
+    bar: MonthBar<unknown, CalendarDate>,
+    // resized: where it would be
+    preview = getChangedEventPreview(dateUtils, bar, eventMap.get(bar.key))
+  ) =>
     eventRenderer.current?.(bar.value, view, {
       isStart: bar.isStart,
       isEnd: bar.isEnd,
       allDay: bar.allDay,
       occurrence: bar.occurrence,
-      // resized: where it would be
-      preview: getChangedEventPreview(dateUtils, bar, eventMap.get(bar.key)),
+      preview,
     });
 
   const renderBar = (bar: MonthBar<unknown, CalendarDate>, isResizeSource = false) => (
@@ -115,7 +124,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
           elementRef={cellRef(firstDayIndex + column)}
           targetDate={day}
           onDayClick={onDayClick}
-          externalDrop={externalDrop}
+          drop={drop}
           data-day-index={firstDayIndex + column}
           data-is-outside={isSameMonth(day, viewValue) ? undefined : true}
           data-is-today={isToday(day) ? true : undefined}
@@ -144,8 +153,13 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       {[
         ...layout.bars.map((bar) =>
           bar.key === EXTERNAL_DROP_KEY ? (
-            <MonthViewEventPreview key="external" bar={bar}>
+            <MonthViewEventPreview key="external" bar={bar} blocked={dropBlocked}>
               {renderExternal?.(bar)}
+            </MonthViewEventPreview>
+          ) : bar.key === MOVE_DROP_KEY ? (
+            // the calendar's own event where it would move, with the time it would have there
+            <MonthViewEventPreview key="move" bar={bar} blocked={dropBlocked}>
+              {renderEvent(bar, getEventPreview(dateUtils, bar))}
             </MonthViewEventPreview>
           ) : bar.key === resizingKey ? (
             <MonthViewEventPreview key={`preview-${bar.key}`} bar={bar}>

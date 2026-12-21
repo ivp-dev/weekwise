@@ -17,7 +17,7 @@ This is the place for validation, server calls and undo. The last argument of bo
 | Gesture | Result |
 | --- | --- |
 | Drag on an empty part of a day | `onEventCreate(start, end, { allDay })` |
-| Drag an event | `onEventChange(item, start, end, { allDay })`: new day and/or time; the timeline scrolls near its edges |
+| Drag an event | `onEventChange(item, start, end, { allDay })`: new day and/or time; the timeline scrolls near its edges. In the month view the event is drawn where it would land, across every day it covers, grey where it cannot go |
 | Drag the top or bottom edge (day, week) | `onEventChange`: new start or end, into other days too |
 | Drag the left or right edge (month) | `onEventChange`: the event covers more or fewer days |
 | Double-click an empty month day | `onEventCreate`: one hour, starting now |
@@ -155,8 +155,8 @@ keeps its time of day and length.
 Since it keeps its length, such an event is not cut to fit: it cannot be dropped where it would
 start or end outside a time frame, or where a day it would reach is disabled.
 
-On the timeline, where it cannot land, `renderExternalDrop` draws it under the pointer, blocked,
-as a moved event of the calendar is drawn.
+Where it cannot land, `renderExternalDrop` draws it under the pointer, blocked, as a moved event
+of the calendar is drawn.
 
 ## The selected day
 

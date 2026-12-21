@@ -1,5 +1,5 @@
 import type { DateAdapter } from "./DateAdapter";
-import { isMultiDayRange, placeEventRange, resolveEventChange } from "./calendar";
+import { isMultiDayRange, moveToDay, placeEventRange, resolveEventChange } from "./calendar";
 import type { EventChangeInfo, EventData, EventKey, PlacedRange, ResizeOptions } from "./calendar";
 import { addMinutesFromStart, DAY_MINUTES } from "./internal";
 
@@ -202,4 +202,27 @@ export function externalDropEvent<TDate>(
     ? Math.round(dateUtils.getDifferenceInMinutes(end, start) / DAY_MINUTES) * DAY_MINUTES
     : info.duration;
   return { key: EXTERNAL_DROP_KEY, date: start, start: 0, duration, allDay, value: null };
+}
+
+/**
+ * The key of the calendar's own event drawn where a drag in the month view would move it, while
+ * the event itself stays where it is: no event of the calendar has it.
+ */
+export const MOVE_DROP_KEY = "\u0000weekwise-move-drop";
+
+/**
+ * Where the month view's own `event`, grabbed by its day `grabbed`, would move on the day
+ * `target` (see `moveToDay`): the change, and the event there under {@link MOVE_DROP_KEY} to be
+ * laid out among the calendar's events. `null` when it stays.
+ */
+export function monthMoveDrop<TValue, TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: EventData<TValue, TDate>,
+  grabbed: TDate,
+  target: TDate
+): { date: TDate; info: EventChangeInfo; shown: EventData<TValue, TDate> } | null {
+  const move = moveToDay(dateUtils, event, grabbed, target);
+  if (!move) return null;
+  const { start } = resolveEventChange(dateUtils, move.date, move.info, event.allDay);
+  return { ...move, shown: { ...event, key: MOVE_DROP_KEY, date: start } };
 }

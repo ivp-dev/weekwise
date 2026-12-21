@@ -437,7 +437,7 @@ describe("events dragged out", () => {
     expect(other.textContent).not.toContain("month #b");
   });
 
-  it("refuses an event of another calendar on a day of the month when a day it reaches is disabled", async () => {
+  it("draws blocked and refuses an event of another calendar on a day of the month when a day it reaches is disabled", async () => {
     const store = createDragAndDropApi({ input: "pointer" });
     const onExternalDrop = vi.fn();
     // Thursday 22:00 to Friday 02:00
@@ -460,12 +460,16 @@ describe("events dragged out", () => {
       firePointer(cell, "pointermove", 2000, 2000);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(other.textContent).not.toContain("drawn");
+    // drawn where it would land, blocked
+    const drawn = [...other.querySelectorAll("[aria-hidden=true]")].filter((bar) => bar.textContent === "drawn");
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.every((bar) => bar.className.includes("isBlocked"))).toBe(true);
     await act(async () => {
       firePointer(cell, "pointerup", 2000, 2000);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(onExternalDrop).not.toHaveBeenCalled();
+    expect(other.textContent).not.toContain("drawn");
   });
 
   it("keeps the length of an event of another calendar dropped on the timeline, and where it was grabbed", async () => {
