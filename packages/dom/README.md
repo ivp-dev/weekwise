@@ -55,7 +55,7 @@ event snaps back.
 | Drag on an empty part of a day | `onEventCreate` |
 | Drag an event | `onEventChange` (new day and/or time) |
 | Drag the top or bottom edge of an event | `onEventChange` (new start or end) |
-| Double-click an empty month day | `onEventCreate` (one hour, starting now) |
+| Double-click an empty month day | `onEventCreate` (one hour, from the next `timeStep` after now) |
 | Drag a bar along the row of all-day events, or by its edge | `onEventChange` (new days, `{ allDay: true }`) |
 | Drag along the empty row of all-day events, or double-click a day of it | `onEventCreate` (whole days, `{ allDay: true }`) |
 | Drop an all-day event on the timeline | `onEventChange` (one hour, `{ allDay: false }`) |

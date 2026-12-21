@@ -548,15 +548,20 @@ export function moveToDay<TDate>(
 
 /**
  * The one-hour event a double-click on a day of the month creates: from the current time of day,
- * moved into `frame` when a time frame limits edits.
+ * moved to the next `timeStep` as the timeline snaps (now, not before it), and into `frame` when a
+ * time frame limits edits.
  */
 export function getMonthNewEventInfo<TDate>(
   dateUtils: DateAdapter<TDate>,
-  frame?: Pick<TimeBounds, "hourMin" | "hourMax">
+  frame?: Pick<TimeBounds, "hourMin" | "hourMax">,
+  timeStep = 1
 ): EventChangeInfo {
   const now = dateUtils.getNow();
   const minute = dateUtils.getHours(now) * 60 + dateUtils.getMinutes(now);
-  const from = frame ? Math.max(Math.min(minute, frame.hourMax * 60 - 60), frame.hourMin * 60) : minute;
+  const step = Math.max(1, timeStep);
+  // the last step of the day at most: it starts on the day clicked
+  const snapped = Math.min(Math.ceil(minute / step) * step, DAY_MINUTES - step);
+  const from = frame ? Math.max(Math.min(snapped, frame.hourMax * 60 - 60), frame.hourMin * 60) : snapped;
   return { from, duration: 60 };
 }
 

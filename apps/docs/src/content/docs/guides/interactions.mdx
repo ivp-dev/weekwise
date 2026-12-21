@@ -20,7 +20,7 @@ This is the place for validation, server calls and undo. The last argument of bo
 | Drag an event | `onEventChange(item, start, end, { allDay })`: new day and/or time; the timeline scrolls near its edges. In the month view the event is drawn where it would land, across every day it covers, grey where it cannot go |
 | Drag the top or bottom edge (day, week) | `onEventChange`: new start or end, into other days too |
 | Drag the left or right edge (month) | `onEventChange`: the event covers more or fewer days |
-| Double-click an empty month day | `onEventCreate`: one hour, starting now |
+| Double-click an empty month day | `onEventCreate`: one hour, from the next `timeStep` after now |
 | Drag, stretch or draw in the row of all-day events, or drop an event between it and the timeline | see [All-day events](/guides/all-day-events/) |
 | Click a month day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | `onDayClick(date)` of the month view, when given: see [Month view](/examples/month-view/#day-content-and-day-clicks) |
 | Click a year day, or <kbd>Enter</kbd> / <kbd>Space</kbd> on it | opens it in the day view, else the week or month view; `onDayClick(date)` of the year view takes over: see [Year view](/examples/year-view/) |

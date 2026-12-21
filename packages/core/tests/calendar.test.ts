@@ -31,6 +31,7 @@ import {
   toDayMinutes,
   getEventTimeFrameFromInfo,
   getMonthGrid,
+  getMonthNewEventInfo,
   getNavigationTarget,
   getViewChangeTarget,
   getNowOffset,
@@ -954,5 +955,35 @@ describe("canCoverDates", () => {
       canCoverDates(dateUtils, new Date(2024, 4, 14), { from: 22 * 60, duration: 120, allDay: false }, (d) => !isWed(d))
     ).toBe(true);
     expect(canCoverDates(dateUtils, WED, { from: 0, duration: DAY, allDay: true }, (d) => !isWed(d))).toBe(false);
+  });
+});
+
+describe("getMonthNewEventInfo", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const at = (hours: number, minutes: number) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 21, hours, minutes));
+  };
+
+  it("starts an hour long event at the next time step from now", () => {
+    at(9, 54);
+    expect(getMonthNewEventInfo(dateUtils, undefined, 15)).toEqual({ from: 10 * 60, duration: 60 });
+    expect(getMonthNewEventInfo(dateUtils, undefined, 30)).toEqual({ from: 10 * 60, duration: 60 });
+    at(9, 45);
+    expect(getMonthNewEventInfo(dateUtils, undefined, 15)).toEqual({ from: 9 * 60 + 45, duration: 60 });
+  });
+
+  it("keeps to the minute without a time step", () => {
+    at(9, 54);
+    expect(getMonthNewEventInfo(dateUtils)).toEqual({ from: 9 * 60 + 54, duration: 60 });
+  });
+
+  it("stays on the day, and in a time frame", () => {
+    at(23, 55);
+    expect(getMonthNewEventInfo(dateUtils, undefined, 15)).toEqual({ from: 23 * 60 + 45, duration: 60 });
+    at(6, 10);
+    expect(getMonthNewEventInfo(dateUtils, { hourMin: 8, hourMax: 19 }, 15)).toEqual({ from: 8 * 60, duration: 60 });
   });
 });

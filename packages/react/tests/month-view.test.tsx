@@ -48,6 +48,30 @@ describe("MonthView", () => {
     expect(end.getTime() - start.getTime()).toBe(60 * 60 * 1000);
   });
 
+  it("starts an event created by a double click at the next time step", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2024, 4, 15, 9, 54));
+    const onEventCreate = vi.fn();
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        timeStep={30}
+        onEventCreate={onEventCreate}
+        renderEvent={() => null}
+      />
+    );
+    const dayCell = getDayCell(container, 20);
+    if (!dayCell) throw new Error("No cell of May 20");
+
+    fireEvent.doubleClick(dayCell);
+    expect(onEventCreate.mock.calls[0]?.slice(0, 2)).toEqual([
+      new Date(2024, 4, 20, 10, 0),
+      new Date(2024, 4, 20, 11, 0),
+    ]);
+    vi.useRealTimers();
+  });
+
   it("does not create events on disabled days", () => {
     const onEventCreate = vi.fn();
     const { container } = renderWithLocalization(
