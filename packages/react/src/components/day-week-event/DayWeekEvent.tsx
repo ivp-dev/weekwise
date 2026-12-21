@@ -233,15 +233,16 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         data-continues-before={eventData.isStart ? undefined : ""}
         data-continues-after={eventData.isEnd ? undefined : ""}
       >
-        {/* Edges only where the event starts and ends, not at midnight between its days. */}
+        {/* Edges only where the event starts and ends, not at midnight between its days; `data-edge`
+            is for the page's styles, as in @weekwise/dom */}
         {canResize && eventData.isStart && (
-          <div {...resizeTopListeners} ref={topBarRef} className={styles.root__resizeTop} />
+          <div {...resizeTopListeners} ref={topBarRef} data-edge="top" className={styles.root__resizeTop} />
         )}
         <div role="button" tabIndex={0} className={styles.root__container}>
           {children}
         </div>
         {canResize && eventData.isEnd && (
-          <div {...resizeBottomListeners} ref={bottomBarRef} className={styles.root__resizeBottom} />
+          <div {...resizeBottomListeners} ref={bottomBarRef} data-edge="bottom" className={styles.root__resizeBottom} />
         )}
       </div>
     </>

@@ -101,6 +101,35 @@ overrides them regardless of specificity:
 }
 ```
 
+The edges that resize an event carry `data-edge` in both packages: `top` and `bottom` on the
+timeline, `start` and `end` on a bar of the month view or of the row of all-day events. They are
+plain hit areas; a grip that shows on hover is a rule of yours:
+
+```css
+/* a short bar in the middle of an event's top and bottom edges, on hover */
+[data-edge="top"]::after,
+[data-edge="bottom"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 20px;
+  height: 3px;
+  margin-left: -10px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s;
+  /* the middle of a short event stays for dragging it */
+  pointer-events: none;
+}
+
+:hover > [data-edge="top"]::after,
+:hover > [data-edge="bottom"]::after {
+  opacity: 0.35;
+}
+```
+
 If your site puts its own styles in cascade layers too (a CSS reset, a framework such as
 Starlight or Tailwind), declare the order before any stylesheet, so the calendar's layer comes
 after the reset:

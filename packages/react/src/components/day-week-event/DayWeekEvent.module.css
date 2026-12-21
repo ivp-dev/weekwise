@@ -102,31 +102,6 @@
   width: 100%;
 }
 
-/* grip shown on hover and focus */
-.root__resizeTop::after,
-.root__resizeBottom::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  width: 20px;
-  height: 3px;
-  margin-left: -10px;
-  border-radius: 2px;
-  background: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
-  opacity: 0;
-  transition: opacity 0.15s;
-  /* past its edge on a short event: the event's middle stays for dragging it */
-  pointer-events: none;
-}
-
-.root:hover .root__resizeTop::after,
-.root:hover .root__resizeBottom::after,
-.root:has(.root__container:focus-visible) .root__resizeTop::after,
-.root:has(.root__container:focus-visible) .root__resizeBottom::after {
-  opacity: 0.35;
-}
-
 .root__resizeTop {
   top: 0;
 }
