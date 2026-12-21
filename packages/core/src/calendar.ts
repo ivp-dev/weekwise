@@ -934,7 +934,9 @@ export function fitsTimeFrameDates<TDate>(
 /**
  * Whether a timed event (the whole one, not a day's part of it) can be resized where a time frame
  * limits edits: it does not start on a past day, and some of it lies in the editable range of a
- * day it covers (today's from now). An event wholly out of working hours, across midnight or not,
+ * day it covers (today's from now), an edge on the range's start or end counting as in it, as
+ * {@link resizeEventRange} may leave it there: an event across midnight from 19:00 to 08:00 with
+ * working hours 8:00-19:00 can. An event wholly out of working hours, across midnight or not,
  * cannot; one that only starts or ends out of them can, its edges kept in them as it is resized.
  */
 export function canResizeInTimeFrame<TDate>(
@@ -951,7 +953,7 @@ export function canResizeInTimeFrame<TDate>(
   for (let idx = 0; idx === 0 || idx * DAY_MINUTES < end; idx++) {
     const [top, bottom] = getTimeFrame(dateUtils, dateUtils.addDays(firstDay, idx), bounds);
     const dayStart = idx * DAY_MINUTES + offset;
-    if (end > dayStart + top && start < dayStart + bottom) return true;
+    if (end >= dayStart + top && start <= dayStart + bottom) return true;
   }
   return false;
 }

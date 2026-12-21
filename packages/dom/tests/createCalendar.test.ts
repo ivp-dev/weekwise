@@ -796,12 +796,15 @@ describe("a time frame and events across midnight", () => {
 
   it("offers resizing an event only where some of it lies in the frame, across midnight too", () => {
     const evening: Item = { id: "e", title: "Evening", start: THU(20), end: THU(21) };
-    mount({ items: [shift, deploy, evening], timeFrame: frame });
+    // resized to the frame's end and start: 19:00 to Friday 08:00
+    const night: Item = { id: "n", title: "Night", start: THU(19), end: FRI(8) };
+    mount({ items: [shift, deploy, evening, night], timeFrame: frame });
     const edges = (key: string) => $$(`.ww-event[data-key='${key}'] .ww-event__resize`).length;
     // the shift's top edge on Thursday, its bottom edge on Friday
     expect(edges("s")).toBe(2);
     expect(edges("d")).toBe(0);
     expect(edges("e")).toBe(0);
+    expect(edges("n")).toBe(2);
   });
 
   it("stretches an event into the next day, ending it in that day's frame", () => {

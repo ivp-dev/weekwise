@@ -295,8 +295,12 @@ describe("timeline", () => {
     // across midnight, in the frame on its first day (18:00–09:00) or only on its last (22:00–09:00)
     expect(canResize(16, 18, 15)).toBe(true);
     expect(canResize(16, 22, 11)).toBe(true);
-    // the night before a day of the frame, ending at 08:00 sharp: not in it
-    expect(canResize(16, 22, 10)).toBe(false);
+    // edges on the frame's end and start, 19:00 to 08:00, or one of them, 22:00 to 08:00: in it
+    expect(canResize(16, 19, 13)).toBe(true);
+    expect(canResize(16, 22, 10)).toBe(true);
+    expect(canResize(16, 19, 1)).toBe(true);
+    // the night between them, 22:00 to 07:00: not
+    expect(canResize(16, 22, 9)).toBe(false);
     // today from now (09:05) on: an event under way can, one over or in the evening cannot
     expect(canResize(15, 9, 1)).toBe(true);
     expect(canResize(15, 8, 1)).toBe(false);
