@@ -125,6 +125,8 @@
   /* an edge stretches the event at once: a touch on it does not scroll */
   touch-action: none;
   position: absolute;
+  /* over the content, which is positioned and comes after the top edge, and its focus ring (1) */
+  z-index: 2;
   /* at most a quarter of the event each: a short one keeps its middle to drag it by */
   height: min(0.5rem, 25%);
   cursor: ns-resize;
