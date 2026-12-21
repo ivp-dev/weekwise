@@ -684,8 +684,13 @@ describe("month week layout", () => {
     // by default it comes last on its day, past the one lane
     expect(arrangeMonthWeek(events, dateUtils, week, 1).bars.map(({ key }) => key)).toEqual(["trip"]);
     const { bars, hidden } = arrangeMonthWeek(events, dateUtils, week, 1, "drag");
-    expect(bars.map(({ key, lane }) => ({ key, lane }))).toEqual([{ key: "drag", lane: 0 }]);
-    expect(hidden).toEqual([0, 1, 2, 1, 0, 0, 0]);
+    // trip goes on around it, on the days with room
+    expect(bars.map(({ key, column, lane }) => ({ key, column, lane }))).toEqual([
+      { key: "drag", column: 2, lane: 0 },
+      { key: "trip", column: 1, lane: 0 },
+      { key: "trip", column: 3, lane: 0 },
+    ]);
+    expect(hidden).toEqual([0, 0, 2, 0, 0, 0, 0]);
   });
 
   it('keeps a moved event across midnight in its lane, out of "+N more" of the day it leaves', () => {
@@ -709,6 +714,45 @@ describe("month week layout", () => {
     const one = arrangeMonthWeek(events, dateUtils, week, 1, "drop", "late");
     expect(one.bars.map(({ key }) => key)).toEqual(["drop"]);
     expect(one.hidden).toEqual([0, 0, 0, 1, 0, 0, 0]);
+  });
+
+  it('draws the days of a bar that has room there, and counts only the others in "+N more"', () => {
+    // Thursday 20:00 to Friday 02:00, and Friday 22:00 to Sunday 02:00: they meet on Friday
+    const items = [
+      { id: "a", start: at(16, 20), end: at(17, 2) },
+      { id: "b", start: at(17, 22), end: at(19, 2) },
+    ];
+    const { bars, hidden } = layout(items, 1);
+    expect(
+      bars.map(({ key, column, span, lane, isStart, isEnd }) => ({ key, column, span, lane, isStart, isEnd }))
+    ).toEqual([
+      { key: "a", column: 3, span: 2, lane: 0, isStart: true, isEnd: true },
+      // b goes on after Friday, where it is alone
+      { key: "b", column: 5, span: 2, lane: 0, isStart: false, isEnd: true },
+    ]);
+    expect(hidden).toEqual([0, 0, 0, 0, 1, 0, 0]);
+  });
+
+  it("splits a bar around a day with no room, each part in the lowest lane free", () => {
+    const items = [
+      { id: "trip", start: at(14, 9), end: at(18, 9) },
+      { id: "x", start: at(13, 9), end: at(13, 10) },
+      { id: "y", start: at(16, 9), end: at(16, 10) },
+      { id: "z", start: at(16, 11), end: at(16, 12) },
+    ];
+    const events = buildEventMap(items, resolvers, dateUtils, bounds);
+    // y, drawn first, takes Thursday's one lane
+    const { bars, hidden } = arrangeMonthWeek(events, dateUtils, week, 1, "y");
+    expect(
+      bars.map(({ key, column, span, lane, isStart, isEnd }) => ({ key, column, span, lane, isStart, isEnd }))
+    ).toEqual([
+      { key: "y", column: 3, span: 1, lane: 0, isStart: true, isEnd: true },
+      { key: "x", column: 0, span: 1, lane: 0, isStart: true, isEnd: true },
+      { key: "trip", column: 1, span: 2, lane: 0, isStart: true, isEnd: false },
+      { key: "trip", column: 4, span: 2, lane: 0, isStart: false, isEnd: true },
+    ]);
+    // Thursday: trip and z
+    expect(hidden).toEqual([0, 0, 0, 2, 0, 0, 0]);
   });
 
   it("puts multi-day bars first and packs the rest into free lanes", () => {

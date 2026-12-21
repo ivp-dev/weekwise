@@ -244,7 +244,9 @@ button.root__dayNumber:focus-visible {
   border-bottom-right-radius: 0;
 }
 
+/* a drag or a resize where it would land: over the bars around, the moved event's dimmed one too */
 .root__event_isResizing {
+  z-index: 2;
   box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 

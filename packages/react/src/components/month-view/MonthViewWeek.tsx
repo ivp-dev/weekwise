@@ -17,7 +17,7 @@ import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import useOpenDay from "../../hooks/useOpenDay";
 
-import { cssVariables } from "./MonthView.utils";
+import { createBarKeys, cssVariables } from "./MonthView.utils";
 import MonthViewDay from "./MonthViewDay";
 import type { MonthDropActions } from "./useMonthDrop";
 import { hasContent } from "../../utils/content";
@@ -36,8 +36,10 @@ export interface MonthViewWeekProps {
   /** Bars to draw: with the resized event's new range while it changes. */
   layout: MonthWeekLayout<unknown, CalendarDate>;
   /**
-   * The resized event's bars before the change. They stay mounted, hidden, while the
-   * preview shows the new range: their edge handles the pointer until it is released.
+   * Bars of the event changed, where they were before the change. A resized event's stay
+   * mounted, hidden, while the preview shows the new range: their edge handles the pointer
+   * until it is released. A moved event's are drawn, dimmed, where the bars around the drop
+   * left it no lane: it does not vanish from its place while the drag is shown elsewhere.
    */
   sourceBars: MonthBar<unknown, CalendarDate>[];
   /** Lanes of bars that fit into the row; the "+N more" labels go below them. */
@@ -106,9 +108,10 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       preview,
     });
 
+  const barKey = createBarKeys();
   const renderBar = (bar: MonthBar<unknown, CalendarDate>, isResizeSource = false) => (
     <MonthViewEvent
-      key={bar.key}
+      key={barKey(bar.key, bar.column)}
       eventData={bar}
       weekDays={days}
       weekRef={weekRef}
@@ -171,14 +174,14 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
               {renderEvent(bar, getEventPreview(dateUtils, bar))}
             </MonthViewEventPreview>
           ) : bar.key === resizingKey ? (
-            <MonthViewEventPreview key={`preview-${bar.key}`} bar={bar}>
+            <MonthViewEventPreview key={barKey(`preview-${bar.key}`, bar.column)} bar={bar}>
               {renderEvent(bar)}
             </MonthViewEventPreview>
           ) : (
             renderBar(bar)
           )
         ),
-        ...sourceBars.map((bar) => renderBar(bar, true)),
+        ...sourceBars.map((bar) => renderBar(bar, bar.key === resizingKey)),
       ]}
       {days.map(
         (day, column) =>

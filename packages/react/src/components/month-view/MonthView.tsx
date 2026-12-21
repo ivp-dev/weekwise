@@ -160,6 +160,18 @@ export default function MonthView(props: MonthViewProps) {
     return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes, shownDrop?.key, source));
   }, [dateUtils, dropState, eventMap, moved, shownDrop, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]);
 
+  // the changed event where it was: hidden under a resize; dimmed under a move, where the bars
+  // around the drop take its lane (`arrangeMonthWeek` leaves it out of "+N more" then)
+  const movedKey = moved ? dropState?.move?.key : undefined;
+  const sourceBarsOf = (weekIndex: number) => {
+    const sourceKey = resize.resizingKey ?? movedKey;
+    if (sourceKey === undefined) return NO_BARS;
+    if (resize.resizingKey === undefined && shownLayouts[weekIndex].bars.some((bar) => bar.key === sourceKey)) {
+      return NO_BARS;
+    }
+    return layouts[weekIndex].bars.filter((bar) => bar.key === sourceKey);
+  };
+
   // The calendar's own event dragged, from the drag itself: whichever of its bars is on the page
   // meanwhile, and however the drag reports its start (a native drag tells its source before it is
   // a drag); none once it ends, dropped or cancelled.
@@ -222,11 +234,7 @@ export default function MonthView(props: MonthViewProps) {
                 firstDayIndex={weekIndex * 7}
                 cellRef={cells.refAt}
                 layout={shownLayouts[weekIndex]}
-                sourceBars={
-                  resize.resizingKey === undefined
-                    ? NO_BARS
-                    : layouts[weekIndex].bars.filter((bar) => bar.key === resize.resizingKey)
-                }
+                sourceBars={sourceBarsOf(weekIndex)}
                 lanes={lanes}
                 resizingKey={resize.resizingKey}
                 draggingKey={draggingKey}

@@ -438,8 +438,36 @@ describe("MonthView", () => {
     expect(isMoving()).toBe(false);
   });
 
-  it('marks a dragged event\'s bar again when it comes back from "+N more"', async () => {
-    // one lane a week: the event where it would land takes it, the event itself goes into "+1 more"
+  it("draws an event across midnight on the days it has room, past a day it shares", () => {
+    // one lane a week
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(90);
+    const items = [
+      { id: "a", title: "Shift", start: new Date(2024, 4, 16, 20), end: new Date(2024, 4, 17, 2) },
+      { id: "b", title: "Deploy", start: new Date(2024, 4, 17, 22), end: new Date(2024, 4, 19, 2) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    // Deploy goes on from Saturday, after Friday where Shift takes the lane
+    const deploy = [...container.querySelectorAll<HTMLElement>('[data-key="b"]')];
+    expect(deploy).toHaveLength(1);
+    expect(deploy[0]?.style.getPropertyValue("--ww-column")).toBe("6");
+    expect(deploy[0]?.hasAttribute("data-continues-before")).toBe(true);
+    // "+1 more" on Friday alone
+    const more = [...container.querySelectorAll<HTMLElement>('[class*="root__more"]')];
+    expect(more.map((label) => label.style.getPropertyValue("--ww-column"))).toEqual(["5"]);
+    height.mockRestore();
+  });
+
+  it("keeps a dragged event's bar where it was, marked, when the drop takes its lane", async () => {
+    // one lane a week: the event where it would land takes it, the event itself stays where it was
     const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(90);
     const items = [
       { id: "evt-1", title: "Deploy", start: new Date(2024, 4, 15, 22, 0), end: new Date(2024, 4, 16, 2, 0) },
@@ -464,7 +492,10 @@ describe("MonthView", () => {
       firePointer(nextDay, "pointermove", 10, 10);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(bars()).toHaveLength(0);
+    // not among "+N more": drawn where it was, over the lane
+    expect(bars()).toHaveLength(1);
+    expect(bars()[0]?.className).toContain("isDragging");
+    expect(container.querySelector('[class*="root__more"]')).toBeNull();
 
     await act(async () => {
       firePointer(sourceDay, "pointermove", 0, 0);
