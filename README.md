@@ -244,7 +244,7 @@ pnpm dev          # React component playground (Ladle)
 pnpm dev:dom      # DOM demo page
 pnpm dev:docs     # the weekwise.dev site (builds the packages first)
 pnpm test         # unit tests in every package (Vitest)
-pnpm test:e2e     # end-to-end tests (Playwright)
+pnpm test:e2e     # end-to-end tests (Playwright; E2E_REACT_PORT / E2E_DOM_PORT for other ports)
 pnpm build        # build every package
 pnpm typecheck    # TypeScript check in every package
 pnpm lint         # oxlint, type-aware (pnpm lint:fix to autofix)
@@ -259,6 +259,10 @@ packages/
   dom/                @weekwise/dom
 apps/
   docs/               weekwise.dev: Astro Starlight site with live examples
+internals/            not published: on the packages' public exports, as their users get them
+  react-stories/      the React stories (Ladle)
+  dom-demo/           the DOM demo page
+  e2e/                end-to-end tests of both, on the stories and the demo (Playwright)
 ```
 
 - `pnpm install` sets up a pre-commit hook that lints the staged files

@@ -2,8 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import DatePicker from "../components/calendar-date-picker";
-import DateNavigator from "../components/date-navigator";
+import { DateNavigator, DatePicker } from "@weekwise/react";
 import { COLORS, Demo, EditableCalendar, events } from "./shared";
 
 const CALENDARS = [

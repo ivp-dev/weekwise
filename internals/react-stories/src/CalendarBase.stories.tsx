@@ -1,4 +1,4 @@
-import { dayView, monthView, weekView, yearView } from "../views";
+import { dayView, monthView, weekView, yearView } from "@weekwise/react";
 import { action, events, Demo, EditableCalendarBase } from "./shared";
 
 /**

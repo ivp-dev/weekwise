@@ -3,9 +3,13 @@ import type { CSSProperties } from "react";
 
 import { DIRECTORY_DRAG_TYPE, type DropItem } from "@weekwise/dnd";
 
-import Calendar from "../Calendar";
-import { useEventCallback } from "../hooks";
-import { createDragAndDropApi, WEEKWISE_EVENT_TYPE, type ExternalDrop, type WeekwiseEventDragData } from "..";
+import {
+  Calendar,
+  createDragAndDropApi,
+  WEEKWISE_EVENT_TYPE,
+  type ExternalDrop,
+  type WeekwiseEventDragData,
+} from "@weekwise/react";
 import { action, Demo, events, NO_EVENTS, useEditableEvents, type Event } from "./shared";
 
 const TASK_TYPE = "application/x-story-task";
@@ -62,7 +66,11 @@ function Task({ store, id, title }: { store: Store; id: string; title: string })
 function Trash({ store, onEvent }: { store: Store; onEvent: (event: WeekwiseEventDragData) => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [over, setOver] = useState(false);
-  const handleEvent = useEventCallback(onEvent);
+  // the latest handler, without registering the target again
+  const onEventRef = useRef(onEvent);
+  useEffect(() => {
+    onEventRef.current = onEvent;
+  });
 
   useEffect(() => {
     const element = ref.current;
@@ -75,10 +83,10 @@ function Trash({ store, onEvent }: { store: Store; onEvent: (event: WeekwiseEven
       onDrop: async ({ items }) => {
         setOver(false);
         const json = await textOf(items, WEEKWISE_EVENT_TYPE);
-        if (json) handleEvent(JSON.parse(json) as WeekwiseEventDragData);
+        if (json) onEventRef.current(JSON.parse(json) as WeekwiseEventDragData);
       },
     });
-  }, [store, handleEvent]);
+  }, [store]);
 
   return (
     <div

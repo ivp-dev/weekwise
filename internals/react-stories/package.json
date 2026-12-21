@@ -1,0 +1,34 @@
+{
+  "name": "@weekwise/react-stories",
+  "private": true,
+  "type": "module",
+  "description": "Stories of @weekwise/react in Ladle: on the package's public exports, as its users get them",
+  "scripts": {
+    "dev": "ladle serve",
+    "ladle:serve": "ladle serve",
+    "ladle:build": "ladle build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@weekwise/adapter-date-fns": "workspace:^",
+    "@weekwise/adapter-dayjs": "workspace:^",
+    "@weekwise/adapter-luxon": "workspace:^",
+    "@weekwise/adapter-temporal": "workspace:^",
+    "@weekwise/core": "workspace:^",
+    "@weekwise/dnd": "workspace:^",
+    "@weekwise/react": "workspace:^",
+    "date-fns": "catalog:",
+    "dayjs": "catalog:",
+    "luxon": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@ladle/react": "catalog:",
+    "@types/luxon": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

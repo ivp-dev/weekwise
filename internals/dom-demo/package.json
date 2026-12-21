@@ -1,0 +1,19 @@
+{
+  "name": "@weekwise/dom-demo",
+  "private": true,
+  "type": "module",
+  "description": "The demo page of @weekwise/dom: on the package's public exports, as its users get them",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@weekwise/adapter-date-fns": "workspace:^",
+    "@weekwise/dom": "workspace:^",
+    "date-fns": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

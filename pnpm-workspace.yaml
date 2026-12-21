@@ -2,6 +2,8 @@ packages:
   - "packages/*"
   - "packages/adapters/*"
   - "apps/*"
+  # stories, demo and end-to-end tests: on the packages as their users get them, not published
+  - "internals/*"
 
 # Single source of truth for dependency versions: packages reference these
 # with "catalog:" instead of their own version ranges. pnpm rewrites "catalog:"

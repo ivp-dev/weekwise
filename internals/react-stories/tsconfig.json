@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["src", "*.ts", "../../packages/react/src/global.d.ts"],
+  "compilerOptions": {
+    // Temporal is built into Node 26 and recent browsers
+    "lib": ["ES2023", "ESNext.Temporal", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  }
+}

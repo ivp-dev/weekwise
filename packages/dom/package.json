@@ -24,11 +24,9 @@
     "**/*.css"
   ],
   "scripts": {
-    "dev": "vite demo --config vite.config.ts",
     "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "vitest run"
   },
   "keywords": [
     "calendar",
@@ -57,7 +55,6 @@
     "@weekwise/dnd": "workspace:^"
   },
   "devDependencies": {
-    "@playwright/test": "catalog:",
     "@weekwise/adapter-date-fns": "workspace:^",
     "date-fns": "catalog:"
   }

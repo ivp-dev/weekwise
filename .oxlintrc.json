@@ -54,6 +54,8 @@
         "**/*.stories.tsx",
         "**/stories/**",
         "**/demo/**",
+        // stories, demo and end-to-end tests
+        "internals/**",
         "**/*.config.{ts,mjs}"
       ],
       "rules": {
