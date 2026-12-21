@@ -42,6 +42,10 @@ export interface MonthViewWeekProps {
   /** Lanes of bars that fit into the row; the "+N more" labels go below them. */
   lanes: number;
   resizingKey?: EventKey;
+  /** The event dragged: its bars keep their place, their ring active. */
+  draggingKey?: EventKey;
+  /** A drag of the event `key` starts from one of its bars. */
+  onEventDragStart?: (key: EventKey) => void;
   resize: MonthResizeActions;
   /** The user's content of a day, from `renderDay`, in place of the bars. */
   renderDayContent?: (day: CalendarDate) => ReactNode;
@@ -71,6 +75,8 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
     sourceBars,
     lanes,
     resizingKey,
+    draggingKey,
+    onEventDragStart,
     resize,
     renderDayContent,
     onDayClick,
@@ -111,6 +117,8 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       resize={resize}
       isResizeSource={isResizeSource}
       isAnyResizing={isResizing}
+      isDragging={bar.key === draggingKey}
+      onEventDragStart={onEventDragStart}
     >
       {renderEvent(bar)}
     </MonthViewEvent>

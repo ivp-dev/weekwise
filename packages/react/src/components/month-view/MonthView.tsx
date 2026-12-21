@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 
 import {
@@ -19,6 +19,7 @@ import {
   type MonthWeekLayout,
 } from "@weekwise/core";
 
+import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useCalendarDateUtils } from "../../date-localization";
 import { useCurrentRef, useEventCallback, useRefList, useToday } from "../../hooks";
 import { hasContent } from "../../utils/content";
@@ -147,6 +148,12 @@ export default function MonthView(props: MonthViewProps) {
     return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes, shownDrop?.key));
   }, [dateUtils, eventMap, shownDrop, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]);
 
+  // The event dragged from one of its bars, whichever of them is on the page meanwhile; none once
+  // the drag ends, dropped or cancelled, so another drag over the month starts with none.
+  const [draggingKey, setDraggingKey] = useState<EventKey>();
+  const isAnyDragging = useDragAndDrop(({ draggable }) => draggable.isDragging);
+  if (!isAnyDragging && draggingKey !== undefined) setDraggingKey(undefined);
+
   const contextValue = useMemo(() => ({ viewportRef }), []);
 
   return (
@@ -183,6 +190,8 @@ export default function MonthView(props: MonthViewProps) {
                 }
                 lanes={lanes}
                 resizingKey={resize.resizingKey}
+                draggingKey={draggingKey}
+                onEventDragStart={setDraggingKey}
                 resize={resize.actions}
                 renderDayContent={renderDayContent}
                 onDayClick={onDayClick ? handleDayClick : undefined}

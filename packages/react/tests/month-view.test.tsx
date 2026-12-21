@@ -438,6 +438,48 @@ describe("MonthView", () => {
     expect(isMoving()).toBe(false);
   });
 
+  it('marks a dragged event\'s bar again when it comes back from "+N more"', async () => {
+    // one lane a week: the event where it would land takes it, the event itself goes into "+1 more"
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(90);
+    const items = [
+      { id: "evt-1", title: "Deploy", start: new Date(2024, 4, 15, 22, 0), end: new Date(2024, 4, 16, 2, 0) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    const bars = () => [...container.querySelectorAll('[data-key="evt-1"]:not([aria-hidden])')];
+    const sourceDay = getDayCell(container, 15);
+    const nextDay = getDayCell(container, 16);
+    if (!sourceDay || !nextDay) throw new Error("No day cells");
+
+    await act(async () => {
+      firePointer(getDragSource(container, "Deploy"), "pointerdown", 0, 0);
+      firePointer(nextDay, "pointermove", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(bars()).toHaveLength(0);
+
+    await act(async () => {
+      firePointer(sourceDay, "pointermove", 0, 0);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(bars()).toHaveLength(1);
+    expect(bars()[0]?.className).toContain("isDragging");
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    height.mockRestore();
+  });
+
   it("draws a moved event on a day whose lanes are full, ahead of the events there", async () => {
     const early = (id: string, minute: number) => ({
       id,
