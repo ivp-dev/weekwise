@@ -172,6 +172,11 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     return readEventDragData(items);
   });
 
+  const getDraggedPayload = useEventCallback(() => {
+    const [items] = dragAndDropApi.getState().draggable.dragTargets.values();
+    return items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType] ?? null;
+  });
+
   const eventDragItems = useEventCallback((key: EventKey, payload: string, grab?: number): DragItem[] => {
     const event = eventMap.get(key);
     return [
@@ -254,6 +259,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         externalDropDuration,
         externalDropRenderer: externalDropRendererRef,
         getDraggedFromElsewhere,
+        getDraggedPayload,
         onExternalDrop: handleExternalDrop,
       }) satisfies CalendarContextValue<TValue>,
     [
@@ -290,6 +296,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       externalDropDuration,
       externalDropRendererRef,
       getDraggedFromElsewhere,
+      getDraggedPayload,
       handleExternalDrop,
     ]
   );

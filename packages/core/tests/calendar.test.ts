@@ -23,6 +23,8 @@ import {
   formatNowOffset,
   formatTimelineRange,
   fromDayMinutes,
+  fitsFrameEdges,
+  fitsTimeFrameDates,
   placeEventRange,
   resizeEventRange,
   splitIntoDays,
@@ -253,6 +255,25 @@ describe("timeline", () => {
     ]);
   });
 
+  it("keeps an event moved by dates in the time frame, its edges only (fitsTimeFrameDates)", () => {
+    const frame = { hourMin: 8, hourMax: 19, hideMinMaxTime: false };
+    const fits = (day: number, from: number, duration: number, allDay?: boolean) =>
+      fitsTimeFrameDates(dateUtils, new Date(2024, 4, day), { from, duration, allDay }, frame);
+    // Thursday 16: inside, across midnight from 18:00 to 09:00, from 22:00 to 02:00
+    expect(fits(16, 10 * 60, 60)).toBe(true);
+    expect(fits(16, 18 * 60, 15 * 60)).toBe(true);
+    expect(fits(16, 22 * 60, 4 * 60)).toBe(false);
+    // ends at 20:00, or at midnight: past the frame of its day
+    expect(fits(16, 18 * 60, 2 * 60)).toBe(false);
+    expect(fits(16, 18 * 60, 6 * 60)).toBe(false);
+    // today from now (09:05) on; a past day is closed, all-day too
+    expect(fits(15, 9 * 60, 60)).toBe(false);
+    expect(fits(15, 9 * 60 + 15, 60)).toBe(true);
+    expect(fits(14, 10 * 60, 60)).toBe(false);
+    expect(fits(14, 0, 24 * 60, true)).toBe(false);
+    expect(fits(15, 0, 24 * 60, true)).toBe(true);
+  });
+
   it("computes and labels the now line", () => {
     expect(getNowOffset(dateUtils, bounds)).toEqual([545, false]);
     expect(getNowOffset(dateUtils, { hourMin: 0, hourMax: 9, hideMinMaxTime: true })).toEqual([540, true]);
@@ -367,7 +388,6 @@ describe("events across midnight", () => {
     dayCount: 7,
     bounds,
     timeStep: 15,
-    crossDays: true,
     getFrame: (): [number, number] => [0, DAY],
     canEditDay: () => true,
     ...overrides,
@@ -453,10 +473,16 @@ describe("events across midnight", () => {
     ]);
   });
 
-  it("stays in the event's day when days cannot be crossed", () => {
-    // the pointer's column is ignored, its height is used
-    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 720, resize({ crossDays: false }))).toEqual([
-      600, 720,
+  it("ends an event in the next day's time frame when its bottom edge goes past midnight", () => {
+    const frame = resize({ getFrame: () => [8 * 60, 19 * 60] });
+    // Mon 17:00-18:00, the bottom edge to Tue 03:00: Tue 08:00, where the frame starts
+    expect(resizeEventRange({ start: 17 * 60, end: 18 * 60 }, "bottom", 1, 3 * 60, frame)).toEqual([
+      17 * 60,
+      DAY + 8 * 60,
+    ]);
+    expect(resizeEventRange({ start: 17 * 60, end: 18 * 60 }, "bottom", 1, 9 * 60, frame)).toEqual([
+      17 * 60,
+      DAY + 9 * 60,
     ]);
   });
 
@@ -496,6 +522,32 @@ describe("events across midnight", () => {
     });
     // kept inside the timeline
     expect(placeEventRange(60, 0, false, 1, 23 * 60 + 30, options, true).range).toEqual([DAY + 23 * 60, 2 * DAY]);
+  });
+
+  it("lets an event across midnight start and end in the time frame, whatever lies between", () => {
+    const options = resize({ getFrame: () => [8 * 60, 19 * 60] });
+    const place = (length: number, day: number, minute: number, over = options) =>
+      placeEventRange(length, 0, true, day, minute, over).valid;
+    // Mon 18:00 - Tue 09:00
+    expect(place(15 * 60, 0, 18 * 60)).toBe(true);
+    // Mon 15:00 - Wed 11:00
+    expect(place(44 * 60, 0, 15 * 60)).toBe(true);
+    // Mon 22:00 - Tue 02:00: starts after the frame
+    expect(place(4 * 60, 0, 22 * 60)).toBe(false);
+    // Mon 18:00 - Tue 07:00: ends before it
+    expect(place(13 * 60, 0, 18 * 60)).toBe(false);
+    // Mon 18:00 - Tue 09:00 over a Tuesday that cannot be edited
+    expect(place(15 * 60, 0, 18 * 60, resize({ ...options, canEditDay: (day) => day !== 1 }))).toBe(false);
+    // its end out of view is not checked: Sun 18:00 - next Mon 03:00
+    expect(place(9 * 60, 6, 18 * 60)).toBe(true);
+  });
+
+  it("checks the edges of an event across midnight in the time frame (fitsFrameEdges)", () => {
+    const options = resize({ getFrame: () => [8 * 60, 19 * 60] });
+    expect(fitsFrameEdges([18 * 60, DAY + 9 * 60], options)).toBe(true);
+    // an end at midnight is the day before's 24:00
+    expect(fitsFrameEdges([18 * 60, DAY], options)).toBe(false);
+    expect(fitsFrameEdges([18 * 60, DAY], resize())).toBe(true);
   });
 
   it("shows the end's date in the preview label when it is another day", () => {

@@ -42,8 +42,6 @@ export default function useTimelinePlacement(params: TimelinePlacementParams) {
       dayCount: days.length,
       bounds,
       timeStep,
-      // An event across midnight passes hours a time frame leaves out.
-      crossDays: !preventOutBoundsChanges || (bounds.hourMin <= 0 && bounds.hourMax >= 24),
       getFrame: (idx) => {
         if (!preventOutBoundsChanges) return [0, timelineMinutes];
         const [top, bottom] = getTimeFrame(dateUtils, days[idx], bounds);

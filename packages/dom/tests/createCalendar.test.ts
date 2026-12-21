@@ -670,6 +670,78 @@ describe("where an event would be, shown in it while it changes", () => {
   });
 });
 
+describe("a time frame and events across midnight", () => {
+  const FRI = (h: number, m = 0) => new Date(2024, 4, 17, h, m);
+  // Thursday 18:00 to Friday 09:00, and Thursday 22:00 to Friday 02:00
+  const shift: Item = { id: "s", title: "Shift", start: THU(18), end: FRI(9) };
+  const deploy: Item = { id: "d", title: "Deploy", start: THU(22), end: FRI(2) };
+  const frame = { hourMin: 8, hourMax: 19 };
+
+  beforeEach(() => {
+    mockLayout();
+    vi.setSystemTime(NOW);
+  });
+
+  it("moves an event across midnight that starts and ends in the frame", () => {
+    const onEventChange = vi.fn();
+    mount({ items: [shift], onEventChange, timeFrame: frame });
+    // grabbed 5 minutes after its start, dropped on Friday 17:05
+    drag($(".ww-event[data-key='s'] .ww-event__content"), [350, 18 * 60 + 5], [450, 17 * 60 + 5]);
+    expect(onEventChange).toHaveBeenCalledWith(shift, FRI(17), new Date(2024, 4, 18, 8), TIMED);
+  });
+
+  it("blocks an event across midnight that would start or end outside the frame", () => {
+    const onEventChange = vi.fn();
+    mount({ items: [shift], onEventChange, timeFrame: frame });
+    pointer("pointerdown", $(".ww-event[data-key='s'] .ww-event__content"), 350, 18 * 60 + 5);
+    pointer("pointermove", document, 400, 20 * 60);
+    // Friday 22:00 to Saturday 13:00
+    pointer("pointermove", document, 450, 22 * 60 + 5);
+    const ghosts = $$(".ww-event--ghost");
+    expect(ghosts.length).toBeGreaterThan(0);
+    expect(ghosts.every((ghost) => ghost.classList.contains("ww-event--blocked"))).toBe(true);
+    pointer("pointerup", document, 450, 22 * 60 + 5);
+    expect(onEventChange).not.toHaveBeenCalled();
+  });
+
+  it("stretches an event into the next day, ending it in that day's frame", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange, timeFrame: frame });
+    // Review, Thursday 14:00-15:00: its bottom edge to Friday 03:00 stops at 08:00
+    drag($(".ww-event[data-key='b'] .ww-event__resize--bottom"), [350, 900], [450, 180]);
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), FRI(8), TIMED);
+  });
+
+  it("keeps to the frame in the month view: edges in it, no past day", () => {
+    const onEventChange = vi.fn();
+    mount({ view: "month", items: [shift, deploy, ...ITEMS], onEventChange, timeFrame: frame });
+    const move = (key: string, from: string, to: string) => {
+      pointer("pointerdown", $(`.ww-month__event[data-key='${key}']`), ...monthPoint(from));
+      pointer("pointermove", document, monthPoint(to)[0] - 10, monthPoint(to)[1]);
+      pointer("pointermove", document, ...monthPoint(to));
+      pointer("pointerup", document, ...monthPoint(to));
+    };
+    move("d", "16", "21");
+    move("a", "16", "14");
+    expect(onEventChange).not.toHaveBeenCalled();
+    move("s", "16", "21");
+    expect(onEventChange).toHaveBeenCalledWith(shift, new Date(2024, 4, 21, 18), new Date(2024, 4, 22, 9), TIMED);
+  });
+
+  it("creates an event in the month view in the frame, not on a past day", () => {
+    const onEventCreate = vi.fn();
+    vi.setSystemTime(new Date(2024, 4, 15, 21));
+    mount({ view: "month", onEventCreate, timeFrame: frame });
+    const day = (n: string) =>
+      $$(".ww-month__day").find((el) => el.textContent?.startsWith(n) && el.dataset.outside === undefined)!;
+    day("14").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(onEventCreate).not.toHaveBeenCalled();
+    // 21:00 is past the frame: the hour before its end
+    day("20").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 18), new Date(2024, 4, 20, 19), TIMED);
+  });
+});
+
 describe("touch", () => {
   const HOLD = 500;
 

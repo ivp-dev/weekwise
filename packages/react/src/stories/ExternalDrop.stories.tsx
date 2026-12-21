@@ -162,10 +162,18 @@ function inThisWeek(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + weeks * 7, date.getHours(), date.getMinutes());
 }
 
-// the events of Work, one across midnight and outside the working hours: it lands whole in Home
+// the events of Work, two across midnight: a night shift that starts and ends in the working
+// hours, and a deploy outside them, which only Home takes
 const TWO_CALENDARS_WORK = (
   [
     ...events.slice(0, 4),
+    {
+      id: "shift",
+      title: "Night shift",
+      start: new Date(2024, 4, 14, 18),
+      end: new Date(2024, 4, 15, 9),
+      color: "violet",
+    },
     {
       id: "night",
       title: "Night deploy",
@@ -183,8 +191,8 @@ const WORK_HOURS = { hourMin: 8, hourMax: 19 };
  * Two calendars on one store: each moves only its own events, and takes the other's as drops from
  * elsewhere, by `WEEKWISE_EVENT_TYPE`. An event dropped on the other calendar moves there. They
  * open on the current week. Work takes events only in its working hours, 8:00–19:00 from now on:
- * an event dragged where it cannot land is drawn blocked, and stays where it was. Home takes them
- * at any time.
+ * an event across midnight starts and ends in them, whatever hours lie between. An event dragged
+ * where it cannot land is drawn blocked, and stays where it was. Home takes them at any time.
  */
 export const TwoCalendars = () => {
   const [store] = useState(() => createDragAndDropApi({ input: "pointer" }));
