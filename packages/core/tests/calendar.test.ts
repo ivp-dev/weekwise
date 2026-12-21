@@ -9,6 +9,7 @@ import { DateFnsAdapter } from "../../adapters/date-fns/src";
 import {
   ALL_VIEWS,
   canCoverDates,
+  canResizeInTimeFrame,
   getViewList,
   getViewTimeStep,
   resolveView,
@@ -272,6 +273,41 @@ describe("timeline", () => {
     expect(fits(14, 10 * 60, 60)).toBe(false);
     expect(fits(14, 0, 24 * 60, true)).toBe(false);
     expect(fits(15, 0, 24 * 60, true)).toBe(true);
+  });
+
+  it("lets an event be resized where some of it lies in the time frame (canResizeInTimeFrame)", () => {
+    const frame = { hourMin: 8, hourMax: 19, hideMinMaxTime: false };
+    const canResize = (day: number, hour: number, hours: number, bounds = frame) =>
+      canResizeInTimeFrame(
+        dateUtils,
+        {
+          date: new Date(2024, 4, day, hour),
+          start: hour * 60 - (bounds.hideMinMaxTime ? 8 * 60 : 0),
+          duration: hours * 60,
+        },
+        bounds
+      );
+    // Thursday 16: inside, out of the frame, across midnight wholly out of it (22:00–02:00)
+    expect(canResize(16, 10, 1)).toBe(true);
+    expect(canResize(16, 20, 1)).toBe(false);
+    expect(canResize(16, 22, 4)).toBe(false);
+    // across midnight, in the frame on its first day (18:00–09:00) or only on its last (22:00–09:00)
+    expect(canResize(16, 18, 15)).toBe(true);
+    expect(canResize(16, 22, 11)).toBe(true);
+    // the night before a day of the frame, ending at 08:00 sharp: not in it
+    expect(canResize(16, 22, 10)).toBe(false);
+    // today from now (09:05) on: an event under way can, one over or in the evening cannot
+    expect(canResize(15, 9, 1)).toBe(true);
+    expect(canResize(15, 8, 1)).toBe(false);
+    expect(canResize(15, 20, 1)).toBe(false);
+    // tonight into tomorrow's working hours can; a past day cannot
+    expect(canResize(15, 22, 12)).toBe(true);
+    expect(canResize(14, 10, 1)).toBe(false);
+    // hours out of the frame hidden: the same
+    const hidden = { ...frame, hideMinMaxTime: true };
+    expect(canResize(16, 10, 1, hidden)).toBe(true);
+    expect(canResize(16, 18, 15, hidden)).toBe(true);
+    expect(canResize(16, 22, 4, hidden)).toBe(false);
   });
 
   it("computes and labels the now line", () => {

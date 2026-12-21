@@ -342,6 +342,37 @@ describe("Calendar", () => {
     vi.useRealTimers();
   });
 
+  it("offers resizing an event only where some of it lies in the time frame, across midnight too", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2024, 4, 15, 12, 0));
+    // Thursday 16: 18:00 to Friday 09:00, 22:00 to Friday 02:00, and 20:00 to 21:00
+    const items = [
+      { id: "shift", title: "Shift", start: new Date(2024, 4, 16, 18), end: new Date(2024, 4, 17, 9) },
+      { id: "deploy", title: "Deploy", start: new Date(2024, 4, 16, 22), end: new Date(2024, 4, 17, 2) },
+      { id: "evening", title: "Evening", start: new Date(2024, 4, 16, 20), end: new Date(2024, 4, 16, 21) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        defaultViewValue={FIXED_DATE}
+        timeFrame={{ hourMin: 8, hourMax: 19 }}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    const resizeEdges = (title: string) =>
+      [...container.querySelectorAll("[data-drag-source]")]
+        .filter((element) => element.textContent?.includes(title))
+        .flatMap((element) => [...element.querySelectorAll('[class*="root__resize"]')]).length;
+
+    // the shift's top edge on Thursday, its bottom edge on Friday
+    expect(resizeEdges("Shift")).toBe(2);
+    expect(resizeEdges("Deploy")).toBe(0);
+    expect(resizeEdges("Evening")).toBe(0);
+    vi.useRealTimers();
+  });
+
   it("uses the custom event time frame resolver and key resolver", () => {
     const items = [{ id: "custom", title: "Custom", start: new Date(2024, 4, 15, 9), end: new Date(2024, 4, 15, 10) }];
     renderWithLocalization(
