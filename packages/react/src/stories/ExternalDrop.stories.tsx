@@ -156,22 +156,36 @@ export const DropsFromElsewhere = () => {
   );
 };
 
+/** `date` moved by whole weeks into the current week, on the same day of the week and time. */
+function inThisWeek(date: Date) {
+  const weeks = Math.round((Date.now() - START.getTime()) / (7 * 24 * 60 * 60_000));
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + weeks * 7, date.getHours(), date.getMinutes());
+}
+
+// the events of Work, one across midnight and outside the working hours: it lands whole in Home
+const TWO_CALENDARS_WORK = (
+  [
+    ...events.slice(0, 4),
+    {
+      id: "night",
+      title: "Night deploy",
+      start: new Date(2024, 4, 16, 22),
+      end: new Date(2024, 4, 17, 2),
+      color: "amber",
+    },
+  ] satisfies Event[]
+).map((event): Event => ({ ...event, start: inThisWeek(event.start), end: inThisWeek(event.end) }));
+
+/** The working hours of Work: past days, the past of today and the time outside 8:00–19:00 take no event. */
+const WORK_HOURS = { hourMin: 8, hourMax: 19 };
+
 /**
  * Two calendars on one store: each moves only its own events, and takes the other's as drops from
- * elsewhere, by `WEEKWISE_EVENT_TYPE`. An event dropped on the other calendar moves there.
+ * elsewhere, by `WEEKWISE_EVENT_TYPE`. An event dropped on the other calendar moves there. They
+ * open on the current week. Work takes events only in its working hours, 8:00–19:00 from now on:
+ * an event dragged where it cannot land is drawn blocked, and stays where it was. Home takes them
+ * at any time.
  */
-// the events of Work, one across midnight: it lands whole in Home too
-const TWO_CALENDARS_WORK: Event[] = [
-  ...events.slice(0, 4),
-  {
-    id: "night",
-    title: "Night deploy",
-    start: new Date(2024, 4, 16, 22),
-    end: new Date(2024, 4, 17, 2),
-    color: "amber",
-  },
-];
-
 export const TwoCalendars = () => {
   const [store] = useState(() => createDragAndDropApi({ input: "pointer" }));
   const work = useEditableEvents(TWO_CALENDARS_WORK);
@@ -190,12 +204,12 @@ export const TwoCalendars = () => {
       from.onEventDelete(item);
     };
 
-  const calendar = (title: string, own: typeof work, other: typeof work) => (
+  const calendar = (title: string, own: typeof work, other: typeof work, timeFrame: typeof WORK_HOURS) => (
     <div style={{ flex: 1, minWidth: 0 }}>
       <strong style={{ display: "block", marginBottom: 8, fontSize: 14 }}>{title}</strong>
       <Calendar
-        defaultViewValue={START}
         dragAndDrop={store}
+        timeFrame={timeFrame}
         acceptExternalDrop={(types) => types.has(WEEKWISE_EVENT_TYPE)}
         onExternalDrop={(drop) => void move(other, own)(drop)}
         // an event of the other calendar looks as itself where it would land
@@ -211,8 +225,8 @@ export const TwoCalendars = () => {
   return (
     <Demo>
       <div style={{ display: "flex", gap: 16 }}>
-        {calendar("Work", work, home)}
-        {calendar("Home", home, work)}
+        {calendar("Work · 8:00–19:00", work, home, WORK_HOURS)}
+        {calendar("Home", home, work, WORK_HOURS)}
       </div>
     </Demo>
   );

@@ -9,6 +9,7 @@ import {
   getExternalDropDays,
   getExternalDropMinutes,
   getExternalDropRange,
+  placeExternalDrop,
   type ResizeOptions,
   readEventDragData,
   WEEKWISE_EVENT_TYPE,
@@ -133,18 +134,34 @@ describe("drops of an event of another calendar", () => {
       expect(at(null, 13 * 60 + 14)).toEqual([2 * DAY + 13 * 60, 2 * DAY + 14 * 60]);
     });
 
-    it("keeps an event within one day in the pointer's day and its time frame", () => {
+    it("keeps an event within one day under the pointer, valid only all in the time frame", () => {
       const frame = options({ getFrame: () => [8 * 60, 18 * 60] });
-      expect(getExternalDropRange(dateUtils, { ...timed, grab: 0 }, 60, 1, 17 * 60 + 45, frame)).toEqual([
+      // 90 minutes from 16:30 end at the frame's end
+      expect(getExternalDropRange(dateUtils, { ...timed, grab: 0 }, 60, 1, 16 * 60 + 30, frame)).toEqual([
         DAY + 16 * 60 + 30,
         DAY + 18 * 60,
       ]);
+      // past the frame: drawn under the pointer, blocked, as the calendar's own event moved
+      expect(getExternalDropRange(dateUtils, { ...timed, grab: 0 }, 60, 1, 17 * 60 + 45, frame)).toBeNull();
+      expect(placeExternalDrop(dateUtils, { ...timed, grab: 0 }, 60, 1, 17 * 60 + 45, frame)).toEqual({
+        range: [DAY + 17 * 60 + 45, DAY + 19 * 60 + 15],
+        valid: false,
+      });
       // longer than the frame: it cannot go there
       const short = options({ getFrame: () => [8 * 60, 9 * 60] });
       expect(getExternalDropRange(dateUtils, { ...timed, grab: 0 }, 60, 1, 8 * 60, short)).toBeNull();
-      // anything else is cut to the frame
+    });
+
+    it("moves anything else into the time frame, cut to it, and blocks it under the pointer on a closed day", () => {
+      const short = options({ getFrame: () => [8 * 60, 9 * 60] });
       expect(getExternalDropRange(dateUtils, null, 90, 1, 8 * 60, short)).toEqual([DAY + 8 * 60, DAY + 9 * 60]);
-      expect(getExternalDropRange(dateUtils, null, 60, 1, 8 * 60, options({ canEditDay: () => false }))).toBeNull();
+      expect(getExternalDropRange(dateUtils, null, 60, 1, 20 * 60, short)).toEqual([DAY + 8 * 60, DAY + 9 * 60]);
+      const closed = options({ canEditDay: () => false });
+      expect(getExternalDropRange(dateUtils, null, 60, 1, 8 * 60, closed)).toBeNull();
+      expect(placeExternalDrop(dateUtils, null, 60, 1, 8 * 60 + 10, closed)).toEqual({
+        range: [DAY + 8 * 60, DAY + 9 * 60],
+        valid: false,
+      });
     });
 
     it("keeps an event across midnight whole, in the days it reaches", () => {

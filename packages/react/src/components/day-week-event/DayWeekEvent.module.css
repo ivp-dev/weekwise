@@ -52,18 +52,57 @@
   z-index: 3;
   outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
   outline-offset: 1px;
+  /* the outline follows the event's card: rounded, flat where it goes on past midnight */
+  border-radius: 8px;
   transition-duration: 0s;
 }
 
-/* inset: the event clips anything drawn outside it */
+.root_isResizing[data-continues-before] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.root_isResizing[data-continues-after] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* a focused event lies over the events beside it, which would hide its ring */
+.root:has(.root__container:focus-visible) {
+  z-index: 3;
+}
+
 .root__container:focus-visible {
   outline: none;
+}
+
+/* The ring is drawn over the content, which fills the event and would hide it, and inside it, as
+   the event clips anything outside. Rounded as the event's card, flat where the event goes on past
+   midnight. */
+.root__container:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 8px;
   box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  pointer-events: none;
+}
+
+.root[data-continues-before] .root__container::after {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.root[data-continues-after] .root__container::after {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* A size container named ww-event: event content can fit a short event with
    @container ww-event (max-height: ...) */
 .root__container {
+  position: relative;
   overflow: hidden;
   height: 100%;
   width: 100%;

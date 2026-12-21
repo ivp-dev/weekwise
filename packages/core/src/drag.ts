@@ -1,6 +1,6 @@
 import type { DateAdapter } from "./DateAdapter";
 import { isMultiDayRange, placeEventRange, resolveEventChange } from "./calendar";
-import type { EventChangeInfo, EventData, EventKey, ResizeOptions } from "./calendar";
+import type { EventChangeInfo, EventData, EventKey, PlacedRange, ResizeOptions } from "./calendar";
 import { addMinutesFromStart, DAY_MINUTES } from "./internal";
 
 /**
@@ -85,12 +85,48 @@ export function getExternalDropMinutes(data: WeekwiseEventDragData | null, fallb
 
 /**
  * Where a drop from elsewhere lands on the timeline, the pointer at `pointerMinute` (timeline
- * minutes) of `pointerDay`, as an event moved there would: an event of another calendar keeps its
- * length and, grabbed on a timeline, the point it was grabbed at under the pointer, its start on
- * the nearest step. Within one day it stays in the pointer's day; across midnight it keeps its
- * days, where it may cross days and every day it covers can be edited. Anything else, an event
+ * minutes) of `pointerDay`, as an event moved there would, and whether it can land there. An
+ * event of another calendar keeps its length and, grabbed on a timeline, the point it was grabbed
+ * at under the pointer, its start on the nearest step. Within one day it stays under the pointer,
+ * valid only when all of it is in the day's editable range; across midnight it keeps its days,
+ * valid where it may cross days and every day it covers can be edited. Anything else, an event
  * grabbed elsewhere too, starts at the step under the pointer; what is not an event lasts
- * `fallback` (`externalDropDuration`), cut to the day's editable range. `null` where it cannot go.
+ * `fallback` (`externalDropDuration`), cut to the day's editable range, and is moved into it. A
+ * range that is not valid is where it would be drawn, blocked.
+ */
+export function placeExternalDrop<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  data: WeekwiseEventDragData | null,
+  fallback: number,
+  pointerDay: number,
+  pointerMinute: number,
+  options: ResizeOptions
+): PlacedRange {
+  const { timeStep, getFrame, canEditDay } = options;
+  const timed = data !== null && !data.allDay;
+  const grabbed = timed && data.grab !== undefined;
+  // a start on the step under the pointer: rounding a step leaves it there
+  const minute = grabbed ? pointerMinute : Math.floor(pointerMinute / timeStep) * timeStep;
+  const grab = grabbed ? (data.grab ?? 0) : 0;
+  const length = getExternalDropMinutes(data, fallback);
+
+  if (timed) {
+    const start = dateUtils.fromMillis(data.start);
+    const from = dateUtils.getHours(start) * 60 + dateUtils.getMinutes(start);
+    // as the calendar's own event moved: under the pointer, blocked where it does not fit
+    return placeEventRange(length, grab, isMultiDayRange([from, from + length]), pointerDay, minute, options, true);
+  }
+
+  const [frameTop, frameBottom] = getFrame(pointerDay);
+  const fits = Math.min(length, frameBottom - frameTop);
+  if (canEditDay(pointerDay) && fits > 0) return placeEventRange(fits, grab, false, pointerDay, minute, options);
+  // nowhere in the day: under the pointer, blocked
+  return { ...placeEventRange(length, grab, false, pointerDay, minute, options, true), valid: false };
+}
+
+/**
+ * Where a drop from elsewhere lands on the timeline (see {@link placeExternalDrop}); `null` where
+ * it cannot.
  */
 export function getExternalDropRange<TDate>(
   dateUtils: DateAdapter<TDate>,
@@ -100,26 +136,7 @@ export function getExternalDropRange<TDate>(
   pointerMinute: number,
   options: ResizeOptions
 ): [number, number] | null {
-  const { timeStep, getFrame } = options;
-  const timed = data !== null && !data.allDay;
-  const grabbed = timed && data.grab !== undefined;
-  // a start on the step under the pointer: rounding a step leaves it there
-  const minute = grabbed ? pointerMinute : Math.floor(pointerMinute / timeStep) * timeStep;
-  const grab = grabbed ? (data.grab ?? 0) : 0;
-
-  let length = getExternalDropMinutes(data, fallback);
-  let multiDay = false;
-  if (timed) {
-    const start = dateUtils.fromMillis(data.start);
-    const from = dateUtils.getHours(start) * 60 + dateUtils.getMinutes(start);
-    multiDay = isMultiDayRange([from, from + length]);
-  } else {
-    const [frameTop, frameBottom] = getFrame(pointerDay);
-    length = Math.min(length, frameBottom - frameTop);
-    if (length <= 0) return null;
-  }
-
-  const { range, valid } = placeEventRange(length, grab, multiDay, pointerDay, minute, options);
+  const { range, valid } = placeExternalDrop(dateUtils, data, fallback, pointerDay, pointerMinute, options);
   return valid ? range : null;
 }
 

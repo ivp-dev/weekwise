@@ -481,5 +481,24 @@ describe("events dragged out", () => {
 
       expect(onExternalDrop).not.toHaveBeenCalled();
     });
+
+    it("is drawn blocked by renderExternalDrop where it cannot land", () => {
+      const { other, onExternalDrop } = mountPair({
+        timeFrame: { hourMin: 8, hourMax: 20 },
+        renderExternalDrop: (drag) => (drag.event ? `#${drag.event.key}` : null),
+      });
+
+      // 18:00 to 22:00 on Saturday, past the end of the frame: under the pointer, not moved into it
+      pointer("pointermove", document, 2550, 2000 + 18 * 60);
+      const ghosts = [...other.querySelectorAll<HTMLElement>(".ww-event--ghost")];
+      expect(ghosts.map((ghost) => [ghost.style.top, ghost.classList.contains("ww-event--blocked")])).toEqual([
+        ["75%", true],
+      ]);
+      expect(other.querySelector(".ww-dayweek__spotlight")).toBeNull();
+      pointer("pointerup", document, 2550, 2000 + 18 * 60);
+
+      expect(onExternalDrop).not.toHaveBeenCalled();
+      expect(other.querySelector(".ww-event--ghost")).toBeNull();
+    });
   });
 });

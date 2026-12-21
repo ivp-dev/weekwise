@@ -2,9 +2,9 @@ import type { CalendarDate } from "@weekwise/core";
 import { useMemo } from "react";
 
 import {
-  getExternalDropRange,
   isMultiDayRange,
   placeEventRange,
+  placeExternalDrop,
   toDayMinutes,
   type EventChangeInfo,
   type EventKey,
@@ -27,7 +27,7 @@ export interface TimelineDropState {
   y: number;
   /** The calendar's own event moved across midnight; none for a drag from elsewhere. */
   key?: EventKey;
-  /** Whether it can land there: a moved event is drawn, blocked, where it cannot. */
+  /** Whether it can land there: where it cannot, it is drawn blocked. */
   valid: boolean;
   /** The types of a drag from elsewhere: what `renderExternalDrop` draws it by. */
   types?: IDragTypes;
@@ -36,7 +36,7 @@ export interface TimelineDropState {
 export interface TimelineDropActions {
   /**
    * Shows where a drag from elsewhere would land, the pointer at `minute` (timeline minutes) of
-   * day `dayIndex`; whether it can land there.
+   * day `dayIndex`, blocked where it cannot; whether it can land there.
    */
   showExternal: (dayIndex: number, point: Coordinates, minute: number, types: IDragTypes) => boolean;
   /**
@@ -67,7 +67,7 @@ interface UseTimelineDropParams extends TimelinePlacementParams {
 
 /**
  * Drags over the timeline that land as a whole range, drawn in every day it reaches: a drop from
- * elsewhere, placed as a moved event would be (see `getExternalDropRange`), and the calendar's own
+ * elsewhere, placed as a moved event would be (see `placeExternalDrop`), and the calendar's own
  * event across midnight, which keeps its days wherever its grabbed point is (see
  * `placeEventRange`). The view draws them from {@link TimelineDropState}; the day under the
  * pointer owns it.
@@ -97,7 +97,7 @@ export default function useTimelineDrop(params: UseTimelineDropParams) {
     return {
       showExternal(dayIndex, { x, y }, minute, types) {
         const { externalDropDuration, getDraggedFromElsewhere } = paramsRef.current;
-        const range = getExternalDropRange(
+        const { range, valid } = placeExternalDrop(
           dateUtils,
           getDraggedFromElsewhere(),
           externalDropDuration,
@@ -105,12 +105,8 @@ export default function useTimelineDrop(params: UseTimelineDropParams) {
           minute,
           getOptions()
         );
-        if (!range) {
-          if (stateRef.current?.dayIndex === dayIndex) setState(null);
-          return false;
-        }
-        place({ range, dayIndex, x, y, valid: true, types });
-        return true;
+        place({ range, dayIndex, x, y, valid, types });
+        return valid;
       },
       showMove(dayIndex, { x, y }, minute) {
         const { eventMap, getDraggedFromElsewhere } = paramsRef.current;
