@@ -3,14 +3,19 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import storyStyles from "./Calendar.stories.module.css";
 
-import Calendar from "../Calendar";
-import CalendarBase from "../CalendarBase";
+import { Calendar, CalendarBase } from "@weekwise/react";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import { excludeOccurrence, moveRecurrence, splitRecurrence } from "@weekwise/core";
 
-import { DateLocalizationProvider } from "../date-localization";
-import type { CalendarView, EventChangeKind, EventOccurrence, EventPart, Recurrence } from "../Calendar.types";
+import {
+  DateLocalizationProvider,
+  type CalendarView,
+  type EventChangeKind,
+  type EventOccurrence,
+  type EventPart,
+  type Recurrence,
+} from "@weekwise/react";
 
 /**
  * Story with Ladle controls. Typed locally: importing `@ladle/react` pulls its untyped-for-us

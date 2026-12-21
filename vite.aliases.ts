@@ -14,6 +14,10 @@ export const workspaceAliases = {
   // the subpath goes first: a bare "@weekwise/dnd" alias would also match "@weekwise/dnd/react"
   "@weekwise/dnd/react": pkg("dnd/src/react/index.ts"),
   "@weekwise/dnd": pkg("dnd/src/index.ts"),
+  // the themes' published paths, from their one source
+  "@weekwise/dom/themes": pkg("core/themes"),
   "@weekwise/dom": pkg("dom/src/index.ts"),
+  "@weekwise/react/themes": pkg("core/themes"),
+  "@weekwise/react": pkg("react/src/index.ts"),
   "@weekwise/agent-tools": pkg("agent-tools/src/index.ts"),
 };

@@ -3,9 +3,13 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { TemporalAdapter, type TemporalAdapterOptions } from "@weekwise/adapter-temporal";
 
-import Calendar from "../Calendar";
-import type { CalendarProps, CalendarView, EventPart } from "../Calendar.types";
-import { DateLocalizationProvider } from "../date-localization";
+import {
+  Calendar,
+  DateLocalizationProvider,
+  type CalendarProps,
+  type CalendarView,
+  type EventPart,
+} from "@weekwise/react";
 
 /*
  * Stories of the Temporal adapter: the calendar takes and gives `Temporal.ZonedDateTime`s and

@@ -29,11 +29,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:ui": "vitest --ui",
-    "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed",
-    "ladle:serve": "ladle serve",
-    "ladle:build": "ladle build"
+    "test:coverage": "vitest run --coverage"
   },
   "keywords": [
     "react",
@@ -67,8 +63,6 @@
     "use-sync-external-store": "catalog:"
   },
   "devDependencies": {
-    "@ladle/react": "catalog:",
-    "@playwright/test": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",

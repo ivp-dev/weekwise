@@ -1,0 +1,20 @@
+{
+  "name": "@weekwise/e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests of @weekwise/react (on its stories) and @weekwise/dom (on its demo) in browsers",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:react": "playwright test --project=react-chromium --project=react-webkit",
+    "test:e2e:dom": "playwright test --project=dom-chromium",
+    "test:e2e:headed": "playwright test --headed",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@weekwise/dom-demo": "workspace:*",
+    "@weekwise/react-stories": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 
 import storyStyles from "./Calendar.stories.module.css";
-import "../../../core/themes/fjord.css";
-import "../../../core/themes/paper.css";
-import "../../../core/themes/midnight.css";
+import "@weekwise/react/themes/fjord.css";
+import "@weekwise/react/themes/paper.css";
+import "@weekwise/react/themes/midnight.css";
 
 import { de } from "date-fns/locale/de";
 import { enGB } from "date-fns/locale/en-GB";
@@ -45,8 +45,7 @@ import { DayjsAdapter, type DayjsLocale } from "@weekwise/adapter-dayjs";
 import { LuxonAdapter } from "@weekwise/adapter-luxon";
 import type { DateAdapter } from "@weekwise/core";
 
-import { DateLocalizationProvider } from "../date-localization";
-import type { CalendarView, EventPart } from "../Calendar.types";
+import { DateLocalizationProvider, type CalendarView, type EventPart } from "@weekwise/react";
 import {
   type Story,
   action,

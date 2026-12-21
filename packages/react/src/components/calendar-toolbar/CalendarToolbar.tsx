@@ -18,7 +18,11 @@ export type CalendarToolbarProps = HTMLAttributes<HTMLDivElement> & {
   renderDateNavigator?: () => ReactNode;
 };
 
-export default function CalendarToolbar({ renderDateNavigator, ...props }: CalendarToolbarProps) {
+export default function CalendarToolbar({
+  // oxlint-disable-next-line react/no-object-type-as-default-prop
+  renderDateNavigator = () => <DateNavigator />,
+  ...props
+}: CalendarToolbarProps) {
   const { goToday, changeView, view, views } = useCalendarContext();
   const messages = useMessages();
 
@@ -41,7 +45,7 @@ export default function CalendarToolbar({ renderDateNavigator, ...props }: Calen
 
   return (
     <div {...rootProps} className={cx(rootProps.className, styles.root)}>
-      {renderDateNavigator ? renderDateNavigator() : <DateNavigator />}
+      {renderDateNavigator()}
 
       <div className={styles.root__navigationPane} role="group">
         <NavBtn direction="backward" />

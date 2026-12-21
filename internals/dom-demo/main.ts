@@ -18,10 +18,10 @@ import {
   type CalendarOptions,
   type CalendarView,
   type Recurrence,
-} from "../src";
-import "../../core/themes/fjord.css";
-import "../../core/themes/paper.css";
-import "../../core/themes/midnight.css";
+} from "@weekwise/dom";
+import "@weekwise/dom/themes/fjord.css";
+import "@weekwise/dom/themes/paper.css";
+import "@weekwise/dom/themes/midnight.css";
 
 type DemoEvent = {
   id: string;
