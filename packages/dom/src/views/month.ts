@@ -372,6 +372,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         dateUtils.toMillis(shown.data.date) === dateUtils.toMillis(next.data.date));
     if (same) return;
     shown = next;
+    // the dragged event is drawn on another day: its own bar dims
+    root.classList.toggle("ww-month--moving", next?.kind === "move");
     drawEvents(next ? new Map(ctx.eventMap).set(next.data.key, next.data) : ctx.eventMap);
   };
   /** The drag left the day `index`, or ended: what it showed goes. */
@@ -421,8 +423,10 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         onDragStart: ({ source: element, x, y }) => {
           const event = ctx.eventMap.get(parseKey(element, ctx));
           if (!event) return;
-          // the view draws it where it would move (see showMove): the bar stays, dimmed
-          element.classList.add("ww-month__event--dragging");
+          // the view draws it where it would move (see showMove): its bars stay, their ring active
+          body.querySelectorAll<HTMLElement>(".ww-month__event[data-key]").forEach((bar) => {
+            if (bar.dataset.key === element.dataset.key) bar.classList.add("ww-month__event--dragging");
+          });
           moving = { event, sourceIndex: cellIndexAt(x, y) };
           setDragCursor("grabbing");
         },

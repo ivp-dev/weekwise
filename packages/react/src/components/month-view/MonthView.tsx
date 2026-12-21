@@ -155,6 +155,8 @@ export default function MonthView(props: MonthViewProps) {
         {...rootProps}
         className={cx(className, styles.root, {
           [styles.root_isResizing]: resize.resizingKey !== undefined,
+          // the dragged event is drawn on another day: its own bar dims
+          [styles.root_isMoving]: moved !== undefined,
         })}
         style={cssVariables({ "--ww-month-lanes": lanes }, style)}
       >

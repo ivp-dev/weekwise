@@ -369,6 +369,51 @@ describe("MonthView", () => {
     expect(screen.queryByText("Deploy 19-20")).toBeNull();
   });
 
+  it("marks every bar of a dragged event, dimmed once it is drawn on another day", async () => {
+    // Sunday 19 to Monday 20: a bar in each week
+    const items = [
+      { id: "evt-1", title: "Deploy", start: new Date(2024, 4, 19, 22, 0), end: new Date(2024, 4, 20, 2, 0) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    const bars = () => [...container.querySelectorAll('[data-key="evt-1"]:not([aria-hidden])')];
+    const isMoving = () => [...container.querySelectorAll("*")].some((el) => el.className.includes?.("root_isMoving"));
+    const [first] = bars();
+    const sameDay = getDayCell(container, 19);
+    const otherDay = getDayCell(container, 22);
+    if (!first || !sameDay || !otherDay) throw new Error("No bar or day cells");
+
+    await act(async () => {
+      firePointer(first, "pointerdown", 0, 0);
+      firePointer(sameDay, "pointermove", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(bars()).toHaveLength(2);
+    expect(bars().every((bar) => bar.className.includes("isDragging"))).toBe(true);
+    expect(isMoving()).toBe(false);
+
+    await act(async () => {
+      firePointer(otherDay, "pointermove", 20, 20);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(isMoving()).toBe(true);
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(bars().some((bar) => bar.className.includes("isDragging"))).toBe(false);
+    expect(isMoving()).toBe(false);
+  });
+
   it("draws a moved event on a day whose lanes are full, ahead of the events there", async () => {
     const early = (id: string, minute: number) => ({
       id,

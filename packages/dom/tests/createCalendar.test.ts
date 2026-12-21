@@ -676,6 +676,26 @@ describe("where an event would be, shown in it while it changes", () => {
     expect(document.querySelector(".ww-month__event[data-move]")).toBeNull();
   });
 
+  it("marks every bar of an event dragged in the month view, dimmed once it is drawn on another day", () => {
+    // Sunday 19 to Monday 20: a bar in each week
+    const night: Item = { id: "n", title: "Deploy", start: new Date(2024, 4, 19, 22), end: new Date(2024, 4, 20, 2) };
+    mount({ view: "month", renderEvent, items: [night] });
+    const [x, y] = monthPoint("19");
+    pointer("pointerdown", $(".ww-month__event[data-key='n']"), x, y);
+    pointer("pointermove", document, x + 10, y);
+    const bars = () => [...document.querySelectorAll(".ww-month__event[data-key='n']")];
+    expect(bars()).toHaveLength(2);
+    expect(bars().every((bar) => bar.classList.contains("ww-month__event--dragging"))).toBe(true);
+    expect($(".ww-month").classList.contains("ww-month--moving")).toBe(false);
+
+    pointer("pointermove", document, ...monthPoint("22"));
+    expect(bars().every((bar) => bar.classList.contains("ww-month__event--dragging"))).toBe(true);
+    expect($(".ww-month").classList.contains("ww-month--moving")).toBe(true);
+    pointer("pointercancel", document, ...monthPoint("22"));
+    expect(document.querySelector(".ww-month__event--dragging")).toBeNull();
+    expect($(".ww-month").classList.contains("ww-month--moving")).toBe(false);
+  });
+
   it("draws an event moved in the month view on a day whose lanes are full, ahead of the events there", () => {
     const early = (id: string, minute: number): Item => ({
       id,
