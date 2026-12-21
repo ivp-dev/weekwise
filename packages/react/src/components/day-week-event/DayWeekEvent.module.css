@@ -116,6 +116,8 @@
   background: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
   opacity: 0;
   transition: opacity 0.15s;
+  /* past its edge on a short event: the event's middle stays for dragging it */
+  pointer-events: none;
 }
 
 .root:hover .root__resizeTop::after,
