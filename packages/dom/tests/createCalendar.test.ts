@@ -676,6 +676,22 @@ describe("where an event would be, shown in it while it changes", () => {
     expect(document.querySelector(".ww-month__event[data-move]")).toBeNull();
   });
 
+  it("draws an event moved in the month view on a day whose lanes are full, ahead of the events there", () => {
+    const early = (id: string, minute: number): Item => ({
+      id,
+      title: `Early ${id}`,
+      start: new Date(2024, 4, 22, 8, minute),
+      end: new Date(2024, 4, 22, 8, minute + 5),
+    });
+    mount({ view: "month", renderEvent, items: [ITEMS[0], ...[0, 10, 20, 30].map((m, idx) => early(String(idx), m))] });
+    pointer("pointerdown", $(".ww-month__event[data-key='a']"), ...monthPoint("16"));
+    pointer("pointermove", document, ...monthPoint("21"));
+    pointer("pointermove", document, ...monthPoint("22"));
+    const bars = [...document.querySelectorAll(".ww-month__event[data-move]")];
+    expect(bars.map((bar) => bar.textContent)).toEqual(["Standup 22 09:00-22 09:30"]);
+    pointer("pointerup", document, ...monthPoint("22"));
+  });
+
   it("draws an event moved in the month view blocked where a day it reaches is disabled, and keeps it", () => {
     const onEventChange = vi.fn();
     const night: Item = { id: "n", title: "Deploy", start: THU(22), end: new Date(2024, 4, 17, 2) };

@@ -369,6 +369,45 @@ describe("MonthView", () => {
     expect(screen.queryByText("Deploy 19-20")).toBeNull();
   });
 
+  it("draws a moved event on a day whose lanes are full, ahead of the events there", async () => {
+    const early = (id: string, minute: number) => ({
+      id,
+      title: `Early ${id}`,
+      start: new Date(2024, 4, 20, 8, minute),
+      end: new Date(2024, 4, 20, 8, minute + 5),
+    });
+    const items = [
+      { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
+      ...[0, 10, 20, 30].map((minute, idx) => early(String(idx), minute)),
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        renderEvent={(item, _view, { preview }) => (
+          <span>{preview ? `${item.title} ${preview.start.getDate()}` : item.title}</span>
+        )}
+      />
+    );
+    const dayCell = getDayCell(container, 20);
+    if (!dayCell) throw new Error("No cell of May 20");
+
+    await act(async () => {
+      firePointer(getDragSource(container, "Standup"), "pointerdown", 0, 0);
+      firePointer(dayCell, "pointermove", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText("Standup 20")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  });
+
   it("draws a moved event blocked where a day it reaches is disabled, and keeps it", async () => {
     const onEventChange = vi.fn();
     const items = [
