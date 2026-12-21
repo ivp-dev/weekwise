@@ -76,6 +76,24 @@ test("resizes an event to the time under the pointer while the timeline auto-scr
   expect(Math.abs(after.y + after.height - pointerY)).toBeLessThan(hour / 2);
 });
 
+test("resizes an event by its top edge, not moving it", async ({ page }) => {
+  await page.goto("/?story=calendar--week");
+  const event = page.locator("[data-drag-source]", { hasText: "Lunch" });
+  const box = await boxOf(event);
+  const hour = (await boxOf(page.locator("[data-day-index]").first())).height / 24;
+  const x = box.x + box.width / 2;
+
+  // the top edge an hour up: the event starts an hour earlier and still ends where it did
+  await page.mouse.move(x, box.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y + 2 - hour, { steps: 8 });
+  await page.mouse.up();
+
+  await expect.poll(async () => Math.round((await boxOf(event)).height / hour)).toBe(2);
+  const after = await boxOf(event);
+  expect(Math.abs(after.y + after.height - (box.y + box.height))).toBeLessThan(2);
+});
+
 test("shows the drag cursors: grab, grabbing, not allowed outside the calendar", async ({ page }) => {
   await openScrollable(page);
   const event = page.locator("[data-drag-source]", { hasText: "Morning standup" });
