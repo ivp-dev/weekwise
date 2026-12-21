@@ -42,6 +42,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     preventOutBoundsChanges,
     hourMin,
     hourMax,
+    timeStep,
     eventMap,
     eventDragType,
     acceptsExternalDrop,
@@ -126,8 +127,8 @@ export default function MonthViewDay(props: MonthViewDayProps) {
       return;
     }
 
-    // an hour from now, moved into the time frame
-    const info = getMonthNewEventInfo(dateUtils, preventOutBoundsChanges ? { hourMin, hourMax } : undefined);
+    // an hour from the next time step, moved into the time frame
+    const info = getMonthNewEventInfo(dateUtils, preventOutBoundsChanges ? { hourMin, hourMax } : undefined, timeStep);
     if (placement.fits(targetDate, info)) onEventCreate(targetDate, info);
   });
 

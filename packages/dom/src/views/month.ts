@@ -510,7 +510,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     if (!cell) return;
     const date = days[Number(cell.dataset.index)];
     if (!canStartOn(date)) return;
-    const info = getMonthNewEventInfo(dateUtils, ctx.preventOutBoundsChanges ? ctx.bounds : undefined);
+    const info = getMonthNewEventInfo(dateUtils, ctx.preventOutBoundsChanges ? ctx.bounds : undefined, ctx.timeStep);
     if (fits(date, info)) ctx.createEvent(date, info);
   });
 

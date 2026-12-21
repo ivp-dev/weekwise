@@ -455,6 +455,15 @@ describe("keyboard and double click", () => {
     expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 10, 0), new Date(2024, 4, 20, 11, 0), TIMED);
   });
 
+  it("starts an event created by double-clicking a month day at the next time step", () => {
+    vi.setSystemTime(new Date(2024, 4, 16, 9, 54));
+    const onEventCreate = vi.fn();
+    mount({ view: "month", onEventCreate, timeStep: 30 });
+    const day = $$(".ww-month__day").find((el) => el.textContent?.startsWith("20"));
+    day?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 10, 0), new Date(2024, 4, 20, 11, 0), TIMED);
+  });
+
   it("ignores input when disabled", () => {
     const onEventEdit = vi.fn();
     const onEventCreate = vi.fn();
