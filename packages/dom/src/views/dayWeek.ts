@@ -3,6 +3,7 @@ import {
   getDayTarget,
   getRangePreview,
   buildTimeRows,
+  canResizeInTimeFrame,
   formatNowOffset,
   getHiddenEvents,
   getRevealScrollTop,
@@ -122,11 +123,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const canResize = (event: MeasuredEventData) => {
     if (ctx.disabled) return false;
     if (!preventOutBoundsChanges) return true;
-    // The whole event's start: a part shown today may belong to an event from yesterday.
-    if (isPastDay(dateUtils, ctx.eventMap.get(event.key)?.date ?? event.date)) return false;
-    if (!dateUtils.isToday(event.date)) return true;
-    const [top, bottom] = getTimeFrame(dateUtils, event.date, bounds);
-    return event.start + event.duration > top && event.start < bottom;
+    // The whole event: a part shown today may belong to an event from yesterday.
+    return canResizeInTimeFrame(dateUtils, ctx.eventMap.get(event.key) ?? event, bounds);
   };
 
   // ---------------------------------------------------------------- markup
