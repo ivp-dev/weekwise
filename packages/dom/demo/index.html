@@ -9,7 +9,8 @@
         margin: 0;
         padding: 16px;
         font-family: Inter, system-ui, sans-serif;
-        background: #f4f4f2;
+        background: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+        color: var(--ww-text, light-dark(#18181b, #f4f4f5));
       }
       #calendar {
         height: calc(100vh - 72px);
@@ -41,6 +42,13 @@
         <option value="de">Deutsch</option>
         <option value="fr">Français</option>
         <option value="zh-CN">中文</option>
+      </select>
+      Theme
+      <select id="theme">
+        <option value="">Indigo</option>
+        <option value="fjord">Fjord</option>
+        <option value="paper">Paper</option>
+        <option value="midnight">Midnight</option>
       </select>
     </label>
     <div id="calendar"></div>
