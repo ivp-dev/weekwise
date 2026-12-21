@@ -1143,6 +1143,8 @@
   }
 
   .ww-event:focus-visible {
+    /* over the events beside it, which would hide its ring */
+    z-index: 3;
     outline: none;
     box-shadow:
       0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8)),

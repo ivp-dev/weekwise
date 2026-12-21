@@ -156,6 +156,9 @@ Since it keeps its length, such an event is not cut to fit: it cannot be dropped
 frame leaves out hours it would take, or where a day it would reach is disabled. An event longer
 than the hours `timeFrame` shows cannot be dropped on the timeline at all.
 
+On the timeline, where it cannot land, `renderExternalDrop` draws it under the pointer, blocked,
+as a moved event of the calendar is drawn.
+
 ## The selected day
 
 The day you last opened or picked stays selected while you switch views: a day opened from the

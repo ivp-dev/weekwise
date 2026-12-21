@@ -1,6 +1,5 @@
 import {
   arrangeEventsByDay,
-  getExternalDropRange,
   getDayTarget,
   getRangePreview,
   buildTimeRows,
@@ -11,6 +10,7 @@ import {
   getNowOffset,
   getTimeFrame,
   getVisibleDays,
+  placeExternalDrop,
   isMultiDayRange,
   isPastDay,
   placeEventRange,
@@ -620,11 +620,11 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
    * Shows where a drag from elsewhere would land, as an event moved there would: an event of
    * another calendar as long as it is, with the point it was grabbed at under the pointer, across
    * midnight in every day it reaches; anything else from the step under the pointer,
-   * `externalDropDuration` long.
+   * `externalDropDuration` long. Where it cannot land, it is drawn blocked.
    */
   const showExternal = (x: number, y: number, types: IDragTypes) => {
     const data = draggedFromElsewhere(ctx);
-    const range = getExternalDropRange(
+    const { range, valid } = placeExternalDrop(
       dateUtils,
       data,
       ctx.externalDropDuration,
@@ -632,10 +632,6 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       minuteAt(y),
       placement
     );
-    if (!range) {
-      hideDrop();
-      return false;
-    }
     // Drawn by `renderExternalDrop`, as a moved event is; else the place is highlighted. Whether it
     // draws is asked as the drag comes over the timeline, and that content is the first drawn.
     if (!ghosts && externalSpots.length === 0) {
@@ -663,8 +659,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         });
       }
     }
-    ghosts?.draw(range);
-    const segments = ghosts ? [] : splitIntoDays(range[0], range[1], days.length, bounds);
+    ghosts?.draw(range, !valid);
+    // highlighted only where it can land: elsewhere the cursor tells it cannot
+    const segments = ghosts || !valid ? [] : splitIntoDays(range[0], range[1], days.length, bounds);
     // re-created only when the days change
     if (segments.length !== externalSpots.length) {
       externalSpots.forEach((spot) => spot.remove());
@@ -676,6 +673,11 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       spot.style.height = `${segment.duration * pxPerMinute}px`;
       if (spot.parentElement !== drawers[segment.dayIndex]) drawers[segment.dayIndex].append(spot);
     });
+    if (!valid) {
+      preview.hide();
+      drop = null;
+      return false;
+    }
     previewRange(x, y, range);
     const dayIndex = Math.floor(range[0] / DAY);
     const date = fromDayMinutes(dateUtils, days[0], dayIndex * DAY);

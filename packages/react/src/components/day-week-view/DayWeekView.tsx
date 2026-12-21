@@ -222,7 +222,8 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
       : undefined;
   const externalContent = renderExternal({ isStart: true, isEnd: true });
   const drawsExternal = hasContent(externalContent);
-  const externalParts = draggedTypes && !drawsExternal ? dropParts : NO_PARTS;
+  // only where it can land: elsewhere the cursor tells it cannot
+  const externalParts = draggedTypes && !drawsExternal && dropping?.valid ? dropParts : NO_PARTS;
   // a single-day event moved: the drag overlay shows the time at the step it is over
   const getOverlayPreview = useCallback(
     (target: DayWeekViewDropTargetData, transform: { top: number; height: number }) => {

@@ -171,18 +171,6 @@ export function formatTime(date: Date) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 
-export const deleteButtonStyle: CSSProperties = {
-  flex: "none",
-  border: 0,
-  background: "none",
-  color: "inherit",
-  cursor: "pointer",
-  padding: 0,
-  fontSize: 14,
-  lineHeight: 1,
-  opacity: 0.6,
-};
-
 export const ellipsisStyle: CSSProperties = {
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -361,7 +349,7 @@ export function useEditableEvents(
             e.stopPropagation();
             deleteEvent(item, part.occurrence);
           }}
-          style={deleteButtonStyle}
+          className={storyStyles.deleteButton}
         >
           ×
         </button>
