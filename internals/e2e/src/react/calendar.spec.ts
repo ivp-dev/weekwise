@@ -312,7 +312,7 @@ test("lets a read-only calendar's cards be clicked in every view, but not dragge
   await expect(page.getByText("Design review", { exact: true })).toHaveCount(0);
 });
 
-test('leaves no "+N more" in the month day an event across midnight is dragged out of', async ({ page }) => {
+test('keeps an event across midnight dragged in the month where it was, with no "+N more" there', async ({ page }) => {
   await openStory(page, "calendar--multi-day-events");
   await page.getByRole("button", { name: "Month", exact: true }).click();
 
@@ -340,5 +340,9 @@ test('leaves no "+N more" in the month day an event across midnight is dragged o
     labels.map((label) => (label as HTMLElement).style.getPropertyValue("--ww-column"))
   );
   expect(columns).not.toContain("1");
+  // and the event stays where it was, dimmed, though the drop takes the lane on Tuesday
+  const source = page.locator('[data-drag-source][data-key="1"]');
+  await expect(source).toBeVisible();
+  await expect(source).toHaveCSS("opacity", "0.5");
   await page.mouse.up();
 });

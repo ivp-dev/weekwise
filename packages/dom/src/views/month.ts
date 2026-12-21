@@ -184,6 +184,12 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         shown?.data.key,
         source
       );
+      // the moved event where it was, dimmed, where the bars around the drop take its lane: it
+      // does not vanish from its place while the drag is shown elsewhere
+      if (source !== undefined && !bars.some((bar) => bar.key === source)) {
+        const before = arrangeMonthWeek(ctx.eventMap, dateUtils, weekDays[weekIndex], lanes);
+        bars.push(...before.bars.filter((bar) => bar.key === source));
+      }
       for (const bar of bars) {
         if (bar.key === EXTERNAL_DROP_KEY || bar.key === MOVE_DROP_KEY) {
           if (shown) week.append(dropBar(bar, shown));

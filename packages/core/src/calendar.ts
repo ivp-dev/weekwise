@@ -1176,10 +1176,12 @@ export function getMonthLaneCount(height: number, maxLanes: number): number {
  * Lays out one week row of the month grid: every event that touches the week becomes one
  * bar across its days there, in the lowest lane free on all of them. All-day events come
  * first, then events that span several days, then the rest by start. An end at midnight
- * does not reach the next day. The event keyed `first` (a drag drawn where it would land) goes
- * before all, so it is never among the events collapsed into "+N more". The event keyed
- * `source` (the one dragged, where it was) comes next; with no lane left it is not counted in
- * "+N more" either: it is drawn where it would land.
+ * does not reach the next day. A bar with no lane free on all its days is drawn in parts on
+ * the days with room, and counted in "+N more" on the others only. The event keyed `first`
+ * (a drag drawn where it would land) goes before all, so it is never among the events
+ * collapsed into "+N more". The event keyed `source` (the one dragged, where it was) comes
+ * next, never in parts; with no lane left it is not counted in "+N more" either: it is drawn
+ * where it would land.
  */
 export function arrangeMonthWeek<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
@@ -1265,11 +1267,33 @@ function arrangeBars<TValue, TDate>(
       lane = lanes.length;
       lanes.push(weekDays.map(() => false));
     }
-    for (const day of days) lanes[lane][day] = true;
     if (lane < maxLanes) {
+      for (const day of days) lanes[lane][day] = true;
       bars.push({ ...bar, lane });
-    } else if (source === undefined || bar.key !== source) {
-      for (const day of days) hidden[day]++;
+    } else if (source !== undefined && bar.key === source) {
+      // the moved event where it was: drawn there whole, or not at all
+      for (const day of days) lanes[lane][day] = true;
+    } else {
+      // no lane free on all its days: drawn on the days with room, in parts, "+N more" on the rest
+      const last = bar.column + bar.span - 1;
+      for (let day = bar.column; day <= last;) {
+        const free = lanes.findIndex((taken, idx) => idx < maxLanes && !taken[day]);
+        if (free < 0) {
+          hidden[day]++;
+          day++;
+          continue;
+        }
+        const start = day;
+        while (day <= last && !lanes[free][day]) lanes[free][day++] = true;
+        bars.push({
+          ...bar,
+          column: start,
+          span: day - start,
+          lane: free,
+          isStart: bar.isStart && start === bar.column,
+          isEnd: bar.isEnd && day - 1 === last,
+        });
+      }
     }
   }
   return { bars, hidden };

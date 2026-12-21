@@ -23,6 +23,7 @@ import ChevronIcon from "../../icons/chevron";
 import type { CSSVarStyle } from "../../utils/css";
 import { textItemsOf } from "../../utils/drag";
 import useMonthPlacement from "../month-view/useMonthPlacement";
+import { createBarKeys } from "../month-view/MonthView.utils";
 import useMonthResize from "../month-view/useMonthResize";
 
 import AllDayEvent, { type AllDayDragItem } from "./AllDayEvent";
@@ -175,6 +176,7 @@ export default function AllDayRow({ days }: AllDayRowProps) {
   };
 
   const draftFrom = draft && Math.min(draft.from, draft.to);
+  const barKey = createBarKeys();
 
   return (
     <div
@@ -213,7 +215,7 @@ export default function AllDayRow({ days }: AllDayRowProps) {
       ))}
       {layout.bars.map((bar) => (
         <AllDayEvent
-          key={bar.key}
+          key={barKey(bar.key, bar.column)}
           bar={bar}
           days={days}
           resize={resize.actions}
