@@ -79,7 +79,7 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
     // an edge does not go where the event cannot be; the last valid range stays
     if (!current || !event || !target || !placement.canStartOn(target)) return;
     const result = resizeEventDays(dateUtils, event, current.edge, target);
-    if (result && !placement.fits(result.date, result.info, event.allDay)) return;
+    if (result && !placement.fits(result.date, result.info, event)) return;
     setSession({ ...current, result });
   });
 

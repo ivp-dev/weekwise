@@ -195,6 +195,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       rowHeight: options.rowHeight ?? ROW_HEIGHTS[size],
       bounds,
       preventOutBoundsChanges: Boolean(options.timeFrame),
+      allowAcrossMidnight: options.allowAcrossMidnight ?? true,
       scrollable: options.scrollable ?? false,
       disabled: options.disabled ?? false,
       eventMap: eventMap,

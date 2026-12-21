@@ -349,6 +349,16 @@ export const HideMinMaxTime = () => (
   </Demo>
 );
 
+/**
+ * `allowAcrossMidnight={false}` keeps an event within its day: its bottom edge stops at midnight,
+ * and in the month view an event at a time of day is not stretched into other days.
+ */
+export const WithinOneDay = () => (
+  <Demo>
+    <EditableCalendar defaultViewValue={MAY_15} initialEvents={events} allowAcrossMidnight={false} />
+  </Demo>
+);
+
 /** `scrollable` fits the calendar into its height (600px here) and scrolls the timeline; dragging near an edge auto-scrolls. */
 export const Scrollable = () => (
   <Demo>

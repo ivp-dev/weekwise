@@ -147,6 +147,30 @@ test("resizes an event into a later day and moves it with all its days", async (
   expect(await heights()).toEqual([13, 24, 9]);
 });
 
+test("keeps a resized event in its day with allowAcrossMidnight false", async ({ page }) => {
+  await openStory(page, "calendar--within-one-day");
+
+  // "Design review" is on Tuesday 14 May 2024, 11:00–12:00
+  const parts = page.locator("[data-drag-source]", { hasText: "Design review" });
+  await parts.scrollIntoViewIfNeeded();
+  const box = (await parts.boundingBox())!;
+  const viewport = (await page.locator("[data-day-index]").first().locator("xpath=..").boundingBox())!;
+  const thursday = (await page.locator("[data-day-index='3']").boundingBox())!;
+  const hour = viewport.height / 24;
+
+  // bottom edge from Tuesday into Thursday 09:00: it stops at Tuesday's midnight
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 20, { steps: 4 });
+  await page.mouse.move(thursday.x + 40, viewport.y + 9 * hour, { steps: 10 });
+  await expect(page.locator("[aria-hidden=true]", { hasText: "Design review" })).toHaveCount(1);
+  await page.mouse.up();
+
+  await expect(parts).toHaveCount(1);
+  // Tuesday 11:00–24:00
+  expect(Math.round((await parts.boundingBox())!.height / hour)).toBe(13);
+});
+
 test("draws a multi-day event as one bar in the month view and stretches it by its edge", async ({ page }) => {
   await openStory(page, "calendar--multi-day-events");
   await page.getByRole("button", { name: "Month", exact: true }).click();

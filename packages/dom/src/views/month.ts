@@ -5,6 +5,7 @@ import {
   canCoverDates,
   externalDropEvent,
   fitsTimeFrameDates,
+  getEventDataDayCount,
   getEventPreview,
   getChangedEventPreview,
   getExternalDayDrop,
@@ -17,6 +18,7 @@ import {
   getWeekdayNames,
   groupEventsByDay,
   isPastDay,
+  keepsToDays,
   monthMoveDrop,
   moveToDay,
   resizeEventDays,
@@ -75,10 +77,24 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   // with a time frame, as on the timeline: no past day, and an event's start and end in the frame
   const canStartOn = (date: CalendarDate) =>
     canEditDay(date) && !(ctx.preventOutBoundsChanges && isPastDay(dateUtils, date));
-  /** Whether an event at `date` changed by `info` may be there: every day it covers, and the frame. */
-  const fits = (date: CalendarDate, info: EventChangeInfo, wasAllDay = false) =>
-    canCoverDates(dateUtils, date, info, canEditDay) &&
-    (!ctx.preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, ctx.bounds, wasAllDay));
+  /**
+   * Whether an event at `date` changed by `info` may be there: every day it covers, the frame, and
+   * without `allowAcrossMidnight` no more days than `original` reached (one for a new event or a
+   * drop from elsewhere).
+   */
+  const fits = (
+    date: CalendarDate,
+    info: EventChangeInfo,
+    original?: Pick<CoreEventData<unknown, CalendarDate>, "date" | "duration" | "allDay">
+  ) => {
+    const wasAllDay = original?.allDay ?? false;
+    const days = original && !original.allDay ? getEventDataDayCount(dateUtils, original) : 1;
+    return (
+      canCoverDates(dateUtils, date, info, canEditDay) &&
+      (!ctx.preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, ctx.bounds, wasAllDay)) &&
+      (ctx.allowAcrossMidnight || keepsToDays(dateUtils, date, info, days, wasAllDay))
+    );
+  };
   // a day's number opens the day, else its week; in a cell that is a button itself
   // (onDayClick) it is plain text
   const dayTarget = ctx.dayClick ? undefined : getDayTarget(ctx.views, "month");
@@ -315,7 +331,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         const target = days[index];
         if (!target) return;
         const next = canStartOn(target) ? resizeEventDays(dateUtils, event, edge, target) : null;
-        const blocked = !canStartOn(target) || (next !== null && !fits(next.date, next.info, event.allDay));
+        const blocked = !canStartOn(target) || (next !== null && !fits(next.date, next.info, event));
         setDragCursor(blocked ? "not-allowed" : null);
         // where it cannot go, the event keeps the last range it could have
         if (blocked) return;
@@ -384,7 +400,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const showMove = (index: number, { event, sourceIndex }: NonNullable<typeof moving>) => {
     const day = days[index];
     const drop = monthMoveDrop(dateUtils, event, days[sourceIndex], day);
-    const valid = canStartOn(day) && (!drop || fits(drop.date, drop.info, event.allDay));
+    const valid = canStartOn(day) && (!drop || fits(drop.date, drop.info, event));
     // over the day it was grabbed by it stays: the event itself shows it
     showDrop(drop ? { kind: "move", index, valid, data: drop.shown } : null);
     return valid;
@@ -510,7 +526,12 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     if (!cell) return;
     const date = days[Number(cell.dataset.index)];
     if (!canStartOn(date)) return;
-    const info = getMonthNewEventInfo(dateUtils, ctx.preventOutBoundsChanges ? ctx.bounds : undefined, ctx.timeStep);
+    const info = getMonthNewEventInfo(
+      dateUtils,
+      ctx.preventOutBoundsChanges ? ctx.bounds : undefined,
+      ctx.timeStep,
+      !ctx.allowAcrossMidnight
+    );
     if (fits(date, info)) ctx.createEvent(date, info);
   });
 

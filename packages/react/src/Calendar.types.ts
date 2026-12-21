@@ -114,6 +114,13 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     disabled?: boolean;
     hideMinMaxTime?: boolean;
     timeFrame?: { hourMin?: number; hourMax?: number };
+    /**
+     * Whether the user may take an event across midnight, by resizing it or dropping one from
+     * elsewhere. Defaults to `true`. With `false` a resized edge stays in the days the event covers,
+     * a drop from elsewhere across midnight is refused, and in the month view an event at a time of
+     * day is not stretched into other days. Events across midnight in `items` show as they are.
+     */
+    allowAcrossMidnight?: boolean;
     defaultView?: CalendarView;
     view?: CalendarView;
     viewValue?: TDate;
@@ -228,6 +235,8 @@ export type CalendarState<TValue> = {
   /** Whether the day and week views show the row of all-day events: `eventAllDayResolver` is given. */
   allDayRow: boolean;
   preventOutBoundsChanges: boolean;
+  /** Whether a change may take an event across midnight (`allowAcrossMidnight`). */
+  allowAcrossMidnight: boolean;
   onEventCreate: (date: CalendarDate, info: EventChangeInfo) => void;
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
   onEventEdit: (key: EventKey) => void;
@@ -311,6 +320,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "eventRenderer"
   | "hideMinMaxTime"
   | "preventOutBoundsChanges"
+  | "allowAcrossMidnight"
   | "getIsDayDisabled"
   | "pointerPreviewRenderer"
   | "eventDragType"

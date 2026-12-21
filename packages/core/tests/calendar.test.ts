@@ -28,6 +28,8 @@ import {
   fitsTimeFrameDates,
   placeEventRange,
   resizeEventRange,
+  getEventDayCount,
+  keepsToDays,
   splitIntoDays,
   toDayMinutes,
   getEventTimeFrameFromInfo,
@@ -505,6 +507,40 @@ describe("events across midnight", () => {
       DAY + 600,
       DAY + 615,
     ]);
+  });
+
+  it("keeps a resized edge in the days the event covers without acrossMidnight", () => {
+    const within = resize({ acrossMidnight: false });
+    // Mon 10:00-11:00: the bottom edge to Wed 09:00 stops at Mon 24:00, the top edge to Sun at 00:00
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 2, 540, within)).toEqual([600, DAY]);
+    expect(resizeEventRange({ start: DAY + 600, end: DAY + 660 }, "top", 0, 22 * 60, within)).toEqual([DAY, DAY + 660]);
+    // in its own day, as before
+    expect(resizeEventRange({ start: 600, end: 660 }, "bottom", 0, 900, within)).toEqual([600, 900]);
+    // with the hours hidden, the day ends at the last hour shown
+    const hidden = resize({
+      acrossMidnight: false,
+      bounds: { hourMin: 8, hourMax: 19, hideMinMaxTime: true },
+      getFrame: () => [0, 11 * 60],
+    });
+    // ranges are wall-clock minutes: Mon 09:00-10:00 ends at Mon 19:00
+    expect(resizeEventRange({ start: 540, end: 600 }, "bottom", 1, 60, hidden)).toEqual([540, 19 * 60]);
+    // an event across midnight already keeps its days: Mon 22:00-Tue 02:00, bottom to Wed 05:00
+    expect(resizeEventRange({ start: 22 * 60, end: DAY + 120 }, "bottom", 2, 300, within)).toEqual([22 * 60, 2 * DAY]);
+  });
+
+  it("counts the days a timed event reaches, and keeps a change to them", () => {
+    const at = (d: number, h: number, m = 0) => new Date(2024, 4, d, h, m);
+    expect(getEventDayCount(dateUtils, at(13, 10), at(13, 11))).toBe(1);
+    // an end at midnight is the day before's
+    expect(getEventDayCount(dateUtils, at(13, 22), at(14, 0))).toBe(1);
+    expect(getEventDayCount(dateUtils, at(13, 22), at(14, 2))).toBe(2);
+    expect(getEventDayCount(dateUtils, at(13, 22), at(15, 0, 30))).toBe(3);
+
+    expect(keepsToDays(dateUtils, at(13, 0), { from: 22 * 60, duration: 120 }, 1)).toBe(true);
+    expect(keepsToDays(dateUtils, at(13, 0), { from: 22 * 60, duration: 180 }, 1)).toBe(false);
+    expect(keepsToDays(dateUtils, at(13, 0), { from: 22 * 60, duration: 180 }, 2)).toBe(true);
+    // all-day: not limited
+    expect(keepsToDays(dateUtils, at(13, 0), { from: 0, duration: 3 * DAY, allDay: true }, 1)).toBe(true);
   });
 
   it("drags the top edge into an earlier day", () => {

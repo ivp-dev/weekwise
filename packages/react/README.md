@@ -162,6 +162,7 @@ minutes is 11px high in a compact calendar) with a container query:
 | `timeStep`                  | `number`                                      | Minutes per timeline step (defaults to `15`); a view may have its own (see Views). |
 | `timeFrame`                 | `{ hourMin?: number; hourMax?: number }`      | Visible hour range. When set, edits stay inside it and cannot go into the past, in every view. An event across midnight starts and ends inside it; the hours between are not checked. |
 | `hideMinMaxTime`            | `boolean`                                     | Hides time outside the `timeFrame`.                                 |
+| `allowAcrossMidnight` | `boolean` | Whether the user may take an event across midnight (default `true`). With `false` a resized edge stays in the event's days, a drop from elsewhere across midnight is refused, and in the month view an event at a time of day is not stretched into other days; events across midnight in `items` show and move as they are. |
 | `items`                     | `TValue[]`                                    | Event data.                                                         |
 | `eventTimeFrameResolver`    | `(item) => { start: Date; end: Date }`        | Resolves an item to its time span.                                  |
 | `eventKeyResolver`          | `(item) => string \| number`                  | Resolves an item to a unique key.                                   |

@@ -485,6 +485,16 @@ describe("events dragged out", () => {
       expect(onExternalDrop).not.toHaveBeenCalled();
     });
 
+    it("is refused by a calendar that keeps events within a day", () => {
+      const { other, onExternalDrop } = mountPair({ allowAcrossMidnight: false });
+
+      pointer("pointermove", document, 2550, 2000 + 23 * 60);
+      expect(other.querySelector(".ww-dayweek__spotlight")).toBeNull();
+      pointer("pointerup", document, 2550, 2000 + 23 * 60);
+
+      expect(onExternalDrop).not.toHaveBeenCalled();
+    });
+
     it("is drawn blocked by renderExternalDrop where it cannot land", () => {
       const { other, onExternalDrop } = mountPair({
         timeFrame: { hourMin: 8, hourMax: 20 },

@@ -38,6 +38,8 @@ export interface ViewContext {
   bounds: TimeBounds;
   /** True when a `timeFrame` is set: edits must stay inside it and not go into the past. */
   preventOutBoundsChanges: boolean;
+  /** Whether a change may take an event across midnight (`allowAcrossMidnight`). */
+  allowAcrossMidnight: boolean;
   scrollable: boolean;
   disabled: boolean;
   eventMap: EventMap<unknown, CalendarDate>;
