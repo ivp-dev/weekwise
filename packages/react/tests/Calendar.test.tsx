@@ -373,6 +373,12 @@ describe("Calendar", () => {
     expect(resizeEdges("Deploy")).toBe(0);
     expect(resizeEdges("Evening")).toBe(0);
     expect(resizeEdges("Night")).toBe(2);
+    // marked for the page's styles, as in @weekwise/dom
+    const shiftEdges = [...container.querySelectorAll("[data-drag-source]")]
+      .filter((element) => element.textContent?.includes("Shift"))
+      .flatMap((element) => [...element.querySelectorAll('[class*="root__resize"]')])
+      .map((edge) => edge.getAttribute("data-edge"));
+    expect(shiftEdges).toEqual(["top", "bottom"]);
     vi.useRealTimers();
   });
 

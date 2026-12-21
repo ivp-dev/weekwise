@@ -1289,28 +1289,6 @@
     bottom: 0;
   }
 
-  /* grip shown on hover and focus */
-  .ww-event__resize::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 2px;
-    width: 20px;
-    height: 3px;
-    margin-left: -10px;
-    border-radius: 2px;
-    background: currentColor;
-    opacity: 0;
-    transition: opacity 0.15s;
-    /* past its edge on a short event: the event's middle stays for dragging it */
-    pointer-events: none;
-  }
-
-  .ww-event:hover .ww-event__resize::after,
-  .ww-event:focus-visible .ww-event__resize::after {
-    opacity: 0.35;
-  }
-
   .ww-event--dragging {
     opacity: 0.5;
   }
