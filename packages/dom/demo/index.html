@@ -24,6 +24,27 @@
       #calendar > .ww-calendar {
         height: 100%;
       }
+      /* the sidebar's content (`?sidebar`) */
+      .demo-new-event {
+        height: 36px;
+        border-radius: 10px;
+        background: var(--ww-accent, #4f46e5);
+        color: #fff;
+        font-weight: 600;
+      }
+      .demo-calendars {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .demo-calendars span {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ww-muted, #63636b);
+      }
       /* example of per-event styling through eventClassName */
       .event--meeting {
         --ww-event-bg: #e3f5f1;

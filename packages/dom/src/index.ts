@@ -6,6 +6,7 @@ export { dayView } from "./views/dayView";
 export { weekView } from "./views/weekView";
 export { monthView } from "./views/monthView";
 export { yearView } from "./views/yearView";
+export { sidebar } from "./views/sidebar";
 // a store to share with the page: its sources drop on the calendar, the calendar's events on its targets
 export { createDragAndDropApi } from "@weekwise/dnd";
 export type {
@@ -27,6 +28,10 @@ export type {
   ExternalDrop,
   MonthDayContent,
   MonthViewOptions,
+  SidebarActions,
+  SidebarContent,
+  SidebarDefinition,
+  SidebarOptions,
   YearViewOptions,
 } from "./types";
 export {

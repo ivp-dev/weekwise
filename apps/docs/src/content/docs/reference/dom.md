@@ -25,6 +25,7 @@ const calendar = createCalendar<Event>(element, options);
 | `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
+| `sidebar` | `sidebar({ … })` | A sidebar with a month to pick a date in and your content (see Sidebar). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
 | `viewValue` | `Date` | Visible date (defaults to today). |
 | `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
@@ -134,12 +135,48 @@ the tab order, today or 1 January; the arrow keys move between days.
 | `renderDay`  | `(date, items) => string | Node | null`: the mark under a day's number in place of the dot, e.g. a count. Called for every day; gets the events that touch it. |
 | `onDayClick` | `(date) => void`: a day was clicked, or Enter or Space was pressed on it, in place of opening it.         |
 
+## Sidebar
+
+A column beside the calendar with a month to pick a date in, and your content above and under it.
+`sidebar()` adds it to `createCalendar` or `createCalendarBase`; without it the calendar has none,
+and its code stays out of your bundle.
+
+```ts
+import { createCalendar, sidebar } from "@weekwise/dom";
+
+const calendar = createCalendar<Event>(element, {
+  adapter,
+  items: events,
+  sidebar: sidebar({
+    mode: "offcanvas",
+    renderHeader: ({ close }) => newEventButton(close),
+    renderContent: () => calendarList,
+  }),
+});
+```
+
+The month shows the period the calendar shows, in every view, and follows it; a day picked moves
+the calendar there. Its title zooms out to the months and years. Your content is made once, as the
+sidebar is: the calendar's re-renders keep it.
+
+| Option          | Value                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`          | `"static"` (default): always beside the calendar. `"offcanvas"`: slides in over the calendar from a button at the start of the toolbar, and closes on Escape, a press beside it or a day picked. |
+| `open`          | `boolean`: a sidebar that slides in is shown at first. `setSidebarOpen()` opens and closes it.                                                           |
+| `onOpenChange`  | `(open) => void`: a sidebar that slides in was opened or closed.                                                                                         |
+| `datePicker`    | `boolean`: shows the month. Defaults to `true`.                                                                                                          |
+| `renderHeader`  | `({ close }) => string \| Node \| null`: your content above the month, e.g. a button to add an event. `close()` closes a sidebar that slides in.          |
+| `renderContent` | `({ close }) => string \| Node \| null`: your content under the month, e.g. a list of calendars.                                                         |
+
+`--ww-sidebar-width` sets its width: 248px beside the calendar, 288px when it slides in.
+
 ## Instance
 
 | Member | Description |
 | --- | --- |
 | `update(options)` | Merges new options and re-renders. Setting `view` or `viewValue` here does not fire change callbacks. |
 | `setView(view)`, `setViewValue(date)` | Change the view or date, like the user would (callbacks fire). |
+| `setSidebarOpen(open)` | Opens or closes a sidebar that slides in (`onOpenChange` fires). |
 | `next()`, `prev()`, `today()` | Navigate. |
 | `view`, `viewValue` | Current state. |
 | `element` | The calendar's root element. |

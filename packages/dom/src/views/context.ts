@@ -16,6 +16,16 @@ import type {
   WeekDay,
 } from "@weekwise/core";
 
+/** The sidebar as the toolbar sees it. */
+export interface SidebarState {
+  mode: "static" | "offcanvas";
+  /** Shown, when it slides in (`offcanvas`). */
+  open: boolean;
+  /** Id of the sidebar's element, for the button's `aria-controls`. */
+  id: string;
+  setOpen(open: boolean): void;
+}
+
 /**
  * Everything a view needs to render and to report user actions. Dates are the adapter's,
  * opaque here: only the adapter reads or changes them.
@@ -31,6 +41,8 @@ export interface ViewContext {
   startWeek: WeekDay;
   /** Interface strings in the adapter's language. */
   messages: CalendarMessages;
+  /** The sidebar, when the calendar has one (`sidebar` option): the toolbar's button opens it. */
+  sidebar?: SidebarState;
   timeStep: number;
   /** Layout for the width of the calendar's container. */
   size: CalendarSize;

@@ -28,10 +28,13 @@ import {
 import { createDragAndDropApi } from "@weekwise/dnd";
 
 import { h } from "./dom";
-import type { CalendarBaseInstance, CalendarBaseOptions, MonthDayContent } from "./types";
-import type { ViewContext } from "./views/context";
+import type { CalendarBaseInstance, CalendarBaseOptions, MonthDayContent, SidebarDefinition } from "./types";
+import type { SidebarState, ViewContext } from "./views/context";
+import type { SidebarController } from "./views/sidebarPanel";
 // the toolbar only: the views come from `views`, so that a bundle has only those given
 import { renderToolbar } from "./views/toolbar";
+
+let nextSidebarId = 0;
 
 /** The views given, by name in the order of the tabs. */
 const namesOf = (views: Partial<Record<CalendarView, unknown>>) => getViewList((name) => views[name] !== undefined);
@@ -70,6 +73,10 @@ export function createCalendarBase<TValue, TDate = Date>(
   let destroyed = false;
 
   const root = h("div", { class: "ww-calendar" });
+  // made once: a re-render replaces what is inside them, and the sidebar beside them keeps its focus
+  const head = h("div", { class: "ww-calendar__head" });
+  const body = h("div", { class: "ww-calendar__body" });
+  root.append(head, body);
   container.append(root);
   // events are dragged by the pointer, as in the React calendar: a touch after a long press. A
   // store of the page shares the drags with it.
@@ -97,6 +104,70 @@ export function createCalendarBase<TValue, TDate = Date>(
           render();
         });
   resizeObserver?.observe(root);
+
+  // The sidebar (`sidebar` option): made by its definition, kept across re-renders.
+  let sidebarDefinition: SidebarDefinition | undefined;
+  let sidebarView: SidebarController | null = null;
+  let sidebarOpen = false;
+  const sidebarState: SidebarState = {
+    get mode() {
+      return sidebarDefinition?.options.mode ?? "static";
+    },
+    get open() {
+      return sidebarOpen;
+    },
+    id: `ww-sidebar-${(nextSidebarId += 1)}`,
+    setOpen: (open) => setSidebarOpen(open),
+  };
+
+  /** Makes the sidebar of `definition` in place of the one there, or takes it away. */
+  function mountSidebar(definition: SidebarDefinition | undefined) {
+    const previous = sidebarDefinition?.options;
+    const next = definition?.options;
+    sidebarDefinition = definition;
+    // the same sidebar with other options: it stays, so its content and focus do
+    if (
+      sidebarView &&
+      next &&
+      previous &&
+      next.mode === previous.mode &&
+      next.datePicker === previous.datePicker &&
+      next.renderHeader === previous.renderHeader &&
+      next.renderContent === previous.renderContent
+    ) {
+      if (next.open !== undefined) applySidebarOpen(next.open);
+      return;
+    }
+    sidebarView?.destroy();
+    sidebarView = null;
+    sidebarOpen = false;
+    root.classList.remove("ww-calendar--sidebar");
+    if (!definition) return;
+    const view = definition.mount(definition.options, { id: sidebarState.id, setOpen: setSidebarOpen });
+    sidebarView = view;
+    root.prepend(...[view.element, view.backdrop].filter((element) => element !== null));
+    root.classList.toggle("ww-calendar--sidebar", sidebarState.mode === "static");
+    sidebarOpen = sidebarState.mode === "offcanvas" && (definition.options.open ?? false);
+    view.setOpen(sidebarOpen);
+  }
+
+  /** Shows or hides a sidebar that slides in, without calling `onOpenChange`. */
+  function applySidebarOpen(open: boolean) {
+    if (!sidebarView || sidebarState.mode !== "offcanvas" || open === sidebarOpen) return false;
+    const hadFocus = sidebarView.element.contains(document.activeElement);
+    sidebarOpen = open;
+    sidebarView.setOpen(open);
+    const toggle = head.querySelector<HTMLElement>(".ww-toolbar__sidebar");
+    toggle?.setAttribute("aria-expanded", String(open));
+    // closed from inside: the focus goes back to the button that opened it
+    if (!open && hadFocus) toggle?.focus({ preventScroll: true });
+    return true;
+  }
+
+  function setSidebarOpen(open: boolean) {
+    if (destroyed) return;
+    if (applySidebarOpen(open)) sidebarDefinition?.options.onOpenChange?.(open);
+  }
 
   /** `startWeek` option, else the first day of the week of the adapter's locale. */
   function startWeek() {
@@ -190,6 +261,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       selectedDate,
       startWeek: startWeek(),
       messages: resolveMessages(dateUtils.locale, options.messages),
+      sidebar: sidebarView ? sidebarState : undefined,
       timeStep: getViewTimeStep({ day: views.day?.options, week: views.week?.options }, view, options.timeStep ?? 15),
       size,
       rowHeight: options.rowHeight ?? ROW_HEIGHTS[size],
@@ -295,10 +367,9 @@ export function createCalendarBase<TValue, TDate = Date>(
       active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
 
     root.classList.toggle("ww-calendar--disabled", ctx.disabled);
-    root.replaceChildren(
-      h("div", { class: "ww-calendar__head" }, renderToolbar(ctx)),
-      h("div", { class: "ww-calendar__body" }, renderView(ctx))
-    );
+    head.replaceChildren(renderToolbar(ctx));
+    body.replaceChildren(renderView(ctx));
+    sidebarView?.update(ctx);
 
     const scroller = root.querySelector("[data-ww-scroll]");
     if (scroller) scroller.scrollTop = scrollTop;
@@ -307,6 +378,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     }
   }
 
+  mountSidebar(options.sidebar);
   render();
 
   /** The active view, which is among `views`. */
@@ -346,9 +418,11 @@ export function createCalendarBase<TValue, TDate = Date>(
         viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek(), selectedDate);
       }
       view = nextView;
+      if ("sidebar" in partial) mountSidebar(options.sidebar);
       render();
     },
     setView,
+    setSidebarOpen,
     setViewValue,
     next: () => navigate(1),
     prev: () => navigate(-1),
@@ -359,6 +433,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       dnd.getState().cancelDrag();
       resizeObserver?.disconnect();
       for (const cleanup of cleanups.splice(0)) cleanup();
+      sidebarView?.destroy();
       root.remove();
     },
   };

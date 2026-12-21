@@ -62,6 +62,7 @@ describe("resolveMessages", () => {
       "chooseMonth",
       "chooseView",
       "chooseYear",
+      "closeSidebar",
       "earlier",
       "later",
       "more",
@@ -73,6 +74,7 @@ describe("resolveMessages", () => {
       "previousMonth",
       "previousYear",
       "previousYears",
+      "sidebar",
     ];
     // English is the full fallback set, so it has the labels and more
     const { en, ...others } = builtInMessages;

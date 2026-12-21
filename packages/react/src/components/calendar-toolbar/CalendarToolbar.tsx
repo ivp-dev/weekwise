@@ -7,6 +7,7 @@ import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useMessages } from "../../date-localization";
 import type { CalendarView } from "../../Calendar.types";
 
+import MenuIcon from "../../icons/menu";
 import DateNavigator from "../date-navigator";
 import NavBtn from "../nav-btn";
 import ViewSelect from "../view-select";
@@ -16,7 +17,7 @@ import styles from "./CalendarToolbar.module.css";
 export type CalendarToolbarProps = HTMLAttributes<HTMLDivElement>;
 
 export default function CalendarToolbar(props: CalendarToolbarProps) {
-  const { goToday, changeView, view, views } = useCalendarContext();
+  const { goToday, changeView, view, views, sidebar } = useCalendarContext();
   const messages = useMessages();
 
   const rootProps = props;
@@ -38,6 +39,20 @@ export default function CalendarToolbar(props: CalendarToolbarProps) {
 
   return (
     <div {...rootProps} className={cx(rootProps.className, styles.root)}>
+      {/* slides the sidebar in, when it is not always shown */}
+      {sidebar?.mode === "offcanvas" && (
+        <button
+          ref={sidebar.toggleRef}
+          type="button"
+          aria-label={messages.sidebar}
+          aria-controls={sidebar.id}
+          aria-expanded={sidebar.open}
+          onClick={() => sidebar.setOpen(!sidebar.open)}
+          className={styles.root__sidebar}
+        >
+          <MenuIcon aria-hidden="true" />
+        </button>
+      )}
       <DateNavigator />
 
       <div className={styles.root__navigationPane} role="group">

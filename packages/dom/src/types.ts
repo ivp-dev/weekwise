@@ -17,6 +17,7 @@ import type {
 import type { DragAndDropApi, DropItem, IDragTypes } from "@weekwise/dnd";
 
 import type { ViewContext } from "./views/context";
+import type { SidebarController, SidebarHost } from "./views/sidebarPanel";
 
 /** What an event renderer may return: text or a DOM node. */
 export type EventContent = string | Node;
@@ -101,6 +102,40 @@ export interface CalendarBaseViews<TValue, TDate = Date> {
   year?: YearViewDefinition<TValue, TDate>;
 }
 
+/** What the sidebar's `renderHeader` and `renderContent` may return: content, or nothing. */
+export type SidebarContent = EventContent | null | undefined;
+
+/** What the sidebar's content can do: close a sidebar that slides in, e.g. from a button of yours. */
+export interface SidebarActions {
+  close(): void;
+}
+
+/** Options of the sidebar: see `sidebar()`. */
+export interface SidebarOptions {
+  /**
+   * `"static"`: always shown beside the calendar. `"offcanvas"`: slides in over the calendar from a
+   * button at the start of the toolbar, and closes on Escape, a press beside it or a date picked.
+   * Defaults to `"static"`.
+   */
+  mode?: "static" | "offcanvas";
+  /** Shown at first, when it slides in. Defaults to `false`; `setSidebarOpen()` opens and closes it. */
+  open?: boolean;
+  /** A sidebar that slides in was opened or closed. */
+  onOpenChange?: (open: boolean) => void;
+  /** Shows the month to pick a date in. Defaults to `true`. */
+  datePicker?: boolean;
+  /** Your content above the month, e.g. a button to add an event. Called once, as the sidebar is made. */
+  renderHeader?: (sidebar: SidebarActions) => SidebarContent;
+  /** Your content under the month, e.g. a list of calendars. Called once, as the sidebar is made. */
+  renderContent?: (sidebar: SidebarActions) => SidebarContent;
+}
+
+/** The sidebar of the calendar, made by `sidebar()`; `mount` is not for you to call. */
+export interface SidebarDefinition {
+  readonly options: SidebarOptions;
+  readonly mount: (options: SidebarOptions, host: SidebarHost) => SidebarController;
+}
+
 /** The views offered: see `views` in {@link CalendarOptions}. */
 export type CalendarViews<TValue, TDate = Date> = ViewsOption<TValue, TDate, MonthDayContent>;
 
@@ -147,6 +182,11 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * view the switch is hidden. The tabs always go day, week, month, year.
    */
   views: CalendarBaseViews<TValue, TDate>;
+  /**
+   * A sidebar beside the calendar, made by `sidebar()`: a month to pick a date in and your
+   * content. Without it there is none, and its code stays out of your bundle.
+   */
+  sidebar?: SidebarDefinition;
   /** Extra CSS class(es) for an event element, e.g. to color events by category. */
   eventClassName?: (item: TValue) => string | undefined;
   /**
@@ -243,6 +283,8 @@ export interface CalendarInstance<TValue, TDate = Date, TOptions = CalendarOptio
   update(options: Partial<TOptions>): void;
   setView(view: CalendarView): void;
   setViewValue(date: TDate): void;
+  /** Opens or closes the sidebar when it slides in (`mode: "offcanvas"`). */
+  setSidebarOpen(open: boolean): void;
   next(): void;
   prev(): void;
   today(): void;

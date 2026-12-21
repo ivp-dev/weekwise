@@ -1,5 +1,5 @@
 import type { CalendarDate, CalendarView } from "@weekwise/core";
-import { forwardRef, useMemo, useRef } from "react";
+import { forwardRef, useId, useMemo, useRef } from "react";
 import type { ComponentType, ForwardedRef, ReactElement } from "react";
 
 import { useCalendarDateUtils } from "./date-localization";
@@ -18,7 +18,7 @@ import {
   TOUCH_HOLD_DELAY,
   WEEKWISE_EVENT_TYPE,
 } from "@weekwise/core";
-import { useCalendarSize, useCurrentRef, useEventCallback, useMergedRefs } from "./hooks";
+import { useCalendarSize, useControlled, useCurrentRef, useEventCallback, useMergedRefs } from "./hooks";
 
 import CalendarContext from "./contexts/CalendarContext";
 import ThemeSourceContext from "./contexts/ThemeSourceContext";
@@ -30,7 +30,14 @@ import useNavigation from "./hooks/useNavigation";
 // the toolbar only: the views come from `views`, so that a bundle has only those given
 import CalendarToolbar from "./components/calendar-toolbar";
 
-import type { CalendarBaseProps, CalendarContextValue, EventChangeInfo, EventKey, EventMap } from "./Calendar.types";
+import type {
+  CalendarBaseProps,
+  CalendarContextValue,
+  EventChangeInfo,
+  EventKey,
+  EventMap,
+  SidebarState,
+} from "./Calendar.types";
 
 import type { ViewDefinition } from "./views/types";
 
@@ -51,6 +58,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     disabled = false,
     renderEvent: eventRenderer,
     views: viewsProp,
+    sidebar: sidebarProp,
     hideMinMaxTime = false,
     timeFrame,
     startWeek: startWeekProp,
@@ -220,6 +228,30 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   // its options are the ones it was made with
   const ActiveView = activeView.component as ComponentType<{ options: unknown }>;
 
+  // the sidebar (`sidebar`): whether one that slides in is shown, controlled or not
+  const sidebarOptions = sidebarProp?.options;
+  const sidebarMode = sidebarOptions?.mode ?? "static";
+  const [sidebarOpenState, setSidebarOpenState] = useControlled({
+    controlled: sidebarOptions?.open,
+    default: sidebarOptions?.defaultOpen ?? false,
+  });
+  const sidebarOpen = sidebarMode === "offcanvas" && (sidebarOpenState ?? false);
+  const sidebarId = useId();
+  const sidebarToggleRef = useRef<HTMLButtonElement | null>(null);
+  const setSidebarOpen = useEventCallback((open: boolean) => {
+    if (sidebarMode !== "offcanvas" || open === sidebarOpen) return;
+    setSidebarOpenState(open);
+    sidebarOptions?.onOpenChange?.(open);
+  });
+  const sidebar = useMemo<SidebarState | null>(
+    () =>
+      sidebarProp
+        ? { mode: sidebarMode, open: sidebarOpen, id: sidebarId, setOpen: setSidebarOpen, toggleRef: sidebarToggleRef }
+        : null,
+    [sidebarProp, sidebarMode, sidebarOpen, sidebarId, setSidebarOpen]
+  );
+  const SidebarComponent = sidebarProp?.component;
+
   const allDayRow = eventAllDayResolver !== undefined;
   // a time frame keeps changes inside it, and out of the past
   const preventOutBoundsChanges = Boolean(timeFrame);
@@ -233,6 +265,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         changeViewValue,
         eventMap,
         allDayRow,
+        sidebar,
         goBackward,
         goForward,
         goToday,
@@ -271,6 +304,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       changeViewValue,
       eventMap,
       allDayRow,
+      sidebar,
       goBackward,
       goForward,
       goToday,
@@ -304,12 +338,13 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   return (
     <div
       {...rootProps}
-      className={cx(rootProps.className, styles.root)}
+      className={cx(rootProps.className, styles.root, { [styles.root_withSidebar]: sidebar?.mode === "static" })}
       data-ww-size={size === "regular" ? undefined : size}
     >
       <CalendarContext.Provider value={contextValue as CalendarContextValue}>
         <DragAndDropContext.Provider value={dragAndDropApi}>
           <ThemeSourceContext.Provider value={rootRef}>
+            {SidebarComponent && sidebarOptions && <SidebarComponent options={sidebarOptions} />}
             <div className={styles.root__head}>
               <CalendarToolbar />
             </div>

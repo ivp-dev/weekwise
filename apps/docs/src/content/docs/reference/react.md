@@ -45,6 +45,7 @@ import "@weekwise/react/styles.css";
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
 | `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says whether the card continues from / into another day, to flatten its edges there, whether the event is all-day, which occurrence of a recurring event it is, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
+| `sidebar` | `sidebar({ … })` | A sidebar with a month to pick a date in and your content (see Sidebar). |
 
 Any other props are spread onto the root `div`.
 
@@ -132,6 +133,41 @@ the tab order, today or 1 January; the arrow keys move between days.
 | ------------ | --------------------------------------------------------------------------------------------------------- |
 | `renderDay`  | `(date, items) => ReactNode`: the mark under a day's number in place of the dot, e.g. a count. Called for every day; gets the events that touch it. |
 | `onDayClick` | `(date) => void`: a day was clicked, or Enter or Space was pressed on it, in place of opening it.         |
+
+## Sidebar
+
+A column beside the calendar with a month to pick a date in, and your content above and under it.
+`sidebar()` adds it to `Calendar` or `CalendarBase`; without it the calendar has none, and its code
+stays out of your bundle.
+
+```tsx
+import { Calendar, sidebar } from "@weekwise/react";
+
+<Calendar<Event>
+  items={events}
+  renderEvent={(event) => event.title}
+  sidebar={sidebar({
+    mode: "offcanvas",
+    renderHeader: ({ close }) => <button onClick={close}>New event</button>,
+    renderContent: () => <CalendarList />,
+  })}
+/>;
+```
+
+The month shows the period the calendar shows, in every view, and follows it; a day picked moves
+the calendar there. Its title zooms out to the months and years.
+
+| Option          | Value                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`          | `"static"` (default): always beside the calendar. `"offcanvas"`: slides in over the calendar from a button at the start of the toolbar, and closes on Escape, a press beside it or a day picked. |
+| `open`          | `boolean`: whether a sidebar that slides in is shown, controlled with `onOpenChange`.                                                                     |
+| `defaultOpen`   | `boolean`: shown at first, when `open` is not given. Defaults to `false`.                                                                                |
+| `onOpenChange`  | `(open) => void`: a sidebar that slides in was opened or closed.                                                                                         |
+| `datePicker`    | `boolean`: shows the month. Defaults to `true`.                                                                                                          |
+| `renderHeader`  | `({ close }) => ReactNode`: your content above the month, e.g. a button to add an event. `close()` closes a sidebar that slides in.                        |
+| `renderContent` | `({ close }) => ReactNode`: your content under the month, e.g. a list of calendars.                                                                      |
+
+`--ww-sidebar-width` sets its width: 248px beside the calendar, 288px when it slides in.
 
 ## Next.js
 

@@ -189,3 +189,42 @@
 .root__unit.root__cell_today::after {
   bottom: 9px;
 }
+
+/* compact: the sidebar's month, smaller, its title before the arrows */
+.root_compact .root__header {
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.root_compact .root__title {
+  order: -1;
+  margin-right: auto;
+  margin-left: -8px;
+  height: 32px;
+  padding: 0 8px;
+}
+
+.root.root_compact .root__nav {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.root_compact .root__days,
+.root_compact .root__units {
+  height: 212px;
+}
+
+.root_compact .root__weekday {
+  padding: 4px 0;
+  font-size: 10.5px;
+}
+
+.root.root_compact .root__day {
+  height: 30px;
+  font-size: 12.5px;
+}
+
+.root_compact .root__cell_today::after {
+  bottom: 3px;
+}

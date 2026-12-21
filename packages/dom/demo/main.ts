@@ -13,6 +13,7 @@ import {
   dayView,
   excludeOccurrence,
   monthView,
+  sidebar,
   weekView,
   yearView,
   type CalendarOptions,
@@ -155,6 +156,34 @@ const options: CalendarOptions<DemoEvent> = {
     calendar.update({ items: events });
   },
   onChangeView: (view) => log.push({ type: "view", view }),
+  // `?sidebar` beside the calendar, `?sidebar=offcanvas` sliding in from the toolbar
+  sidebar: params.has("sidebar")
+    ? sidebar({
+        mode: params.get("sidebar") === "offcanvas" ? "offcanvas" : "static",
+        onOpenChange: (open) => log.push({ type: "sidebar", open }),
+        renderHeader: ({ close }) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "demo-new-event";
+          button.textContent = "New event";
+          button.addEventListener("click", () => {
+            close();
+            calendar.setView("day");
+          });
+          return button;
+        },
+        renderContent: () => {
+          const list = document.createElement("div");
+          list.className = "demo-calendars";
+          list.innerHTML =
+            "<span>Calendars</span>" +
+            ["Work", "Team", "Personal"]
+              .map((name) => `<label><input type="checkbox" checked> ${name}</label>`)
+              .join("");
+          return list;
+        },
+      })
+    : undefined,
 };
 
 const container = document.getElementById("calendar")!;

@@ -1,22 +1,8 @@
-import {
-  getDatePickerLabels,
-  getDatePickerModel,
-  getViewHeading,
-  moveDatePickerFocus,
-  openDatePicker,
-  pickDatePicker,
-  shiftDatePicker,
-  zoomInDatePicker,
-  zoomOutDatePicker,
-  type CalendarDate,
-  type CalendarView,
-  type DatePickerCell,
-  type DatePickerContext,
-  type DatePickerState,
-} from "@weekwise/core";
+import { getViewHeading, type CalendarDate, type CalendarView, type DatePickerContext } from "@weekwise/core";
 
 import { chevron, h, inheritTheme, placePopover } from "../dom";
 import type { ViewContext } from "./context";
+import { createDatePicker } from "./datePicker";
 
 /** Navigation buttons, date picker and view switcher. */
 export function renderToolbar(ctx: ViewContext): HTMLElement {
@@ -35,6 +21,7 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
   return h(
     "div",
     { class: "ww-toolbar" },
+    renderSidebarToggle(ctx),
     renderDateNavigator(ctx),
     h(
       "div",
@@ -65,6 +52,43 @@ export function renderToolbar(ctx: ViewContext): HTMLElement {
     // in place of the tabs in a narrow calendar
     ctx.views.length > 1 && h("div", { class: "ww-toolbar__view-select" }, renderViewSelect(ctx))
   );
+}
+
+/** The button that slides the sidebar in, when it is not always shown. */
+function renderSidebarToggle(ctx: ViewContext): HTMLElement | null {
+  const { sidebar } = ctx;
+  if (sidebar?.mode !== "offcanvas") return null;
+  return h(
+    "button",
+    {
+      type: "button",
+      class: "ww-toolbar__sidebar",
+      "aria-label": ctx.messages.sidebar,
+      "aria-controls": sidebar.id,
+      "aria-expanded": String(sidebar.open),
+      onclick: () => sidebar.setOpen(!sidebar.open),
+    },
+    menuIcon()
+  );
+}
+
+/** Three lines: the sidebar's button. */
+function menuIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "ww-icon");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M2.5 4h11M2.5 8h11M2.5 12h11");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.6");
+  path.setAttribute("stroke-linecap", "round");
+  svg.append(path);
+  return svg;
 }
 
 /** The view as one button with a list: the view tabs of a calendar too narrow for them. */
@@ -238,7 +262,14 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
     startWeek: ctx.startWeek,
   };
   let popover: HTMLElement | null = null;
-  let state = openDatePicker(pickerCtx);
+
+  const picker = createDatePicker({
+    onCommit: (date) => {
+      close(true);
+      ctx.setViewValue(date);
+    },
+    onClose: () => close(true),
+  });
 
   const toggle = h(
     "button",
@@ -268,141 +299,15 @@ function renderDateNavigator(ctx: ViewContext): HTMLElement {
     if (!toggle.contains(target) && !popover?.contains(target)) close(false);
   };
 
-  /** Shows `next`; with `focus`, the focused cell takes the focus (keyboard, or a cell replaced). */
-  const show = (next: DatePickerState<CalendarDate>, focus: boolean) => {
-    state = next;
-    renderPicker();
-    if (focus) body.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
-  };
-
-  const pick = (date: CalendarDate) => {
-    const result = pickDatePicker(pickerCtx, state, date);
-    if (result.type === "zoom") return show(result.state, true);
-    close(true);
-    ctx.setViewValue(result.date);
-  };
-
-  const handleKey = (event: Event) => {
-    const e = event as KeyboardEvent;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      const zoomed = zoomInDatePicker(pickerCtx, state);
-      return zoomed ? show(zoomed, true) : close(true);
-    }
-    // only the grid moves its focus; the header buttons keep their keys
-    if (!(e.target as Element).closest(".ww-popover__cell")) return;
-    const moved = moveDatePickerFocus(pickerCtx, state, e.key, e.shiftKey);
-    if (moved) {
-      e.preventDefault();
-      show(moved, true);
-    }
-  };
-
-  const renderCell = (cell: DatePickerCell<CalendarDate>, kind: "day" | "unit") => {
-    const classes = ["ww-popover__cell", `ww-popover__${kind}`];
-    if (cell.isOutside) classes.push("ww-popover__cell--outside");
-    if (cell.isToday) classes.push("ww-popover__cell--today");
-    if (cell.isSelected) classes.push("ww-popover__cell--selected");
-    if (cell.isRangeStart) classes.push("ww-popover__cell--range-start");
-    if (cell.isRangeEnd) classes.push("ww-popover__cell--range-end");
-    return h(
-      "button",
-      {
-        type: "button",
-        class: classes.join(" "),
-        tabindex: cell.isFocused ? 0 : -1,
-        "aria-label": cell.ariaLabel,
-        "aria-pressed": String(cell.isSelected),
-        "aria-current": cell.isToday ? "date" : null,
-        onclick: () => pick(cell.date),
-      },
-      cell.label
-    );
-  };
-
-  // The header is made once and updated in place: a header button keeps the focus as the picker pages
-  const navButton = (direction: -1 | 1) =>
-    h(
-      "button",
-      {
-        type: "button",
-        class: "ww-popover__nav",
-        onclick: () => show(shiftDatePicker(pickerCtx, state, direction), false),
-      },
-      chevron(`ww-icon ww-icon--${direction < 0 ? "backward" : "forward"}`)
-    );
-  const prevButton = navButton(-1);
-  const nextButton = navButton(1);
-  const titleButton = h("button", {
-    type: "button",
-    class: "ww-popover__title",
-    "aria-live": "polite",
-    onclick: () => {
-      const zoomed = zoomOutDatePicker(pickerCtx, state);
-      if (zoomed) show(zoomed, false);
-    },
-  });
-  const body = h("div", null);
-
-  const setAttribute = (element: Element, name: string, value: string | null) => {
-    if (value === null) element.removeAttribute(name);
-    else element.setAttribute(name, value);
-  };
-
-  function renderPicker() {
-    const model = getDatePickerModel(pickerCtx, state);
-    const labels = getDatePickerLabels(messages, model.level);
-
-    prevButton.setAttribute("aria-label", labels.previous);
-    nextButton.setAttribute("aria-label", labels.next);
-    // not `disabled`: a disabled button drops the focus it has
-    setAttribute(titleButton, "aria-disabled", model.canZoomOut ? null : "true");
-    setAttribute(titleButton, "aria-label", labels.zoomOut ? `${model.title}, ${labels.zoomOut}` : null);
-    titleButton.replaceChildren(h("span", null, model.title));
-    if (model.canZoomOut) titleButton.append(chevron("ww-icon ww-popover__title-icon"));
-
-    body.replaceChildren(
-      model.level === "days"
-        ? h(
-            "div",
-            { class: model.isWeekPick ? "ww-popover__days ww-popover__days--week" : "ww-popover__days" },
-            h(
-              "div",
-              { class: "ww-popover__weekdays", "aria-hidden": "true" },
-              model.weekdays.map((name) => h("div", { class: "ww-popover__weekday" }, name))
-            ),
-            model.rows.map((row) =>
-              h(
-                "div",
-                { class: "ww-popover__week" },
-                row.map((cell) => renderCell(cell, "day"))
-              )
-            )
-          )
-        : h(
-            "div",
-            { class: "ww-popover__units" },
-            model.rows.flat().map((cell) => renderCell(cell, "unit"))
-          )
-    );
-  }
-
   const position = () => {
     if (popover) placePopover(toggle, popover);
   };
 
   function open(focus = false) {
-    popover = h("div", {
-      class: "ww-popover",
-      role: "dialog",
-      "aria-label": messages.chooseDate,
-      onkeydown: handleKey,
-    });
+    popover = h("div", { class: "ww-popover", role: "dialog", "aria-label": messages.chooseDate }, picker.element);
     inheritTheme(toggle, popover);
     document.body.append(popover);
-    popover.append(h("div", { class: "ww-popover__header" }, prevButton, titleButton, nextButton), body);
-    show(openDatePicker(pickerCtx), focus);
+    picker.open(pickerCtx, messages, focus);
     position();
     toggle.setAttribute("aria-expanded", "true");
     // capture: a press that the timeline or an event stops still closes it

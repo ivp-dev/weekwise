@@ -53,6 +53,7 @@ export function createCalendar<TValue, TDate = Date>(
     },
     setView: (view) => base.setView(view),
     setViewValue: (date) => base.setViewValue(date),
+    setSidebarOpen: (open) => base.setSidebarOpen(open),
     next: () => base.next(),
     prev: () => base.prev(),
     today: () => base.today(),

@@ -24,6 +24,7 @@ import type { DragAndDropApi, DragItem, DropItem, IDragTypes } from "@weekwise/d
 import type { EventResizeActions, ResizeState } from "./hooks/useEventResize";
 import type { TimelineDropActions } from "./hooks/useTimelineDrop";
 import type { CalendarBaseViews } from "./views/types";
+import type { SidebarDefinition } from "./sidebar/types";
 
 export type {
   CalendarView,
@@ -185,6 +186,11 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * view the switch is hidden. The tabs always go day, week, month, year.
      */
     views: CalendarBaseViews<TValue, TDate>;
+    /**
+     * A sidebar beside the calendar, made by `sidebar()`: a month to pick a date in and your
+     * content. Without it there is none, and its code stays out of your bundle.
+     */
+    sidebar?: SidebarDefinition;
     pointerPreviewFormat?: (from: TDate, to: TDate) => ReactNode;
     onChangeView?: (view: CalendarView) => void;
     onChangeViewValue?: (viewValue: TDate, currentView: CalendarView) => void;
@@ -200,6 +206,18 @@ export type CalendarProps<TValue, TDate = Date> = Omit<CalendarBaseProps<TValue,
    * views are offered: to offer only some, use `CalendarBase`.
    */
   views?: CalendarViews<TValue, TDate>;
+};
+
+/** The sidebar as the toolbar and the sidebar see it. */
+export type SidebarState = {
+  mode: "static" | "offcanvas";
+  /** Shown, when it slides in (`offcanvas`). */
+  open: boolean;
+  /** Id of the sidebar's element, for the button's `aria-controls`. */
+  id: string;
+  setOpen: (open: boolean) => void;
+  /** The toolbar's button: the focus goes back to it as the sidebar closes. */
+  toggleRef: RefObject<HTMLButtonElement | null>;
 };
 
 export type CalendarState<TValue> = {
@@ -227,6 +245,8 @@ export type CalendarState<TValue> = {
   eventMap: EventMap<TValue, CalendarDate>;
   /** Whether the day and week views show the row of all-day events: `eventAllDayResolver` is given. */
   allDayRow: boolean;
+  /** The sidebar, when the calendar has one (`sidebar`). */
+  sidebar: SidebarState | null;
   preventOutBoundsChanges: boolean;
   onEventCreate: (date: CalendarDate, info: EventChangeInfo) => void;
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
@@ -289,6 +309,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "disabled"
   | "eventMap"
   | "allDayRow"
+  | "sidebar"
   | "viewValue"
   | "selectedDate"
   | "changeViewValue"

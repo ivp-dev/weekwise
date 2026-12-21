@@ -94,6 +94,31 @@
   display: none;
 }
 
+/* the button that slides the sidebar in */
+.root__sidebar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  background: var(--ww-bg, light-dark(#fff, #18181b));
+  box-shadow:
+    0 0 0 1px var(--ww-control-border, light-dark(#e4e4e1, #35353b)),
+    0 1px 2px rgba(24, 24, 27, 0.05);
+}
+
+.root__sidebar:hover {
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+}
+
+.root__sidebar:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+}
+
 /* compact and narrow calendars: see `data-ww-size` */
 :where([data-ww-size]) .root {
   gap: 6px 8px;
@@ -103,6 +128,12 @@
 
 :where([data-ww-size]) .root__navigationPane,
 :where([data-ww-size]) .root__viewList {
+  height: 32px;
+  border-radius: 9px;
+}
+
+:where([data-ww-size]) .root__sidebar {
+  width: 32px;
   height: 32px;
   border-radius: 9px;
 }

@@ -31,6 +31,14 @@
   cursor: pointer;
 }
 
+/* with a static sidebar: a column beside the toolbar and the body, as tall as the calendar */
+.root_withSidebar {
+  display: grid;
+  grid-template-columns: var(--ww-sidebar-width, 248px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 16px;
+}
+
 .root__head {
   flex-grow: 0;
 }

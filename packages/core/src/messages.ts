@@ -35,6 +35,10 @@ export interface CalendarMessages {
   later: (count: number) => string;
   /** Label of the row of all-day events above the timeline. */
   allDay: string;
+  /** Accessible name of the sidebar, and of the toolbar button that opens it when it slides in. */
+  sidebar: string;
+  /** Accessible name of the button that closes the sidebar when it slides in. */
+  closeSidebar: string;
 }
 
 /**
@@ -59,6 +63,8 @@ export type CalendarLabels = Pick<
   | "earlier"
   | "later"
   | "allDay"
+  | "sidebar"
+  | "closeSidebar"
 >;
 
 /** Every string in English: the fallback for whatever a locale lacks. */
@@ -84,6 +90,8 @@ const english: CalendarMessages = {
   earlier: (count) => `Earlier events: ${count}`,
   later: (count) => `Later events: ${count}`,
   allDay: "All day",
+  sidebar: "Sidebar",
+  closeSidebar: "Close sidebar",
 };
 
 /**
@@ -109,6 +117,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `События выше: ${count}`,
     later: (count) => `События ниже: ${count}`,
     allDay: "Весь день",
+    sidebar: "Боковая панель",
+    closeSidebar: "Закрыть панель",
   },
   de: {
     previous: "Zurück",
@@ -127,6 +137,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Frühere Termine: ${count}`,
     later: (count) => `Spätere Termine: ${count}`,
     allDay: "Ganztägig",
+    sidebar: "Seitenleiste",
+    closeSidebar: "Seitenleiste schließen",
   },
   fr: {
     previous: "Précédent",
@@ -145,6 +157,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Événements plus tôt: ${count}`,
     later: (count) => `Événements plus tard: ${count}`,
     allDay: "Toute la journée",
+    sidebar: "Panneau latéral",
+    closeSidebar: "Fermer le panneau",
   },
   es: {
     previous: "Anterior",
@@ -163,6 +177,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eventos anteriores: ${count}`,
     later: (count) => `Eventos posteriores: ${count}`,
     allDay: "Todo el día",
+    sidebar: "Panel lateral",
+    closeSidebar: "Cerrar el panel",
   },
   it: {
     previous: "Precedente",
@@ -181,6 +197,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eventi precedenti: ${count}`,
     later: (count) => `Eventi successivi: ${count}`,
     allDay: "Tutto il giorno",
+    sidebar: "Pannello laterale",
+    closeSidebar: "Chiudi il pannello",
   },
   nl: {
     previous: "Vorige",
@@ -199,6 +217,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eerdere afspraken: ${count}`,
     later: (count) => `Latere afspraken: ${count}`,
     allDay: "Hele dag",
+    sidebar: "Zijbalk",
+    closeSidebar: "Zijbalk sluiten",
   },
   zh: {
     previous: "上一页",
@@ -217,6 +237,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `更早的日程: ${count}`,
     later: (count) => `更晚的日程: ${count}`,
     allDay: "全天",
+    sidebar: "侧边栏",
+    closeSidebar: "关闭侧边栏",
   },
   uk: {
     previous: "Назад",
@@ -235,6 +257,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Події вище: ${count}`,
     later: (count) => `Події нижче: ${count}`,
     allDay: "Увесь день",
+    sidebar: "Бічна панель",
+    closeSidebar: "Закрити панель",
   },
   pt: {
     previous: "Anterior",
@@ -253,6 +277,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eventos anteriores: ${count}`,
     later: (count) => `Eventos posteriores: ${count}`,
     allDay: "Dia inteiro",
+    sidebar: "Painel lateral",
+    closeSidebar: "Fechar o painel",
   },
   pl: {
     previous: "Poprzedni",
@@ -271,6 +297,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Wcześniejsze wydarzenia: ${count}`,
     later: (count) => `Późniejsze wydarzenia: ${count}`,
     allDay: "Cały dzień",
+    sidebar: "Panel boczny",
+    closeSidebar: "Zamknij panel",
   },
   tr: {
     previous: "Önceki",
@@ -289,6 +317,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Önceki etkinlikler: ${count}`,
     later: (count) => `Sonraki etkinlikler: ${count}`,
     allDay: "Tüm gün",
+    sidebar: "Kenar çubuğu",
+    closeSidebar: "Kenar çubuğunu kapat",
   },
   ja: {
     previous: "前へ",
@@ -307,6 +337,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `前の予定: ${count}`,
     later: (count) => `後の予定: ${count}`,
     allDay: "終日",
+    sidebar: "サイドバー",
+    closeSidebar: "サイドバーを閉じる",
   },
   ko: {
     previous: "이전",
@@ -325,6 +357,8 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `이전 일정: ${count}`,
     later: (count) => `이후 일정: ${count}`,
     allDay: "종일",
+    sidebar: "사이드바",
+    closeSidebar: "사이드바 닫기",
   },
 };
 
