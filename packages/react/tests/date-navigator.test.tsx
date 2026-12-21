@@ -72,6 +72,26 @@ describe("DateNavigator", () => {
     expect(lastValue()).toBe(new Date(2030, 0, 1).toDateString());
   });
 
+  it("closes on a press on the timeline, which keeps the press to itself", () => {
+    renderWithLocalization(
+      <Calendar
+        view="week"
+        viewValue={VALUE}
+        items={[{ id: "a", title: "Standup", start: new Date(2024, 4, 15, 9), end: new Date(2024, 4, 15, 10) }]}
+        eventKeyResolver={(item) => item.id}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Choose date" }));
+    expect(screen.getByRole("dialog", { name: "Choose date" })).toBeInTheDocument();
+
+    // an event's gesture stops the press from reaching the document
+    fireEvent.pointerDown(screen.getByText("Standup"), { button: 0, pointerId: 1, isPrimary: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.pointerUp(document, { button: 0, pointerId: 1 });
+  });
+
   it("zooms out from the title and back in on a pick", () => {
     const { toggle, dialog, cell, onChangeViewValue } = setup("week");
     fireEvent.click(toggle);

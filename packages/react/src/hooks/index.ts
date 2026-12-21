@@ -8,6 +8,7 @@ export { default as useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffec
 export { default as useItemsLayout, type ItemsLayout } from "./useItemsLayout";
 export { default as useMergedRefs } from "./useMergedRefs";
 export { default as useMove } from "./useMove";
+export { default as usePointerDownOutside } from "./usePointerDownOutside";
 export { default as useRefList, type RefList } from "./useRefList";
 export { default as useResizeObserver } from "./useResizeObserver";
 export { useScrollBarSize } from "./useScrollBarSize";
