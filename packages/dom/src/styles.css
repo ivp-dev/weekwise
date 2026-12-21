@@ -1564,7 +1564,12 @@
     right: 0;
   }
 
+  /* the dragged event: its ring is active; dimmed once it is drawn on another day */
   .ww-month__event--dragging {
+    box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  }
+
+  .ww-month--moving .ww-month__event--dragging {
     opacity: 0.5;
   }
 

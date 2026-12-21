@@ -265,7 +265,12 @@ button.root__dayNumber:focus-visible {
   cursor: ew-resize !important;
 }
 
+/* the dragged event: its ring is active; dimmed once it is drawn on another day */
 .root__event_isDragging {
+  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+}
+
+.root_isMoving .root__event_isDragging {
   opacity: 0.5;
 }
 

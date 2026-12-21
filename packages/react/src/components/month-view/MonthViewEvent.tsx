@@ -9,6 +9,7 @@ import { cx, type MonthBar } from "@weekwise/core";
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarDateUtils } from "../../date-localization";
+import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 
 import { cssVariables } from "./MonthView.utils";
 import type { MonthResizeActions, MonthResizeEdge } from "./useMonthResize";
@@ -58,18 +59,28 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   const { disabled, eventDragItems } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
+  const { viewportRef } = useCalendarViewportContext();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   // the day under the pointer when the bar was pressed: a multi-day event moves by the
   // days it is dragged, by whichever of its days it was grabbed
   const grabbedDayRef = useRef<CalendarDate | null>(null);
 
-  const { attributes, isDragging, register } = useDragAndDrop(({ registerDragSource, draggable, isActive }) => ({
-    attributes: draggable.attributes,
-    // the view draws it where it would land (see useMonthDrop): the bar stays, dimmed
-    isDragging: isActive(rootRef.current),
-    register: registerDragSource,
-  }));
+  const { attributes, isDragging, register } = useDragAndDrop(({ registerDragSource, draggable }) => {
+    // the bar dragged, or another bar of its event in this view (an event across weeks)
+    const [source] = draggable.dragTargets.keys();
+    const isDragging =
+      draggable.isDragging &&
+      source !== undefined &&
+      (source === rootRef.current ||
+        (source.dataset.key === String(eventData.key) && Boolean(viewportRef.current?.contains(source))));
+    return {
+      attributes: draggable.attributes,
+      // the view draws it where it would land (see useMonthDrop): the bar stays, its ring active
+      isDragging,
+      register: registerDragSource,
+    };
+  });
 
   const getDragItems = useEventCallback(() => {
     const day = grabbedDayRef.current ?? weekDays[eventData.column];
