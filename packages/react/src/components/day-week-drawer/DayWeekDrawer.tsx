@@ -297,7 +297,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     // a finger scrolls the calendar: a long press creates an event, as in mobile calendars
     touchDelay: TOUCH_HOLD_DELAY,
     onMoveStart: (e) => {
-      if (disabled) {
+      if (disabled || getIsDayDisabled?.(targetDate)) {
         return false;
       }
 
@@ -381,6 +381,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       ref={handleRootRef}
       className={cx(rootProps.className, styles.root, {
         [styles.root_timeLimit]: preventOutBoundsChanges,
+        [styles.root_isDisabled]: getIsDayDisabled?.(targetDate) ?? false,
         [styles.root_isToday]: todayOrPast.isToday,
         [styles.root_isPast]: todayOrPast.isPast,
         [styles.root_offLimits]: offLimits,

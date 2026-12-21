@@ -10,6 +10,7 @@ import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekDrawerContext } from "../../contexts/DayWeekDrawerContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
 import useCanResizeEvent from "../../hooks/useCanResizeEvent";
+import useEventShortcuts from "../../hooks/useEventShortcuts";
 import useMoveTransform, { type MoveTransform, type MoveTransformModifier } from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
 import {
@@ -45,7 +46,8 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const stepPx = timeStep * pxPerMinute;
   const { drawerRef } = useDayWeekDrawerContext();
   // The whole event's start: a part shown today may belong to an event from yesterday.
-  const canResize = useCanResizeEvent(eventMap.get(eventData.key) ?? eventData);
+  const canResize = useCanResizeEvent(eventMap.get(eventData.key) ?? eventData) && !disabled;
+  const shortcuts = useEventShortcuts(eventData.key);
 
   const { attributes, isDragging, draggedPayload, overElement, overData, register, setOverlayTransform } =
     useDragAndDrop(({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
@@ -173,7 +175,8 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   }, [syncTransform, transform]);
 
   useEffect(() => {
-    if (!rootRef.current) {
+    // a disabled calendar: the card stays clickable, for the content of `renderEvent`, but is not dragged
+    if (!rootRef.current || disabled) {
       return undefined;
     }
 
@@ -203,7 +206,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         return ["move"];
       },
     });
-  }, [actions, dateUtils, drawerRef, eventData, eventDragItems, eventMap, offset, pxPerMinute, register]);
+  }, [actions, dateUtils, disabled, drawerRef, eventData, eventDragItems, eventMap, offset, pxPerMinute, register]);
 
   const rootClassName = cx(rootProps.className, styles.root, {
     [styles.root_isDragging]: isDragginOverlay || isDraggedEvent,
@@ -230,6 +233,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         className={rootClassName}
         style={rootStyle}
         onPointerDown={handlePointerDown}
+        onDoubleClick={shortcuts.onDoubleClick}
         data-continues-before={eventData.isStart ? undefined : ""}
         data-continues-after={eventData.isEnd ? undefined : ""}
       >
@@ -238,7 +242,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         {canResize && eventData.isStart && (
           <div {...resizeTopListeners} ref={topBarRef} data-edge="top" className={styles.root__resizeTop} />
         )}
-        <div role="button" tabIndex={0} className={styles.root__container}>
+        <div role="button" tabIndex={0} className={styles.root__container} onKeyDown={shortcuts.onKeyDown}>
           {children}
         </div>
         {canResize && eventData.isEnd && (

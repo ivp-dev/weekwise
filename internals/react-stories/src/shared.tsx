@@ -223,7 +223,7 @@ export const NO_EVENTS: Event[] = [];
  * Events in local state, and the calendar props that edit them:
  * - double click an empty slot to add an event
  * - drag or resize an event to update its time
- * - double click an event title to rename it, click × to delete it
+ * - double click an event (or Enter on it) to rename it; Delete, Backspace or × deletes it
  */
 export function useEditableEvents(
   initialEvents: Event[],
@@ -328,13 +328,7 @@ export function useEditableEvents(
       const color = COLORS[item.color];
 
       const title = (
-        <span
-          style={{ ...ellipsisStyle, flex: 1, fontWeight: 600 }}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            editEvent(item);
-          }}
-        >
+        <span style={{ ...ellipsisStyle, flex: 1, fontWeight: 600 }}>
           {part.occurrence && (
             <span aria-label="Repeats" title="Repeats" style={{ marginRight: 4 }}>
               ↻

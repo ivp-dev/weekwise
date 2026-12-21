@@ -197,8 +197,19 @@
   border-bottom: 1px dashed var(--ww-border-soft, light-dark(#f2f2f0, #232327));
 }
 
+/* hours out of the time frame: hatched, the stripes running on from the top of the timeline
+   (--ww-y, the step's offset) across the steps */
 .root__timeStep_overTime {
   background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
+  background-image: linear-gradient(
+    135deg,
+    var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 0 12.5%,
+    transparent 12.5% 50%,
+    var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 50% 62.5%,
+    transparent 62.5%
+  );
+  background-size: 8px 8px;
+  background-position: 0 calc(-1 * var(--ww-y, 0px));
 }
 
 .root__rowHeadTime {
@@ -557,6 +568,11 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* a disabled calendar: the bar is clicked, not dragged */
+.root__allDayEvent_isDisabled {
+  cursor: default;
 }
 
 /* the bar over the timeline, where it would become an hour: the overlay shows it there */

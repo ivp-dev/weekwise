@@ -36,7 +36,7 @@ const calendar = createCalendar<Event>(element, options);
 | `allowAcrossMidnight` | `boolean` | Whether the user may take an event across midnight (default `true`). With `false` a resized edge stays in the event's days, a drop from elsewhere across midnight is refused, and in the month view an event at a time of day is not stretched into other days; events across midnight in `items` show and move as they are. |
 | `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). |
 | `scrollable` | `boolean` | Scrolls the timeline inside the calendar. |
-| `disabled` | `boolean` | Disables all interactions. |
+| `disabled` | `boolean` | Read-only mode: no event can be created, moved, resized, opened (double click, Enter) or deleted (Delete), and nothing dragged from outside is taken. Navigating and switching views still work. To lock only some days, use `getIsDayDisabled`. |
 | `getIsDayDisabled` | `(date) => boolean` | Disables creating and dropping events on a day. |
 | `pointerPreviewFormat` | `(from, to) => string` | Label shown next to the pointer while dragging. |
 | `onEventChange` | `(item, start, end, { allDay, occurrence }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. |

@@ -162,12 +162,18 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const grid = h(
     "div",
     { class: "ww-dayweek__grid", "aria-hidden": "true" },
-    rows.map((row) =>
+    rows.map((row, rowIdx) =>
       h(
         "div",
         { class: "ww-dayweek__row", style: { height: `${rowHeight}px` } },
-        row.steps.map(([, , outOfBounds]) =>
-          h("div", { class: outOfBounds ? "ww-dayweek__step ww-dayweek__step--out" : "ww-dayweek__step" })
+        row.steps.map(([, , outOfBounds], stepIdx) =>
+          outOfBounds
+            ? h("div", {
+                class: "ww-dayweek__step ww-dayweek__step--out",
+                // the hatching runs on from the top of the timeline
+                style: { "--ww-y": `${rowIdx * rowHeight + (stepIdx * rowHeight) / row.steps.length}px` },
+              })
+            : h("div", { class: "ww-dayweek__step" })
         )
       )
     )

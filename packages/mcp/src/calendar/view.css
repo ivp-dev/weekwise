@@ -87,20 +87,11 @@ body {
   --ww-border-soft: var(--wwa-border);
   --ww-control-border: var(--wwa-border);
   --ww-bg-muted: var(--wwa-surface);
-  /* days off and past time: the card's own color, hatched below */
+  /* days off and past time: the card's own color, hatched in the widget's stripe */
   --ww-bg-blocked: var(--wwa-bg);
+  --ww-bg-blocked-stripe: var(--wwa-blocked-stripe);
   --ww-today-bg: var(--wwa-bg);
   font-family: inherit;
-}
-
-/*
- * Days off and past days are hatched: a darker or lighter tint reads as free time in one
- * theme or the other, a hatch reads as unavailable in both.
- */
-.wwa-calendar .ww-dayweek__drawer[data-disabled],
-.wwa-calendar .ww-dayweek__drawer[data-past],
-.wwa-calendar .ww-dayweek__elapsed {
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
 }
 
 /* the calendar fills the stage and scrolls its hours inside it */

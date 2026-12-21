@@ -688,6 +688,29 @@ describe("month week layout", () => {
     expect(hidden).toEqual([0, 1, 2, 1, 0, 0, 0]);
   });
 
+  it('keeps a moved event across midnight in its lane, out of "+N more" of the day it leaves', () => {
+    const items = [
+      // Wed 23:00 to Thu 01:00, moved a day on: drawn from Thu 23:00 to Fri 01:00
+      { id: "late", start: at(15, 23), end: at(16, 1) },
+      { id: "drop", start: at(16, 23), end: at(17, 1) },
+      // Thursday is busy
+      { id: "a", start: at(16, 9), end: at(16, 10) },
+    ];
+    const events = buildEventMap(items, resolvers, dateUtils, bounds);
+    const { bars, hidden } = arrangeMonthWeek(events, dateUtils, week, 2, "drop", "late");
+    expect(bars.map(({ key, lane }) => ({ key, lane }))).toEqual([
+      { key: "drop", lane: 0 },
+      { key: "late", lane: 1 },
+    ]);
+    // Thursday's own event is the one in "+1 more"; Wednesday has nothing more
+    expect(hidden).toEqual([0, 0, 0, 1, 0, 0, 0]);
+
+    // no lane left for it: it is drawn where it would land, so it is not counted anywhere
+    const one = arrangeMonthWeek(events, dateUtils, week, 1, "drop", "late");
+    expect(one.bars.map(({ key }) => key)).toEqual(["drop"]);
+    expect(one.hidden).toEqual([0, 0, 0, 1, 0, 0, 0]);
+  });
+
   it("puts multi-day bars first and packs the rest into free lanes", () => {
     expect(
       bars([

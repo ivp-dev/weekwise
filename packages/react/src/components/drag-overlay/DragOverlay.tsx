@@ -47,6 +47,12 @@ export type DragOverlayProps<TTarget = unknown> = HTMLAttributes<HTMLDivElement>
    */
   drawsEvents?: "acrossDays" | "all";
   /**
+   * Where the view draws the dragged event itself (see `drawsEvents`) now, the part by the pointer
+   * at `point` (client coordinates); `null` where it draws none. Released where the event cannot
+   * go, the overlay flies back from there onto the event, as it does from its own place.
+   */
+  getDrawnRect?: (point: { x: number; y: number }) => DOMRect | null;
+  /**
    * Where the dragged event would be over the day `target` (its drop target's data), the
    * overlay at `transform`: the event's content shows that time. Read from the drag's own item.
    */
@@ -61,6 +67,7 @@ export default function DragOverlay<TTarget = unknown>({
   showPreview = true,
   pxPerMinute = 1,
   drawsEvents,
+  getDrawnRect,
   getPreview,
   ...props
 }: DragOverlayProps<TTarget>) {
@@ -140,6 +147,27 @@ export default function DragOverlay<TTarget = unknown>({
       if (dropData && source && !drawnByView) {
         lastRef.current = { transform, source, eventValue, allDay, occurrence: dragged?.occurrence };
         setIsPlaced(true);
+        setReturning(null);
+      } else if (dropData && source && getDrawnRect) {
+        // the view draws it: back from where the view drew it last. A day the drag leaves takes
+        // its drawing away before the drag ends: the last place stays.
+        const drawn = getDrawnRect({ x, y });
+        const containerRect = viewportRef.current?.getBoundingClientRect();
+        if (drawn && containerRect) {
+          lastRef.current = {
+            transform: {
+              ...transform,
+              left: drawn.left - containerRect.left,
+              top: drawn.top - containerRect.top,
+              width: drawn.width,
+              height: drawn.height,
+            },
+            source,
+            eventValue,
+            allDay,
+            occurrence: dragged?.occurrence,
+          };
+        }
         setReturning(null);
       }
       return;

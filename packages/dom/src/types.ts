@@ -209,7 +209,11 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * day is not stretched into other days. Events across midnight in `items` show as they are.
    */
   allowAcrossMidnight?: boolean;
-  /** Disables interactions. */
+  /**
+   * Read-only mode: no event can be created, moved, resized, opened (double click, Enter) or
+   * deleted (Delete), and nothing dragged from outside is taken. Navigating and switching views
+   * still work. To lock only some days, use `getIsDayDisabled`.
+   */
   disabled?: boolean;
   /** Makes the timeline scroll inside the calendar instead of growing. */
   scrollable?: boolean;

@@ -10,7 +10,7 @@
 }
 
 .root_isDisabled {
-  pointer-events: none;
+  cursor: default;
 }
 
 .root_isDragging {

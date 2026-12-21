@@ -111,6 +111,10 @@ export type CalendarViews<TValue, TDate = Date> = ViewsOption<TValue, TDate, Rea
  */
 export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
   RefAttributes<HTMLDivElement> & {
+    /**
+     * Read-only mode: no event can be created, moved or resized, and nothing dragged from outside
+     * is taken. Navigating and switching views still work. To lock only some days, use `getIsDayDisabled`.
+     */
     disabled?: boolean;
     hideMinMaxTime?: boolean;
     timeFrame?: { hourMin?: number; hourMax?: number };
@@ -180,9 +184,15 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * of the calendar's own.
      */
     dragAndDrop?: DragAndDropApi;
-    /** The user deleted an event: for a recurring one, `occurrence` is the one they deleted. */
+    /**
+     * Delete or Backspace was pressed on a focused event: for a recurring one, `occurrence` is
+     * the one deleted. Not in a `disabled` calendar.
+     */
     onEventDelete?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
-    /** The user opened an event to edit: for a recurring one, `occurrence` is the one they opened. */
+    /**
+     * An event was double-clicked, or Enter was pressed on it: for a recurring one, `occurrence`
+     * is the one opened. Not in a `disabled` calendar.
+     */
     onEventEdit?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
     /** Renders an event's card, in every view. */
     renderEvent: EventRenderer<TValue, TDate>;

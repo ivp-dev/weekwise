@@ -18,7 +18,8 @@
  *   --ww-bg: #fff;                 the calendar card
  *   --ww-surface: #f4f4f2;         around the card, behind the toolbar
  *   --ww-bg-muted: #fafaf8;        days outside the month
- *   --ww-bg-blocked: #fafaf8;      past and disabled time
+ *   --ww-bg-blocked: #fafaf8;      past and disabled time, under its hatching
+ *   --ww-bg-blocked-stripe: #e8e8e4; the hatching of past and disabled time
  *   --ww-today-bg: #fafaff;        today's column
  *   --ww-event-bg: #eef0ff;
  *   --ww-event-border: #dadffb;
@@ -1048,8 +1049,19 @@
     border-bottom: 1px dashed var(--ww-border-soft, light-dark(#f2f2f0, #232327));
   }
 
+  /* hours out of the time frame: hatched, the stripes running on from the top of the timeline
+     (--ww-y, the step's offset) across the steps */
   .ww-dayweek__step--out {
     background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
+    background-image: linear-gradient(
+      135deg,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 0 12.5%,
+      transparent 12.5% 50%,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 50% 62.5%,
+      transparent 62.5%
+    );
+    background-size: 8px 8px;
+    background-position: 0 calc(-1 * var(--ww-y, 0px));
   }
 
   .ww-dayweek__time {
@@ -1084,9 +1096,19 @@
     background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
   }
 
+  /* time that takes no event, hatched from the top of the timeline: a past day, a disabled day,
+     today's past */
   .ww-dayweek__drawer[data-past],
   .ww-dayweek__drawer[data-disabled] {
     background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
+    background-image: linear-gradient(
+      135deg,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 0 12.5%,
+      transparent 12.5% 50%,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 50% 62.5%,
+      transparent 62.5%
+    );
+    background-size: 8px 8px;
   }
 
   .ww-dayweek__elapsed {
@@ -1095,6 +1117,14 @@
     left: 0;
     right: 0;
     background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
+    background-image: linear-gradient(
+      135deg,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 0 12.5%,
+      transparent 12.5% 50%,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 50% 62.5%,
+      transparent 62.5%
+    );
+    background-size: 8px 8px;
     pointer-events: none;
   }
 
@@ -1422,12 +1452,22 @@
     background-color: var(--ww-bg-muted, light-dark(#fafaf8, #1e1e22));
   }
 
-  .ww-month__day[data-disabled] {
-    background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
-  }
-
   .ww-month__day[data-today] {
     background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
+  }
+
+  /* a day that takes no event, hatched: disabled, or past with a time frame */
+  .ww-month__day[data-disabled],
+  .ww-month__day[data-past] {
+    background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
+    background-image: linear-gradient(
+      135deg,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 0 12.5%,
+      transparent 12.5% 50%,
+      var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 50% 62.5%,
+      transparent 62.5%
+    );
+    background-size: 8px 8px;
   }
 
   .ww-month__day--over {

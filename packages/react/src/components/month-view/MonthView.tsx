@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 
 import {
@@ -12,6 +12,7 @@ import {
   getWeekdayNames,
   groupEventsByDay,
   monthMoveDrop,
+  MOVE_DROP_KEY,
   type CalendarDate,
   type EventData,
   type EventKey,
@@ -30,6 +31,7 @@ import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 import DragOverlay from "../drag-overlay";
 
 import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
+import type { MonthViewDragItem } from "./MonthViewEvent";
 import MonthViewWeek from "./MonthViewWeek";
 import useMonthDrop from "./useMonthDrop";
 import useMonthLanes from "./useMonthLanes";
@@ -55,8 +57,16 @@ const NO_LAYOUT: MonthWeekLayout<unknown, CalendarDate> = { bars: NO_BARS, hidde
 export default function MonthView(props: MonthViewProps) {
   const { className, style, renderDay, onDayClick, ...rootProps } = props;
 
-  const { viewValue, eventMap, startWeek, disabled, onEventChange, getDraggedFromElsewhere, externalDropRenderer } =
-    useCalendarContext();
+  const {
+    viewValue,
+    eventMap,
+    startWeek,
+    disabled,
+    onEventChange,
+    getDraggedFromElsewhere,
+    externalDropRenderer,
+    eventDragType,
+  } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   // re-render at midnight so the highlighted day follows the date
   useToday();
@@ -144,17 +154,44 @@ export default function MonthView(props: MonthViewProps) {
     const shown: Map<EventKey, EventData<unknown, CalendarDate>> = shownDrop
       ? new Map(resize.eventMap).set(shownDrop.key, shownDrop)
       : resize.eventMap;
-    // the drag where it would land comes first: never among "+N more"
-    return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes, shownDrop?.key));
-  }, [dateUtils, eventMap, shownDrop, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]);
+    // the drag where it would land comes first: never among "+N more"; then the moved event
+    // where it was, not counted there either
+    const source = moved ? dropState?.move?.key : undefined;
+    return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes, shownDrop?.key, source));
+  }, [dateUtils, dropState, eventMap, moved, shownDrop, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]);
 
-  // The event dragged from one of its bars, whichever of them is on the page meanwhile; none once
-  // the drag ends, dropped or cancelled, so another drag over the month starts with none.
-  const [draggingKey, setDraggingKey] = useState<EventKey>();
+  // The calendar's own event dragged, from the drag itself: whichever of its bars is on the page
+  // meanwhile, and however the drag reports its start (a native drag tells its source before it is
+  // a drag); none once it ends, dropped or cancelled.
   const isAnyDragging = useDragAndDrop(({ draggable }) => draggable.isDragging);
-  if (!isAnyDragging && draggingKey !== undefined) setDraggingKey(undefined);
+  const draggingKey = useDragAndDrop(({ draggable }) => {
+    if (!draggable.isDragging) return undefined;
+    const [items] = draggable.dragTargets.values();
+    const payload = items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType];
+    return payload === undefined ? undefined : (JSON.parse(payload) as Pick<MonthViewDragItem, "key">).key;
+  });
 
   const contextValue = useMemo(() => ({ viewportRef }), []);
+
+  /**
+   * The bar of the moved event where it would land, in the week of the pointer, else its first;
+   * over the day it was grabbed by, the event's own bar. None while the drag is over no day.
+   */
+  const dropStateRef = useCurrentRef(dropState);
+  const getDrawnMoveRect = useCallback(
+    ({ y }: { x: number; y: number }) => {
+      const move = dropStateRef.current?.move;
+      if (!move) return null;
+      const bars = [...(viewportRef.current?.querySelectorAll<HTMLElement>("[data-key]") ?? [])];
+      const drawn = bars.filter((element) => element.dataset.key === MOVE_DROP_KEY);
+      const own = bars.filter(
+        (element) => element.dataset.key === String(move.key) && element.hasAttribute("data-drag-source")
+      );
+      const parts = (drawn.length > 0 ? drawn : own).map((element) => element.getBoundingClientRect());
+      return parts.find((rect) => y >= rect.top && y < rect.bottom) ?? parts[0] ?? null;
+    },
+    [dropStateRef]
+  );
 
   return (
     <CalendarViewportContext.Provider value={contextValue}>
@@ -164,6 +201,8 @@ export default function MonthView(props: MonthViewProps) {
           [styles.root_isResizing]: resize.resizingKey !== undefined,
           // the dragged event is drawn on another day: its own bar dims
           [styles.root_isMoving]: moved !== undefined,
+          // a drag is over the page: the bars let it through to the days under them
+          [styles.root_isDragging]: isAnyDragging,
         })}
         style={cssVariables({ "--ww-month-lanes": lanes }, style)}
       >
@@ -191,7 +230,6 @@ export default function MonthView(props: MonthViewProps) {
                 lanes={lanes}
                 resizingKey={resize.resizingKey}
                 draggingKey={draggingKey}
-                onEventDragStart={setDraggingKey}
                 resize={resize.actions}
                 renderDayContent={renderDayContent}
                 onDayClick={onDayClick ? handleDayClick : undefined}
@@ -203,8 +241,14 @@ export default function MonthView(props: MonthViewProps) {
           </div>
         </div>
       </div>
-      {/* the view draws the dragged event itself: the overlay keeps the cursor */}
-      <DragOverlay showPreview={false} drawsEvents="all" />
+      {/* the view draws the dragged event itself: the overlay keeps the cursor, and flies back
+          from the drawn bar by the pointer when the event cannot go there */}
+      <DragOverlay
+        className={styles.root__dragOverlay}
+        showPreview={false}
+        drawsEvents="all"
+        getDrawnRect={getDrawnMoveRect}
+      />
     </CalendarViewportContext.Provider>
   );
 }

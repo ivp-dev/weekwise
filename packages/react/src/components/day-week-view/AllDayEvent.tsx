@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { PointerEvent, ReactNode } from "react";
+import type { MouseEvent, PointerEvent, ReactNode } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { cx, type CalendarDate, type MonthBar } from "@weekwise/core";
@@ -9,6 +9,7 @@ import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
 import { useCalendarDateUtils } from "../../date-localization";
 import { useEventCallback, useMove } from "../../hooks";
 import useMoveTransform, { type MoveTransform } from "../../hooks/useMoveTransform";
+import useEventShortcuts from "../../hooks/useEventShortcuts";
 import useRect from "../../hooks/useRect";
 import type { MonthResizeActions, MonthResizeEdge } from "../month-view/useMonthResize";
 
@@ -40,6 +41,7 @@ export type AllDayEventProps = {
  */
 export default function AllDayEvent(props: AllDayEventProps) {
   const { bar, days, resize, isAnyResizing, isPreview = false, children } = props;
+  const shortcuts = useEventShortcuts(bar.key);
 
   const { disabled, timeStep, preventOutBoundsChanges, eventDragItems } = useCalendarContext();
   const { viewportRef, pxPerMinute, getTimeFrame } = useDayWeekViewContext();
@@ -180,13 +182,17 @@ export default function AllDayEvent(props: AllDayEventProps) {
         [styles.root__allDayEvent_continuesAfter]: !bar.isEnd,
         [styles.root__allDayEvent_isDragging]: isDragging && overTimeline,
         [styles.root__allDayEvent_isPreview]: isPreview,
+        [styles.root__allDayEvent_isDisabled]: disabled,
       })}
       style={{ gridColumn: `${bar.column + 2} / span ${bar.span}`, gridRow: bar.lane + 1 }}
       data-key={String(bar.key)}
       data-continues-before={bar.isStart ? undefined : ""}
       data-continues-after={bar.isEnd ? undefined : ""}
       onPointerDown={handlePointerDown}
-      onDoubleClick={(e) => e.stopPropagation()}
+      // a preview stands for no event yet: nothing to open or delete
+      {...(isPreview
+        ? { onDoubleClick: (e: MouseEvent) => e.stopPropagation() }
+        : { role: "button", tabIndex: 0, ...shortcuts })}
     >
       <span className={styles.root__allDayEventContent}>{children}</span>
       {resizable && bar.isStart && (

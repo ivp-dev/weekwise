@@ -15,6 +15,7 @@ export const THEME_PROPERTIES = [
   "--ww-bg",
   "--ww-bg-muted",
   "--ww-bg-blocked",
+  "--ww-bg-blocked-stripe",
   "--ww-surface",
   "--ww-control-border",
   "--ww-today-bg",
