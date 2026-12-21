@@ -89,7 +89,8 @@ export function getExternalDropMinutes(data: WeekwiseEventDragData | null, fallb
  * event of another calendar keeps its length and, grabbed on a timeline, the point it was grabbed
  * at under the pointer, its start on the nearest step. Within one day it stays under the pointer,
  * valid only when all of it is in the day's editable range; across midnight it keeps its days,
- * valid where it may cross days and every day it covers can be edited. Anything else, an event
+ * valid where it may cross days and every day it covers can be edited, never without
+ * `acrossMidnight`. Anything else, an event
  * grabbed elsewhere too, starts at the step under the pointer; what is not an event lasts
  * `fallback` (`externalDropDuration`), cut to the day's editable range, and is moved into it. A
  * range that is not valid is where it would be drawn, blocked.
@@ -113,8 +114,11 @@ export function placeExternalDrop<TDate>(
   if (timed) {
     const start = dateUtils.fromMillis(data.start);
     const from = dateUtils.getHours(start) * 60 + dateUtils.getMinutes(start);
+    const multiDay = isMultiDayRange([from, from + length]);
     // as the calendar's own event moved: under the pointer, blocked where it does not fit
-    return placeEventRange(length, grab, isMultiDayRange([from, from + length]), pointerDay, minute, options, true);
+    const placed = placeEventRange(length, grab, multiDay, pointerDay, minute, options, true);
+    // a calendar that keeps events within a day takes none across midnight
+    return multiDay && options.acrossMidnight === false ? { ...placed, valid: false } : placed;
   }
 
   const [frameTop, frameBottom] = getFrame(pointerDay);

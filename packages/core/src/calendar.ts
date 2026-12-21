@@ -549,12 +549,13 @@ export function moveToDay<TDate>(
 /**
  * The one-hour event a double-click on a day of the month creates: from the current time of day,
  * moved to the next `timeStep` as the timeline snaps (now, not before it), and into `frame` when a
- * time frame limits edits.
+ * time frame limits edits. `withinDay` (`allowAcrossMidnight` false) cuts it at midnight.
  */
 export function getMonthNewEventInfo<TDate>(
   dateUtils: DateAdapter<TDate>,
   frame?: Pick<TimeBounds, "hourMin" | "hourMax">,
-  timeStep = 1
+  timeStep = 1,
+  withinDay = false
 ): EventChangeInfo {
   const now = dateUtils.getNow();
   const minute = dateUtils.getHours(now) * 60 + dateUtils.getMinutes(now);
@@ -562,7 +563,7 @@ export function getMonthNewEventInfo<TDate>(
   // the last step of the day at most: it starts on the day clicked
   const snapped = Math.min(Math.ceil(minute / step) * step, DAY_MINUTES - step);
   const from = frame ? Math.max(Math.min(snapped, frame.hourMax * 60 - 60), frame.hourMin * 60) : snapped;
-  return { from, duration: 60 };
+  return { from, duration: withinDay ? Math.min(60, DAY_MINUTES - from) : 60 };
 }
 
 /**
@@ -813,6 +814,12 @@ export interface ResizeOptions {
    */
   getFrame: (dayIndex: number) => [number, number];
   canEditDay: (dayIndex: number) => boolean;
+  /**
+   * Whether a change may take an event across midnight (`allowAcrossMidnight`). Defaults to true;
+   * false keeps a resized edge in the days the event covers, one day for most, and refuses a drop
+   * from elsewhere across midnight.
+   */
+  acrossMidnight?: boolean;
 }
 
 /**
@@ -822,7 +829,7 @@ export interface ResizeOptions {
  * the first day filling to midnight. An edge stays in the editable range of the day it is in,
  * so with a time frame an event across midnight still starts and ends in working hours. Returns
  * `null` where the edge cannot go (a day it would cover cannot be edited), so the caller keeps
- * the last valid range.
+ * the last valid range. Without `acrossMidnight`, an edge stays in the days the event covers.
  */
 export function resizeEventRange(
   event: { start: number; end: number },
@@ -831,17 +838,20 @@ export function resizeEventRange(
   pointerMinute: number,
   options: ResizeOptions
 ): [number, number] | null {
-  const { bounds, timeStep, getFrame, canEditDay, dayCount } = options;
+  const { bounds, timeStep, getFrame, canEditDay, dayCount, acrossMidnight = true } = options;
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
+  const timeline = bounds.hideMinMaxTime ? (bounds.hourMax - bounds.hourMin) * 60 : DAY_MINUTES;
   const startDay = Math.floor(event.start / DAY_MINUTES);
   const endDay = event.end > event.start ? Math.ceil(event.end / DAY_MINUTES) - 1 : startDay;
   const edgeDay = edge === "top" ? startDay : endDay;
 
-  // The bottom edge cannot pass the start's day, nor the top edge the end's day.
-  const day = edge === "bottom" ? Math.max(pointerDay, startDay) : Math.min(pointerDay, endDay);
-  // In another day than the pointer's (held back by the rule above), the edge goes as far
-  // towards the pointer as it can.
-  let minute = day === pointerDay ? pointerMinute : edge === "bottom" ? 0 : Infinity;
+  // The bottom edge cannot pass the start's day, nor the top edge the end's day; without
+  // `acrossMidnight`, neither leaves the days the event covers.
+  let day = edge === "bottom" ? Math.max(pointerDay, startDay) : Math.min(pointerDay, endDay);
+  if (!acrossMidnight) day = Math.min(Math.max(day, startDay), endDay);
+  // In another day than the pointer's (held back by the rules above), the edge goes as far
+  // towards the pointer as it can: to the start of a later day, to the end of an earlier one.
+  let minute = day === pointerDay ? pointerMinute : day > pointerDay ? 0 : timeline;
 
   // Keep the edge in the day's editable range, unless the event was already outside it.
   if (day >= 0 && day < dayCount) {
@@ -858,6 +868,40 @@ export function resizeEventRange(
       : [event.start, Math.max(pointer, event.start + timeStep)];
 
   return canCoverDays(range, dayCount, canEditDay) ? range : null;
+}
+
+/**
+ * Calendar days a timed event from `start` to `end` reaches: 1 within a day, an end at midnight
+ * being the day before's.
+ */
+export function getEventDayCount<TDate>(dateUtils: DateAdapter<TDate>, start: TDate, end: TDate): number {
+  const startDay = dateUtils.getStartOfDay(start);
+  const endMinutes = toDayMinutes(dateUtils, startDay, end);
+  return Math.max(Math.ceil(endMinutes / DAY_MINUTES), 1);
+}
+
+/** Calendar days an event at a time of day reaches (see {@link getEventDayCount}). */
+export function getEventDataDayCount<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: Pick<EventData<unknown, TDate>, "date" | "duration">
+): number {
+  return getEventDayCount(dateUtils, event.date, addMinutesFromStart(dateUtils, event.date, event.duration));
+}
+
+/**
+ * Whether an event at `date` changed by `info` reaches no more than `days` calendar days (see
+ * {@link getEventDayCount}), as `allowAcrossMidnight` false asks: a change does not take an event
+ * across midnight, unless it was across midnight already. An all-day event is not limited.
+ */
+export function keepsToDays<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  date: TDate,
+  info: EventChangeInfo,
+  days: number,
+  wasAllDay = false
+): boolean {
+  const { start, end, allDay } = resolveEventChange(dateUtils, date, info, wasAllDay);
+  return allDay || getEventDayCount(dateUtils, start, end) <= days;
 }
 
 /** Whether `[start, end]`, in {@link toDayMinutes}, reaches past the midnight after its start. */

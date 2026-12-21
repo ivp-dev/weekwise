@@ -59,6 +59,8 @@ interface UseEventResizeParams {
   preventOutBoundsChanges: boolean;
   disabled: boolean;
   getIsDayDisabled?: (date: CalendarDate) => boolean;
+  /** Whether a resize may take an event across midnight (`allowAcrossMidnight`); defaults to true. */
+  allowAcrossMidnight?: boolean;
   eventMap: EventMap<unknown, CalendarDate>;
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
 }

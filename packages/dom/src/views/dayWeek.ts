@@ -101,6 +101,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     dayCount: days.length,
     bounds,
     timeStep,
+    acrossMidnight: ctx.allowAcrossMidnight,
     getFrame: (idx) => frameOf(days[idx]),
     canEditDay: (idx) => canEditDay(days[idx]),
   };

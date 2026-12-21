@@ -586,5 +586,13 @@ describe("events dragged out", () => {
       await drop();
       expect(onExternalDrop).not.toHaveBeenCalled();
     });
+
+    it("is refused by a calendar that keeps events within a day", async () => {
+      const { other, onExternalDrop, drop } = await dragOver({ allowAcrossMidnight: false }, 6, 23 * 60);
+      expect(other.querySelector('[class*="spotlight"]')).toBeNull();
+
+      await drop();
+      expect(onExternalDrop).not.toHaveBeenCalled();
+    });
   });
 });

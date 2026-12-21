@@ -153,6 +153,17 @@ describe("drops of an event of another calendar", () => {
       expect(getExternalDropRange(dateUtils, { ...timed, grab: 0 }, 60, 1, 8 * 60, short)).toBeNull();
     });
 
+    it("refuses an event across midnight where the calendar keeps events within a day", () => {
+      const within = options({ acrossMidnight: false });
+      expect(placeExternalDrop(dateUtils, night, 60, 1, 22 * 60, within)).toEqual({
+        range: [DAY + 22 * 60, 2 * DAY + 2 * 60],
+        valid: false,
+      });
+      expect(placeExternalDrop(dateUtils, night, 60, 1, 22 * 60, options()).valid).toBe(true);
+      // one within a day still lands
+      expect(placeExternalDrop(dateUtils, { ...timed, grab: 0 }, 60, 1, 10 * 60, within).valid).toBe(true);
+    });
+
     it("moves anything else into the time frame, cut to it, and blocks it under the pointer on a closed day", () => {
       const short = options({ getFrame: () => [8 * 60, 9 * 60] });
       expect(getExternalDropRange(dateUtils, null, 90, 1, 8 * 60, short)).toEqual([DAY + 8 * 60, DAY + 9 * 60]);

@@ -845,6 +845,48 @@ describe("a time frame and events across midnight", () => {
   });
 });
 
+describe("allowAcrossMidnight false", () => {
+  const FRI = (h: number, m = 0) => new Date(2024, 4, 17, h, m);
+  // Thursday 18:00 to Friday 09:00: across midnight already
+  const shift: Item = { id: "s", title: "Shift", start: THU(18), end: FRI(9) };
+
+  beforeEach(() => {
+    mockLayout();
+    vi.setSystemTime(NOW);
+  });
+
+  it("keeps a resized edge in the event's day", () => {
+    const onEventChange = vi.fn();
+    mount({ onEventChange, allowAcrossMidnight: false });
+    // Review, Thursday 14:00-15:00: its bottom edge to Friday 03:00 stops at Thursday's midnight
+    drag($(".ww-event[data-key='b'] .ww-event__resize--bottom"), [350, 900], [450, 180]);
+    expect(onEventChange).toHaveBeenCalledWith(ITEMS[1], THU(14), FRI(0), TIMED);
+  });
+
+  it("still moves an event across midnight in items, keeping its days", () => {
+    const onEventChange = vi.fn();
+    mount({ items: [shift], onEventChange, allowAcrossMidnight: false });
+    drag($(".ww-event[data-key='s'] .ww-event__content"), [350, 18 * 60 + 5], [450, 17 * 60 + 5]);
+    expect(onEventChange).toHaveBeenCalledWith(shift, FRI(17), new Date(2024, 4, 18, 8), TIMED);
+  });
+
+  it("does not stretch an event at a time of day into other days in the month view", () => {
+    const onEventChange = vi.fn();
+    mount({ view: "month", onEventChange, allowAcrossMidnight: false });
+    drag($(".ww-month__event[data-key='a'] .ww-month__resize--end"), monthPoint("16"), monthPoint("18"));
+    expect(onEventChange).not.toHaveBeenCalled();
+  });
+
+  it("cuts an event created in the month view late in the day at midnight", () => {
+    const onEventCreate = vi.fn();
+    vi.setSystemTime(new Date(2024, 4, 15, 23, 30));
+    mount({ view: "month", onEventCreate, allowAcrossMidnight: false });
+    const day = $$(".ww-month__day").find((el) => el.textContent?.startsWith("20") && el.dataset.outside === undefined);
+    day?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 23, 30), new Date(2024, 4, 21), TIMED);
+  });
+});
+
 describe("touch", () => {
   const HOLD = 500;
 

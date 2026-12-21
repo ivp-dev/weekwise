@@ -73,7 +73,7 @@ export default function useMonthDrop(placement: MonthPlacement) {
         if (!item || !event) return undefined;
         const grabbed = dateUtils.fromMillis(item.day ?? item.date);
         const drop = monthMoveDrop(dateUtils, event, grabbed, date);
-        const valid = placement.canStartOn(date) && (!drop || placement.fits(drop.date, drop.info, event.allDay));
+        const valid = placement.canStartOn(date) && (!drop || placement.fits(drop.date, drop.info, event));
         // over the day it was grabbed by it stays: the event itself shows it
         place(drop ? { date, valid, move: { key: event.key, grabbed } } : null);
         return valid;

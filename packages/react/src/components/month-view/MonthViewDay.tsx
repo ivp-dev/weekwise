@@ -40,6 +40,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     onEventChange,
     onEventCreate,
     preventOutBoundsChanges,
+    allowAcrossMidnight,
     hourMin,
     hourMax,
     timeStep,
@@ -128,7 +129,12 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     }
 
     // an hour from the next time step, moved into the time frame
-    const info = getMonthNewEventInfo(dateUtils, preventOutBoundsChanges ? { hourMin, hourMax } : undefined, timeStep);
+    const info = getMonthNewEventInfo(
+      dateUtils,
+      preventOutBoundsChanges ? { hourMin, hourMax } : undefined,
+      timeStep,
+      !allowAcrossMidnight
+    );
     if (placement.fits(targetDate, info)) onEventCreate(targetDate, info);
   });
 

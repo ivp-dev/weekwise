@@ -22,6 +22,8 @@ export interface TimelinePlacementParams {
   preventOutBoundsChanges: boolean;
   disabled: boolean;
   getIsDayDisabled?: (date: CalendarDate) => boolean;
+  /** Whether a change may take an event across midnight (`allowAcrossMidnight`); defaults to true. */
+  allowAcrossMidnight?: boolean;
 }
 
 /**
@@ -30,7 +32,7 @@ export interface TimelinePlacementParams {
  * midnight; and the start of a range as the time preview reads it.
  */
 export default function useTimelinePlacement(params: TimelinePlacementParams) {
-  const { days, dateUtils, bounds, timeStep, preventOutBoundsChanges } = params;
+  const { days, dateUtils, bounds, timeStep, preventOutBoundsChanges, allowAcrossMidnight = true } = params;
   // read when a range is placed: a calendar re-rendered meanwhile has the latest
   const paramsRef = useCurrentRef(params);
 
@@ -42,6 +44,7 @@ export default function useTimelinePlacement(params: TimelinePlacementParams) {
       dayCount: days.length,
       bounds,
       timeStep,
+      acrossMidnight: allowAcrossMidnight,
       getFrame: (idx) => {
         if (!preventOutBoundsChanges) return [0, timelineMinutes];
         const [top, bottom] = getTimeFrame(dateUtils, days[idx], bounds);
@@ -57,7 +60,7 @@ export default function useTimelinePlacement(params: TimelinePlacementParams) {
         );
       },
     }),
-    [bounds, dateUtils, days, paramsRef, preventOutBoundsChanges, timeStep, timelineMinutes]
+    [allowAcrossMidnight, bounds, dateUtils, days, paramsRef, preventOutBoundsChanges, timeStep, timelineMinutes]
   );
 
   /** Start of a range: its day and the timeline position in it, for the time preview. */

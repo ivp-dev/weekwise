@@ -53,6 +53,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     views: viewsProp,
     hideMinMaxTime = false,
     timeFrame,
+    allowAcrossMidnight = true,
     startWeek: startWeekProp,
     timeStep: timeStepProp = 15,
     items,
@@ -229,6 +230,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         disabled,
         getIsDayDisabled,
         preventOutBoundsChanges,
+        allowAcrossMidnight,
         changeView,
         changeViewValue,
         eventMap,
@@ -265,6 +267,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     [
       disabled,
       preventOutBoundsChanges,
+      allowAcrossMidnight,
       pointerPreviewRendererRef,
       getIsDayDisabled,
       changeView,

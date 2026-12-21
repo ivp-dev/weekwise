@@ -164,6 +164,13 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   timeFrame?: { hourMin?: number; hourMax?: number };
   /** Hides time outside the `timeFrame`. */
   hideMinMaxTime?: boolean;
+  /**
+   * Whether the user may take an event across midnight, by resizing it or dropping one from
+   * elsewhere. Defaults to `true`. With `false` a resized edge stays in the days the event covers,
+   * a drop from elsewhere across midnight is refused, and in the month view an event at a time of
+   * day is not stretched into other days. Events across midnight in `items` show as they are.
+   */
+  allowAcrossMidnight?: boolean;
   /** Disables interactions. */
   disabled?: boolean;
   /** Makes the timeline scroll inside the calendar instead of growing. */
