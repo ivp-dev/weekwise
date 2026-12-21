@@ -597,6 +597,20 @@ describe("month week layout", () => {
     expect(bars([{ id: "a", start: at(14, 22), end: at(16) }])[0]).toMatchObject({ column: 1, span: 2 });
   });
 
+  it("puts the event keyed first before all, so a drag where it would land is never hidden", () => {
+    const items = [
+      { id: "trip", start: at(14), end: at(17) },
+      { id: "a", start: at(15, 8), end: at(15, 9) },
+      { id: "drag", start: at(15, 10), end: at(15, 11) },
+    ];
+    const events = buildEventMap(items, resolvers, dateUtils, bounds);
+    // by default it comes last on its day, past the one lane
+    expect(arrangeMonthWeek(events, dateUtils, week, 1).bars.map(({ key }) => key)).toEqual(["trip"]);
+    const { bars, hidden } = arrangeMonthWeek(events, dateUtils, week, 1, "drag");
+    expect(bars.map(({ key, lane }) => ({ key, lane }))).toEqual([{ key: "drag", lane: 0 }]);
+    expect(hidden).toEqual([0, 1, 2, 1, 0, 0, 0]);
+  });
+
   it("puts multi-day bars first and packs the rest into free lanes", () => {
     expect(
       bars([

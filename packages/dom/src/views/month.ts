@@ -155,7 +155,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     root.style.setProperty("--ww-month-lanes", String(lanes));
     weeks.forEach((week, weekIndex) => {
       week.querySelectorAll(":scope > .ww-month__event, :scope > .ww-month__more").forEach((el) => el.remove());
-      const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], lanes);
+      // a drag where it would land comes first: never among "+N more"
+      const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], lanes, shown?.data.key);
       for (const bar of bars) {
         if (bar.key === EXTERNAL_DROP_KEY || bar.key === MOVE_DROP_KEY) {
           if (shown) week.append(dropBar(bar, shown));

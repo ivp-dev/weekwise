@@ -1100,15 +1100,17 @@ export function getMonthLaneCount(height: number, maxLanes: number): number {
  * Lays out one week row of the month grid: every event that touches the week becomes one
  * bar across its days there, in the lowest lane free on all of them. All-day events come
  * first, then events that span several days, then the rest by start. An end at midnight
- * does not reach the next day.
+ * does not reach the next day. The event keyed `first` (a drag drawn where it would land) goes
+ * before all, so it is never among the events collapsed into "+N more".
  */
 export function arrangeMonthWeek<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
   dateUtils: DateAdapter<TDate>,
   weekDays: TDate[],
-  maxLanes: number
+  maxLanes: number,
+  first?: EventKey
 ): MonthWeekLayout<TValue, TDate> {
-  return arrangeBars(eventMap.values(), dateUtils, weekDays, maxLanes);
+  return arrangeBars(eventMap.values(), dateUtils, weekDays, maxLanes, first);
 }
 
 /**
@@ -1131,7 +1133,8 @@ function arrangeBars<TValue, TDate>(
   events: Iterable<EventData<TValue, TDate>>,
   dateUtils: DateAdapter<TDate>,
   weekDays: TDate[],
-  maxLanes: number
+  maxLanes: number,
+  first?: EventKey
 ): MonthWeekLayout<TValue, TDate> {
   const dayCount = weekDays.length;
   const hidden = weekDays.map(() => 0);
@@ -1160,6 +1163,7 @@ function arrangeBars<TValue, TDate>(
 
   items.sort(
     (left, right) =>
+      Number(first !== undefined && right.bar.key === first) - Number(first !== undefined && left.bar.key === first) ||
       left.bar.column - right.bar.column ||
       Number(right.bar.allDay) - Number(left.bar.allDay) ||
       Number(right.days > 1) - Number(left.days > 1) ||

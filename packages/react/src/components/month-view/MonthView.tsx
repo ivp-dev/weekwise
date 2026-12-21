@@ -143,7 +143,8 @@ export default function MonthView(props: MonthViewProps) {
     const shown: Map<EventKey, EventData<unknown, CalendarDate>> = shownDrop
       ? new Map(resize.eventMap).set(shownDrop.key, shownDrop)
       : resize.eventMap;
-    return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes));
+    // the drag where it would land comes first: never among "+N more"
+    return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes, shownDrop?.key));
   }, [dateUtils, eventMap, shownDrop, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]);
 
   const contextValue = useMemo(() => ({ viewportRef }), []);
