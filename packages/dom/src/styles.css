@@ -1241,7 +1241,8 @@
   .ww-event--ghost {
     z-index: 3;
     outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
-    outline-offset: 1px;
+    /* inside the card: at the top or bottom of the timeline nothing hides it */
+    outline-offset: -1.5px;
   }
 
   .ww-event--ghost {
@@ -1256,7 +1257,8 @@
   .ww-month__event--blocked {
     filter: grayscale(1);
     outline: 1.5px dashed var(--ww-now, light-dark(#d93d42, #f0575c));
-    outline-offset: 1px;
+    /* inside the card: at the top or bottom of the timeline nothing hides it */
+    outline-offset: -1.5px;
   }
 
   .ww-cursor-grabbing,

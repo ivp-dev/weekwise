@@ -14,10 +14,20 @@
 }
 
 .root_isDragging {
-  outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
-  outline-offset: 1px;
   border-radius: 8px;
   transition-duration: 0s;
+}
+
+/* the dashed outline, over the content and inside it, as a resized event's (see DayWeekEvent) */
+.root_isDragging::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 /* grey, not translucent: the events under the overlay must not show through */
@@ -37,5 +47,8 @@
 
 .root_isBlocked {
   filter: grayscale(1);
-  outline-color: var(--ww-now, light-dark(#d93d42, #f0575c));
+}
+
+.root_isBlocked::after {
+  border-color: var(--ww-now, light-dark(#d93d42, #f0575c));
 }

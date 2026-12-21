@@ -50,11 +50,22 @@
 
 .root_isResizing {
   z-index: 3;
-  outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
-  outline-offset: 1px;
   /* the outline follows the event's card: rounded, flat where it goes on past midnight */
   border-radius: 8px;
   transition-duration: 0s;
+}
+
+/* The dashed outline, drawn over the content, which fills the event and would hide it, and
+   inside it: at the top or bottom of the timeline nothing covers it. */
+.root_isResizing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .root_isResizing[data-continues-before] {
@@ -158,9 +169,12 @@
 }
 
 /* where a moved event cannot go, as the drag overlay marks it */
+.root_isBlocked::after {
+  border-color: var(--ww-now, light-dark(#d93d42, #f0575c));
+}
+
 .root_isBlocked {
   filter: grayscale(1);
-  outline-color: var(--ww-now, light-dark(#d93d42, #f0575c));
 }
 
 /* the event's own parts while its preview is resized */
