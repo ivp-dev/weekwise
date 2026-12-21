@@ -22,7 +22,8 @@ The colours have a light and a dark default, picked by the page's `color-scheme`
 | `--ww-bg` | `#fff` | `#18181b` | The calendar card |
 | `--ww-surface` | `#f4f4f2` | `#0f0f11` | Around the card, behind the toolbar |
 | `--ww-bg-muted` | `#fafaf8` | `#1e1e22` | Days outside the month |
-| `--ww-bg-blocked` | `#fafaf8` | `#1e1e22` | Past and disabled time |
+| `--ww-bg-blocked` | `#fafaf8` | `#1e1e22` | Past and disabled time, under its hatching |
+| `--ww-bg-blocked-stripe` | `#e8e8e4` | `#2c2c32` | The hatching of past and disabled time |
 | `--ww-today-bg` | `#fafaff` | `#1c1c2a` | Today's column |
 | `--ww-event-bg` | `#eef0ff` | `#27284a` | Event background (DOM package) |
 | `--ww-event-border` | `#dadffb` | `#3b3c70` | Event border (DOM package) |

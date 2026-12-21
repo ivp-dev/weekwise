@@ -28,8 +28,8 @@ This is the place for validation, server calls and undo. The last argument of bo
 | Click a day's number in the month view | opens it in the day view, else the week view; with the month view's `onDayClick` the whole day is the button instead |
 | Click a day's header in the week view | opens it in the day view |
 | Arrow keys in the year view | move between days |
-| Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit(item)` (DOM package) |
-| <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` (DOM package) |
+| Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit(item)` |
+| <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` |
 | Drop an item of the page, text or files of another app, or an event of another calendar | `onExternalDrop({ start, end, allDay, items })`, when `acceptExternalDrop` takes it: see [Drops from elsewhere](#drops-from-elsewhere) |
 | Drag an event onto a drop target of the page | the target gets the event as `WEEKWISE_EVENT_TYPE` JSON: see [Events dragged out](#events-dragged-out) |
 | <kbd>Esc</kbd> during a drag | cancels it |

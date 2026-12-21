@@ -130,6 +130,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         "data-outside": !dateUtils.isSameMonth(day, ctx.viewValue),
         "data-today": dateUtils.isToday(day),
         "data-disabled": ctx.isDayDisabled(day),
+        // takes no event: hatched
+        "data-past": ctx.preventOutBoundsChanges && isPastDay(dateUtils, day),
         // a day that opens on click is a button, for the keyboard too
         ...(ctx.dayClick && { role: "button", tabindex: 0, "aria-label": dateUtils.format(day, "dateLong") }),
       },
@@ -171,8 +173,17 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     root.style.setProperty("--ww-month-lanes", String(lanes));
     weeks.forEach((week, weekIndex) => {
       week.querySelectorAll(":scope > .ww-month__event, :scope > .ww-month__more").forEach((el) => el.remove());
-      // a drag where it would land comes first: never among "+N more"
-      const { bars, hidden } = arrangeMonthWeek(eventMap, dateUtils, weekDays[weekIndex], lanes, shown?.data.key);
+      // a drag where it would land comes first: never among "+N more"; then the moved event
+      // where it was, not counted there either
+      const source = shown?.data.key === MOVE_DROP_KEY ? moving?.event.key : undefined;
+      const { bars, hidden } = arrangeMonthWeek(
+        eventMap,
+        dateUtils,
+        weekDays[weekIndex],
+        lanes,
+        shown?.data.key,
+        source
+      );
       for (const bar of bars) {
         if (bar.key === EXTERNAL_DROP_KEY || bar.key === MOVE_DROP_KEY) {
           if (shown) week.append(dropBar(bar, shown));

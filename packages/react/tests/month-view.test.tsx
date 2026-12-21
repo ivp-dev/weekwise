@@ -559,6 +559,78 @@ describe("MonthView", () => {
     expect(screen.queryByText("Deploy 20-21")).toBeNull();
   });
 
+  it("marks the days that take no event: disabled, and past with a time frame", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2024, 4, 15, 10));
+    try {
+      const render = (timeFrame?: { hourMin: number; hourMax: number }) =>
+        renderWithLocalization(
+          <Calendar
+            view="month"
+            defaultViewValue={FIXED_DATE}
+            timeFrame={timeFrame}
+            getIsDayDisabled={(day) => day.getDate() === 20}
+            renderEvent={() => null}
+          />
+        );
+      const marks = (container: HTMLElement, day: number) => {
+        const cell = getDayCell(container, day);
+        return [cell?.dataset.isDisabled, cell?.dataset.isPast];
+      };
+
+      const { container, unmount } = render({ hourMin: 8, hourMax: 19 });
+      expect(marks(container, 20)).toEqual(["true", undefined]);
+      expect(marks(container, 14)).toEqual([undefined, "true"]);
+      // today takes events from now on, tomorrow all day
+      expect(marks(container, 15)).toEqual([undefined, undefined]);
+      expect(marks(container, 16)).toEqual([undefined, undefined]);
+      unmount();
+
+      // without a time frame a past day takes events
+      expect(marks(render().container, 14)).toEqual([undefined, undefined]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("flies a moved event back onto its bar when it is let go where it cannot go", async () => {
+    const onEventChange = vi.fn();
+    const items = [
+      { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 10, 0) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        getIsDayDisabled={(day) => day.getDate() === 20}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        onEventChange={onEventChange}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    const dayCell = getDayCell(container, 20);
+    if (!dayCell) throw new Error("No cell of May 20");
+
+    await act(async () => {
+      firePointer(getDragSource(container, "Standup"), "pointerdown", 0, 0);
+      firePointer(dayCell, "pointermove", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector('[class*="root_isReturning"]')).toBeNull();
+
+    await act(async () => {
+      firePointer(dayCell, "pointerup", 10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(onEventChange).not.toHaveBeenCalled();
+    // from the blocked bar on the 20th back onto the event, which it draws meanwhile
+    const returning = container.querySelector<HTMLElement>('[class*="root_isReturning"]');
+    expect(returning?.textContent).toBe("Standup");
+    expect(returning?.className).toContain("root__dragOverlay");
+  });
+
   it("moves a multi-day event by the days it is dragged, from any of its days", async () => {
     const onEventChange = vi.fn();
     const items = [
@@ -660,6 +732,49 @@ describe("MonthView", () => {
       const [, start, end] = onEventChange.mock.calls[0];
       expect(start).toEqual(new Date(2024, 4, 21, 18));
       expect(end).toEqual(new Date(2024, 4, 22, 9));
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses the calendar's own event dropped on a disabled day when the drag gives no payload to read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2024, 4, 15, 10));
+    // the calendar's drag type is random: made known here, as createEventDragType builds it
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const dragType = `application/x-weekwise-calendar-${(0.5).toString(36).slice(2)}${Date.now().toString(36)}`;
+    const onEventChange = vi.fn();
+    const items = [
+      { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 11, 0), end: new Date(2024, 4, 15, 12, 0) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        getIsDayDisabled={(day) => day.getDate() === 20}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        onEventChange={onEventChange}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+
+    try {
+      const dayCell = getDayCell(container, 20);
+      if (!dayCell) throw new Error("No cell of May 20");
+      // a native drag of the event: the calendar's pointer drag holds no payload of it
+      const payload = JSON.stringify({ key: "evt-1", date: items[0].start.getTime() });
+      dropOn(dayCell, {
+        types: [dragType],
+        items: [{ kind: "string", type: dragType }],
+        getData: (type: string) => (type === dragType ? payload : ""),
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(onEventChange).not.toHaveBeenCalled();
     } finally {
       vi.restoreAllMocks();
       vi.useRealTimers();

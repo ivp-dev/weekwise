@@ -302,7 +302,7 @@ import "@weekwise/dom/themes/fjord.css"; // .ww-theme-fjord; also paper, midnigh
 
 All variables: `--ww-accent`, `--ww-accent-soft`, `--ww-now`, `--ww-border`,
 `--ww-border-soft`, `--ww-control-border`, `--ww-muted`, `--ww-text`, `--ww-bg`,
-`--ww-surface`, `--ww-bg-muted`, `--ww-bg-blocked`, `--ww-today-bg`, `--ww-event-bg`,
+`--ww-surface`, `--ww-bg-muted`, `--ww-bg-blocked`, `--ww-bg-blocked-stripe`, `--ww-today-bg`, `--ww-event-bg`,
 `--ww-event-border`, `--ww-event-text`, `--ww-event-dot`, `--ww-all-day-bg`, `--ww-all-day-text`,
 `--ww-spotlight`,
 `--ww-preview-bg`, `--ww-preview-text`, `--ww-time-column`, `--ww-radius`.

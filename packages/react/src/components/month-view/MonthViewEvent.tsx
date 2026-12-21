@@ -1,9 +1,10 @@
-import type { CalendarDate, EventKey } from "@weekwise/core";
+import type { CalendarDate } from "@weekwise/core";
 import { useEffect, useRef } from "react";
 import type { HTMLAttributes, PointerEvent, RefObject } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMove } from "../../hooks";
+import useEventShortcuts from "../../hooks/useEventShortcuts";
 import { cx, type MonthBar } from "@weekwise/core";
 
 import type { EventData } from "../../Calendar.types";
@@ -32,8 +33,6 @@ export type MonthViewEventProps = HTMLAttributes<HTMLDivElement> & {
   isAnyResizing?: boolean;
   /** The event is dragged, by this bar or another of its bars: its ring is active. */
   isDragging?: boolean;
-  /** A drag of the event starts from this bar. */
-  onEventDragStart?: (key: EventKey) => void;
 };
 
 /**
@@ -57,10 +56,10 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     isResizeSource = false,
     isAnyResizing = false,
     isDragging = false,
-    onEventDragStart,
     children,
     ...rootProps
   } = props;
+  const shortcuts = useEventShortcuts(eventData.key);
 
   const { disabled, eventDragItems } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
@@ -74,8 +73,6 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     attributes: draggable.attributes,
     register: registerDragSource,
   }));
-  // the view draws it where it would land (see useMonthDrop): its bars stay, their ring active
-  const handleDragStart = useEventCallback(() => onEventDragStart?.(eventData.key));
 
   const getDragItems = useEventCallback(() => {
     const day = grabbedDayRef.current ?? weekDays[eventData.column];
@@ -94,12 +91,11 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
     return register(rootRef.current, {
       getItems: getDragItems,
-      onDragStart: handleDragStart,
       getAllowedDropOperations() {
         return ["move"];
       },
     });
-  }, [disabled, getDragItems, handleDragStart, register]);
+  }, [disabled, getDragItems, register]);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
@@ -140,7 +136,10 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
       data-continues-after={eventData.isEnd ? undefined : ""}
       data-all-day={eventData.allDay ? "" : undefined}
       onPointerDown={handlePointerDown}
-      onDoubleClick={(e) => e.stopPropagation()}
+      role="button"
+      tabIndex={0}
+      onDoubleClick={shortcuts.onDoubleClick}
+      onKeyDown={shortcuts.onKeyDown}
       className={cx(rootProps.className, styles.root__event, {
         [styles.root__event_span]: multiDay && !eventData.allDay,
         [styles.root__event_allDay]: eventData.allDay,
@@ -148,6 +147,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         [styles.root__event_continuesAfter]: !eventData.isEnd,
         [styles.root__event_isDragging]: isDragging,
         [styles.root__event_isResizeSource]: isResizeSource,
+        [styles.root__event_isDisabled]: disabled,
       })}
     >
       {children}

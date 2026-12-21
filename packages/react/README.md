@@ -168,7 +168,7 @@ minutes is 11px high in a compact calendar) with a container query:
 | `eventKeyResolver`          | `(item) => string \| number`                  | Resolves an item to a unique key.                                   |
 | `eventAllDayResolver`       | `(item) => boolean`| Tells an all-day event: it shows in a row above the timeline (see All-day events). Without it there is no row. |
 | `eventRecurrenceResolver`   | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see Recurring events). Each occurrence on screen is an event of its own. |
-| `disabled`                  | `boolean`                                     | Disables interactions.                                              |
+| `disabled`                  | `boolean`                                     | Read-only mode: no event can be created, moved or resized, and nothing dragged from outside is taken. Navigating and switching views still work. To lock only some days, use `getIsDayDisabled`.                                              |
 | `scrollable`                | `boolean`                                     | Makes the timeline scrollable.                                      |
 | `getIsDayDisabled`          | `(date: Date) => boolean`                     | Disables a day for event creation/drop.                             |
 | `onEventChange`             | `(item, start, end, { allDay, occurrence }) => void` | Called when an event is moved or resized. `allDay` says whether it is all-day after the change; `occurrence` which occurrence of a recurring event it was. |
@@ -178,8 +178,8 @@ minutes is 11px high in a compact calendar) with a container query:
 | `externalDropDuration`      | `number`                                      | Minutes a drop from elsewhere lasts on the timeline (defaults to `60`); an event of another calendar keeps its own. |
 | `renderExternalDrop` | `(drag, view, part) => ReactNode` | Content of a drag from elsewhere where it would land, on the timeline or on a day of the month, drawn as a moved event is, in every day it reaches. `drag` is `{ types, event }`, `event` the `WEEKWISE_EVENT_TYPE` data of another calendar's event or `null`; `part.preview` is where it would be. Where it cannot land it is drawn blocked under the pointer. Returning nothing highlights the place instead, only where it can land. |
 | `dragAndDrop`               | `DragAndDropApi`                              | The page's drag and drop store (`createDragAndDropApi({ input: "pointer" })`), taken on mount: the page's drag sources drop on the calendar, its events on the page's drop targets. Defaults to a store of its own. |
-| `onEventDelete`             | `(item, occurrence?) => void`                 | Called when an event is deleted; `occurrence` for a recurring event. |
-| `onEventEdit`               | `(item, occurrence?) => void`                 | Called when an event is edited; `occurrence` for a recurring event. |
+| `onEventDelete`             | `(item, occurrence?) => void`                 | Delete or Backspace was pressed on a focused event; `occurrence` for a recurring event. |
+| `onEventEdit`               | `(item, occurrence?) => void`                 | An event was double-clicked or Enter was pressed on it; `occurrence` for a recurring event. |
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |

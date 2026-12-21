@@ -6,6 +6,7 @@ import {
   MOVE_DROP_KEY,
   getChangedEventPreview,
   getEventPreview,
+  isPastDay,
   type EventKey,
   type MonthBar,
   type MonthWeekLayout,
@@ -44,8 +45,6 @@ export interface MonthViewWeekProps {
   resizingKey?: EventKey;
   /** The event dragged: its bars keep their place, their ring active. */
   draggingKey?: EventKey;
-  /** A drag of the event `key` starts from one of its bars. */
-  onEventDragStart?: (key: EventKey) => void;
   resize: MonthResizeActions;
   /** The user's content of a day, from `renderDay`, in place of the bars. */
   renderDayContent?: (day: CalendarDate) => ReactNode;
@@ -76,7 +75,6 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
     lanes,
     resizingKey,
     draggingKey,
-    onEventDragStart,
     resize,
     renderDayContent,
     onDayClick,
@@ -86,7 +84,8 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
   } = props;
   const weekRef = useRef<HTMLDivElement>(null);
 
-  const { viewValue, eventRenderer, view, disabled, eventMap } = useCalendarContext();
+  const { viewValue, eventRenderer, view, disabled, eventMap, getIsDayDisabled, preventOutBoundsChanges } =
+    useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { format, getMonthDay, isSameMonth, isToday, toMillis } = dateUtils;
   // a day's number opens the day, else its week
@@ -118,7 +117,6 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       isResizeSource={isResizeSource}
       isAnyResizing={isResizing}
       isDragging={bar.key === draggingKey}
-      onEventDragStart={onEventDragStart}
     >
       {renderEvent(bar)}
     </MonthViewEvent>
@@ -136,6 +134,9 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
           data-day-index={firstDayIndex + column}
           data-is-outside={isSameMonth(day, viewValue) ? undefined : true}
           data-is-today={isToday(day) ? true : undefined}
+          // takes no event: hatched
+          data-is-disabled={getIsDayDisabled?.(day) ? true : undefined}
+          data-is-past={preventOutBoundsChanges && isPastDay(dateUtils, day) ? true : undefined}
           style={cssVariables({ "--ww-column": column + 1 })}
         >
           {/* in a cell that is a button itself (onDayClick), the number is plain text */}

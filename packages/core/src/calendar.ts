@@ -1177,16 +1177,19 @@ export function getMonthLaneCount(height: number, maxLanes: number): number {
  * bar across its days there, in the lowest lane free on all of them. All-day events come
  * first, then events that span several days, then the rest by start. An end at midnight
  * does not reach the next day. The event keyed `first` (a drag drawn where it would land) goes
- * before all, so it is never among the events collapsed into "+N more".
+ * before all, so it is never among the events collapsed into "+N more". The event keyed
+ * `source` (the one dragged, where it was) comes next; with no lane left it is not counted in
+ * "+N more" either: it is drawn where it would land.
  */
 export function arrangeMonthWeek<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
   dateUtils: DateAdapter<TDate>,
   weekDays: TDate[],
   maxLanes: number,
-  first?: EventKey
+  first?: EventKey,
+  source?: EventKey
 ): MonthWeekLayout<TValue, TDate> {
-  return arrangeBars(eventMap.values(), dateUtils, weekDays, maxLanes, first);
+  return arrangeBars(eventMap.values(), dateUtils, weekDays, maxLanes, first, source);
 }
 
 /**
@@ -1210,7 +1213,8 @@ function arrangeBars<TValue, TDate>(
   dateUtils: DateAdapter<TDate>,
   weekDays: TDate[],
   maxLanes: number,
-  first?: EventKey
+  first?: EventKey,
+  source?: EventKey
 ): MonthWeekLayout<TValue, TDate> {
   const dayCount = weekDays.length;
   const hidden = weekDays.map(() => 0);
@@ -1237,9 +1241,12 @@ function arrangeBars<TValue, TDate>(
     });
   }
 
+  // `first`, then `source`, then the rest
+  const rank = (key: EventKey) =>
+    first !== undefined && key === first ? 2 : source !== undefined && key === source ? 1 : 0;
   items.sort(
     (left, right) =>
-      Number(first !== undefined && right.bar.key === first) - Number(first !== undefined && left.bar.key === first) ||
+      rank(right.bar.key) - rank(left.bar.key) ||
       left.bar.column - right.bar.column ||
       Number(right.bar.allDay) - Number(left.bar.allDay) ||
       Number(right.days > 1) - Number(left.days > 1) ||
@@ -1261,7 +1268,7 @@ function arrangeBars<TValue, TDate>(
     for (const day of days) lanes[lane][day] = true;
     if (lane < maxLanes) {
       bars.push({ ...bar, lane });
-    } else {
+    } else if (source === undefined || bar.key !== source) {
       for (const day of days) hidden[day]++;
     }
   }

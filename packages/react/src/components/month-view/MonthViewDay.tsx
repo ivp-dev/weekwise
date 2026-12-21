@@ -91,7 +91,9 @@ export default function MonthViewDay(props: MonthViewDayProps) {
         // move by as many days as the event was dragged: a multi-day event can be
         // grabbed by any of its days. The time of the day stays.
         const move = moveToDay(dateUtils, eventData, dateUtils.fromMillis(dragItem.day ?? dragItem.date), targetDate);
-        if (move) onEventChange(eventData.key, move.date, move.info);
+        // where it may go, as showMove draws it: a drag it could not read was not judged before
+        if (!move || !placement.canStartOn(targetDate) || !placement.fits(move.date, move.info, eventData)) return;
+        onEventChange(eventData.key, move.date, move.info);
       },
       onDropExit: () => drop.hide(targetDate),
       getDropOperationForPoint: (types, allowedOperations) => {
@@ -101,7 +103,10 @@ export default function MonthViewDay(props: MonthViewDayProps) {
         }
         if (!types.has(eventDragType)) return "cancel";
         // the calendar's own event: where it would be moved to, all of it
-        if (drop.showMove(targetDate) === false) return "cancel";
+        const moving = drop.showMove(targetDate);
+        if (moving === false) return "cancel";
+        // a drag it cannot read: the day itself at least
+        if (moving === undefined && !placement.canStartOn(targetDate)) return "cancel";
         return allowedOperations[0] ?? "cancel";
       },
     });
@@ -114,6 +119,7 @@ export default function MonthViewDay(props: MonthViewDayProps) {
     getDraggedFromElsewhere,
     onEventChange,
     onExternalDrop,
+    placement,
     register,
     targetDate,
   ]);

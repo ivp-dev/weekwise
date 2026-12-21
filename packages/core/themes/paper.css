@@ -19,6 +19,7 @@
     --ww-surface: light-dark(#f3efe8, #141210);
     --ww-bg-muted: light-dark(#f8f3ea, #181512);
     --ww-bg-blocked: light-dark(#f8f3ea, #181512);
+    --ww-bg-blocked-stripe: light-dark(#e9e0cf, #2a241d);
     --ww-today-bg: light-dark(#fff6ec, #251f19);
     --ww-event-bg: light-dark(#fbeadf, #3a2219);
     --ww-event-border: light-dark(#f0d2bf, #5a3324);

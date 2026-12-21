@@ -831,6 +831,17 @@ describe("a time frame and events across midnight", () => {
     expect(onEventChange).toHaveBeenCalledWith(shift, new Date(2024, 4, 21, 18), new Date(2024, 4, 22, 9), TIMED);
   });
 
+  it("marks the month's past days as taking no event, only with a time frame", () => {
+    const pastMark = () => {
+      const cell = $$(".ww-month__day").find((el) => el.textContent?.startsWith("14") && !el.dataset.outside);
+      return cell?.hasAttribute("data-past");
+    };
+    mount({ view: "month", timeFrame: frame });
+    expect(pastMark()).toBe(true);
+    calendar?.update({ timeFrame: undefined });
+    expect(pastMark()).toBe(false);
+  });
+
   it("creates an event in the month view in the frame, not on a past day", () => {
     const onEventCreate = vi.fn();
     vi.setSystemTime(new Date(2024, 4, 15, 21));

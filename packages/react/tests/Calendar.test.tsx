@@ -342,6 +342,46 @@ describe("Calendar", () => {
     vi.useRealTimers();
   });
 
+  it("marks a disabled day's column as taking no event", () => {
+    const { container } = renderWithLocalization(
+      <Calendar
+        defaultViewValue={FIXED_DATE}
+        getIsDayDisabled={(day) => day.getDate() === 16}
+        renderEvent={() => null}
+      />
+    );
+    // the columns by their weekday: Thursday 16 is 4
+    const drawer = (weekDay: number) => container.querySelector(`[id="${weekDay}"]`)?.className ?? "";
+    expect(drawer(4)).toContain("root_isDisabled");
+    expect(drawer(3)).not.toContain("root_isDisabled");
+  });
+
+  it("creates no event by a drag on a disabled day's column, as the month view does", () => {
+    const onEventCreate = vi.fn();
+    const { container } = renderWithLocalization(
+      <Calendar
+        defaultViewValue={FIXED_DATE}
+        getIsDayDisabled={(day) => day.getDate() === 16}
+        onEventCreate={onEventCreate}
+        renderEvent={() => null}
+      />
+    );
+    const dragOn = (weekDay: number) => {
+      const drawer = container.querySelector(`[id="${weekDay}"]`);
+      if (!drawer) throw new Error(`No column ${weekDay}`);
+      act(() => firePointer(drawer, "pointerdown", 10, 100));
+      act(() => firePointer(drawer, "pointermove", 10, 130));
+      act(() => firePointer(drawer, "pointermove", 10, 160));
+      act(() => firePointer(drawer, "pointerup", 10, 160));
+    };
+
+    // Thursday 16 is disabled; Wednesday 15 takes the same drag
+    dragOn(4);
+    expect(onEventCreate).not.toHaveBeenCalled();
+    dragOn(3);
+    expect(onEventCreate).toHaveBeenCalledTimes(1);
+  });
+
   it("offers resizing an event only where some of it lies in the time frame, across midnight too", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2024, 4, 15, 12, 0));

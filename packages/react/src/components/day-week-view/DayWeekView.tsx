@@ -390,12 +390,19 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                         <time ref={timeLabelElements.refAt(idx)} className={timeClassName}>
                           {time}
                         </time>
-                        {steps.map(([step, , overTime]) => (
+                        {steps.map(([step, , overTime], stepIdx) => (
                           <div
                             key={step}
                             className={cx(timeStepClassName, {
                               [styles.root__timeStep_overTime]: overTime,
                             })}
+                            style={
+                              overTime
+                                ? ({
+                                    "--ww-y": `${idx * rowHeight + (stepIdx * rowHeight) / steps.length}px`,
+                                  } as CSSVarStyle)
+                                : undefined
+                            }
                           />
                         ))}
                       </div>

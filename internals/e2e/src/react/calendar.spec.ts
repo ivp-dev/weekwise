@@ -287,3 +287,58 @@ test("moves today's column with the time zone", async ({ page }) => {
   await expect(line).toHaveAttribute("data-now", /^(05:00|5:00\sAM)$/);
   await expect(today).toHaveAttribute("data-day-index", String(Number(berlinDay) + 1));
 });
+
+test("lets a read-only calendar's cards be clicked in every view, but not dragged", async ({ page }) => {
+  await openStory(page, "calendar--read-only");
+
+  // the week: the delete button of the page's card works, the card stays where it is
+  const lunch = page.getByText("Lunch", { exact: true });
+  await lunch.scrollIntoViewIfNeeded();
+  const box = (await lunch.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 110, box.y + 60, { steps: 10 });
+  // no drag overlay: the event is not drawn twice
+  await expect(lunch).toHaveCount(1);
+  await page.mouse.up();
+  expect(await lunch.boundingBox()).toEqual(box);
+
+  await page.getByRole("button", { name: "Delete Lunch", exact: true }).click();
+  await expect(lunch).toHaveCount(0);
+
+  // the month too
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  await page.getByRole("button", { name: "Delete Design review", exact: true }).first().click();
+  await expect(page.getByText("Design review", { exact: true })).toHaveCount(0);
+});
+
+test('leaves no "+N more" in the month day an event across midnight is dragged out of', async ({ page }) => {
+  await openStory(page, "calendar--multi-day-events");
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+
+  // Night shift, Monday 20:00 to Tuesday 06:00, dragged by its Monday a day on
+  const bar = page.locator("[data-drag-source][data-key]").filter({ hasText: "Night shift" }).first();
+  const box = (await bar.boundingBox())!;
+  const day = (name: string) =>
+    page
+      .locator("[data-day-index]")
+      .filter({ has: page.getByRole("button", { name }) })
+      .boundingBox();
+  const monday = (await day("13 May 2024"))!;
+  const tuesday = (await day("14 May 2024"))!;
+  const x = Math.max(box.x, monday.x) + 8;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 10, y, { steps: 3 });
+  await page.mouse.move(x + tuesday.x - monday.x, y, { steps: 10 });
+
+  // the moved event is drawn on Tuesday and Wednesday: Monday has nothing more
+  const more = page.locator('[class*="root__more"]');
+  await expect(more.first()).toBeVisible();
+  const columns = await more.evaluateAll((labels) =>
+    labels.map((label) => (label as HTMLElement).style.getPropertyValue("--ww-column"))
+  );
+  expect(columns).not.toContain("1");
+  await page.mouse.up();
+});

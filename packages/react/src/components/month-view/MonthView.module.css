@@ -83,6 +83,20 @@
   background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
 }
 
+/* a day that takes no event, hatched: disabled, or past with a time frame */
+.root__day[data-is-disabled="true"],
+.root__day[data-is-past="true"] {
+  background-color: var(--ww-bg-blocked, light-dark(#fafaf8, #1e1e22));
+  background-image: linear-gradient(
+    135deg,
+    var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 0 12.5%,
+    transparent 12.5% 50%,
+    var(--ww-bg-blocked-stripe, light-dark(#e8e8e4, #2c2c32)) 50% 62.5%,
+    transparent 62.5%
+  );
+  background-size: 8px 8px;
+}
+
 .root__day_isOver {
   background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
 }
@@ -186,6 +200,11 @@ button.root__dayNumber:focus-visible {
   user-select: none;
 }
 
+/* a disabled calendar: the card is clicked, not dragged */
+.root__event_isDisabled {
+  cursor: default;
+}
+
 .root__event:hover {
   background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
 }
@@ -272,6 +291,42 @@ button.root__dayNumber:focus-visible {
 
 .root_isMoving .root__event_isDragging {
   opacity: 0.5;
+}
+
+/* the dragged event flying back onto its bar: an opaque bar, over the events already there */
+.root__dragOverlay {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
+  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.14);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+}
+
+/* tinted like an event, over the opaque background */
+.root__dragOverlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+  opacity: 0.6;
+}
+
+/*
+ * While something is dragged, the bars, the drop's bar and "+N more" let the pointer through to
+ * the day under them: a native drag targets the element under the pointer, and they are not in a
+ * day (a pointer drag looks through them by itself).
+ */
+.root_isDragging .root__event,
+.root_isDragging .root__more {
+  pointer-events: none;
 }
 
 .root__more {
