@@ -156,31 +156,6 @@ describe("date picker", () => {
     expect(moveDatePickerFocus(ctx("year"), years, "ArrowUp")?.focused.getFullYear()).toBe(2021);
   });
 
-  it("stays at the days in every view with level days (the sidebar's month)", () => {
-    const inline = (view: CalendarView): DatePickerContext<Date> => ({ ...ctx(view), level: "days" });
-    for (const view of ["day", "week", "month", "year"] as const) {
-      const state = openDatePicker(inline(view));
-      expect(state.level).toBe("days");
-      // a pick commits the day, and Escape has nothing to zoom back to
-      expect(pickDatePicker(inline(view), state, day(2024, 4, 20))).toEqual({ type: "commit", date: day(2024, 4, 20) });
-      expect(zoomInDatePicker(inline(view), state)).toBeNull();
-    }
-    // zoomed out from the title, a month picked opens its days
-    const months = zoomOutDatePicker(inline("month"), openDatePicker(inline("month")));
-    expect(months?.level).toBe("months");
-    const zoomed = months && pickDatePicker(inline("month"), months, day(2024, 7, 1));
-    expect(zoomed?.type === "zoom" && titleOf(inline("month"), zoomed.state)).toBe("August 2024");
-
-    // the month shown is a band of its days, row by row; a year marks none
-    const month = getDatePickerModel(inline("month"), openDatePicker(inline("month")))
-      .rows.flat()
-      .filter((cell) => cell.isSelected);
-    expect(month.map((cell) => cell.label)).toEqual(Array.from({ length: 31 }, (_, idx) => String(idx + 1)));
-    expect(month.filter((cell) => cell.isRangeStart).map((cell) => cell.label)).toEqual(["1", "6", "13", "20", "27"]);
-    expect(month.filter((cell) => cell.isRangeEnd).map((cell) => cell.label)).toEqual(["5", "12", "19", "26", "31"]);
-    expect(selected(inline("year"), openDatePicker(inline("year")))).toEqual([]);
-  });
-
   it("marks today and the days of other months", () => {
     const c = ctx("day", day(2026, 11, 1));
     const cells = getDatePickerModel(c, openDatePicker(c)).rows.flat();

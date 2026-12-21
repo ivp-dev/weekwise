@@ -161,7 +161,8 @@ const options: CalendarOptions<DemoEvent> = {
     ? sidebar({
         mode: params.get("sidebar") === "offcanvas" ? "offcanvas" : "static",
         onOpenChange: (open) => log.push({ type: "sidebar", open }),
-        renderHeader: ({ close }) => {
+        // the date picker (`children`) between a button and a list of calendars
+        render: ({ children, close }) => {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "demo-new-event";
@@ -170,9 +171,6 @@ const options: CalendarOptions<DemoEvent> = {
             close();
             calendar.setView("day");
           });
-          return button;
-        },
-        renderContent: () => {
           const list = document.createElement("div");
           list.className = "demo-calendars";
           list.innerHTML =
@@ -180,7 +178,9 @@ const options: CalendarOptions<DemoEvent> = {
             ["Work", "Team", "Personal"]
               .map((name) => `<label><input type="checkbox" checked> ${name}</label>`)
               .join("");
-          return list;
+          const content = document.createDocumentFragment();
+          content.append(button, children, list);
+          return content;
         },
       })
     : undefined,

@@ -126,15 +126,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     const next = definition?.options;
     sidebarDefinition = definition;
     // the same sidebar with other options: it stays, so its content and focus do
-    if (
-      sidebarView &&
-      next &&
-      previous &&
-      next.mode === previous.mode &&
-      next.datePicker === previous.datePicker &&
-      next.renderHeader === previous.renderHeader &&
-      next.renderContent === previous.renderContent
-    ) {
+    if (sidebarView && next && previous && next.mode === previous.mode && next.render === previous.render) {
       if (next.open !== undefined) applySidebarOpen(next.open);
       return;
     }

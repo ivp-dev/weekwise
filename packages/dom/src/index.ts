@@ -28,10 +28,10 @@ export type {
   ExternalDrop,
   MonthDayContent,
   MonthViewOptions,
-  SidebarActions,
   SidebarContent,
   SidebarDefinition,
   SidebarOptions,
+  SidebarRenderProps,
   YearViewOptions,
 } from "./types";
 export {

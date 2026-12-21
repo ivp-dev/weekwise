@@ -1,2 +1,2 @@
 export { sidebar } from "./sidebar";
-export type { SidebarActions, SidebarDefinition, SidebarOptions } from "./types";
+export type { SidebarRenderProps, SidebarDefinition, SidebarOptions } from "./types";

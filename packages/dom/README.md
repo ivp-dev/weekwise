@@ -79,7 +79,7 @@ event snaps back.
 | `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
-| `sidebar` | `sidebar({ … })` | A sidebar with a month to pick a date in and your content (see Sidebar). |
+| `sidebar` | `sidebar({ … })` | A sidebar with a date picker and your content (see Sidebar). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
 | `viewValue` | `Date` | Visible date (defaults to today). |
 | `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
@@ -191,7 +191,7 @@ the tab order, today or 1 January; the arrow keys move between days.
 
 ## Sidebar
 
-A column beside the calendar with a month to pick a date in, and your content above and under it.
+A column beside the calendar with a date picker, and your content around it.
 `sidebar()` adds it to `createCalendar` or `createCalendarBase`; without it the calendar has none,
 and its code stays out of your bundle.
 
@@ -203,24 +203,28 @@ const calendar = createCalendar<Event>(element, {
   items: events,
   sidebar: sidebar({
     mode: "offcanvas",
-    renderHeader: ({ close }) => newEventButton(close),
-    renderContent: () => calendarList,
+    // the date picker (`children`) between your content
+    render: ({ children, close }) => {
+      const content = document.createDocumentFragment();
+      content.append(newEventButton(close), children, calendarList);
+      return content;
+    },
   }),
 });
 ```
 
-The month shows the period the calendar shows, in every view, and follows it; a day picked moves
-the calendar there. Its title zooms out to the months and years. Your content is made once, as the
-sidebar is: the calendar's re-renders keep it.
+`render` gets the date picker as `children`, to place among your content where you like; without
+`render` the sidebar is the date picker alone, and a `render` that leaves it out has none. The date picker is at the calendar's view: days to pick a day in the day view, a week in the week
+view, months in the month view, years in the year view. It shows the period the calendar shows and
+follows it; a pick moves the calendar there. Its title zooms out. `render` is called once, as the sidebar is
+made: the calendar's re-renders keep your content, and update the month in place.
 
 | Option          | Value                                                                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`          | `"static"` (default): always beside the calendar. `"offcanvas"`: slides in over the calendar from a button at the start of the toolbar, and closes on Escape, a press beside it or a day picked. |
 | `open`          | `boolean`: a sidebar that slides in is shown at first. `setSidebarOpen()` opens and closes it.                                                           |
 | `onOpenChange`  | `(open) => void`: a sidebar that slides in was opened or closed.                                                                                         |
-| `datePicker`    | `boolean`: shows the month. Defaults to `true`.                                                                                                          |
-| `renderHeader`  | `({ close }) => string \| Node \| null`: your content above the month, e.g. a button to add an event. `close()` closes a sidebar that slides in.          |
-| `renderContent` | `({ close }) => string \| Node \| null`: your content under the month, e.g. a list of calendars.                                                         |
+| `render` | `({ children, close }) => string \| Node \| null`: the sidebar's content, with the date picker (`children`, an element) where you place it. `close()` closes a sidebar that slides in. Defaults to the date picker alone. |
 
 `--ww-sidebar-width` sets its width: 248px beside the calendar, 288px when it slides in.
 

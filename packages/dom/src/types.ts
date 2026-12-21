@@ -102,11 +102,17 @@ export interface CalendarBaseViews<TValue, TDate = Date> {
   year?: YearViewDefinition<TValue, TDate>;
 }
 
-/** What the sidebar's `renderHeader` and `renderContent` may return: content, or nothing. */
+/** What the sidebar's `render` may return: content, or nothing. */
 export type SidebarContent = EventContent | null | undefined;
 
-/** What the sidebar's content can do: close a sidebar that slides in, e.g. from a button of yours. */
-export interface SidebarActions {
+/** What `render` of the sidebar gets: the date picker, to place among your content, and `close`. */
+export interface SidebarRenderProps {
+  /**
+   * The date picker: one element, updated in place as the calendar moves. Leave it out
+   * to have none.
+   */
+  children: HTMLElement;
+  /** Closes a sidebar that slides in, e.g. from a button of yours. */
   close(): void;
 }
 
@@ -122,12 +128,12 @@ export interface SidebarOptions {
   open?: boolean;
   /** A sidebar that slides in was opened or closed. */
   onOpenChange?: (open: boolean) => void;
-  /** Shows the month to pick a date in. Defaults to `true`. */
-  datePicker?: boolean;
-  /** Your content above the month, e.g. a button to add an event. Called once, as the sidebar is made. */
-  renderHeader?: (sidebar: SidebarActions) => SidebarContent;
-  /** Your content under the month, e.g. a list of calendars. Called once, as the sidebar is made. */
-  renderContent?: (sidebar: SidebarActions) => SidebarContent;
+  /**
+   * The sidebar's content: `children` is the date picker, placed where you like among yours, e.g. a
+   * button to add an event above it and a list of calendars under it. Called once, as the sidebar
+   * is made. Defaults to the date picker alone.
+   */
+  render?: (props: SidebarRenderProps) => SidebarContent;
 }
 
 /** The sidebar of the calendar, made by `sidebar()`; `mount` is not for you to call. */
@@ -183,7 +189,7 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    */
   views: CalendarBaseViews<TValue, TDate>;
   /**
-   * A sidebar beside the calendar, made by `sidebar()`: a month to pick a date in and your
+   * A sidebar beside the calendar, made by `sidebar()`: a date picker and your
    * content. Without it there is none, and its code stays out of your bundle.
    */
   sidebar?: SidebarDefinition;

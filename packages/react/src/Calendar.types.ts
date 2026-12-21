@@ -187,7 +187,7 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      */
     views: CalendarBaseViews<TValue, TDate>;
     /**
-     * A sidebar beside the calendar, made by `sidebar()`: a month to pick a date in and your
+     * A sidebar beside the calendar, made by `sidebar()`: a date picker and your
      * content. Without it there is none, and its code stays out of your bundle.
      */
     sidebar?: SidebarDefinition;

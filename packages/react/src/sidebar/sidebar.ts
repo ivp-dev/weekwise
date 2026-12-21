@@ -3,11 +3,22 @@ import Sidebar from "../components/sidebar";
 import type { SidebarDefinition, SidebarOptions } from "./types";
 
 /**
- * The sidebar, for the `sidebar` prop: a month to pick a date in, and your content around it.
+ * The sidebar, for the `sidebar` prop: a date picker, and your content around it.
  * Without it the calendar has none, and its code stays out of your bundle.
  *
  * ```tsx
- * <Calendar sidebar={sidebar({ mode: "offcanvas", renderContent: () => <CalendarList /> })} … />
+ * <Calendar
+ *   sidebar={sidebar({
+ *     mode: "offcanvas",
+ *     render: ({ children }) => (
+ *       <>
+ *         {children}
+ *         <CalendarList />
+ *       </>
+ *     ),
+ *   })}
+ *   …
+ * />
  * ```
  */
 export function sidebar(options: SidebarOptions = {}): SidebarDefinition {

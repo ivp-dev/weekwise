@@ -1,7 +1,10 @@
 import type { ComponentType, ReactNode } from "react";
 
-/** What the sidebar's content can do: close a sidebar that slides in, e.g. from a button of yours. */
-export interface SidebarActions {
+/** What `render` of the sidebar gets: the date picker, to place among your content, and `close`. */
+export interface SidebarRenderProps {
+  /** The date picker. Leave it out to have none. */
+  children: ReactNode;
+  /** Closes a sidebar that slides in, e.g. from a button of yours. */
   close(): void;
 }
 
@@ -19,12 +22,11 @@ export interface SidebarOptions {
   defaultOpen?: boolean;
   /** A sidebar that slides in was opened or closed. */
   onOpenChange?: (open: boolean) => void;
-  /** Shows the month to pick a date in. Defaults to `true`. */
-  datePicker?: boolean;
-  /** Your content above the month, e.g. a button to add an event. */
-  renderHeader?: (sidebar: SidebarActions) => ReactNode;
-  /** Your content under the month, e.g. a list of calendars. */
-  renderContent?: (sidebar: SidebarActions) => ReactNode;
+  /**
+   * The sidebar's content: `children` is the date picker, placed where you like among yours, e.g. a
+   * button to add an event above it and a list of calendars under it. Defaults to the date picker alone.
+   */
+  render?: (props: SidebarRenderProps) => ReactNode;
 }
 
 /** The sidebar of the calendar, made by `sidebar()`; the component is not for you to call. */

@@ -1,7 +1,7 @@
 import type { CalendarDate, DateAdapter } from "@weekwise/core";
 
 import { h } from "../dom";
-import type { SidebarContent, SidebarOptions } from "../types";
+import type { SidebarOptions } from "../types";
 import type { ViewContext } from "./context";
 import { createDatePicker } from "./datePicker";
 
@@ -18,7 +18,7 @@ export interface SidebarController {
   readonly element: HTMLElement;
   /** The shade over the calendar behind a sidebar that slides in; null for a static one. */
   readonly backdrop: HTMLElement | null;
-  /** Follows the calendar: the month shows the period it shows, in its language. */
+  /** Follows the calendar: the date picker shows the period it shows, at its view's level, in its language. */
   update(ctx: ViewContext): void;
   /** Shows or hides a sidebar that slides in. */
   setOpen(open: boolean): void;
@@ -26,7 +26,7 @@ export interface SidebarController {
 }
 
 /**
- * The sidebar: the user's header, a month to pick a date in, the user's content. Static, it stays
+ * The sidebar: a date picker, placed by the user's `render` among their content. Static, it stays
  * beside the calendar; `offcanvas`, it slides in over the calendar from the toolbar's button and
  * closes on Escape, on the shade and when a date is picked.
  */
@@ -34,28 +34,27 @@ export function mountSidebar(options: SidebarOptions, host: SidebarHost): Sideba
   const offcanvas = options.mode === "offcanvas";
   const close = () => host.setOpen(false);
   let ctx: ViewContext | null = null;
-  // what the month was last opened on: it is opened again only when the calendar moves
+  // what the date picker was last opened on: it is opened again only when the calendar moves
   let shown: { key: string; dateUtils: DateAdapter<CalendarDate> } | null = null;
 
-  const picker =
-    options.datePicker === false
-      ? null
-      : createDatePicker({
-          onCommit: (date) => {
-            // the day itself, not its period's first: it stays selected in the other views
-            ctx?.setViewValue(date);
-            if (offcanvas) close();
-          },
-          onClose: () => {
-            if (offcanvas) close();
-          },
-        });
+  const picker = createDatePicker({
+    onCommit: (date) => {
+      // the day itself, not its period's first: it stays selected in the other views
+      ctx?.setViewValue(date);
+      if (offcanvas) close();
+    },
+    onClose: () => {
+      if (offcanvas) close();
+    },
+  });
+  const datePicker = h("div", { class: "ww-sidebar__picker" }, picker.element);
 
-  /** The user's content in a slot of its own, or nothing. */
-  const slot = (className: string, render: SidebarOptions["renderHeader"]) => {
-    const content: SidebarContent = render?.({ close });
-    if (content === null || content === undefined || content === "") return null;
-    return h("div", { class: className }, content);
+  /** The user's content around the date picker, or the date picker alone; nothing for an empty one. */
+  const content = () => {
+    if (!options.render) return datePicker;
+    const result = options.render({ children: datePicker, close });
+    if (result === null || result === undefined || result === "") return null;
+    return result;
   };
 
   const closeButton = offcanvas
@@ -77,9 +76,7 @@ export function mountSidebar(options: SidebarOptions, host: SidebarHost): Sideba
       },
     },
     closeButton,
-    slot("ww-sidebar__header", options.renderHeader),
-    picker && h("div", { class: "ww-sidebar__picker" }, picker.element),
-    slot("ww-sidebar__content", options.renderContent)
+    content()
   );
 
   const backdrop = offcanvas ? h("div", { class: "ww-sidebar-backdrop", onclick: close }) : null;
@@ -92,7 +89,6 @@ export function mountSidebar(options: SidebarOptions, host: SidebarHost): Sideba
       const { dateUtils, messages } = next;
       element.setAttribute("aria-label", messages.sidebar);
       closeButton?.setAttribute("aria-label", messages.closeSidebar);
-      if (!picker) return;
       const key = [
         next.view,
         dateUtils.toMillis(next.viewValue),
@@ -111,9 +107,8 @@ export function mountSidebar(options: SidebarOptions, host: SidebarHost): Sideba
           view: next.view,
           viewValue: next.viewValue,
           selectedDate: next.selectedDate,
+          // at the view's level: days for the day and week views, months, years
           startWeek: next.startWeek,
-          // the month in every view
-          level: "days",
         },
         messages,
         focus

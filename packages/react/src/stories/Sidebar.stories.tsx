@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { sidebar } from "../sidebar";
-import type { SidebarActions } from "../sidebar";
 import { COLORS, Demo, EditableCalendar, events } from "./shared";
 import type { Story } from "./shared";
 
@@ -11,8 +10,7 @@ const CALENDARS = [
   { name: "Personal", color: COLORS.amber.dot },
 ];
 
-/** The user's content of the sidebar: a button above the month and a list of calendars under it. */
-function NewEventButton({ close }: SidebarActions) {
+function NewEventButton({ close }: { close: () => void }) {
   return (
     <button
       type="button"
@@ -60,24 +58,31 @@ function CalendarList() {
   );
 }
 
-type SidebarArgs = { mode: "static" | "offcanvas"; datePicker: boolean };
+type SidebarArgs = { mode: "static" | "offcanvas" };
 
-/** A sidebar with the month and your content: beside the calendar, or sliding in from the toolbar. */
-export const Sidebar: Story<SidebarArgs> = ({ mode, datePicker }) => (
+/**
+ * A sidebar beside the calendar, or sliding in from the toolbar: `render` places the date picker
+ * (`children`) among your content, here a button above it and a list of calendars under it.
+ */
+export const Sidebar: Story<SidebarArgs> = ({ mode }) => (
   <Demo>
     <EditableCalendar
       defaultViewValue={new Date(2024, 4, 15)}
       initialEvents={events}
       sidebar={sidebar({
         mode,
-        datePicker,
-        renderHeader: (actions) => <NewEventButton {...actions} />,
-        renderContent: () => <CalendarList />,
+        render: ({ children, close }) => (
+          <>
+            <NewEventButton close={close} />
+            {children}
+            <CalendarList />
+          </>
+        ),
       })}
     />
   </Demo>
 );
-Sidebar.args = { mode: "static", datePicker: true };
+Sidebar.args = { mode: "static" };
 Sidebar.argTypes = { mode: { options: ["static", "offcanvas"], control: { type: "radio" } } };
 
 /** A sidebar that slides in, opened and closed by the page (`open` with `onOpenChange`). */
@@ -94,7 +99,17 @@ export const ControlledOffcanvas = () => {
       <EditableCalendar
         defaultViewValue={new Date(2024, 4, 15)}
         initialEvents={events}
-        sidebar={sidebar({ mode: "offcanvas", open, onOpenChange: setOpen, renderContent: () => <CalendarList /> })}
+        sidebar={sidebar({
+          mode: "offcanvas",
+          open,
+          onOpenChange: setOpen,
+          render: ({ children }) => (
+            <>
+              {children}
+              <CalendarList />
+            </>
+          ),
+        })}
       />
     </Demo>
   );

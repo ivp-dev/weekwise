@@ -3,7 +3,7 @@ export { default as Calendar } from "./Calendar";
 export { default as CalendarBase } from "./CalendarBase";
 export { dayView, monthView, weekView, yearView } from "./views";
 export { sidebar } from "./sidebar";
-export type { SidebarActions, SidebarDefinition, SidebarOptions } from "./sidebar";
+export type { SidebarRenderProps, SidebarDefinition, SidebarOptions } from "./sidebar";
 export type {
   CalendarBaseViews,
   DayViewDefinition,

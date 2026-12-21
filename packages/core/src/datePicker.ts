@@ -53,11 +53,6 @@ export interface DatePickerContext<TDate> {
   /** The day the user last picked, if the calendar keeps one. */
   selectedDate?: TDate;
   startWeek: WeekDay;
-  /**
-   * The level the picker opens at and commits at. Defaults to the view's: the sidebar's month
-   * stays at the days in every view.
-   */
-  level?: DatePickerLevel;
 }
 
 /** Where the picker is: the level, its page and the cell with the keyboard focus. */
@@ -112,11 +107,6 @@ export function getDatePickerLevel(view: CalendarView): DatePickerLevel {
   return LEVEL_OF_VIEW[view];
 }
 
-/** The level the picker of `ctx` opens and commits at: its own `level`, else the view's. */
-function homeLevel<TDate>(ctx: DatePickerContext<TDate>): DatePickerLevel {
-  return ctx.level ?? getDatePickerLevel(ctx.view);
-}
-
 /** First day of the page of `level` that holds `date`. */
 export function getDatePickerPage<TDate>(dateUtils: DateAdapter<TDate>, level: DatePickerLevel, date: TDate): TDate {
   if (level === "days") return dateUtils.getStartOfMonth(date);
@@ -158,7 +148,7 @@ function unitStart<TDate>(dateUtils: DateAdapter<TDate>, level: DatePickerLevel,
 
 /** The picker as it opens: at the view's level, on the page of the anchor, focused on it. */
 export function openDatePicker<TDate>(ctx: DatePickerContext<TDate>): DatePickerState<TDate> {
-  return stateAt(ctx.dateUtils, homeLevel(ctx), getDatePickerAnchor(ctx));
+  return stateAt(ctx.dateUtils, getDatePickerLevel(ctx.view), getDatePickerAnchor(ctx));
 }
 
 /** One page back (-1) or forward (1): a month, a year or {@link DATE_PICKER_YEARS} years. */
@@ -200,7 +190,7 @@ export function zoomInDatePicker<TDate>(
   state: DatePickerState<TDate>
 ): DatePickerState<TDate> | null {
   const child = CHILD_LEVEL[state.level];
-  if (!child || state.level === homeLevel(ctx)) return null;
+  if (!child || state.level === getDatePickerLevel(ctx.view)) return null;
   return stateAt(ctx.dateUtils, child, focusIn(ctx, child, state.focused));
 }
 
@@ -218,7 +208,7 @@ export function pickDatePicker<TDate>(
   state: DatePickerState<TDate>,
   date: TDate
 ): DatePickerPick<TDate> {
-  if (state.level === homeLevel(ctx)) {
+  if (state.level === getDatePickerLevel(ctx.view)) {
     return { type: "commit", date: unitStart(ctx.dateUtils, state.level, date) };
   }
   const child = CHILD_LEVEL[state.level];
@@ -325,21 +315,16 @@ export function getDatePickerModel<TDate>(
 
   if (level === "days") {
     const fullDate = intlFormat(dateUtils, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const grid = getMonthGrid(dateUtils, page, startWeek);
-    // the period shown as a band: a day, a week row, or the days of the month (the sidebar's
-    // month); a year would light up the whole page
-    const selected = grid.map((date) => view !== "year" && isInPeriod(ctx, date));
-    const days = grid.map((date, idx) => {
-      const isSelected = selected[idx] ?? false;
-      const column = idx % 7;
+    const days = getMonthGrid(dateUtils, page, startWeek).map((date, idx) => {
+      // only the day and week views open at the days: a day, or a week row as one band
+      const isSelected = (view === "day" || view === "week") && isInPeriod(ctx, date);
       return cell(date, String(dateUtils.getMonthDay(date)), fullDate.format(toMillis(date)), {
         isToday: isSameDay(date, today),
         isSelected,
         isOutside: !isSameMonth(date, page),
         isFocused: isSameDay(date, focused),
-        // the band's ends in its row
-        isRangeStart: isSelected && (column === 0 || !selected[idx - 1]),
-        isRangeEnd: isSelected && (column === 6 || !selected[idx + 1]),
+        isRangeStart: isSelected && (view === "day" || idx % 7 === 0),
+        isRangeEnd: isSelected && (view === "day" || idx % 7 === 6),
       });
     });
     return {

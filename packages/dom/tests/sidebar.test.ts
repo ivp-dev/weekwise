@@ -57,14 +57,19 @@ describe("sidebar", () => {
     const header = document.createElement("button");
     header.textContent = "New event";
     const { aside, pressed, day, toggle, lastValue } = mount({
-      renderHeader: () => header,
-      renderContent: () => "Calendars",
+      render: ({ children }) => {
+        const content = document.createDocumentFragment();
+        content.append(header, children, "Calendars");
+        return content;
+      },
     });
     expect(container.querySelector(".ww-calendar--sidebar")).not.toBeNull();
     expect(aside()?.getAttribute("aria-label")).toBe("Sidebar");
     expect(toggle()).toBeNull();
     expect(aside()?.contains(header)).toBe(true);
     expect(aside()?.textContent).toContain("Calendars");
+    // the month after the header, where `render` placed it
+    expect(aside()?.children[1]?.classList.contains("ww-sidebar__picker")).toBe(true);
     expect(pressed()).toEqual(["13", "14", "15", "16", "17", "18", "19"]);
 
     day("28").click();
@@ -78,9 +83,34 @@ describe("sidebar", () => {
     expect(aside()?.contains(header)).toBe(true);
   });
 
-  it("stays at the days in the month view, marking the month", () => {
-    const { pressed } = mount({}, { view: "month" });
-    expect(pressed()).toEqual(Array.from({ length: 31 }, (_, idx) => String(idx + 1)));
+  it("shows the month alone without render, and none when render leaves it out", () => {
+    expect(mount({}).aside()?.querySelector(".ww-sidebar__picker")).not.toBeNull();
+    calendar?.destroy();
+    const { aside } = mount({ render: () => "Only mine" });
+    expect(aside()?.textContent).toBe("Only mine");
+  });
+
+  it("picks at the calendar's view: a day, a month, a year", () => {
+    expect(mount({}, { view: "day" }).pressed()).toEqual(["15"]);
+    calendar?.destroy();
+
+    const month = mount({}, { view: "month" });
+    expect(month.pressed()).toEqual(["May"]);
+    month.day("Aug").click();
+    expect(month.lastValue()).toBe(new Date(2024, 7, 1).toDateString());
+    expect(month.pressed()).toEqual(["Aug"]);
+    calendar?.destroy();
+
+    const year = mount({}, { view: "year" });
+    expect(year.pressed()).toEqual(["2024"]);
+    year.day("2026").click();
+    expect(year.lastValue()).toBe(new Date(2026, 0, 1).toDateString());
+  });
+
+  it("follows a change of view", () => {
+    const { pressed } = mount({});
+    calendar?.setView("month");
+    expect(pressed()).toEqual(["May"]);
   });
 
   it("slides in from the toolbar's button and closes on Escape, the shade and a day picked", () => {
@@ -126,7 +156,7 @@ describe("sidebar", () => {
     const { aside, toggle } = mount({
       mode: "offcanvas",
       open: true,
-      renderContent: ({ close }) => {
+      render: ({ close }) => {
         const done = document.createElement("button");
         done.textContent = "Done";
         done.addEventListener("click", close);

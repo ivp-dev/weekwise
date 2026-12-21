@@ -1,19 +1,19 @@
 import type { CalendarDate } from "@weekwise/core";
 import { cx } from "@weekwise/core";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useMessages } from "../../date-localization";
 import { useEventCallback, useIsomorphicLayoutEffect } from "../../hooks";
 import CrossIcon from "../../icons/cross";
-import type { SidebarActions, SidebarOptions } from "../../sidebar/types";
+import type { SidebarOptions } from "../../sidebar/types";
 import { DatePicker } from "../date-navigator";
 
 import styles from "./Sidebar.module.css";
 
 /**
- * The sidebar: the user's header, a month to pick a date in, the user's content. Static, it stays
+ * The sidebar: a date picker, placed by the user's `render` among their content. Static, it stays
  * beside the calendar; `offcanvas`, it slides in over the calendar from the toolbar's button and
  * closes on Escape, on the shade and when a date is picked.
  */
@@ -25,7 +25,6 @@ export default function Sidebar({ options }: { options: SidebarOptions }) {
   const open = sidebar?.open ?? false;
 
   const close = useEventCallback(() => sidebar?.setOpen(false));
-  const actions = useMemo<SidebarActions>(() => ({ close }), [close]);
 
   // hidden: out of the tab order and of the accessibility tree; shown, it takes the focus. Set on
   // the element, as React 18 does not know `inert`.
@@ -52,8 +51,11 @@ export default function Sidebar({ options }: { options: SidebarOptions }) {
     if (offcanvas) close();
   };
 
-  const header = options.renderHeader?.(actions);
-  const content = options.renderContent?.(actions);
+  const datePicker = (
+    <div className={styles.root__picker}>
+      <DatePicker compact follow autoFocus={false} onCommit={handleCommit} onClose={close} />
+    </div>
+  );
 
   return (
     <>
@@ -74,13 +76,7 @@ export default function Sidebar({ options }: { options: SidebarOptions }) {
             <CrossIcon aria-hidden="true" />
           </button>
         )}
-        {header != null && header !== false && <div className={styles.root__header}>{header}</div>}
-        {options.datePicker !== false && (
-          <div className={styles.root__picker}>
-            <DatePicker compact follow level="days" autoFocus={false} onCommit={handleCommit} onClose={close} />
-          </div>
-        )}
-        {content != null && content !== false && <div className={styles.root__content}>{content}</div>}
+        {options.render ? options.render({ children: datePicker, close }) : datePicker}
       </aside>
       {offcanvas && (
         <div aria-hidden="true" className={cx(styles.backdrop, { [styles.backdrop_open]: open })} onClick={close} />

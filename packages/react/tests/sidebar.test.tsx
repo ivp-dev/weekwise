@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -42,14 +42,20 @@ describe("Sidebar", () => {
 
   it("shows the month of the period beside the calendar, and moves the calendar to a day picked", () => {
     const { aside, pressed, lastValue } = setup({
-      renderHeader: () => <button type="button">New event</button>,
-      renderContent: () => <p>Calendars</p>,
+      render: ({ children }) => (
+        <>
+          <button type="button">New event</button>
+          {children}
+          <p>Calendars</p>
+        </>
+      ),
     });
     expect(aside().getAttribute("aria-label")).toBe("Sidebar");
     // static: no button to open it
     expect(screen.queryByRole("button", { name: "Sidebar" })).toBeNull();
-    expect(within(aside()).getByText("New event")).toBeTruthy();
-    expect(within(aside()).getByText("Calendars")).toBeTruthy();
+    // the month between the user's content, where `render` placed it
+    const order = [...aside().children].map((child) => child.textContent?.slice(0, 9));
+    expect(order).toEqual(["New event", "May 2024M", "Calendars"]);
     expect(pressed()).toEqual(["13", "14", "15", "16", "17", "18", "19"]);
 
     fireEvent.click(within(aside()).getByText("28", { selector: "button" }));
@@ -63,13 +69,33 @@ describe("Sidebar", () => {
     expect(within(aside()).getByText("June 2024")).toBeTruthy();
   });
 
-  it("stays at the days in the month view, marking the month", () => {
-    const { pressed } = setup({}, "month");
-    expect(pressed()).toEqual(Array.from({ length: 31 }, (_, idx) => String(idx + 1)));
+  it("picks at the calendar's view: a day, a month, a year", () => {
+    expect(setup({}, "day").pressed()).toEqual(["15"]);
+    cleanup();
+
+    const month = setup({}, "month");
+    expect(month.pressed()).toEqual(["May"]);
+    fireEvent.click(within(month.aside()).getByText("Aug", { selector: "button" }));
+    expect(month.lastValue()).toBe(new Date(2024, 7, 1).toDateString());
+    expect(month.pressed()).toEqual(["Aug"]);
+    cleanup();
+
+    const year = setup({}, "year");
+    expect(year.pressed()).toEqual(["2024"]);
+    fireEvent.click(within(year.aside()).getByText("2026", { selector: "button" }));
+    expect(year.lastValue()).toBe(new Date(2026, 0, 1).toDateString());
   });
 
-  it("leaves the month out with datePicker false", () => {
-    const { aside } = setup({ datePicker: false, renderContent: () => "Only mine" });
+  it("follows a change of view", () => {
+    const { pressed } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    expect(pressed()).toEqual(["May"]);
+  });
+
+  it("shows the month alone without render, and none when render leaves it out", () => {
+    expect(setup().aside().textContent).toContain("May 2024");
+    cleanup();
+    const { aside } = setup({ render: () => "Only mine" });
     expect(within(aside()).queryAllByRole("button")).toEqual([]);
     expect(aside().textContent).toBe("Only mine");
   });
@@ -123,7 +149,7 @@ describe("Sidebar", () => {
               mode: "offcanvas",
               open,
               onOpenChange: setOpen,
-              renderContent: ({ close }) => (
+              render: ({ close }) => (
                 <button type="button" onClick={close}>
                   Done
                 </button>
