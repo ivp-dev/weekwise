@@ -30,8 +30,9 @@ import { createDragAndDropApi } from "@weekwise/dnd";
 import { h } from "./dom";
 import type { CalendarBaseInstance, CalendarBaseOptions, MonthDayContent } from "./types";
 import type { ViewContext } from "./views/context";
+import { createDatePickerPanel } from "./views/datePickerPanel";
 // the toolbar only: the views come from `views`, so that a bundle has only those given
-import { renderToolbar } from "./views/toolbar";
+import { renderDateHeading, renderDateNavigator, renderToolbar } from "./views/toolbar";
 
 /** The views given, by name in the order of the tabs. */
 const namesOf = (views: Partial<Record<CalendarView, unknown>>) => getViewList((name) => views[name] !== undefined);
@@ -70,6 +71,10 @@ export function createCalendarBase<TValue, TDate = Date>(
   let destroyed = false;
 
   const root = h("div", { class: "ww-calendar" });
+  // made once: a re-render replaces what is inside them, and the page's column beside them keeps its focus
+  const head = h("div", { class: "ww-calendar__head" });
+  const body = h("div", { class: "ww-calendar__body" });
+  root.append(head, body);
   container.append(root);
   // events are dragged by the pointer, as in the React calendar: a touch after a long press. A
   // store of the page shares the drags with it.
@@ -97,6 +102,46 @@ export function createCalendarBase<TValue, TDate = Date>(
           render();
         });
   resizeObserver?.observe(root);
+
+  // The page's date navigator (`renderDateNavigator` option): made once, kept across re-renders.
+  // Its parts follow the calendar.
+  let dateNavigator: { render: CalendarBaseOptions<TValue, TDate>["renderDateNavigator"]; nodes: Node[] } | null = null;
+  let followers: ((ctx: ViewContext) => void)[] = [];
+
+  /** Makes the page's date navigator of `render` in place of the one there, or takes it away. */
+  function mountDateNavigator(render: CalendarBaseOptions<TValue, TDate>["renderDateNavigator"]) {
+    if (dateNavigator?.render === render) return;
+    followers = [];
+    if (!render) {
+      dateNavigator = null;
+      return;
+    }
+    const result = render({
+      dateNavigator: ({ picker = true } = {}) => {
+        const element = h("div", { class: "ww-navigator" });
+        // made anew with the calendar's toolbar, as the default one
+        followers.push((ctx) =>
+          element.replaceChildren(...(picker ? renderDateNavigator(ctx) : renderDateHeading(ctx)).childNodes)
+        );
+        return element;
+      },
+      datePicker: (pickerOptions) => {
+        const panel = createDatePickerPanel(pickerOptions);
+        followers.push((ctx) => panel.update(ctx));
+        return panel.element;
+      },
+    });
+    const nodes =
+      result === null || result === undefined || result === ""
+        ? []
+        : typeof result === "string"
+          ? [document.createTextNode(result)]
+          : // a fragment's nodes, to put in each new toolbar
+            result instanceof DocumentFragment
+            ? [...result.childNodes]
+            : [result];
+    dateNavigator = { render, nodes };
+  }
 
   /** `startWeek` option, else the first day of the week of the adapter's locale. */
   function startWeek() {
@@ -296,10 +341,9 @@ export function createCalendarBase<TValue, TDate = Date>(
       active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
 
     root.classList.toggle("ww-calendar--disabled", ctx.disabled);
-    root.replaceChildren(
-      h("div", { class: "ww-calendar__head" }, renderToolbar(ctx)),
-      h("div", { class: "ww-calendar__body" }, renderView(ctx))
-    );
+    head.replaceChildren(renderToolbar(ctx, dateNavigator?.nodes));
+    body.replaceChildren(renderView(ctx));
+    for (const follow of followers) follow(ctx);
 
     const scroller = root.querySelector("[data-ww-scroll]");
     if (scroller) scroller.scrollTop = scrollTop;
@@ -308,6 +352,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     }
   }
 
+  mountDateNavigator(options.renderDateNavigator);
   render();
 
   /** The active view, which is among `views`. */
@@ -347,6 +392,7 @@ export function createCalendarBase<TValue, TDate = Date>(
         viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek(), selectedDate);
       }
       view = nextView;
+      if ("renderDateNavigator" in partial) mountDateNavigator(options.renderDateNavigator);
       render();
     },
     setView,

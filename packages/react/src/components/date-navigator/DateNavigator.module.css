@@ -17,7 +17,12 @@
   transition: background-color 0.15s;
 }
 
-.root__toggle:hover,
+/* the heading alone (`picker={false}`) */
+.root__toggle_static {
+  cursor: default;
+}
+
+.root__toggle:not(.root__toggle_static):hover,
 .root__toggle[aria-expanded="true"] {
   background-color: light-dark(rgba(24, 24, 27, 0.06), rgba(255, 255, 255, 0.08));
 }

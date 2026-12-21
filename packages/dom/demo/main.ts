@@ -155,7 +155,53 @@ const options: CalendarOptions<DemoEvent> = {
     calendar.update({ items: events });
   },
   onChangeView: (view) => log.push({ type: "view", view }),
+  // `?sidebar`: the heading alone, and the date picker in a column beside the calendar;
+  // `?sidebar=offcanvas`: a button before the heading, and the date picker in a drawer
+  renderDateNavigator: params.has("sidebar")
+    ? ({ dateNavigator, datePicker }) => {
+        const offcanvas = params.get("sidebar") === "offcanvas";
+        const drawer = document.createElement("dialog");
+        const close = () => drawer.close();
+        // the date picker between a button and a list of calendars
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "demo-new-event";
+        button.textContent = "New event";
+        button.addEventListener("click", () => {
+          close();
+          calendar.setView("day");
+        });
+        const list = document.createElement("div");
+        list.className = "demo-calendars";
+        list.innerHTML =
+          "<span>Calendars</span>" +
+          ["Work", "Team", "Personal"].map((name) => `<label><input type="checkbox" checked> ${name}</label>`).join("");
+        sidebarPanel.append(button, datePicker({ compact: true, onPick: close }), list);
+        if (!offcanvas) return dateNavigator({ picker: false });
+
+        // a <dialog>: closes on Escape, a press beside it and a date picked
+        drawer.className = "demo-drawer";
+        drawer.setAttribute("aria-label", "Calendars");
+        drawer.append(sidebarPanel);
+        drawer.addEventListener("click", (event) => {
+          if (event.target === drawer) close();
+        });
+        sidebarPanel = drawer;
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "demo-menu";
+        open.setAttribute("aria-label", "Calendars");
+        open.textContent = "☰";
+        open.addEventListener("click", () => drawer.showModal());
+        const content = document.createDocumentFragment();
+        content.append(open, dateNavigator());
+        return content;
+      }
+    : undefined,
 };
+
+// the page's column, or its drawer: put in the calendar's element, for its theme and font
+let sidebarPanel: HTMLElement = Object.assign(document.createElement("aside"), { className: "demo-sidebar" });
 
 const container = document.getElementById("calendar")!;
 const calendar = params.has("year")
@@ -164,5 +210,7 @@ const calendar = params.has("year")
       views: { day: dayView(), week: weekView(), month: monthView(), year: yearView() },
     })
   : createCalendar<DemoEvent>(container, options);
+
+if (params.has("sidebar")) calendar.element.prepend(sidebarPanel);
 
 Object.assign(window, { calendar });

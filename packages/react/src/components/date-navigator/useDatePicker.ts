@@ -22,13 +22,18 @@ export type UseDatePickerParams = {
   onCommit: (date: CalendarDate) => void;
   /** Escape at the view's own level. */
   onClose: () => void;
+  /**
+   * Opens again on the calendar's period whenever it moves: a picker that stays mounted, as the
+   * sidebar's month. One mounted when it opens shows what it was opened on.
+   */
+  follow?: boolean;
 };
 
 /**
  * The date picker's state over the model of `@weekwise/core`: the picker opens at the calendar
  * view's level, pages, zooms and moves its focus by keyboard. Mount it when the picker opens.
  */
-export default function useDatePicker({ autoFocus, onCommit, onClose }: UseDatePickerParams) {
+export default function useDatePicker({ autoFocus, onCommit, onClose, follow = false }: UseDatePickerParams) {
   const { view, viewValue, selectedDate, startWeek } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
 
@@ -43,6 +48,17 @@ export default function useDatePicker({ autoFocus, onCommit, onClose }: UseDateP
   const focusedCellRef = useRef<HTMLButtonElement | null>(null);
   // set with a state that must move the focus to its focused cell (keyboard, or the cell replaced)
   const focusRequest = useRef(autoFocus);
+
+  // the calendar moved: the picker shows its new period; a day picked from the keyboard keeps the
+  // focus on the grid, on the day now shown
+  const shownCtx = useRef(pickerCtx);
+  useIsomorphicLayoutEffect(() => {
+    if (!follow || shownCtx.current === pickerCtx) return;
+    shownCtx.current = pickerCtx;
+    const cell = focusedCellRef.current;
+    focusRequest.current = cell !== null && cell === cell.ownerDocument.activeElement;
+    setState(openDatePicker(pickerCtx));
+  }, [follow, pickerCtx]);
 
   useIsomorphicLayoutEffect(() => {
     if (!focusRequest.current) return;

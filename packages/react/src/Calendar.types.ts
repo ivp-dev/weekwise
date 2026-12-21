@@ -192,6 +192,12 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * view the switch is hidden. The tabs always go day, week, month, year.
      */
     views: CalendarBaseViews<TValue, TDate>;
+    /**
+     * In place of the toolbar's date navigator (the period's heading with the date picker in a
+     * popover): your content, built from `DateNavigator` and `DatePicker`, e.g. the heading alone
+     * with the date picker in a column beside the calendar or in a drawer of yours.
+     */
+    renderDateNavigator?: () => ReactNode;
     pointerPreviewFormat?: (from: TDate, to: TDate) => ReactNode;
     onChangeView?: (view: CalendarView) => void;
     onChangeViewValue?: (viewValue: TDate, currentView: CalendarView) => void;

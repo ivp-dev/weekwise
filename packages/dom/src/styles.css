@@ -135,7 +135,12 @@
     transition: background-color 0.15s;
   }
 
-  .ww-calendar .ww-navigator__toggle:hover,
+  /* the heading alone (`dateNavigator({ picker: false })`) */
+  .ww-navigator__toggle--static {
+    cursor: default;
+  }
+
+  .ww-calendar .ww-navigator__toggle:not(.ww-navigator__toggle--static):hover,
   .ww-calendar .ww-navigator__toggle[aria-expanded="true"] {
     background-color: light-dark(rgba(24, 24, 27, 0.06), rgba(255, 255, 255, 0.08));
   }
@@ -334,7 +339,8 @@
       0 12px 32px rgba(24, 24, 27, 0.12);
   }
 
-  .ww-popover :where(button) {
+  /* the date picker's buttons, also in a drawer of the page's */
+  :is(.ww-popover, .ww-date-picker-panel) :where(button) {
     font: inherit;
     color: inherit;
     background: none;
@@ -375,7 +381,7 @@
     white-space: nowrap;
   }
 
-  .ww-popover .ww-popover__title[aria-disabled="true"] {
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__title[aria-disabled="true"] {
     cursor: default;
   }
 
@@ -438,7 +444,7 @@
   }
 
   @media (hover: hover) {
-    .ww-popover .ww-popover__nav:hover {
+    :is(.ww-popover, .ww-date-picker-panel) .ww-popover__nav:hover {
       background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
       color: var(--ww-text, light-dark(#18181b, #f4f4f5));
     }
@@ -465,37 +471,40 @@
     }
   }
 
-  .ww-popover .ww-popover__cell--outside {
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__cell--outside {
     color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
     font-weight: 400;
   }
 
   /* The open period is a band: a day, a week row, a month or a year. */
-  .ww-popover .ww-popover__cell--selected,
-  .ww-popover .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--selected {
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__cell--selected,
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--selected {
     border-radius: 0;
     background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
     color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
     font-weight: 600;
   }
 
-  .ww-popover .ww-popover__cell--range-start,
-  .ww-popover .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--range-start {
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__cell--range-start,
+  :is(.ww-popover, .ww-date-picker-panel)
+    .ww-popover__days--week
+    .ww-popover__week:hover
+    .ww-popover__cell--range-start {
     border-top-left-radius: 10px;
     border-bottom-left-radius: 10px;
   }
 
-  .ww-popover .ww-popover__cell--range-end,
-  .ww-popover .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--range-end {
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__cell--range-end,
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__days--week .ww-popover__week:hover .ww-popover__cell--range-end {
     border-top-right-radius: 10px;
     border-bottom-right-radius: 10px;
   }
 
-  .ww-popover .ww-popover__unit.ww-popover__cell--selected {
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__unit.ww-popover__cell--selected {
     border-radius: 12px;
   }
 
-  .ww-popover .ww-popover__cell--today {
+  :is(.ww-popover, .ww-date-picker-panel) .ww-popover__cell--today {
     color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
     font-weight: 700;
   }
@@ -514,6 +523,73 @@
 
   .ww-popover__unit.ww-popover__cell--today::after {
     bottom: 9px;
+  }
+
+  /* ------------------------------------------------- the page's column */
+  /*
+   * An element of the page's in the calendar's (e.g. a column with the date picker of
+   * `renderDateNavigator`) is a column beside the toolbar and the body, as tall as the calendar.
+   */
+  .ww-calendar:has(> :not(.ww-calendar__head, .ww-calendar__body, dialog, [popover])) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .ww-calendar > :is(.ww-calendar__head, .ww-calendar__body) {
+    grid-column: 2;
+  }
+
+  /* no weight, so the page's rules win */
+  :where(.ww-calendar > :not(.ww-calendar__head, .ww-calendar__body, dialog, [popover])) {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: var(--ww-sidebar-width, 248px);
+    min-height: 0;
+    margin-inline-end: 16px;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  /* the date picker of `datePicker({ compact: true })`: its grid smaller, its title before the arrows */
+  .ww-date-picker-panel--compact .ww-popover__header {
+    gap: 2px;
+    margin-bottom: 4px;
+  }
+
+  .ww-date-picker-panel--compact .ww-popover__title {
+    order: -1;
+    margin-right: auto;
+    height: 32px;
+    padding: 0 8px;
+    margin-left: -8px;
+    font-size: 14px;
+  }
+
+  .ww-date-picker-panel--compact .ww-popover__nav {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .ww-date-picker-panel--compact .ww-popover__days,
+  .ww-date-picker-panel--compact .ww-popover__units {
+    height: 212px;
+  }
+
+  .ww-date-picker-panel--compact .ww-popover__weekday {
+    padding: 4px 0;
+    font-size: 10.5px;
+  }
+
+  .ww-date-picker-panel--compact .ww-popover__day {
+    height: 30px;
+    font-size: 12.5px;
+  }
+
+  .ww-date-picker-panel--compact .ww-popover__cell--today::after {
+    bottom: 3px;
   }
 
   /* ---------------------------------------------------- day / week view */

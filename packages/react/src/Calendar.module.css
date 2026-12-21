@@ -31,6 +31,33 @@
   cursor: pointer;
 }
 
+/*
+ * An element of the page's in the calendar's (e.g. a column with the date picker, put there with a
+ * portal) is a column beside the toolbar and the body, as tall as the calendar.
+ */
+.root:has(> :not(.root__head, .root__body, dialog, [popover])) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 0;
+}
+
+.root > .root__head,
+.root > .root__body {
+  grid-column: 2;
+}
+
+/* no weight, so the page's rules win */
+:where(.root > :not(.root__head, .root__body, dialog, [popover])) {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  width: var(--ww-sidebar-width, 248px);
+  min-height: 0;
+  margin-inline-end: 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
 .root__head {
   flex-grow: 0;
 }

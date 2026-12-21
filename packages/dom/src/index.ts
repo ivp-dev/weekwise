@@ -27,6 +27,10 @@ export type {
   ExternalDrop,
   MonthDayContent,
   MonthViewOptions,
+  DateNavigatorContent,
+  DateNavigatorOptions,
+  DateNavigatorRenderProps,
+  DatePickerOptions,
   YearViewOptions,
 } from "./types";
 export {

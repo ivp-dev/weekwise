@@ -25,6 +25,7 @@ const calendar = createCalendar<Event>(element, options);
 | `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
+| `renderDateNavigator` | `({ dateNavigator, datePicker }) => Node \| string \| null` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see Date navigator). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
 | `viewValue` | `Date` | Visible date (defaults to today). |
 | `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
@@ -134,6 +135,54 @@ the tab order, today or 1 January; the arrow keys move between days.
 | ------------ | --------------------------------------------------------------------------------------------------------- |
 | `renderDay`  | `(date, items) => string | Node | null`: the mark under a day's number in place of the dot, e.g. a count. Called for every day; gets the events that touch it. |
 | `onDayClick` | `(date) => void`: a day was clicked, or Enter or Space was pressed on it, in place of opening it.         |
+
+## Date navigator
+
+The toolbar's date navigator is the period's heading, a button with the date picker in a popover.
+`renderDateNavigator` puts your content in its place, built from the calendar's parts it gets:
+`dateNavigator()` (the heading, with its popover or alone with `{ picker: false }`) and
+`datePicker()` (the date picker, always open). Each is an element that follows the calendar: the
+date picker is at its view (days to pick a day in the day view, a week in the week view, months in
+the month view, years in the year view), shows the period it shows, and a pick moves the calendar
+there. Its title zooms out. `renderDateNavigator` is called once, as the calendar is made: the
+calendar's re-renders keep your content, and update the parts in place.
+
+A sidebar: the heading alone, and the date picker in a column of yours, put in the calendar's
+element (`calendar.element`). There it is a column beside the calendar, as tall as it, with its
+theme and font.
+
+```ts
+import { createCalendar } from "@weekwise/dom";
+
+const column = document.createElement("aside");
+
+const calendar = createCalendar<Event>(element, {
+  adapter,
+  items: events,
+  renderDateNavigator: ({ dateNavigator, datePicker }) => {
+    column.append(newEventButton, datePicker({ compact: true }), calendarList);
+    return dateNavigator({ picker: false });
+  },
+});
+calendar.element.prepend(column);
+```
+
+A sidebar that slides in: return a button of yours with `dateNavigator()` (a `DocumentFragment`),
+and put `datePicker({ compact: true, onPick: close })` in a drawer of yours (e.g. a `<dialog>`) in
+the calendar's element.
+
+| Option of `dateNavigator()` | Value                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `picker`                    | `boolean`: opens the date picker in a popover. `false`: the heading alone. Defaults to `true`. |
+
+| Option of `datePicker()` | Value                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| `compact`                | `boolean`: smaller, its title before the arrows, e.g. for a column. Defaults to `false`.     |
+| `onPick`                 | `() => void`: a date was picked, after the calendar moved there, e.g. to close your drawer. |
+
+An element of yours in the calendar's element is `--ww-sidebar-width` wide (248px) with 16px after
+it; the calendar's rules for it have no weight, so a width or margin of yours wins. A `<dialog>` or
+a `[popover]` takes no column.
 
 ## Instance
 
