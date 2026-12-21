@@ -6,7 +6,7 @@ import { cx } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useMessages } from "../../date-localization";
-import { useGlobalListeners } from "../../hooks";
+import { usePointerDownOutside } from "../../hooks";
 import ChevronIcon from "../../icons/chevron";
 import Portal from "../../portal";
 import type { CalendarView } from "../../Calendar.types";
@@ -22,7 +22,6 @@ export type ViewSelectProps = { className?: string };
 export default function ViewSelect({ className }: ViewSelectProps) {
   const { view, views, changeView } = useCalendarContext();
   const messages = useMessages();
-  const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
   const id = useId();
 
   const [open, setOpen] = useState(false);
@@ -56,18 +55,11 @@ export default function ViewSelect({ className }: ViewSelectProps) {
     if (open) optionRefs.current.get(active)?.focus();
   }, [open, active]);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      const reference = refs.reference.current;
-      const inside =
-        (reference instanceof Node && reference.contains(target)) || refs.floating.current?.contains(target);
-      if (!inside) setOpen(false);
-    };
-    addGlobalListener(document, "pointerdown", handlePointerDown);
-    return () => removeGlobalListener(document, "pointerdown", handlePointerDown);
-  }, [addGlobalListener, open, refs.floating, refs.reference, removeGlobalListener]);
+  usePointerDownOutside(
+    open,
+    () => [refs.reference.current, refs.floating.current],
+    () => setOpen(false)
+  );
 
   const handleToggleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {

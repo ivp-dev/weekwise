@@ -1,10 +1,10 @@
 import type { CalendarDate } from "@weekwise/core";
 import { autoUpdate, flip, offset, shift, useFloating } from "@floating-ui/react-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
-import { useGlobalListeners } from "../../hooks";
+import { usePointerDownOutside } from "../../hooks";
 import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
@@ -34,7 +34,6 @@ export default function DateNavigator({
   // `focus`: opened from the keyboard, the picker's grid takes the focus
   const [open, setOpen] = useState<{ focus: boolean } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
 
   const { refs, floatingStyles } = useFloating({
     placement: "bottom",
@@ -48,22 +47,11 @@ export default function DateNavigator({
     if (returnFocus && reference instanceof HTMLElement) reference.focus({ preventScroll: true });
   };
 
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      const isInside = rootRef.current?.contains(target) || refs.floating.current?.contains(target);
-      if (!isInside) {
-        setOpen(null);
-      }
-    };
-
-    addGlobalListener(document, "pointerdown", handlePointerDown);
-    return () => removeGlobalListener(document, "pointerdown", handlePointerDown);
-  }, [addGlobalListener, open, refs.floating, removeGlobalListener]);
+  usePointerDownOutside(
+    Boolean(open),
+    () => [rootRef.current, refs.floating.current],
+    () => setOpen(null)
+  );
 
   const heading = useMemo(
     () => (renderHeading ? renderHeading(viewValue, view) : getViewHeading(dateUtils, view, viewValue, startWeek)),
