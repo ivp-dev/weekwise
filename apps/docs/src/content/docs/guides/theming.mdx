@@ -11,6 +11,29 @@ import Demo from "../../../components/Demo.astro";
 Import the package stylesheet, then adjust it at the level you need. Both UI packages use the
 same variables.
 
+## Ready themes
+
+Besides the default indigo, each UI package ships three themes. Import one next to the
+stylesheet and put its class on the calendar's container or any element around it:
+
+```ts
+import "@weekwise/react/styles.css"; // or @weekwise/dom
+import "@weekwise/react/themes/fjord.css";
+```
+
+```html
+<div class="ww-theme-fjord">…the calendar…</div>
+```
+
+| Theme | Class | Look |
+| --- | --- | --- |
+| Fjord | `ww-theme-fjord` | cool slate, teal accent; light and dark |
+| Paper | `ww-theme-paper` | warm paper, terracotta accent, dark green all-day events; light and dark |
+| Midnight | `ww-theme-midnight` | dark with a lavender accent, whatever the page's `color-scheme` |
+
+A theme only sets the variables below, in the `weekwise` cascade layer, so your own variables
+still win over it: `.ww-theme-fjord { --ww-now: #f97316; }` changes just the "now" line.
+
 ## 1. Theme variables
 
 Set them on the container or `:root`:

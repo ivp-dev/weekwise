@@ -19,6 +19,9 @@ import {
   type CalendarView,
   type Recurrence,
 } from "../src";
+import "../../core/themes/fjord.css";
+import "../../core/themes/paper.css";
+import "../../core/themes/midnight.css";
 
 type DemoEvent = {
   id: string;
@@ -32,7 +35,8 @@ type DemoEvent = {
 
 // Query parameters configure the demo for e2e tests: ?view=month&timeFrame&static&disabled&empty&locale=ru,
 // ?year for every view with the year (createCalendarBase), ?allDay for all-day events in a row
-// above the timeline, ?recurring for Gym every day at 07:00 from three days ago, but tomorrow
+// above the timeline, ?recurring for Gym every day at 07:00 from three days ago, but tomorrow,
+// ?theme=fjord|paper|midnight for a ready theme
 const params = new URLSearchParams(location.search);
 
 const at = (dayOffset: number, hour: number, minute = 0) => {
@@ -78,6 +82,15 @@ Object.assign(window, { __weekwiseLog: log });
 const locales = { "en-GB": enGB, "en-US": enUS, ru, de, fr, "zh-CN": zhCN };
 type LocaleCode = keyof typeof locales;
 const adapterFor = (code: string) => new DateFnsAdapter({ locale: locales[code as LocaleCode] ?? enGB });
+
+/** A theme class on the body: the calendar and the page around it take its colours. */
+const themeSelect = document.getElementById("theme") as HTMLSelectElement;
+const applyTheme = () => {
+  document.body.className = themeSelect.value ? `ww-theme-${themeSelect.value}` : "";
+};
+themeSelect.value = params.get("theme") ?? "";
+applyTheme();
+themeSelect.addEventListener("change", applyTheme);
 
 const languageSelect = document.getElementById("language") as HTMLSelectElement;
 languageSelect.value = params.get("locale") ?? "en-GB";

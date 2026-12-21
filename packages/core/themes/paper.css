@@ -1,0 +1,32 @@
+/*
+ * Paper: warm paper with a terracotta accent and dark green all-day events. Light and dark,
+ * after the page's color-scheme. Put the class on the calendar's container or any element
+ * around it:
+ *   <div class="ww-theme-paper">…</div>
+ * In the `weekwise` layer, so your own variables still win.
+ */
+@layer weekwise {
+  .ww-theme-paper {
+    --ww-accent: light-dark(#c2532d, #f08a5d);
+    --ww-accent-soft: light-dark(#fbeadf, #3a2219);
+    --ww-now: light-dark(#b42318, #ff6b5b);
+    --ww-border: light-dark(#ebe4d8, #332d25);
+    --ww-border-soft: light-dark(#f4efe6, #29241e);
+    --ww-control-border: light-dark(#e2d9cb, #3d362c);
+    --ww-muted: light-dark(#6e665a, #a89f90);
+    --ww-text: light-dark(#23201b, #f0ebe2);
+    --ww-bg: light-dark(#fffcf7, #1d1a16);
+    --ww-surface: light-dark(#f3efe8, #141210);
+    --ww-bg-muted: light-dark(#f8f3ea, #181512);
+    --ww-bg-blocked: light-dark(#f8f3ea, #181512);
+    --ww-today-bg: light-dark(#fff6ec, #251f19);
+    --ww-event-bg: light-dark(#fbeadf, #3a2219);
+    --ww-event-border: light-dark(#f0d2bf, #5a3324);
+    --ww-event-text: light-dark(#8f3b1d, #f6c3a8);
+    --ww-all-day-bg: light-dark(#2f4a3a, #3e6a51);
+    --ww-all-day-text: light-dark(#fdfaf3, #f3f8f4);
+    --ww-spotlight: light-dark(rgba(194, 83, 45, 0.08), rgba(240, 138, 93, 0.12));
+    --ww-preview-bg: light-dark(#23201b, #f0ebe2);
+    --ww-preview-text: light-dark(#fffcf7, #1d1a16);
+  }
+}

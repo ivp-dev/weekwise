@@ -229,6 +229,14 @@ The hour column is 64px wide, enough for 12-hour locales (`en-US`, `zh-CN`); cha
 Styles are opt-in: import `@weekwise/dom/styles.css`, or skip it and write your own.
 There are three levels of customization.
 
+**Ready themes.** Besides the default indigo, the package ships Fjord (cool slate, teal),
+Paper (warm paper, terracotta) and Midnight (always dark, lavender). Import one and put its
+class on the calendar's container or any element around it; your own variables still win:
+
+```ts
+import "@weekwise/dom/themes/fjord.css"; // .ww-theme-fjord; also paper, midnight
+```
+
 **1. Theme variables.** Set them on the container (or `:root`):
 
 ```css
