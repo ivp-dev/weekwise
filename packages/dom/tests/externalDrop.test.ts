@@ -343,7 +343,7 @@ describe("events dragged out", () => {
     expect(drawn()).toEqual([]);
   });
 
-  it("refuses an event of another calendar on a day of the month when a day it reaches is disabled", () => {
+  it("draws blocked and refuses an event of another calendar on a day of the month when a day it reaches is disabled", () => {
     // Thursday 22:00 to Friday 02:00
     const night: Item = { id: "n", title: "Deploy", start: new Date(2024, 4, 16, 22), end: new Date(2024, 4, 17, 2) };
     const { other, onExternalDrop } = besideMonth(
@@ -357,9 +357,12 @@ describe("events dragged out", () => {
     // over 1 May it would reach the disabled 2 May
     pointer("pointerdown", $(".ww-event[data-key='n'] .ww-event__content"), 350, 22 * 60 + 10);
     pointer("pointermove", document, 2025, 2005);
-    expect(other.querySelector(".ww-month__event[data-external]")).toBeNull();
+    const bars = [...other.querySelectorAll(".ww-month__event[data-external]")];
+    expect(bars.length).toBeGreaterThan(0);
+    expect(bars.every((bar) => bar.classList.contains("ww-month__event--blocked"))).toBe(true);
     pointer("pointerup", document, 2025, 2005);
     expect(onExternalDrop).not.toHaveBeenCalled();
+    expect(other.querySelector(".ww-month__event[data-external]")).toBeNull();
   });
 
   it("keeps the length of an event of another calendar dropped on the timeline, and where it was grabbed", () => {

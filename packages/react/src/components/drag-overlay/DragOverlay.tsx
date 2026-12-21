@@ -41,10 +41,11 @@ export type DragOverlayProps<TTarget = unknown> = HTMLAttributes<HTMLDivElement>
   /** Height of a minute in pixels, to read the overlay transform as minutes for the preview. */
   pxPerMinute?: number;
   /**
-   * The view draws a timed event across midnight itself, in every day it reaches (the timeline,
-   * see useTimelineDrop): the overlay leaves such an event out.
+   * The events the view draws itself where they would land, which the overlay leaves out: a timed
+   * event across midnight, in every day it reaches (the timeline, see useTimelineDrop), or every
+   * event (the month, see useMonthDrop).
    */
-  drawsAcrossDays?: boolean;
+  drawsEvents?: "acrossDays" | "all";
   /**
    * Where the dragged event would be over the day `target` (its drop target's data), the
    * overlay at `transform`: the event's content shows that time. Read from the drag's own item.
@@ -59,7 +60,7 @@ export type DragOverlayProps<TTarget = unknown> = HTMLAttributes<HTMLDivElement>
 export default function DragOverlay<TTarget = unknown>({
   showPreview = true,
   pxPerMinute = 1,
-  drawsAcrossDays = false,
+  drawsEvents,
   getPreview,
   ...props
 }: DragOverlayProps<TTarget>) {
@@ -102,12 +103,13 @@ export default function DragOverlay<TTarget = unknown>({
     return eventMap.get(key) ?? null;
   }, [eventPayload, eventMap]);
   const eventValue = dragged?.value ?? null;
-  // An event across midnight is drawn by the timeline, in every day it reaches (see useTimelineDrop).
-  const acrossDays = useMemo(() => {
-    if (!drawsAcrossDays || !dragged || dragged.allDay) return false;
+  // The view draws the event itself: an event across midnight in every day it reaches, or every one.
+  const drawnByView = useMemo(() => {
+    if (drawsEvents === "all") return true;
+    if (drawsEvents !== "acrossDays" || !dragged || dragged.allDay) return false;
     const from = toDayMinutes(dateUtils, dragged.date, dragged.date);
     return isMultiDayRange([from, from + dragged.duration]);
-  }, [dateUtils, dragged, drawsAcrossDays]);
+  }, [dateUtils, dragged, drawsEvents]);
   // what the event becomes where it is: the row of all-day events or the timeline say, else it stays
   const dropAllDay = (dropData as { allDay?: boolean } | undefined)?.allDay;
   const allDay = dropAllDay ?? dragged?.allDay ?? false;
@@ -135,7 +137,7 @@ export default function DragOverlay<TTarget = unknown>({
   useIsomorphicLayoutEffect(() => {
     if (isDragging) {
       droppedRef.current = canDrop;
-      if (dropData && source && !acrossDays) {
+      if (dropData && source && !drawnByView) {
         lastRef.current = { transform, source, eventValue, allDay, occurrence: dragged?.occurrence };
         setIsPlaced(true);
         setReturning(null);
@@ -192,7 +194,7 @@ export default function DragOverlay<TTarget = unknown>({
 
   // over the row of all-day events, the row shows where the event goes; over a target of the page
   // or of another calendar that takes it, that target shows it
-  if (!isPlaced || acrossDays || dropAllDay === true || (canDrop && !dropData)) {
+  if (!isPlaced || drawnByView || dropAllDay === true || (canDrop && !dropData)) {
     return null;
   }
 

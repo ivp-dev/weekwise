@@ -4,23 +4,16 @@ import type { HTMLAttributes, PointerEvent, RefObject } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMove } from "../../hooks";
-import type { MoveTransform } from "../../hooks/useMoveTransform";
-import useMoveTransform from "../../hooks/useMoveTransform";
-import useRect from "../../hooks/useRect";
-import { cx, MONTH_WEEK_GEOMETRY, type MonthBar } from "@weekwise/core";
+import { cx, type MonthBar } from "@weekwise/core";
 
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarDateUtils } from "../../date-localization";
-import { useCalendarViewportContext } from "../../contexts/CalendarViewportContext";
 
 import { cssVariables } from "./MonthView.utils";
 import type { MonthResizeActions, MonthResizeEdge } from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
-
-/** Horizontal margin of a bar in its day (`.root__event`). */
-const BAR_INSET = 6;
 
 export type MonthViewEventProps = HTMLAttributes<HTMLDivElement> & {
   /** The event's bar in this week: its days and lane. */
@@ -65,68 +58,18 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   const { disabled, eventDragItems } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
-  const { viewportRef } = useCalendarViewportContext();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   // the day under the pointer when the bar was pressed: a multi-day event moves by the
   // days it is dragged, by whichever of its days it was grabbed
   const grabbedDayRef = useRef<CalendarDate | null>(null);
 
-  const { attributes, isDragging, overElement, register, setOverlayTransform } = useDragAndDrop(
-    ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
-      const isDragging = isActive(rootRef.current);
-      const [overElement] = isDragging ? ([...droppable.dropTargets].pop() ?? [null]) : [null];
-
-      return {
-        attributes: draggable.attributes,
-        isDragging,
-        overElement,
-        register: registerDragSource,
-        setOverlayTransform: setTransform,
-      };
-    }
-  );
-
-  const overDayRect = useRect(isDragging ? overElement : null);
-
-  const [{ transform, context }, actions] = useMoveTransform({
-    autoScrollEnabled: false,
-    activeNode: () => rootRef.current,
-    containerNode: () => viewportRef.current,
-    modifiers: [
-      function overlayTransformModifier({ activeNodeRect, containerNodeRect, transform, translate, initialTranslate }) {
-        if (!containerNodeRect || !activeNodeRect || !overDayRect) {
-          return transform;
-        }
-
-        transform.x = translate.x + initialTranslate.x - containerNodeRect.left;
-        transform.y = translate.y + initialTranslate.y - containerNodeRect.top;
-
-        // in the target day, inset like a bar; vertically it follows the pointer, kept
-        // inside the day below its number, so it moves into other weeks too
-        transform.left = overDayRect.left - containerNodeRect.left + BAR_INSET;
-        transform.width = overDayRect.width - 2 * BAR_INSET;
-        transform.height = activeNodeRect.height;
-        const top = activeNodeRect.top + translate.y;
-        const minTop = overDayRect.top + MONTH_WEEK_GEOMETRY.header;
-        const maxTop = overDayRect.top + overDayRect.height - activeNodeRect.height;
-        transform.top = Math.max(minTop, Math.min(top, maxTop)) - containerNodeRect.top;
-
-        return transform;
-      },
-    ],
-  });
-
-  // Away from every day the overlay keeps its last place: the transform has no day to fit in.
-  const syncTransform = useEventCallback((transform: MoveTransform) => {
-    if (context === "overlay" && overElement) {
-      setOverlayTransform(transform);
-    }
-  });
-
-  useEffect(() => {
-    syncTransform(transform);
-  }, [syncTransform, transform]);
+  const { attributes, isDragging, register } = useDragAndDrop(({ registerDragSource, draggable, isActive }) => ({
+    attributes: draggable.attributes,
+    // the view draws it where it would land (see useMonthDrop): the bar stays, dimmed
+    isDragging: isActive(rootRef.current),
+    register: registerDragSource,
+  }));
 
   const getDragItems = useEventCallback(() => {
     const day = grabbedDayRef.current ?? weekDays[eventData.column];
@@ -145,20 +88,11 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
     return register(rootRef.current, {
       getItems: getDragItems,
-      onDragStart(e) {
-        actions.start({ x: e.x, y: e.y }, "overlay");
-      },
-      onDragMove(e) {
-        actions.move({ x: e.x, y: e.y });
-      },
-      onDragEnd(e) {
-        actions.stop({ x: e.x, y: e.y });
-      },
       getAllowedDropOperations() {
         return ["move"];
       },
     });
-  }, [actions, disabled, getDragItems, register]);
+  }, [disabled, getDragItems, register]);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();

@@ -229,6 +229,14 @@ button.root__dayNumber:focus-visible {
   box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
 }
 
+/* where a drag cannot land: grey, its outline in the colour of the "now" line */
+.root__event_isBlocked {
+  filter: grayscale(1);
+  box-shadow: none;
+  outline: 1.5px dashed var(--ww-now, light-dark(#d93d42, #f0575c));
+  outline-offset: -1.5px;
+}
+
 .root__event_isResizeSource {
   visibility: hidden;
 }
@@ -259,32 +267,6 @@ button.root__dayNumber:focus-visible {
 
 .root__event_isDragging {
   opacity: 0.5;
-}
-
-/* the dragged event: an opaque bar in the target day, over the events already there */
-.root__dragOverlay {
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background-color: var(--ww-bg, light-dark(#fff, #18181b));
-  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.14);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
-}
-
-/* tinted like an event, over the opaque background */
-.root__dragOverlay::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
-  opacity: 0.6;
 }
 
 .root__more {

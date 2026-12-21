@@ -9,6 +9,8 @@ import {
   getExternalDropDays,
   getExternalDropMinutes,
   getExternalDropRange,
+  monthMoveDrop,
+  MOVE_DROP_KEY,
   placeExternalDrop,
   type ResizeOptions,
   readEventDragData,
@@ -198,5 +200,27 @@ describe("drops of an event of another calendar", () => {
     expect(getExternalDayDrop(dateUtils, timed)).toEqual({ from: 14 * 60 + 30, duration: 90, allDay: false });
     expect(getExternalDayDrop(dateUtils, allDay)).toEqual({ from: 0, duration: 3 * 1440, allDay: true });
     expect(getExternalDayDrop(dateUtils, null)).toEqual({ from: 0, duration: 1440, allDay: true });
+  });
+});
+
+describe("monthMoveDrop", () => {
+  const night = { key: "n", date: new Date(2024, 4, 15, 22), start: 0, duration: 240, allDay: false, value: "Night" };
+
+  it("moves an event across midnight by the days it is dragged, whole, under its own key", () => {
+    // grabbed by its second day, the 16th, and dragged onto the 19th: three days on
+    const drop = monthMoveDrop(dateUtils, night, new Date(2024, 4, 16), new Date(2024, 4, 19));
+    expect(drop?.date).toEqual(new Date(2024, 4, 18));
+    expect(drop?.info).toEqual({ from: 22 * 60, duration: 240 });
+    expect(drop?.shown).toEqual({ ...night, key: MOVE_DROP_KEY, date: new Date(2024, 4, 18, 22) });
+  });
+
+  it("keeps an all-day event's days", () => {
+    const trip = { key: "t", date: new Date(2024, 4, 15), start: 0, duration: 2 * 1440, allDay: true, value: null };
+    const drop = monthMoveDrop(dateUtils, trip, new Date(2024, 4, 15), new Date(2024, 4, 20));
+    expect(drop?.shown).toEqual({ ...trip, key: MOVE_DROP_KEY, date: new Date(2024, 4, 20) });
+  });
+
+  it("is null on the day it was grabbed by", () => {
+    expect(monthMoveDrop(dateUtils, night, new Date(2024, 4, 15), new Date(2024, 4, 15))).toBeNull();
   });
 });

@@ -1540,6 +1540,11 @@
     box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
   }
 
+  /* a bar where a drag cannot land: the dashed outline in place of the ring */
+  .ww-month__event--resizing.ww-month__event--blocked {
+    box-shadow: none;
+  }
+
   /* edges that stretch the event into other days */
   .ww-month__resize {
     position: absolute;
@@ -1561,19 +1566,6 @@
 
   .ww-month__event--dragging {
     opacity: 0.5;
-  }
-
-  .ww-month__event--ghost {
-    position: fixed;
-    z-index: 100;
-    pointer-events: none;
-    opacity: 0.95;
-    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
-    box-shadow: 0 8px 20px rgba(24, 24, 27, 0.12);
-  }
-
-  .ww-month__event--ghost.ww-month__event--all-day {
-    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
   }
 
   .ww-month__more {
