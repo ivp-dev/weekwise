@@ -6,11 +6,12 @@ import { useCalendarDateUtils } from "../../date-localization";
 import { pickDropOperation, type IDragTypes } from "@weekwise/dnd";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMergedRefs } from "../../hooks";
-import { canCoverDates, cx, getExternalDayDrop, moveToDay } from "@weekwise/core";
+import { cx, getExternalDayDrop, getMonthNewEventInfo, moveToDay } from "@weekwise/core";
 
 import { textItemsOf } from "../../utils/drag";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { MonthViewDragItem } from "./MonthViewEvent";
+import useMonthPlacement from "./useMonthPlacement";
 
 import styles from "./MonthView.module.css";
 
@@ -54,16 +55,18 @@ export default function MonthViewDay(props: MonthViewDayProps) {
   const {
     onEventChange,
     onEventCreate,
-    getIsDayDisabled,
-    disabled,
+    preventOutBoundsChanges,
+    hourMin,
+    hourMax,
     eventMap,
     eventDragType,
     acceptsExternalDrop,
     getDraggedFromElsewhere,
+    getDraggedPayload,
     onExternalDrop,
   } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
-  const { getHours, getMinutes, getNow } = dateUtils;
+  const placement = useMonthPlacement();
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -107,32 +110,42 @@ export default function MonthViewDay(props: MonthViewDayProps) {
       },
       onDropExit: () => externalDrop?.hide(targetDate),
       getDropOperationForPoint: (types, allowedOperations) => {
-        if (disabled || getIsDayDisabled?.(targetDate)) {
+        if (!placement.canStartOn(targetDate)) {
           externalDrop?.hide(targetDate);
           return "cancel";
         }
         if (acceptsExternalDrop(types)) {
           // an event of another calendar lands on every day it covers
           const drop = getExternalDayDrop(dateUtils, getDraggedFromElsewhere());
-          if (!canCoverDates(dateUtils, targetDate, drop, (day) => !getIsDayDisabled?.(day))) {
+          if (!placement.fits(targetDate, drop)) {
             externalDrop?.hide(targetDate);
             return "cancel";
           }
           externalDrop?.show(targetDate, types);
           return pickDropOperation(allowedOperations, "copy");
         }
-        return types.has(eventDragType) ? (allowedOperations[0] ?? "cancel") : "cancel";
+        if (!types.has(eventDragType)) return "cancel";
+        // the calendar's own event: where it would be moved to, all of it
+        const payload = getDraggedPayload();
+        const dragItem = payload ? (JSON.parse(payload) as MonthViewDragItem) : null;
+        const eventData = dragItem && eventMap.get(dragItem.key);
+        const move =
+          dragItem &&
+          eventData &&
+          moveToDay(dateUtils, eventData, dateUtils.fromMillis(dragItem.day ?? dragItem.date), targetDate);
+        if (move && eventData && !placement.fits(move.date, move.info, eventData.allDay)) return "cancel";
+        return allowedOperations[0] ?? "cancel";
       },
     });
   }, [
     acceptsExternalDrop,
     dateUtils,
     externalDrop,
-    disabled,
     eventDragType,
     eventMap,
     getDraggedFromElsewhere,
-    getIsDayDisabled,
+    getDraggedPayload,
+    placement,
     onEventChange,
     onExternalDrop,
     register,
@@ -145,19 +158,13 @@ export default function MonthViewDay(props: MonthViewDayProps) {
       return;
     }
 
-    if (disabled) {
+    if (!placement.canStartOn(targetDate)) {
       return;
     }
 
-    if (getIsDayDisabled && getIsDayDisabled(targetDate)) {
-      return;
-    }
-
-    const now = getNow();
-    onEventCreate(targetDate, {
-      from: getHours(now) * 60 + getMinutes(now),
-      duration: 60,
-    });
+    // an hour from now, moved into the time frame
+    const info = getMonthNewEventInfo(dateUtils, preventOutBoundsChanges ? { hourMin, hourMax } : undefined);
+    if (placement.fits(targetDate, info)) onEventCreate(targetDate, info);
   });
 
   const handleClick = useEventCallback((event: MouseEvent<HTMLDivElement>) => {

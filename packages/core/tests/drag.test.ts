@@ -108,7 +108,6 @@ describe("drops of an event of another calendar", () => {
       dayCount: 7,
       bounds: { hourMin: 0, hourMax: 24, hideMinMaxTime: false },
       timeStep: 15,
-      crossDays: true,
       getFrame: () => [0, DAY],
       canEditDay: () => true,
       ...over,
@@ -179,8 +178,7 @@ describe("drops of an event of another calendar", () => {
       ]);
     });
 
-    it("refuses an event across midnight where it cannot cross days or a day it covers is locked", () => {
-      expect(getExternalDropRange(dateUtils, night, 60, 1, 23 * 60, options({ crossDays: false }))).toBeNull();
+    it("refuses an event across midnight where a day it covers is locked", () => {
       const locked = options({ canEditDay: (idx) => idx !== 2 });
       expect(getExternalDropRange(dateUtils, night, 60, 1, 23 * 60, locked)).toBeNull();
       // a day it covers out of view does not count

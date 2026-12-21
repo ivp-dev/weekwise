@@ -36,6 +36,7 @@ import type { MonthExternalDropActions, MonthViewDropTargetData } from "./MonthV
 import type { MonthViewDragItem } from "./MonthViewEvent";
 import MonthViewWeek from "./MonthViewWeek";
 import useMonthLanes from "./useMonthLanes";
+import useMonthPlacement from "./useMonthPlacement";
 import useMonthResize from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
@@ -57,16 +58,8 @@ const NO_LAYOUT: MonthWeekLayout<unknown, CalendarDate> = { bars: NO_BARS, hidde
 export default function MonthView(props: MonthViewProps) {
   const { className, style, renderDay, onDayClick, ...rootProps } = props;
 
-  const {
-    viewValue,
-    eventMap,
-    startWeek,
-    disabled,
-    getIsDayDisabled,
-    onEventChange,
-    getDraggedFromElsewhere,
-    externalDropRenderer,
-  } = useCalendarContext();
+  const { viewValue, eventMap, startWeek, disabled, onEventChange, getDraggedFromElsewhere, externalDropRenderer } =
+    useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   // re-render at midnight so the highlighted day follows the date
   useToday();
@@ -91,6 +84,7 @@ export default function MonthView(props: MonthViewProps) {
     [dateUtils, eventMap]
   );
 
+  const placement = useMonthPlacement();
   const resize = useMonthResize({
     days,
     viewportRef,
@@ -98,7 +92,7 @@ export default function MonthView(props: MonthViewProps) {
     dateUtils,
     eventMap,
     disabled,
-    getIsDayDisabled,
+    placement,
     onEventChange,
   });
 

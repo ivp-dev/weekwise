@@ -22,6 +22,7 @@ import { useEventCallback, useItemsLayout, useMergedRefs, useMove, useRefList, u
 import ChevronIcon from "../../icons/chevron";
 import type { CSSVarStyle } from "../../utils/css";
 import { textItemsOf } from "../../utils/drag";
+import useMonthPlacement from "../month-view/useMonthPlacement";
 import useMonthResize from "../month-view/useMonthResize";
 
 import AllDayEvent, { type AllDayDragItem } from "./AllDayEvent";
@@ -60,6 +61,7 @@ export default function AllDayRow({ days }: AllDayRowProps) {
     day !== undefined && !disabled && !getIsDayDisabled?.(day);
 
   // stretching a bar by its edges: the row draws the event's new range meanwhile
+  const monthPlacement = useMonthPlacement();
   const resize = useMonthResize({
     days,
     viewportRef: rowRef,
@@ -67,7 +69,7 @@ export default function AllDayRow({ days }: AllDayRowProps) {
     dateUtils,
     eventMap,
     disabled,
-    getIsDayDisabled,
+    placement: monthPlacement,
     onEventChange,
   });
 

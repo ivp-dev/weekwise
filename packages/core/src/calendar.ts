@@ -4,7 +4,7 @@
  * computes values from its arguments through a {@link DateAdapter}.
  */
 import type { DateAdapter, WeekDay } from "./DateAdapter";
-import { formatMonthYear, formatTimeOfDay, fromDayMinutes, getDayKey, toDayMinutes } from "./dates";
+import { formatMonthYear, formatTimeOfDay, fromDayMinutes, getDayKey, isPastDay, toDayMinutes } from "./dates";
 import { addMinutesFromStart, DAY_MINUTES, intlFormat } from "./internal";
 import { getOccurrences, parseRecurrenceRule, type Occurrence, type Recurrence } from "./recurrence";
 import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
@@ -547,6 +547,20 @@ export function moveToDay<TDate>(
 }
 
 /**
+ * The one-hour event a double-click on a day of the month creates: from the current time of day,
+ * moved into `frame` when a time frame limits edits.
+ */
+export function getMonthNewEventInfo<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  frame?: Pick<TimeBounds, "hourMin" | "hourMax">
+): EventChangeInfo {
+  const now = dateUtils.getNow();
+  const minute = dateUtils.getHours(now) * 60 + dateUtils.getMinutes(now);
+  const from = frame ? Math.max(Math.min(minute, frame.hourMax * 60 - 60), frame.hourMin * 60) : minute;
+  return { from, duration: 60 };
+}
+
+/**
  * Where an event dropped on the day `target` of the row of all-day events goes. An all-day
  * event moves by as many days as it was dragged: it may be grabbed by any of its days,
  * `grabbed`. Another event becomes all-day from `target`, over as many days as it touches.
@@ -788,11 +802,10 @@ export interface ResizeOptions {
   bounds: TimeBounds;
   timeStep: number;
   /**
-   * Whether an edge may be dragged into another day. Off when a time frame cuts the
-   * day short: an event across midnight would leave it.
+   * Editable range of a day in timeline minutes (`[0, length]` without a time frame). An event
+   * across midnight starts in its first day's range and ends in its last day's; the hours between
+   * are not checked (see {@link fitsFrameEdges}).
    */
-  crossDays: boolean;
-  /** Editable range of a day in timeline minutes (`[0, length]` without a time frame). */
   getFrame: (dayIndex: number) => [number, number];
   canEditDay: (dayIndex: number) => boolean;
 }
@@ -801,8 +814,10 @@ export interface ResizeOptions {
  * New `[start, end]` of an event whose top or bottom edge is dragged to the pointer:
  * `pointerDay` and `pointerMinute` (timeline minutes in that day, snapped). Across days
  * like macOS Calendar: dragging the bottom edge into a later day ends the event there,
- * the first day filling to midnight. Returns `null` where the edge cannot go (a day it
- * would cover cannot be edited), so the caller keeps the last valid range.
+ * the first day filling to midnight. An edge stays in the editable range of the day it is in,
+ * so with a time frame an event across midnight still starts and ends in working hours. Returns
+ * `null` where the edge cannot go (a day it would cover cannot be edited), so the caller keeps
+ * the last valid range.
  */
 export function resizeEventRange(
   event: { start: number; end: number },
@@ -811,18 +826,17 @@ export function resizeEventRange(
   pointerMinute: number,
   options: ResizeOptions
 ): [number, number] | null {
-  const { bounds, timeStep, crossDays, getFrame, canEditDay, dayCount } = options;
+  const { bounds, timeStep, getFrame, canEditDay, dayCount } = options;
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
   const startDay = Math.floor(event.start / DAY_MINUTES);
   const endDay = event.end > event.start ? Math.ceil(event.end / DAY_MINUTES) - 1 : startDay;
   const edgeDay = edge === "top" ? startDay : endDay;
 
-  let day = crossDays ? pointerDay : edgeDay;
   // The bottom edge cannot pass the start's day, nor the top edge the end's day.
-  day = edge === "bottom" ? Math.max(day, startDay) : Math.min(day, endDay);
-  // In another day than the pointer's (held back by the rules above), the edge goes as
-  // far towards the pointer as it can; without crossDays only the pointer's height counts.
-  let minute = day === pointerDay || !crossDays ? pointerMinute : edge === "bottom" ? 0 : Infinity;
+  const day = edge === "bottom" ? Math.max(pointerDay, startDay) : Math.min(pointerDay, endDay);
+  // In another day than the pointer's (held back by the rule above), the edge goes as far
+  // towards the pointer as it can.
+  let minute = day === pointerDay ? pointerMinute : edge === "bottom" ? 0 : Infinity;
 
   // Keep the edge in the day's editable range, unless the event was already outside it.
   if (day >= 0 && day < dayCount) {
@@ -846,6 +860,31 @@ export function isMultiDayRange([start, end]: readonly [number, number]): boolea
   return end > start && Math.floor(start / DAY_MINUTES) !== Math.ceil(end / DAY_MINUTES) - 1;
 }
 
+/**
+ * Whether an event at `[start, end]` (in {@link toDayMinutes}) across midnight may be there: it
+ * starts in its first day's editable range and ends in its last day's, an end at midnight being
+ * the day before's; the hours between are not checked. Every visible day it covers can be
+ * edited; an edge in a day out of view is not checked.
+ */
+export function fitsFrameEdges(
+  [start, end]: readonly [number, number],
+  { bounds, getFrame, canEditDay, dayCount }: Pick<ResizeOptions, "bounds" | "getFrame" | "canEditDay" | "dayCount">
+): boolean {
+  const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
+  const inFrame = (day: number, minute: number) => {
+    if (day < 0 || day >= dayCount) return true;
+    const [top, bottom] = getFrame(day);
+    return minute >= top && minute <= bottom;
+  };
+  const startDay = Math.floor(start / DAY_MINUTES);
+  const endDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : startDay;
+  return (
+    inFrame(startDay, start - startDay * DAY_MINUTES - offset) &&
+    inFrame(endDay, end - endDay * DAY_MINUTES - offset) &&
+    canCoverDays([start, end], dayCount, canEditDay)
+  );
+}
+
 /** Whether every one of `dayCount` visible days that `[start, end]` covers can be edited. */
 export function canCoverDays(
   [start, end]: readonly [number, number],
@@ -858,6 +897,33 @@ export function canCoverDays(
     if (!canEditDay(idx)) return false;
   }
   return true;
+}
+
+/**
+ * Whether an event at `date` changed by `info` keeps to a time frame that limits edits, as on the
+ * timeline (see {@link fitsFrameEdges}): it does not start on a past day, and an event that is not
+ * all-day starts in the frame of its first day (today's from now) and ends in the frame of its
+ * last day, an end at midnight being the day before's 24:00. The hours between are not checked.
+ */
+export function fitsTimeFrameDates<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  date: TDate,
+  info: EventChangeInfo,
+  bounds: TimeBounds,
+  wasAllDay = false
+): boolean {
+  const { start, end, allDay } = resolveEventChange(dateUtils, date, info, wasAllDay);
+  if (isPastDay(dateUtils, start)) return false;
+  if (allDay) return true;
+  const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
+  const minuteOf = (at: TDate) => dateUtils.getHours(at) * 60 + dateUtils.getMinutes(at);
+  const inFrame = (day: TDate, minute: number) => {
+    const [top, bottom] = getTimeFrame(dateUtils, day, bounds);
+    return minute - offset >= top && minute - offset <= bottom;
+  };
+  const endsAtMidnight = minuteOf(end) === 0 && dateUtils.isBefore(start, end);
+  const endDay = endsAtMidnight ? dateUtils.addDays(dateUtils.getStartOfDay(end), -1) : end;
+  return inFrame(start, minuteOf(start)) && inFrame(endDay, endsAtMidnight ? DAY_MINUTES : minuteOf(end));
 }
 
 /**
@@ -892,9 +958,9 @@ export interface PlacedRange {
  * kept under the pointer and its start on the nearest step. An event within one day
  * (`multiDay` false) stays in the pointer's day: moved inside its editable range, or, with
  * `followPointer`, left under the pointer (inside the timeline) and valid only when all of it is
- * in that range. One across midnight keeps its length and its days, valid only when it may cross
- * days and every day it covers can be edited. A range that is not valid is where it would be
- * drawn, blocked.
+ * in that range. One across midnight keeps its length and its days, valid where it starts and ends
+ * in the editable ranges of its first and last days and every day it covers can be edited (see
+ * {@link fitsFrameEdges}). A range that is not valid is where it would be drawn, blocked.
  */
 export function placeEventRange(
   length: number,
@@ -905,7 +971,7 @@ export function placeEventRange(
   options: ResizeOptions,
   followPointer = false
 ): PlacedRange {
-  const { bounds, timeStep, crossDays, getFrame, canEditDay, dayCount } = options;
+  const { bounds, timeStep, getFrame, canEditDay } = options;
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
   const snap = (m: number) => Math.round(m / timeStep) * timeStep;
   const dayStart = pointerDay * DAY_MINUTES + offset;
@@ -913,7 +979,7 @@ export function placeEventRange(
   if (multiDay) {
     const start = snap(dayStart + pointerMinute - grab);
     const range: [number, number] = [start, start + length];
-    return { range, valid: crossDays && canCoverDays(range, dayCount, canEditDay) };
+    return { range, valid: fitsFrameEdges(range, options) };
   }
 
   const [frameTop, frameBottom] = getFrame(pointerDay);

@@ -152,9 +152,8 @@ at stays under the pointer. An event across midnight lands whole, reaching into 
 In the row of all-day events an all-day event keeps its days, and on a day of the month an event
 keeps its time of day and length.
 
-Since it keeps its length, such an event is not cut to fit: it cannot be dropped where a time
-frame leaves out hours it would take, or where a day it would reach is disabled. An event longer
-than the hours `timeFrame` shows cannot be dropped on the timeline at all.
+Since it keeps its length, such an event is not cut to fit: it cannot be dropped where it would
+start or end outside a time frame, or where a day it would reach is disabled.
 
 On the timeline, where it cannot land, `renderExternalDrop` draws it under the pointer, blocked,
 as a moved event of the calendar is drawn.
@@ -171,8 +170,11 @@ today. `onChangeViewValue` still gets the first day of the period shown.
 Edits snap to `timeStep` minutes (15 by default); a day or week view can have its own,
 `views: { week: { timeStep: 30 } }`.
 
-- `timeFrame: { hourMin, hourMax }` limits the visible hours and keeps edits inside them;
-  `hideMinMaxTime` hides the hours outside.
+- `timeFrame: { hourMin, hourMax }` limits the visible hours and keeps edits inside them, and
+  closes the past, in every view; `hideMinMaxTime` hides the hours outside. An event across
+  midnight starts and ends inside the frame, and the hours between are not checked: with
+  8:00–19:00 a shift from 18:00 to 09:00 the next day can be moved, a deploy from 22:00 to 02:00
+  cannot. Stretched past midnight, an event ends no earlier than the frame's start.
 - `getIsDayDisabled(date)` blocks creating and dropping on a day.
 - `disabled` turns every interaction off.
 

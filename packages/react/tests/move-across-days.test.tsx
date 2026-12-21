@@ -149,7 +149,7 @@ describe("an event across midnight moved", () => {
     expect(container.querySelector('[class*="root_isPreview"]')).toBeNull();
   });
 
-  it("is shown blocked where a time frame leaves out the hours it passes, and does not move", async () => {
+  it("is shown blocked where it would end outside a time frame, and does not move", async () => {
     const onEventChange = vi.fn();
     const { container } = renderCalendar({ onEventChange, timeFrame: { hourMin: 0, hourMax: 23 } });
     await dragTo(container, 6, 20 * 60);
@@ -160,5 +160,27 @@ describe("an event across midnight moved", () => {
       await settle();
     });
     expect(onEventChange).not.toHaveBeenCalled();
+  });
+
+  it("lands in a time frame when it starts and ends in it, whatever hours lie between", async () => {
+    // Thursday 18:00 to Friday 09:00
+    const shift: Item = { id: "s", title: "Shift", start: new Date(2024, 4, 16, 18), end: new Date(2024, 4, 17, 9) };
+    const onEventChange = vi.fn();
+    const { container } = renderCalendar({ items: [shift], onEventChange, timeFrame: { hourMin: 8, hourMax: 19 } });
+
+    await act(async () => {
+      firePointer(getDragSource(container, "Shift"), "pointerdown", 450, y(18 * 60));
+      firePointer(dayColumn(container, 5), "pointermove", 550, y(17 * 60));
+      await settle();
+    });
+    expect(previewsOf(dayColumn(container, 5)).every((part) => !part.blocked)).toBe(true);
+
+    await act(async () => {
+      firePointer(dayColumn(container, 5), "pointerup", 550, y(17 * 60));
+      await settle();
+    });
+    expect(onEventChange).toHaveBeenCalledWith(shift, new Date(2024, 4, 17, 17), new Date(2024, 4, 18, 8), {
+      allDay: false,
+    });
   });
 });

@@ -12,6 +12,7 @@ import {
 } from "@weekwise/core";
 
 import { useEventCallback, useItemsLayout, useStateRef } from "../../hooks";
+import type { MonthPlacement } from "./useMonthPlacement";
 
 export type MonthResizeEdge = "start" | "end";
 
@@ -39,7 +40,8 @@ interface UseMonthResizeParams<TValue> {
   dateUtils: DateAdapter<CalendarDate>;
   eventMap: EventMap<TValue, CalendarDate>;
   disabled: boolean;
-  getIsDayDisabled?: (date: CalendarDate) => boolean;
+  /** Where the event may go (see `useMonthPlacement`). */
+  placement: MonthPlacement;
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
 }
 
@@ -48,7 +50,7 @@ interface UseMonthResizeParams<TValue> {
  * `eventMap` is the map to draw while it changes, with the event's new range.
  */
 export default function useMonthResize<TValue>(params: UseMonthResizeParams<TValue>) {
-  const { days, viewportRef, cellsRef, dateUtils, eventMap, disabled, getIsDayDisabled, onEventChange } = params;
+  const { days, viewportRef, cellsRef, dateUtils, eventMap, disabled, placement, onEventChange } = params;
 
   const [session, setSession, sessionRef] = useStateRef<ResizeSession | null>(null);
   // the grid and its day cells, measured once a resize starts
@@ -74,9 +76,11 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
     const current = sessionRef.current;
     const event = current && eventMap.get(current.key);
     const target = days[layout.nearestIndex(x, y)];
-    // an edge does not go into a day that cannot be edited; the last valid range stays
-    if (!current || !event || !target || getIsDayDisabled?.(target)) return;
-    setSession({ ...current, result: resizeEventDays(dateUtils, event, current.edge, target) });
+    // an edge does not go where the event cannot be; the last valid range stays
+    if (!current || !event || !target || !placement.canStartOn(target)) return;
+    const result = resizeEventDays(dateUtils, event, current.edge, target);
+    if (result && !placement.fits(result.date, result.info, event.allDay)) return;
+    setSession({ ...current, result });
   });
 
   const actions = useMemo<MonthResizeActions>(() => ({ start, move, end }), [end, move, start]);

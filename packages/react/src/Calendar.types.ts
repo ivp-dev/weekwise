@@ -255,6 +255,8 @@ export type CalendarState<TValue> = {
    * its length, and its time of day on a day of the month.
    */
   getDraggedFromElsewhere: () => WeekwiseEventDragData | null;
+  /** The payload of this calendar's own event that the drag carries, under {@link eventDragType}. */
+  getDraggedPayload: () => string | null;
   /** Reports a drop from elsewhere, at a day and minutes into it (`onExternalDrop`). */
   onExternalDrop: (date: CalendarDate, info: EventChangeInfo, items: DropItem[]) => void;
 };
@@ -317,6 +319,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "externalDropDuration"
   | "externalDropRenderer"
   | "getDraggedFromElsewhere"
+  | "getDraggedPayload"
   | "onExternalDrop"
 >;
 

@@ -408,6 +408,68 @@ describe("MonthView", () => {
     expect(end).toEqual(new Date(2024, 4, 20, 12));
   });
 
+  it("keeps a moved event to a time frame: its start and end in it, no past day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2024, 4, 15, 10));
+    const onEventChange = vi.fn();
+    const items = [
+      // Thursday 18:00 to Friday 09:00, Thursday 22:00 to Friday 02:00, Thursday 09:00
+      { id: "s", title: "Shift", start: new Date(2024, 4, 16, 18), end: new Date(2024, 4, 17, 9) },
+      { id: "d", title: "Deploy", start: new Date(2024, 4, 16, 22), end: new Date(2024, 4, 17, 2) },
+      { id: "a", title: "Standup", start: new Date(2024, 4, 16, 9), end: new Date(2024, 4, 16, 9, 30) },
+    ];
+    const { container } = renderWithLocalization(
+      <Calendar
+        view="month"
+        defaultViewValue={FIXED_DATE}
+        items={items}
+        timeFrame={{ hourMin: 8, hourMax: 19 }}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        eventKeyResolver={(item) => item.id}
+        onEventChange={onEventChange}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+
+    // jsdom has no layout: each day cell is 100×100px, by its index in the grid
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const cell = this.closest<HTMLElement>("[data-day-index]");
+      const idx = Number(cell?.dataset.dayIndex ?? 0);
+      const [left, top] = cell ? [(idx % 7) * 100, Math.floor(idx / 7) * 100] : [0, 0];
+      const [width, height] = cell ? [100, 100] : [700, 600];
+      return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } as DOMRect;
+    });
+    const pointOf = (day: number) => {
+      const idx = Number(getDayCell(container, day)?.dataset.dayIndex);
+      return [(idx % 7) * 100 + 50, Math.floor(idx / 7) * 100 + 50] as const;
+    };
+    const move = async (title: string, from: number, to: number) => {
+      const target = getDayCell(container, to);
+      if (!target) throw new Error(`No cell for day ${to}`);
+      await act(async () => {
+        firePointer(getDragSource(container, title), "pointerdown", ...pointOf(from));
+        firePointer(target, "pointermove", ...pointOf(to));
+        firePointer(target, "pointerup", ...pointOf(to));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+
+    try {
+      // starts after 19:00; a past day
+      await move("Deploy", 16, 21);
+      await move("Standup", 16, 14);
+      expect(onEventChange).not.toHaveBeenCalled();
+      await move("Shift", 16, 21);
+      expect(onEventChange).toHaveBeenCalledTimes(1);
+      const [, start, end] = onEventChange.mock.calls[0];
+      expect(start).toEqual(new Date(2024, 4, 21, 18));
+      expect(end).toEqual(new Date(2024, 4, 22, 9));
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
   it("ignores drops that carry no event payload", async () => {
     const onEventChange = vi.fn();
     const { container } = renderWithLocalization(

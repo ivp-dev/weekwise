@@ -3,20 +3,24 @@ import {
   arrangeMonthWeek,
   canCoverDates,
   externalDropEvent,
+  fitsTimeFrameDates,
   getEventPreview,
   getChangedEventPreview,
   getExternalDayDrop,
   getMonthLaneCount,
   getEventTimeFrameFromInfo,
   getMonthGrid,
+  getMonthNewEventInfo,
   getDayKey,
   getDayTarget,
   getWeekdayNames,
   groupEventsByDay,
+  isPastDay,
   moveToDay,
   resizeEventDays,
   resolveEventChange,
   type CalendarDate,
+  type EventChangeInfo,
   type EventData as CoreEventData,
   type EventKey,
   type EventMap,
@@ -67,6 +71,13 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const weekDays = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
 
   const canEditDay = (date: CalendarDate) => !ctx.disabled && !ctx.isDayDisabled(date);
+  // with a time frame, as on the timeline: no past day, and an event's start and end in the frame
+  const canStartOn = (date: CalendarDate) =>
+    canEditDay(date) && !(ctx.preventOutBoundsChanges && isPastDay(dateUtils, date));
+  /** Whether an event at `date` changed by `info` may be there: every day it covers, and the frame. */
+  const fits = (date: CalendarDate, info: EventChangeInfo, wasAllDay = false) =>
+    canCoverDates(dateUtils, date, info, canEditDay) &&
+    (!ctx.preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, ctx.bounds, wasAllDay));
   // a day's number opens the day, else its week; in a cell that is a button itself
   // (onDayClick) it is plain text
   const dayTarget = ctx.dayClick ? undefined : getDayTarget(ctx.views, "month");
@@ -273,10 +284,12 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         const index = nearestCellIndex(e.clientX, e.clientY);
         const target = days[index];
         if (!target) return;
-        const blocked = !canEditDay(target);
+        const next = canStartOn(target) ? resizeEventDays(dateUtils, event, edge, target) : null;
+        const blocked = !canStartOn(target) || (next !== null && !fits(next.date, next.info, event.allDay));
         setDragCursor(blocked ? "not-allowed" : null);
+        // where it cannot go, the event keeps the last range it could have
         if (blocked) return;
-        result = resizeEventDays(dateUtils, event, edge, target);
+        result = next;
         const preview = new Map(ctx.eventMap);
         if (result) {
           const [start] = getEventTimeFrameFromInfo(dateUtils, result.date, result.info);
@@ -406,11 +419,16 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         registerDropTarget(cell, {
           data: { index },
           getDropOperation: (types, allowed) => {
-            if (!canEditDay(days[index])) return "cancel";
+            if (!canStartOn(days[index])) return "cancel";
+            if (moving) {
+              const { event, sourceIndex } = moving;
+              const move = moveToDay(dateUtils, event, days[sourceIndex], days[index]);
+              return !move || fits(move.date, move.info, event.allDay) ? "move" : "cancel";
+            }
             if (ctx.acceptsExternalDrop(types)) {
               // an event of another calendar lands on every day it covers
               const drop = getExternalDayDrop(dateUtils, draggedFromElsewhere(ctx));
-              if (!canCoverDates(dateUtils, days[index], drop, canEditDay)) {
+              if (!fits(days[index], drop)) {
                 hideExternal(index);
                 return "cancel";
               }
@@ -487,12 +505,9 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     const cell = target.closest<HTMLElement>(".ww-month__day");
     if (!cell) return;
     const date = days[Number(cell.dataset.index)];
-    if (!canEditDay(date)) return;
-    const now = dateUtils.getNow();
-    ctx.createEvent(date, {
-      from: dateUtils.getHours(now) * 60 + dateUtils.getMinutes(now),
-      duration: 60,
-    });
+    if (!canStartOn(date)) return;
+    const info = getMonthNewEventInfo(dateUtils, ctx.preventOutBoundsChanges ? ctx.bounds : undefined);
+    if (fits(date, info)) ctx.createEvent(date, info);
   });
 
   bindEventShortcuts(body, ".ww-month__event", ctx);

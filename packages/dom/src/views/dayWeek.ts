@@ -88,9 +88,6 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const DAY = 24 * 60;
   /** Hidden hours above the timeline, in minutes. */
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
-  // An event across midnight passes hours a time frame leaves out: only a frame covering
-  // the whole day lets events reach into other days.
-  const crossDays = !preventOutBoundsChanges || (bounds.hourMin <= 0 && bounds.hourMax >= 24);
 
   /** `[start, end]` of a whole event in wall-clock minutes from the first visible day. */
   const rangeOf = (event: EventData): [number, number] => {
@@ -103,7 +100,6 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     dayCount: days.length,
     bounds,
     timeStep,
-    crossDays,
     getFrame: (idx) => frameOf(days[idx]),
     canEditDay: (idx) => canEditDay(days[idx]),
   };
