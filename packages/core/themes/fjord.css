@@ -6,7 +6,7 @@
  */
 @layer weekwise {
   .ww-theme-fjord {
-    --ww-accent: light-dark(#0e7c86, #3cc4cc);
+    --ww-accent: light-dark(#0c7680, #3cc4cc);
     --ww-accent-soft: light-dark(#e3f4f3, #123236);
     --ww-now: light-dark(#e0484e, #ff6b6b);
     --ww-border: light-dark(#e2e8ee, #22303a);
@@ -23,7 +23,7 @@
     --ww-event-bg: light-dark(#e3f4f3, #123236);
     --ww-event-border: light-dark(#bfe3e0, #1d4d52);
     --ww-event-text: light-dark(#0b5a61, #a3e3e3);
-    --ww-all-day-bg: #0e7c86;
+    --ww-all-day-bg: #0c7680;
     --ww-all-day-text: #fff;
     --ww-spotlight: light-dark(rgba(14, 124, 134, 0.08), rgba(60, 196, 204, 0.12));
     --ww-preview-bg: light-dark(#0f1b24, #e4ecf1);

@@ -38,7 +38,7 @@ const shots: Shot[] = [
     query: "",
     prepare: async (page) => {
       const view = page.frameLocator("iframe");
-      await view.getByRole("tab", { name: "Month" }).click();
+      await view.getByRole("button", { name: "Month" }).click();
     },
   },
 ];

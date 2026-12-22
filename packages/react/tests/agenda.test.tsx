@@ -52,17 +52,17 @@ afterEach(() => {
 describe("the agenda view", () => {
   it("lists the events of the month by day, with the line of the current time", () => {
     renderWithLocalization(<CalendarOf />);
-    expect(screen.getByRole("button", { name: "Choose date" })).toHaveTextContent("May 2024");
+    expect(screen.getByRole("button", { name: /^Choose date/ })).toHaveTextContent("May 2024");
     expect(days()).toEqual([
-      "3Fri10:00 – 11:00past",
-      "15Today12:4012:00 – 13:00now15:00 – 16:00next",
-      "16ThuAll daytripday 1 of 2",
-      "17FriAll daytripday 2 of 210:00 – 11:00review",
+      "3 Fri10:00 – 11:00past",
+      "15 Today12:4012:00 – 13:00now15:00 – 16:00next",
+      "16 ThuAll daytripday 1 of 2",
+      "17 FriAll daytripday 2 of 210:00 – 11:00review",
     ]);
     act(() => {
       vi.advanceTimersByTime(140 * 60_000);
     });
-    expect(days()[1]).toBe("15Today12:00 – 13:00now15:0015:00 – 16:00next");
+    expect(days()[1]).toBe("15 Today12:00 – 13:00now15:0015:00 – 16:00next");
   });
 
   it("lists a week at a time, and the empty days, by its options", () => {

@@ -16,6 +16,7 @@ import {
   arrangeEventsByDay,
   buildTimeRows,
   cx,
+  getDayLabel,
   getTimeFrame as getDayTimeFrame,
   getRangePreview,
   getTimelineColumnGroups,
@@ -286,6 +287,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
   const rootProps = props;
 
   const headClassName = styles.root__head;
+  const hasEvents = eventColumns.some((events) => events.length > 0);
   const bodyClassName = styles.root__body;
   const viewportClassName = styles.root__viewport;
   const columnClassName = styles.root__column;
@@ -334,9 +336,9 @@ export default function DayWeekView(props: DayWeekViewProps) {
     if (!weekDay) return null;
     const label = (
       <>
-        <span className={headerCellDayClassName}>{weekDay.day}</span>
+        <span className={headerCellDayClassName}>{weekDay.day}</span>{" "}
         <span className={styles.root__headerCellLabel}>
-          <span className={styles.root__headerCellName}>{weekDay.weekDayName}</span>
+          <span className={styles.root__headerCellName}>{weekDay.weekDayName}</span>{" "}
           {weekDay.isToday && <span className={styles.root__headerCellToday}>{messages.today}</span>}
         </span>
       </>
@@ -353,7 +355,10 @@ export default function DayWeekView(props: DayWeekViewProps) {
         key={key}
         type="button"
         className={cx(className, styles.root__headerCell_isButton)}
-        aria-label={dateUtils.format(weekDay.targetDate, "dateLong")}
+        aria-label={getDayLabel(dateUtils, weekDay.targetDate, [
+          weekDay.weekDayName,
+          weekDay.isToday && messages.today,
+        ])}
         aria-current={weekDay.isToday ? "date" : undefined}
         onClick={() => openDay(weekDay.targetDate)}
         {...cellProps}
@@ -419,7 +424,13 @@ export default function DayWeekView(props: DayWeekViewProps) {
             </div>
             {allDayRow && <AllDayRow days={days} elementRef={allDayRef} />}
             <div className={styles.root__main}>
-              <div ref={bodyRef} className={bodyClassName} data-ww-scroll>
+              <div
+                ref={bodyRef}
+                className={bodyClassName}
+                data-ww-scroll
+                // without events in it to go to, the keys scroll the timeline itself
+                tabIndex={scrollable && !hasEvents ? 0 : undefined}
+              >
                 <div
                   ref={handleViewportRef}
                   className={viewportClassName}

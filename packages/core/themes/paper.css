@@ -7,7 +7,7 @@
  */
 @layer weekwise {
   .ww-theme-paper {
-    --ww-accent: light-dark(#c2532d, #f08a5d);
+    --ww-accent: light-dark(#b54a26, #f08a5d);
     --ww-accent-soft: light-dark(#fbeadf, #3a2219);
     --ww-now: light-dark(#b42318, #ff6b5b);
     --ww-border: light-dark(#ebe4d8, #332d25);
@@ -26,7 +26,7 @@
     --ww-event-text: light-dark(#8f3b1d, #f6c3a8);
     --ww-all-day-bg: light-dark(#2f4a3a, #3e6a51);
     --ww-all-day-text: light-dark(#fdfaf3, #f3f8f4);
-    --ww-spotlight: light-dark(rgba(194, 83, 45, 0.08), rgba(240, 138, 93, 0.12));
+    --ww-spotlight: light-dark(rgba(181, 74, 38, 0.08), rgba(240, 138, 93, 0.12));
     --ww-preview-bg: light-dark(#23201b, #f0ebe2);
     --ww-preview-text: light-dark(#fffcf7, #1d1a16);
   }

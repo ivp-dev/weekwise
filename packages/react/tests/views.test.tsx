@@ -62,7 +62,7 @@ describe("CalendarBase", () => {
 
     const tabs = [...container.querySelectorAll('[class*="viewTab"]')].map((element) => element.textContent);
     expect(tabs).toEqual(["Week", "Month"]);
-    expect(tab("Week")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Week")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the first view when week is not offered", () => {
@@ -74,7 +74,7 @@ describe("CalendarBase", () => {
       />
     );
 
-    expect(tab("Day")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Day")).toHaveAttribute("aria-pressed", "true");
     // one day column, not the 42 cells of the month grid
     expect(container.querySelectorAll("[data-day-index]")).toHaveLength(1);
   });
@@ -85,11 +85,11 @@ describe("CalendarBase", () => {
     );
     const { rerender } = render(ui({ week: weekView(), month: monthView() }), { wrapper: LocalizationWrapper });
     act(() => tab("Month")?.click());
-    expect(tab("Month")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Month")).toHaveAttribute("aria-pressed", "true");
 
     rerender(ui({ day: dayView(), week: weekView() }));
     expect(tab("Month")).not.toBeInTheDocument();
-    expect(tab("Week")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Week")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("draws the month view with its options", () => {

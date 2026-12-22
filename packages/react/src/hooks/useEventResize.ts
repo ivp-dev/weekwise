@@ -152,8 +152,8 @@ export default function useEventResize(params: UseEventResizeParams) {
     [addGlobalListener, changeOf, dateUtils, days, handleScroll, layout, paramsRef, removeGlobalListener, update]
   );
 
-  // Over a place the edge cannot go: "not allowed" cursor on the whole page.
-  useDocumentCursor(state?.blocked ? "not-allowed" : null);
+  // on the whole page: the pointer leaves the edge, which goes by steps; "not allowed" where it cannot go
+  useDocumentCursor(state && (state.blocked ? "not-allowed" : "ns-resize"));
 
   return { state, actions, previewOf };
 }

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 /** Cursors set on the whole page while a gesture runs: see the `ww-cursor-*` classes in Calendar.module.css. */
-export type DocumentCursor = "grabbing" | "not-allowed";
+export type DocumentCursor = "grabbing" | "not-allowed" | "ew-resize" | "ns-resize";
 
 /**
  * Shows `cursor` over the whole page, the calendar, its overlays and outside it, until it is

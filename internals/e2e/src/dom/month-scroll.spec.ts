@@ -6,7 +6,7 @@ test("scrolls a month taller than the calendar, and starts it at its top", async
   const scroller = page.locator("[data-ww-scroll]");
   // the week scrolled: its place is not the month's
   await scroller.evaluate((element) => element.scrollTo(0, 300));
-  await page.getByRole("tab", { name: "Month", exact: true }).click();
+  await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(page.locator(".ww-month")).toHaveJSProperty("scrollTop", 0);
 
   const names = page.locator(".ww-month__head");

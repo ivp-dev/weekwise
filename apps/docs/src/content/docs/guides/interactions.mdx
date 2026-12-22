@@ -59,6 +59,9 @@ the pointer pressed, it passes the focus on only if it had the focus ring before
 A button or link of yours inside an event is the next stop of <kbd>Tab</kbd> after its event; those of
 other events are passed over. Give it `tabIndex={-1}` where a key does the same, as <kbd>Delete</kbd> does.
 
+The event is a button to a screen reader, and some do not reach a button inside another. Let what yours
+does be done elsewhere too, e.g. in the form `onEventEdit` opens.
+
 The arrows with <kbd>Alt</kbd> move the focused event, and with <kbd>Alt</kbd> + <kbd>Shift</kbd> move its end:
 
 | Keys | Day and week views, agenda | Month view | Row of all-day events |

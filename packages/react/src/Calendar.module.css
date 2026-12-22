@@ -157,6 +157,16 @@
   user-select: none;
 }
 
+:global(.ww-cursor-ew-resize),
+:global(.ww-cursor-ew-resize) * {
+  cursor: ew-resize !important;
+}
+
+:global(.ww-cursor-ns-resize),
+:global(.ww-cursor-ns-resize) * {
+  cursor: ns-resize !important;
+}
+
 :global(.ww-cursor-not-allowed),
 :global(.ww-cursor-not-allowed) * {
   cursor: not-allowed !important;

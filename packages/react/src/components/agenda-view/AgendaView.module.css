@@ -116,7 +116,9 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* positioned: a card of your own too is over the line of the current time and the background of the time */
 .root__content {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

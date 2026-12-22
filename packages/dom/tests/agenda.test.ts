@@ -59,13 +59,13 @@ describe("the agenda view", () => {
     mount();
     expect(textOf(".ww-navigator__label")).toEqual(["May 2024"]);
     expect(textOf(".ww-agenda__day")).toEqual([
-      "3Fri10:00 – 11:00past",
-      "15Today12:4012:00 – 13:00now15:00 – 16:00next",
-      "16ThuAll daytripday 1 of 2",
-      "17FriAll daytripday 2 of 210:00 – 11:00review",
+      "3 Fri10:00 – 11:00past",
+      "15 Today12:4012:00 – 13:00now15:00 – 16:00next",
+      "16 ThuAll daytripday 1 of 2",
+      "17 FriAll daytripday 2 of 210:00 – 11:00review",
     ]);
     vi.advanceTimersByTime(140 * 60_000 + 50);
-    expect(textOf(".ww-agenda__day")[1]).toBe("15Today12:00 – 13:00now15:0015:00 – 16:00next");
+    expect(textOf(".ww-agenda__day")[1]).toBe("15 Today12:00 – 13:00now15:0015:00 – 16:00next");
   });
 
   it("lists a week at a time, and the empty days, by its options", () => {
@@ -138,7 +138,7 @@ describe("the agenda view", () => {
     });
     eventAt(5).focus();
     press(eventAt(5), "ArrowRight", { altKey: true });
-    expect(textOf(".ww-agenda__day").at(-1)).toBe("18Sat10:00 – 11:00review");
+    expect(textOf(".ww-agenda__day").at(-1)).toBe("18 Sat10:00 – 11:00review");
     expect((document.activeElement as HTMLElement).dataset.key).toBe("review");
   });
 });

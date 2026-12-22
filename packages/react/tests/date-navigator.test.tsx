@@ -14,7 +14,7 @@ function setup(view: CalendarView = "week") {
   renderWithLocalization(
     <Calendar view={view} viewValue={VALUE} onChangeViewValue={onChangeViewValue} renderEvent={() => null} />
   );
-  const toggle = screen.getByRole("button", { name: "Choose date" });
+  const toggle = screen.getByRole("button", { name: /^Choose date/ });
   const dialog = () => screen.getByRole("dialog", { name: "Choose date" });
   const cell = (text: string) => within(dialog()).getByText(text, { selector: "button" });
   const lastValue = () => (onChangeViewValue.mock.lastCall?.[0] as Date | undefined)?.toDateString();
@@ -83,7 +83,7 @@ describe("DateNavigator", () => {
         renderEvent={(item) => <span>{item.title}</span>}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Choose date" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Choose date/ }));
     expect(screen.getByRole("dialog", { name: "Choose date" })).toBeInTheDocument();
 
     // an event's gesture stops the press from reaching the document

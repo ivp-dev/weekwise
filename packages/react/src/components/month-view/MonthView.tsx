@@ -271,7 +271,6 @@ export default function MonthView(props: MonthViewProps) {
         ref={rootRef}
         data-ww-scroll
         className={cx(className, styles.root, {
-          [styles.root_isResizing]: resize.resizingKey !== undefined,
           // the dragged event is drawn on another day: its own bar dims
           [styles.root_isMoving]: moved !== undefined,
           // something is dragged: the bars let it through to the days under them. The store tells of

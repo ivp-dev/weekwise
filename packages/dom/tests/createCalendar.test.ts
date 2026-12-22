@@ -49,7 +49,8 @@ const $ = <T extends Element = HTMLElement>(selector: string) => container.query
 const $$ = <T extends Element = HTMLElement>(selector: string) => [...container.querySelectorAll<T>(selector)];
 const button = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (el) => el.getAttribute("aria-label") === name || el.textContent === name
+    // "Choose date" of "Choose date: May 2024"
+    (el) => el.getAttribute("aria-label")?.split(":")[0] === name || el.textContent === name
   )!;
 
 /** Toolbar heading; ICU puts thin/no-break spaces around range dashes. */
@@ -330,7 +331,7 @@ describe("navigation", () => {
     button("Month").click();
     expect(instance.view).toBe("month");
     expect(instance.viewValue).toEqual(new Date(2024, 4, 1));
-    expect(button("Month").getAttribute("aria-selected")).toBe("true");
+    expect(button("Month").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("keeps today in view when switching week → month → week across months", () => {
@@ -1257,9 +1258,9 @@ describe("hidden events", () => {
     const thursday = $$(".ww-dayweek__hidden-column")[3];
     const [above, below] = [...(thursday?.querySelectorAll<HTMLElement>(".ww-hidden-events") ?? [])];
     expect(above?.dataset.direction).toBe("above");
-    expect(above?.getAttribute("aria-label")).toBe("Earlier events: 1");
+    expect(above?.getAttribute("aria-label")).toBe("Earlier events: 1, 09:00");
     expect(above?.textContent).toContain("9:00");
-    expect(below?.getAttribute("aria-label")).toBe("Later events: 1");
+    expect(below?.getAttribute("aria-label")).toMatch(/^Later events: 1, /);
     expect($$(".ww-hidden-events")).toHaveLength(2);
 
     above?.click();
@@ -1463,7 +1464,7 @@ describe("the selected day", () => {
     expect(instance.viewValue).toEqual(new Date(2024, 4, 22));
 
     instance.setView("week");
-    button(dateLong(new Date(2024, 4, 24))).click();
+    button(`24 Fri, ${dateLong(new Date(2024, 4, 24))}`).click();
     expect(instance.view).toBe("day");
     expect(instance.viewValue).toEqual(new Date(2024, 4, 24));
     instance.destroy();

@@ -282,7 +282,6 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   const startResize = (down: PointerEvent, element: HTMLElement, event: EventData, edge: "start" | "end") => {
     let change: DayChange | null = null;
     const cleanup = () => {
-      document.documentElement.classList.remove("ww-cursor-ew-resize");
       setDragCursor(null);
       release();
       session = null;
@@ -293,13 +292,13 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
         held = element;
         const lane = bars.find((bar) => bar.key === event.key)?.lane;
         if (lane !== undefined) ctx.pinLanes({ key: event.key, lane, weeks: [] });
-        document.documentElement.classList.add("ww-cursor-ew-resize");
+        setDragCursor("ew-resize");
       },
       onMove: (e) => {
         const day = columnAt(e.clientX).date;
         const next = placement.canStartOn(day) ? resizeEventDays(dateUtils, event, edge, day) : null;
         const allowed = placement.canStartOn(day) && (!next || placement.fits(next.date, next.info, event));
-        setDragCursor(allowed ? null : "not-allowed");
+        setDragCursor(allowed ? "ew-resize" : "not-allowed");
         // where it cannot go, the event keeps the last days it could have
         if (!allowed) return;
         change = next;

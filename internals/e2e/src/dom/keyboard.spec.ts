@@ -48,7 +48,7 @@ test("goes to the events by one Tab, and between them by the arrows", async ({ p
 
 test("goes through the date picker by Tab as if it stood after its button", async ({ page }) => {
   await page.goto("/");
-  const toggle = page.getByRole("button", { name: "Choose date" });
+  const toggle = page.getByRole("button", { name: /^Choose date/ });
   const dialog = page.getByRole("dialog");
   await toggle.focus();
   await page.keyboard.press("Tab");

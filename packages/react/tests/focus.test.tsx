@@ -111,7 +111,7 @@ describe("moving the focus between events", () => {
 describe("Tab and the date picker's popover", () => {
   function openPicker() {
     renderCalendar();
-    const toggle = screen.getByRole("button", { name: "Choose date" });
+    const toggle = screen.getByRole("button", { name: /^Choose date/ });
     toggle.focus();
     fireEvent.click(toggle);
     return toggle;

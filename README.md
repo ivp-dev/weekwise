@@ -31,6 +31,8 @@ Day, week, month, year and agenda calendar with drag-and-drop event management, 
   days start at its midnight, wherever the user is.
 - **Localized by one setting**: the adapter's locale sets formats, names, the first day of the
   week and the interface language, for any locale.
+- **Accessible**: every event is moved, resized and deleted by the keyboard, changes are
+  announced, and each view in each theme is checked with axe.
 - **Themeable** with CSS variables; styles live in a cascade layer, so your CSS always wins.
 - TypeScript, SSR and the Next.js App Router, React 18 and 19.
 

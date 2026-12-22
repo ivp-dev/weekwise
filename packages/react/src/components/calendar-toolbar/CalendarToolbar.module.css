@@ -91,8 +91,7 @@
 }
 
 .root__viewTab_isActive,
-.root__viewTab_isActive:hover,
-.root__viewTab[aria-selected="true"] {
+.root__viewTab_isActive:hover {
   background-color: var(--ww-text, light-dark(#18181b, #f4f4f5));
   color: var(--ww-bg, light-dark(#fff, #18181b));
   font-weight: 600;
