@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
-import { cx, type CalendarDate, type MonthBar } from "@weekwise/core";
+import { cx, EVENT_SLOT_ATTRIBUTE, getAllDaySlot, type CalendarDate, type MonthBar } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
@@ -30,8 +30,12 @@ export type AllDayEventProps = {
   resize: MonthResizeActions;
   /** Some event is being resized: no bar is draggable meanwhile. */
   isAnyResizing: boolean;
+  /** This one is: it stands out, the others are dimmed. */
+  isResizing: boolean;
   /** Drawn where a dragged event would go, not the event itself. */
   isPreview?: boolean;
+  /** The page's classes for the event. */
+  className?: string;
   children: ReactNode;
 };
 
@@ -40,10 +44,10 @@ export type AllDayEventProps = {
  * into other days, or onto the timeline, where it becomes an hour from the row it is dropped on.
  */
 export default function AllDayEvent(props: AllDayEventProps) {
-  const { bar, days, resize, isAnyResizing, isPreview = false, children } = props;
+  const { bar, days, resize, isAnyResizing, isResizing, isPreview = false, className, children } = props;
   const shortcuts = useEventShortcuts(bar.key);
 
-  const { disabled, timeStep, preventOutBoundsChanges, eventDragItems } = useCalendarContext();
+  const { disabled, timeStep, preventOutBoundsChanges, eventDragItems, focusedEventKey } = useCalendarContext();
   const { viewportRef, pxPerMinute, getTimeFrame } = useDayWeekViewContext();
   const dateUtils = useCalendarDateUtils();
   const stepPx = timeStep * pxPerMinute;
@@ -161,7 +165,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
 
   const resizeListeners = (edge: MonthResizeEdge) => ({
     onMoveStart: () => {
-      resize.start(bar.key, edge);
+      resize.start(bar.key, edge, bar.lane);
       return true;
     },
     onMove: (e: { clientX: number; clientY: number }) => resize.move(e.clientX, e.clientY),
@@ -177,22 +181,25 @@ export default function AllDayEvent(props: AllDayEventProps) {
     <div
       {...(isAnyResizing || isPreview ? null : attributes)}
       ref={rootRef}
-      className={cx(styles.root__allDayEvent, {
+      className={cx(className, styles.root__allDayEvent, {
         [styles.root__allDayEvent_continuesBefore]: !bar.isStart,
         [styles.root__allDayEvent_continuesAfter]: !bar.isEnd,
         [styles.root__allDayEvent_isDragging]: isDragging && overTimeline,
+        [styles.root__allDayEvent_isResizing]: isResizing,
+        [styles.root__allDayEvent_isDimmed]: isAnyResizing && !isResizing,
         [styles.root__allDayEvent_isPreview]: isPreview,
         [styles.root__allDayEvent_isDisabled]: disabled,
       })}
       style={{ gridColumn: `${bar.column + 2} / span ${bar.span}`, gridRow: bar.lane + 1 }}
       data-key={String(bar.key)}
+      data-focused={focusedEventKey === String(bar.key) ? "" : undefined}
       data-continues-before={bar.isStart ? undefined : ""}
       data-continues-after={bar.isEnd ? undefined : ""}
       onPointerDown={handlePointerDown}
       // a preview stands for no event yet: nothing to open or delete
       {...(isPreview
         ? { onDoubleClick: (e: MouseEvent) => e.stopPropagation() }
-        : { role: "button", tabIndex: 0, ...shortcuts })}
+        : { role: "button", tabIndex: 0, [EVENT_SLOT_ATTRIBUTE]: getAllDaySlot(bar), ...shortcuts })}
     >
       <span className={styles.root__allDayEventContent}>{children}</span>
       {resizable && bar.isStart && (

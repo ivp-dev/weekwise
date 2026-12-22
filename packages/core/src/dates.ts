@@ -78,6 +78,14 @@ export function formatDateTimeLong<TDate>(dateUtils: DateAdapter<TDate>, date: T
   }).format(dateUtils.toMillis(date));
 }
 
+/** Whole days, the last one included: "Friday, 11 December", "Friday 11 – Sunday 13 December". */
+export function formatDayRange<TDate>(dateUtils: DateAdapter<TDate>, first: TDate, last: TDate): string {
+  return intlFormat(dateUtils, { weekday: "long", day: "numeric", month: "long" }).formatRange(
+    dateUtils.toMillis(first),
+    dateUtils.toMillis(last)
+  );
+}
+
 /** "December 2026", "декабрь 2026 г.", "2026年12月". */
 export function formatMonthYear<TDate>(dateUtils: DateAdapter<TDate>, date: TDate): string {
   return intlFormat(dateUtils, { month: "long", year: "numeric" }).format(dateUtils.toMillis(date));

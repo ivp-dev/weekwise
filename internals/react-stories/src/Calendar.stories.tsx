@@ -46,7 +46,7 @@ import { DayjsAdapter, type DayjsLocale } from "@weekwise/adapter-dayjs";
 import { LuxonAdapter } from "@weekwise/adapter-luxon";
 import { getCalendarSize, getCalendarWidth, type DateAdapter } from "@weekwise/core";
 
-import {
+import Calendar, {
   DateLocalizationProvider,
   DateNavigator,
   DatePicker,
@@ -74,6 +74,23 @@ import {
 export const Week = () => (
   <Demo>
     <EditableCalendar defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
+  </Demo>
+);
+
+/**
+ * Without `renderEvent` an event shows its key, as in @weekwise/dom; `eventClassName` colors every
+ * other one by the theme variables, and `rowHeight` makes the hours lower.
+ */
+export const EventClassName = () => (
+  <Demo>
+    <Calendar
+      defaultViewValue={new Date(2024, 4, 15)}
+      items={events}
+      eventKeyResolver={(event) => event.id}
+      eventTimeFrameResolver={({ start, end }) => ({ start, end })}
+      eventClassName={(event) => (events.indexOf(event) % 2 ? storyStyles.eventMeeting : undefined)}
+      rowHeight={36}
+    />
   </Demo>
 );
 

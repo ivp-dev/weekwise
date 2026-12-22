@@ -9,7 +9,7 @@ import ChevronIcon from "../../icons/chevron";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import type { CalendarView } from "../../Calendar.types";
 import Portal from "../../portal";
-import { cx, getViewHeading } from "@weekwise/core";
+import { cx, getViewHeading, movePopoverFocus } from "@weekwise/core";
 
 import DatePicker from "./DatePicker";
 import styles from "./DateNavigator.module.css";
@@ -73,8 +73,15 @@ export default function DateNavigator({
     setOpen(open ? null : { focus: false });
   };
 
+  const handleTab = (event: React.KeyboardEvent) => {
+    const toggle = refs.reference.current;
+    const popover = refs.floating.current;
+    if (toggle instanceof HTMLElement && popover && movePopoverFocus(event, toggle, popover)) setOpen(null);
+  };
+
   const handleToggleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(event);
+    handleTab(event);
     if (event.key === "Escape") {
       setOpen(null);
     } else if (event.key === "ArrowDown" && !open) {
@@ -125,6 +132,7 @@ export default function DateNavigator({
             role="dialog"
             aria-label={messages.chooseDate}
             className={styles.popover}
+            onKeyDown={handleTab}
           >
             <DatePicker autoFocus={open.focus} onCommit={handleCommit} onClose={() => close(true)} />
           </div>

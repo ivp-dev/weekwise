@@ -5,7 +5,7 @@ import type { HTMLAttributes, PointerEvent, RefObject } from "react";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMove } from "../../hooks";
 import useEventShortcuts from "../../hooks/useEventShortcuts";
-import { cx, type MonthBar } from "@weekwise/core";
+import { cx, EVENT_SLOT_ATTRIBUTE, getMonthSlot, type MonthBar } from "@weekwise/core";
 
 import type { EventData } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -19,6 +19,8 @@ import styles from "./MonthView.module.css";
 export type MonthViewEventProps = HTMLAttributes<HTMLDivElement> & {
   /** The event's bar in this week: its days and lane. */
   eventData: MonthBar<unknown, CalendarDate>;
+  /** Index of the week's first day in the month grid. */
+  firstDayIndex: number;
   /** The days of the week row the bar is in. */
   weekDays: CalendarDate[];
   /** The week row the bar lies in: where it is grabbed picks the day the drag moves. */
@@ -49,6 +51,7 @@ export interface MonthViewDragItem extends Omit<EventData<unknown, CalendarDate>
 export default function MonthViewEvent(props: MonthViewEventProps) {
   const {
     eventData,
+    firstDayIndex,
     weekDays,
     weekRef,
     resizable = false,
@@ -61,7 +64,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
   } = props;
   const shortcuts = useEventShortcuts(eventData.key);
 
-  const { disabled, eventDragItems } = useCalendarContext();
+  const { disabled, eventDragItems, focusedEventKey } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -109,7 +112,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
 
   const resizeListeners = (edge: MonthResizeEdge) => ({
     onMoveStart: () => {
-      resize?.start(eventData.key, edge);
+      resize?.start(eventData.key, edge, eventData.lane);
       return true;
     },
     onMove: (e: { clientX: number; clientY: number }) => resize?.move(e.clientX, e.clientY),
@@ -132,8 +135,11 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
       ref={rootRef}
       style={style}
       data-key={String(eventData.key)}
+      data-focused={focusedEventKey === String(eventData.key) ? "" : undefined}
       data-continues-before={eventData.isStart ? undefined : ""}
       data-continues-after={eventData.isEnd ? undefined : ""}
+      // hidden while the view shows the new range
+      {...(isResizeSource ? null : { [EVENT_SLOT_ATTRIBUTE]: getMonthSlot(firstDayIndex, eventData) })}
       data-all-day={eventData.allDay ? "" : undefined}
       onPointerDown={handlePointerDown}
       role="button"
@@ -147,6 +153,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         [styles.root__event_continuesAfter]: !eventData.isEnd,
         [styles.root__event_isDragging]: isDragging,
         [styles.root__event_isResizeSource]: isResizeSource,
+        [styles.root__event_isDimmed]: isAnyResizing && !isResizeSource,
         [styles.root__event_isDisabled]: disabled,
       })}
     >

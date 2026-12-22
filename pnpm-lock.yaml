@@ -432,9 +432,18 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      '@weekwise/dom':
+        specifier: workspace:^
+        version: link:../../packages/dom
       '@weekwise/dom-demo':
         specifier: workspace:*
         version: link:../dom-demo
+      '@weekwise/react':
+        specifier: workspace:^
+        version: link:../../packages/react
       '@weekwise/react-stories':
         specifier: workspace:*
         version: link:../react-stories

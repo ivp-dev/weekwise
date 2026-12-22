@@ -342,6 +342,8 @@ export function useEditableEvents(
         <button
           type="button"
           aria-label={`Delete ${item.title}`}
+          // the Delete key does it on the focused event
+          tabIndex={-1}
           draggable={false}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {

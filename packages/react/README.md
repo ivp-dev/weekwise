@@ -11,6 +11,8 @@ Day, week, month and year calendar for React with drag-and-drop event management
 - **Resize events** to change their duration, into other days too: dragging the bottom edge
   into a later day makes the event run until then, like in macOS Calendar
 - **Events across midnight** are drawn in every day they cover
+- **Go through events by the arrow keys**: the events are one stop of <kbd>Tab</kbd>
+- **Move and resize events by the keyboard**: <kbd>Alt</kbd> + arrows, and with <kbd>Shift</kbd> the end of the event
 - **Click and drag on the timeline** to create new events
 - **Date navigator popover** for jumping to a specific day/week (built with floating-ui)
 - **Pluggable date library**: the calendar talks to dates only through an adapter
@@ -183,7 +185,9 @@ minutes is 11px high in a compact calendar) with a container query:
 | `onChangeView`              | `(view) => void`                              | Called when the view changes.                                       |
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
-| `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says whether the card continues from / into another day, to flatten its edges there, whether the event is all-day, which occurrence of a recurring event it is, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
+| `renderEvent`               | `(item, view, part) => ReactNode`             | Renders an event item; defaults to its key. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says whether the card continues from / into another day, to flatten its edges there, whether the event is all-day, which occurrence of a recurring event it is, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
+| `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element, e.g. to set theme variables by category. |
+| `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). |
 | `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
 | `renderDateNavigator` | `() => ReactNode` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see Date navigator). |
 

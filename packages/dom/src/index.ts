@@ -34,17 +34,23 @@ export type {
   YearViewOptions,
 } from "./types";
 export {
+  builtInMessages,
   excludeOccurrence,
   formatRecurrenceRule,
   isWholeDays,
   moveRecurrence,
   parseRecurrenceRule,
+  resolveMessages,
   splitRecurrence,
   WEEKWISE_EVENT_TYPE,
 } from "@weekwise/core";
 export type {
+  CalendarMessages,
   CalendarView,
   DateAdapter,
+  DateFormatPattern,
+  DateFormatPatterns,
+  DateUtils,
   DayWeekViewOptions,
   EventKey,
   EventOccurrence,

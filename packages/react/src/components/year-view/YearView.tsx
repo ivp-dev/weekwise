@@ -125,7 +125,7 @@ export default function YearView(props: YearViewProps) {
     });
 
   return (
-    <div {...rootProps} ref={rootRef} className={cx(className, styles.root)}>
+    <div {...rootProps} ref={rootRef} className={cx(className, styles.root)} data-ww-scroll>
       <div className={styles.root__months}>
         {months.map((month, monthIndex) => {
           const name = formatMonthName(dateUtils, month);

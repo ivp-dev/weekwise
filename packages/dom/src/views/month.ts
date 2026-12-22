@@ -1,7 +1,10 @@
 import {
+  EVENT_SLOT_ATTRIBUTE,
+  getMonthSlot,
   EXTERNAL_DROP_KEY,
   MOVE_DROP_KEY,
   arrangeMonthWeek,
+  getKeptEvent,
   externalDropEvent,
   getEventPreview,
   getChangedEventPreview,
@@ -151,11 +154,15 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     held = null;
   };
 
+  /** The lanes of the bars drawn, by event, in each week. */
+  const drawnLanes: Map<EventKey, number>[] = [];
+
   /** (Re)draws the bars and "+N more" labels of every week from `eventMap`. */
   const drawEvents = (eventMap: EventMap<unknown, CalendarDate>, resizingKey?: EventKey) => {
     // the user's day content takes the place of the bars
     if (ctx.renderMonthDay) return;
     drawn = { eventMap, resizingKey };
+    root.classList.toggle("ww-month--resizing", resizingKey !== undefined);
     root.style.setProperty("--ww-month-lanes", String(lanes));
     weeks.forEach((week, weekIndex) => {
       week.querySelectorAll<HTMLElement>(":scope > .ww-month__event, :scope > .ww-month__more").forEach((element) => {
@@ -165,6 +172,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         }
         element.style.display = "none";
         element.removeAttribute("data-key");
+        element.removeAttribute(EVENT_SLOT_ATTRIBUTE);
       });
       // a drag where it would land comes first: never among "+N more"; then the moved event
       // where it was, not counted there either
@@ -175,7 +183,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         weekDays[weekIndex],
         lanes,
         shown?.data.key,
-        source
+        source,
+        shown ? undefined : getKeptEvent(weekIndex, resizingKey, ctx.heldEventKey, ctx.pinnedLanes)
       );
       // the moved event where it was, dimmed, where the bars around the drop take its lane: it
       // does not vanish from its place while the drag is shown elsewhere
@@ -183,6 +192,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         const before = arrangeMonthWeek(ctx.eventMap, dateUtils, weekDays[weekIndex], lanes);
         bars.push(...before.bars.filter((bar) => bar.key === source));
       }
+      drawnLanes[weekIndex] = new Map(bars.map((bar) => [bar.key, bar.lane]));
       for (const bar of bars) {
         if (bar.key === EXTERNAL_DROP_KEY || bar.key === MOVE_DROP_KEY) {
           if (shown) week.append(dropBar(bar, shown));
@@ -204,6 +214,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
               role: "button",
               tabindex: 0,
               "data-key": String(bar.key),
+              [EVENT_SLOT_ATTRIBUTE]: getMonthSlot(weekIndex * 7, bar),
               "data-all-day": bar.allDay,
             },
             ctx.renderEventContent(bar, {
@@ -342,6 +353,9 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     session = trackPointer(down, 2, {
       onStart: () => {
         held = element;
+        const grabbed = weeks.findIndex((week) => week.contains(element));
+        const lanes = drawnLanes.map((week) => week.get(key));
+        ctx.pinLanes({ key, lane: lanes[grabbed] ?? 0, weeks: lanes });
         document.documentElement.classList.add("ww-cursor-ew-resize");
       },
       onMove: (e) => {

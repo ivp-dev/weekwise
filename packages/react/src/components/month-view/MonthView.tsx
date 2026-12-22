@@ -3,6 +3,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 
 import {
   arrangeMonthWeek,
+  getKeptEvent,
   externalDropEvent,
   getEventPreview,
   getExternalDayDrop,
@@ -67,6 +68,7 @@ export default function MonthView(props: MonthViewProps) {
     getDraggedFromElsewhere,
     externalDropRenderer,
     eventDragType,
+    heldEventKey,
   } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   // re-render at midnight so the highlighted day follows the date
@@ -90,7 +92,7 @@ export default function MonthView(props: MonthViewProps) {
       isDragOverRef.current ||
       [...draggable.dragTargets.values()].some((items) => items.some((item) => item[eventDragType] !== undefined))
   );
-  const resize = useMonthResize({
+  const { actions: resizeActions, ...resize } = useMonthResize({
     days,
     viewportRef,
     cellsRef: cells.elements,
@@ -101,23 +103,6 @@ export default function MonthView(props: MonthViewProps) {
     onEventChange,
   });
 
-  // held near the top or bottom, an edge scrolls the weeks and goes on with them
-  const { actions: resizeActions } = resize;
-  const scrolledResizeActions = useMemo<MonthResizeActions>(
-    () => ({
-      start: resizeActions.start,
-      move: (x, y) => {
-        autoScroll.follow({ x, y }, () => resizeActions.move(x, y));
-        resizeActions.move(x, y);
-      },
-      end: (commit) => {
-        autoScroll.stop();
-        resizeActions.end(commit);
-      },
-    }),
-    [autoScroll, resizeActions]
-  );
-
   const lanes = useMonthLanes(viewportRef, MAX_LANES);
 
   // the renderer is read when drawn: a new function each render does not rebuild the layout
@@ -127,9 +112,33 @@ export default function MonthView(props: MonthViewProps) {
 
   // the user's day content takes the place of the bars
   const layouts = useMemo(
-    () => weeks.map((week) => (hasDayRenderer ? NO_LAYOUT : arrangeMonthWeek(eventMap, dateUtils, week, lanes))),
-    [dateUtils, eventMap, hasDayRenderer, lanes, weeks]
+    () =>
+      weeks.map((week, idx) => {
+        if (hasDayRenderer) return NO_LAYOUT;
+        const kept = getKeptEvent(idx, undefined, heldEventKey, resize.pinned);
+        return arrangeMonthWeek(eventMap, dateUtils, week, lanes, undefined, undefined, kept);
+      }),
+    [dateUtils, eventMap, hasDayRenderer, heldEventKey, lanes, resize.pinned, weeks]
   );
+  // held near the top or bottom, an edge scrolls the weeks and goes on with them
+  const scrolledResizeActions = useMemo<MonthResizeActions>(
+    () => ({
+      start: (key, edge, lane) => {
+        const laneOf = ({ bars }: (typeof layouts)[number]) => bars.find((bar) => bar.key === key)?.lane;
+        resizeActions.start(key, edge, lane, layouts.map(laneOf));
+      },
+      move: (x, y) => {
+        autoScroll.follow({ x, y }, () => resizeActions.move(x, y));
+        resizeActions.move(x, y);
+      },
+      end: (commit) => {
+        autoScroll.stop();
+        resizeActions.end(commit);
+      },
+    }),
+    [autoScroll, layouts, resizeActions]
+  );
+
   const dayEvents = useMemo(
     () => (hasDayRenderer ? groupEventsByDay(eventMap, dateUtils) : undefined),
     [dateUtils, eventMap, hasDayRenderer]
@@ -187,8 +196,25 @@ export default function MonthView(props: MonthViewProps) {
     // the drag where it would land comes first: never among "+N more"; then the moved event
     // where it was, not counted there either
     const source = moved ? dropState?.move?.key : undefined;
-    return weeks.map((week) => arrangeMonthWeek(shown, dateUtils, week, lanes, shownDrop?.key, source));
-  }, [dateUtils, dropState, eventMap, moved, shownDrop, hasDayRenderer, lanes, layouts, resize.eventMap, weeks]);
+    return weeks.map((week, idx) => {
+      const kept = shownDrop ? undefined : getKeptEvent(idx, resize.resizingKey, heldEventKey, resize.pinned);
+      return arrangeMonthWeek(shown, dateUtils, week, lanes, shownDrop?.key, source, kept);
+    });
+  }, [
+    heldEventKey,
+    resize.resizingKey,
+    resize.pinned,
+    dateUtils,
+    dropState,
+    eventMap,
+    moved,
+    shownDrop,
+    hasDayRenderer,
+    lanes,
+    layouts,
+    resize.eventMap,
+    weeks,
+  ]);
 
   // the changed event where it was: hidden under a resize; dimmed under a move, where the bars
   // around the drop take its lane (`arrangeMonthWeek` leaves it out of "+N more" then)
@@ -240,6 +266,7 @@ export default function MonthView(props: MonthViewProps) {
       <div
         {...rootProps}
         ref={rootRef}
+        data-ww-scroll
         className={cx(className, styles.root, {
           [styles.root_isResizing]: resize.resizingKey !== undefined,
           // the dragged event is drawn on another day: its own bar dims

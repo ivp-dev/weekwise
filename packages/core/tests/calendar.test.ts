@@ -47,6 +47,8 @@ import {
   getDayKey,
   arrangeMonthWeek,
   arrangeAllDayRow,
+  getKeptEvent,
+  type KeptEvent,
   isWholeDays,
   resolveEventChange,
   dropInAllDayRow,
@@ -875,6 +877,44 @@ describe("all-day events", () => {
     const { bars: visible, hidden } = arrangeAllDayRow(map(items), dateUtils, week, 2);
     expect(visible.map(({ key }) => key)).toEqual(["a", "b"]);
     expect(hidden).toEqual([0, 1, 0, 0, 0, 0, 0]);
+  });
+
+  it("collapses another event in place of the one kept, and leaves the order where all fit", () => {
+    const items = ["a", "b", "c"].map((id) => ({ id, start: at(14), end: at(15), allDay: true }));
+    const keys = (lanes: number, kept?: string) =>
+      arrangeAllDayRow(map(items), dateUtils, week, lanes, kept === undefined ? undefined : { key: kept }).bars.map(
+        ({ key }) => key
+      );
+    expect(keys(2, "c")).toEqual(["c", "a"]);
+    expect(keys(2, "b")).toEqual(["a", "b"]);
+    expect(keys(3, "c")).toEqual(["a", "b", "c"]);
+    const month = arrangeMonthWeek(map(items), dateUtils, week, 2, undefined, undefined, { key: "c" });
+    expect(month.bars.map(({ key }) => key)).toEqual(["c", "a"]);
+    expect(month.hidden).toEqual([0, 1, 0, 0, 0, 0, 0]);
+  });
+
+  it("keeps a stretched event in its lane, the others making way", () => {
+    const row = (start: number, kept?: KeptEvent) => {
+      const items = [
+        { id: "a", start: at(13), end: at(15), allDay: true },
+        { id: "b", start: at(14), end: at(18), allDay: true },
+        { id: "c", start: at(start), end: at(18), allDay: true },
+      ];
+      const { bars } = arrangeAllDayRow(map(items), dateUtils, week, 3, kept);
+      return bars.find(({ key }) => key === "c");
+    };
+    expect(row(15)).toMatchObject({ lane: 0, column: 2, span: 3 });
+    expect(row(14)).toMatchObject({ lane: 2 });
+    const pinned = { key: "c", lane: 0, weeks: [] };
+    expect(row(14, getKeptEvent(0, "c", undefined, pinned))).toMatchObject({ lane: 0, column: 1, span: 4 });
+    // changed, it stays there
+    expect(row(14, getKeptEvent(0, undefined, "c", pinned))).toMatchObject({ lane: 0 });
+    // with nothing above: only while it is stretched
+    const low = { key: "c", lane: 2, weeks: [] };
+    expect(row(15, getKeptEvent(0, "c", undefined, low))).toMatchObject({ lane: 2 });
+    expect(row(15, getKeptEvent(0, undefined, "c", low))).toMatchObject({ lane: 0 });
+    // another event changed since
+    expect(getKeptEvent(0, undefined, "b", pinned)).toEqual({ key: "b" });
   });
 
   it("resolveEventChange: whole days for an all-day event, the time of day for another", () => {

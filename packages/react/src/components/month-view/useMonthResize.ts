@@ -1,5 +1,5 @@
 import type { CalendarDate } from "@weekwise/core";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { RefObject } from "react";
 
 import {
@@ -9,6 +9,7 @@ import {
   type EventChangeInfo,
   type EventKey,
   type EventMap,
+  type PinnedLanes,
 } from "@weekwise/core";
 
 import { useEventCallback, useItemsLayout, useStateRef } from "../../hooks";
@@ -25,7 +26,8 @@ interface ResizeSession {
 
 /** Driven by the `useMove` listeners of a bar's edge. */
 export interface MonthResizeActions {
-  start: (key: EventKey, edge: MonthResizeEdge) => void;
+  /** `lane`: of the bar grabbed; `weeks`: of the event's bar in each week, as they are drawn. */
+  start: (key: EventKey, edge: MonthResizeEdge, lane: number, weeks?: PinnedLanes["weeks"]) => void;
   move: (x: number, y: number) => void;
   /** Applies the change; `false` drops it. */
   end: (commit?: boolean) => void;
@@ -53,6 +55,8 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
   const { days, viewportRef, cellsRef, dateUtils, eventMap, disabled, placement, onEventChange } = params;
 
   const [session, setSession, sessionRef] = useStateRef<ResizeSession | null>(null);
+  // the lanes of the event last stretched: it stays in them, also once it is changed
+  const [pinned, setPinned] = useState<PinnedLanes | null>(null);
   // the grid and its day cells, measured once a resize starts
   const layout = useItemsLayout(viewportRef, cellsRef);
 
@@ -66,11 +70,14 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
     }
   });
 
-  const start = useEventCallback((key: EventKey, edge: MonthResizeEdge) => {
-    if (disabled || sessionRef.current) return;
-    layout.measure();
-    setSession({ key, edge, result: null });
-  });
+  const start = useEventCallback(
+    (key: EventKey, edge: MonthResizeEdge, lane: number, weeks: PinnedLanes["weeks"] = []) => {
+      if (disabled || sessionRef.current) return;
+      layout.measure();
+      setPinned({ key, lane, weeks });
+      setSession({ key, edge, result: null });
+    }
+  );
 
   const move = useEventCallback((x: number, y: number) => {
     const current = sessionRef.current;
@@ -95,6 +102,7 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
   return {
     /** Key of the event being resized, if any. */
     resizingKey: session?.key,
+    pinned,
     actions,
     eventMap: shownEventMap,
   };

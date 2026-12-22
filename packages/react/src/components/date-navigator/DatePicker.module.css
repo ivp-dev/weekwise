@@ -148,6 +148,27 @@
   font-weight: 400;
 }
 
+.root .root__cell:focus-visible {
+  z-index: 1;
+  box-shadow: none;
+}
+
+/* the ring is a rounded one: in a band the cell's corners are square */
+.root .root__cell:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+  pointer-events: none;
+}
+
+.root .root__unit:focus-visible::before {
+  border-radius: 12px;
+}
+
 /* The open period is a band: a day, a week row, a month or a year. */
 .root .root__cell_selected,
 .root .root__days_week .root__week:hover .root__cell_selected {

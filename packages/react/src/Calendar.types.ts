@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode, RefAttributes, RefObject } from "react";
+import type { HTMLAttributes, KeyboardEvent, ReactNode, RefAttributes, RefObject } from "react";
 
 import type {
   CalendarDate,
@@ -136,6 +136,8 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     timeStep?: number;
     items?: TValue[];
     scrollable?: boolean;
+    /** Height of one hour row in pixels. Defaults to `60`, `44` in a compact calendar, `40` in a narrow one. */
+    rowHeight?: number;
     getIsDayDisabled?: (date: TDate) => boolean;
     eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
     eventKeyResolver?: (item: TValue) => EventKey;
@@ -195,8 +197,13 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * is the one opened. Not in a `disabled` calendar.
      */
     onEventEdit?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
-    /** Renders an event's card, in every view. */
-    renderEvent: EventRenderer<TValue, TDate>;
+    /** Renders an event's card, in every view. Defaults to the event key. */
+    renderEvent?: EventRenderer<TValue, TDate>;
+    /**
+     * Extra CSS class(es) for an event element, e.g. to color events by category: the theme
+     * variables a class sets reach the event's content.
+     */
+    eventClassName?: (item: TValue) => string | undefined;
     /**
      * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
      * `yearView()`: only those given are offered, and only their code is in your bundle. With one
@@ -258,7 +265,17 @@ export type CalendarState<TValue> = {
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
   onEventEdit: (key: EventKey) => void;
   onEventDelete: (key: EventKey) => void;
+  /** Moves or resizes an event by a key pressed on it; whether the key was one for that. */
+  onEventKey: (key: EventKey, event: KeyboardEvent) => boolean;
+  /** The event last changed, by the pointer or the keyboard: not collapsed into "+N more". */
+  heldEventKey: EventKey | undefined;
+  /** The event focused by the keyboard, as in `data-key`: all its parts show the focus ring. */
+  focusedEventKey: string | undefined;
   eventRenderer: RefObject<EventRenderer<TValue, CalendarDate>>;
+  /** The page's classes for an event element (`eventClassName`). */
+  eventClassName: RefObject<((item: TValue) => string | undefined) | undefined>;
+  /** Height of one hour row in pixels. */
+  rowHeight: number;
   getIsDayDisabled?: (date: CalendarDate) => boolean;
   pointerPreviewRenderer: RefObject<PointerPreviewRenderer>;
   /** The drag type of this calendar's own events: their payload, which only it moves. */
@@ -334,7 +351,12 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "onEventChange"
   | "onEventDelete"
   | "onEventEdit"
+  | "onEventKey"
+  | "heldEventKey"
+  | "focusedEventKey"
   | "eventRenderer"
+  | "eventClassName"
+  | "rowHeight"
   | "hideMinMaxTime"
   | "preventOutBoundsChanges"
   | "allowAcrossMidnight"

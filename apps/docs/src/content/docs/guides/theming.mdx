@@ -40,7 +40,7 @@ Set them on the container or `:root`:
 
 ```css
 #calendar {
-  --ww-accent: #7c3aed;     /* today, focus rings, picker */
+  --ww-accent: #7c3aed;     /* today, picker */
   --ww-event-bg: #ede9fe;
   --ww-event-border: #ddd6fe;
   --ww-event-text: #4c1d95; /* also the dot of month-view events */
@@ -83,8 +83,8 @@ Your theme variables win over both palettes; to give them a dark value too, use
 
 ## 2. Per event
 
-The content is yours to render (see [Rendering events](/guides/rendering-events/)); in the DOM
-package `eventClassName` adds classes that can set the variables for one event.
+The content is yours to render (see [Rendering events](/guides/rendering-events/)), and
+`eventClassName` adds classes that can set the variables for one event.
 
 ## 3. Your own rules
 
@@ -157,4 +157,4 @@ the heading and the navigation buttons: how wide those are depends on the langua
 In a scrollable timeline, buttons at the top and bottom of each day point to the events out of
 view and scroll to them. The React calendar marks the layout with `data-ww-size="compact"` or
 `"narrow"` on its root, the DOM one with the `ww-calendar--compact` and `ww-calendar--narrow`
-classes; an explicit `rowHeight` (DOM package) keeps its hour height at every size.
+classes; an explicit `rowHeight` keeps its hour height at every size.

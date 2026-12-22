@@ -32,7 +32,40 @@ This is the place for validation, server calls and undo. The last argument of bo
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` |
 | Drop an item of the page, text or files of another app, or an event of another calendar | `onExternalDrop({ start, end, allDay, items })`, when `acceptExternalDrop` takes it: see [Drops from elsewhere](#drops-from-elsewhere) |
 | Drag an event onto a drop target of the page | the target gets the event as `WEEKWISE_EVENT_TYPE` JSON: see [Events dragged out](#events-dragged-out) |
+| Arrow keys on a focused event | moves the focus to another event, see [By the keyboard](#by-the-keyboard) |
+| <kbd>Alt</kbd> + arrows on a focused event | `onEventChange`: moves the event, see [By the keyboard](#by-the-keyboard) |
+| <kbd>Alt</kbd> + <kbd>Shift</kbd> + arrows on a focused event | `onEventChange`: moves the end of the event |
 | <kbd>Esc</kbd> during a drag | cancels it |
+
+## By the keyboard
+
+<kbd>Tab</kbd> goes to one event of the calendar, the last focused or else the first, and the arrows go
+from it to the others:
+
+| Keys | The focus goes to |
+| --- | --- |
+| <kbd>↑</kbd> <kbd>↓</kbd> | the previous or next event of the day, all-day events first; in the month view, then on to the same day of other weeks; from an event across several days of the timeline, on to the events of its other days; and between the row of all-day events and the timeline |
+| <kbd>←</kbd> <kbd>→</kbd> | the nearest day another event starts on, to the one closest in time; all-day events and those of the timeline are gone through apart |
+
+When the focused event is deleted, the closest one takes the focus. Deleted by a button of yours that
+the pointer pressed, it passes the focus on only if it had the focus ring before.
+
+A button or link of yours inside an event is the next stop of <kbd>Tab</kbd> after its event; those of
+other events are passed over. Give it `tabIndex={-1}` where a key does the same, as <kbd>Delete</kbd> does.
+
+The arrows with <kbd>Alt</kbd> move the focused event, and with <kbd>Alt</kbd> + <kbd>Shift</kbd> move its end:
+
+| Keys | Day and week views | Month view | Row of all-day events |
+| --- | --- | --- | --- |
+| <kbd>←</kbd> <kbd>→</kbd> | a day | a day | a day |
+| <kbd>↑</kbd> <kbd>↓</kbd> | a `timeStep` | a week | nothing |
+
+Each press calls `onEventChange`, under the same limits as a drag. A move goes over the days and
+hours that take no events: with weekends disabled, an event of Friday goes on to Monday.
+
+Once `items` have the change, the event keeps the focus, the calendar shows the period it moved to
+(`onChangeViewValue`), and screen readers hear its new time, written by `pointerPreviewFormat`.
+Holding a key repeats the change: if you save to a server, debounce it.
 
 ## The new time while dragging
 

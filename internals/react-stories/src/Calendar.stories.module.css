@@ -14,6 +14,13 @@
   gap: 4px;
 }
 
+/* `eventClassName`: a class sets the theme variables of its events */
+.eventMeeting {
+  --ww-event-bg: light-dark(#e3f5f1, #123b35);
+  --ww-event-border: light-dark(#c9eae2, #1d5a50);
+  --ww-event-text: light-dark(#115e59, #99f6e4);
+}
+
 /* the card's delete button: its focus ring inside it, as the event clips anything outside */
 .deleteButton {
   flex: none;
@@ -39,7 +46,7 @@
 
 .deleteButton:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1.5px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow: inset 0 0 0 1.5px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5)));
 }
 
 .card__time {

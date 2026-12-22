@@ -155,7 +155,7 @@ place for validation, server calls and undo.
 | --- | --- |
 | `onEventChange(item, start, end, { allDay, occurrence })` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. |
 | `onEventCreate(start, end, { allDay })` | A new range was drawn on the timeline or along the row of all-day events, or a day was double-clicked. |
-| `onEventEdit(item, occurrence?)`, `onEventDelete(item, occurrence?)` | Double-click or <kbd>Enter</kbd> on an event, and <kbd>Delete</kbd> on a focused event. Currently in `@weekwise/dom` only. |
+| `onEventEdit(item, occurrence?)`, `onEventDelete(item, occurrence?)` | Double-click or <kbd>Enter</kbd> on an event, and <kbd>Delete</kbd> on a focused event. |
 | `onChangeView(view)`, `onChangeViewValue(date, view)` | The user switched the view or navigated. |
 
 The view (`"day" | "week" | "month"`) and the visible date can be controlled
@@ -171,6 +171,9 @@ The view (`"day" | "week" | "month"`) and the visible date can be controlled
 | Drag the left or right edge (month) | stretches the event over more or fewer days |
 | Drag a bar of the all-day row, by its middle or its edges | moves or stretches the event by days; dropped on the timeline it becomes an hour |
 | Drop an event of the timeline in the all-day row | makes it an all-day event |
+| Arrow keys on a focused event | moves the focus to another event |
+| <kbd>Alt</kbd> + arrows on a focused event | moves it by a day or a `timeStep`, in the month view by a day or a week |
+| <kbd>Alt</kbd> + <kbd>Shift</kbd> + arrows on a focused event | moves its end by the same |
 | <kbd>Esc</kbd> during a drag | cancels it |
 
 Edits snap to `timeStep` minutes (15 by default). `timeFrame: { hourMin, hourMax }` limits
@@ -223,7 +226,7 @@ Import the package stylesheet, then adjust it at the level you need:
 1. **Theme variables** on the container or `:root`: `--ww-accent`, `--ww-event-bg`,
    `--ww-event-text`, `--ww-now`, `--ww-surface`, `--ww-radius` and more
    ([full list](packages/dom/README.md#styling)). Both UI packages use the same variables.
-2. **Per event**: the content is yours to render; in the DOM package `eventClassName` adds
+2. **Per event**: the content is yours to render; `eventClassName` adds
    classes, and since variables cascade, a class can recolor one event.
 3. **Your own CSS rules**: the built-in styles are in the `weekwise` cascade layer, so any
    unlayered CSS overrides them regardless of specificity.

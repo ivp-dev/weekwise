@@ -12,6 +12,7 @@ import type {
   EventData,
   EventKey,
   EventMap,
+  PinnedLanes,
   TimeBounds,
   WeekDay,
 } from "@weekwise/core";
@@ -68,6 +69,13 @@ export interface ViewContext {
   createEvent(date: CalendarDate, info: EventChangeInfo): void;
   editEvent(key: EventKey): void;
   deleteEvent(key: EventKey): void;
+  /** Moves or resizes an event by a key pressed on it; whether the key was one for that. */
+  changeEventByKey(key: EventKey, e: KeyboardEvent): boolean;
+  /** The event last changed, by the pointer or the keyboard: not collapsed into "+N more". */
+  heldEventKey: EventKey | undefined;
+  /** The lanes of the event last stretched, in the month or the row of all-day events: it stays in them. */
+  pinnedLanes: PinnedLanes | null;
+  pinLanes(pinned: PinnedLanes): void;
   setView(view: CalendarView): void;
   setViewValue(date: CalendarDate): void;
   /** Shows `date` in `view`, e.g. a day clicked in the year view. */
@@ -140,6 +148,13 @@ export const dragCursorOf = (ctx: ViewContext) =>
 
 export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
+/** Shows the focus ring on every part of the event of this `data-key`, and on no other event. */
+export function showEventFocus(root: HTMLElement, key: string | undefined) {
+  for (const part of root.querySelectorAll<HTMLElement>("[data-key]")) {
+    part.toggleAttribute("data-focused", part.dataset.key === key);
+  }
+}
+
 /** Shared keyboard and double-click handling of event elements. */
 export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: ViewContext) {
   const keyOf = (target: EventTarget | null) => {
@@ -158,7 +173,7 @@ export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: Vie
   root.addEventListener("keydown", (e) => {
     if (ctx.disabled || e.target !== (e.target as Element).closest(selector)) return;
     const key = keyOf(e.target);
-    if (key === undefined) return;
+    if (key === undefined || ctx.changeEventByKey(key, e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       ctx.editEvent(key);
@@ -166,6 +181,18 @@ export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: Vie
       e.preventDefault();
       ctx.deleteEvent(key);
     }
+  });
+
+  // An event drawn in several parts, across midnight or across weeks, shows its focus ring on each,
+  // though the focus is on one of them.
+  const keyOfRing = (target: EventTarget | null) =>
+    target instanceof HTMLElement && target.matches(`${selector}:focus-visible`) ? target.dataset.key : undefined;
+  root.addEventListener("focusin", (e) => showEventFocus(root, keyOfRing(e.target)));
+  root.addEventListener("focusout", () => showEventFocus(root, undefined));
+  // a card focused by the pointer shows its ring once a key is pressed
+  root.addEventListener("keyup", (e) => {
+    const key = keyOfRing(e.target);
+    if (key !== undefined) showEventFocus(root, key);
   });
 }
 

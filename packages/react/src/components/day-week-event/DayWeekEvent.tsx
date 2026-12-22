@@ -4,7 +4,7 @@ import type { HTMLAttributes } from "react";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMove } from "../../hooks";
 import type { MoveEndEvent } from "../../hooks/useMove.types";
-import { cx, mergeCallbacks, omit, toDayMinutes } from "@weekwise/core";
+import { cx, EVENT_SLOT_ATTRIBUTE, getTimelineSlot, mergeCallbacks, omit, toDayMinutes } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekDrawerContext } from "../../contexts/DayWeekDrawerContext";
@@ -26,14 +26,16 @@ import styles from "./DayWeekEvent.module.css";
 
 export type DayWeekEventProps = HTMLAttributes<HTMLDivElement> & {
   eventData: MeasuredEventData;
+  /** Index of the day the card is on. */
+  dayIndex: number;
 };
 
 export type DayWeekEventTransformContext = "bottom" | "top" | "overlay";
 
 export default function DayWeekEvent(props: DayWeekEventProps) {
-  const { eventData, children, ...rootProps } = props;
+  const { eventData, dayIndex, children, ...rootProps } = props;
 
-  const { eventMap, eventDragItems, eventDragType, ...options } = useCalendarContext();
+  const { eventMap, eventDragItems, eventDragType, focusedEventKey, ...options } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { timeStep, disabled, hideMinMaxTime, hourMin, hourMax } = options;
   // the timeline starts at `hourMin` when the hours outside the time frame are hidden
@@ -222,6 +224,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const rootClassName = cx(rootProps.className, styles.root, {
     [styles.root_isDragging]: isDragginOverlay || isDraggedEvent,
     [styles.root_isResizeSource]: isResizeSource,
+    [styles.root_isDimmed]: resizing !== null && !isResizeSource,
     [styles.root_isDisabled]: disabled,
   });
 
@@ -245,6 +248,8 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         style={rootStyle}
         onPointerDown={handlePointerDown}
         onDoubleClick={shortcuts.onDoubleClick}
+        data-key={String(eventData.key)}
+        data-focused={focusedEventKey === String(eventData.key) ? "" : undefined}
         data-continues-before={eventData.isStart ? undefined : ""}
         data-continues-after={eventData.isEnd ? undefined : ""}
       >
@@ -253,7 +258,13 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         {canResize && eventData.isStart && (
           <div {...resizeTopListeners} ref={topBarRef} data-edge="top" className={styles.root__resizeTop} />
         )}
-        <div role="button" tabIndex={0} className={styles.root__container} onKeyDown={shortcuts.onKeyDown}>
+        <div
+          role="button"
+          tabIndex={0}
+          {...{ [EVENT_SLOT_ATTRIBUTE]: getTimelineSlot(dayIndex, eventData.start) }}
+          className={styles.root__container}
+          onKeyDown={shortcuts.onKeyDown}
+        >
           {children}
         </div>
         {canResize && eventData.isEnd && (

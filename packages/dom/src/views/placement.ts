@@ -1,12 +1,10 @@
 import {
-  canCoverDates,
-  fitsTimeFrameDates,
-  getEventDataDayCount,
+  fitsEventLimits,
   isPastDay,
-  keepsToDays,
   type CalendarDate,
   type EventChangeInfo,
   type EventData,
+  type EventLimits,
 } from "@weekwise/core";
 
 import type { ViewContext } from "./context";
@@ -16,9 +14,7 @@ export interface MonthPlacement {
   /** Whether an event may start on `date`: it can be edited, and with a time frame it is not past. */
   canStartOn: (date: CalendarDate) => boolean;
   /**
-   * Whether an event at `date` changed by `info` may be there: every day it covers can be edited,
-   * with a time frame it keeps to it (see `fitsTimeFrameDates`), and without `allowAcrossMidnight`
-   * it reaches no more days than `original` did (one for a new event or a drop from elsewhere).
+   * Whether an event at `date` changed by `info` may be there (see `fitsEventLimits`).
    */
   fits: (
     date: CalendarDate,
@@ -27,19 +23,21 @@ export interface MonthPlacement {
   ) => boolean;
 }
 
+/** The limits of the calendar's changes, as core's `fitsEventLimits` and `getEventKeyChange` take them. */
+export function getEventLimits(ctx: ViewContext): EventLimits<CalendarDate> {
+  return {
+    bounds: ctx.bounds,
+    preventOutBoundsChanges: ctx.preventOutBoundsChanges,
+    allowAcrossMidnight: ctx.allowAcrossMidnight,
+    canEditDay: (date) => !ctx.disabled && !ctx.isDayDisabled(date),
+  };
+}
+
 export function createMonthPlacement(ctx: ViewContext): MonthPlacement {
   const { dateUtils } = ctx;
-  const canEditDay = (date: CalendarDate) => !ctx.disabled && !ctx.isDayDisabled(date);
+  const limits = getEventLimits(ctx);
   return {
-    canStartOn: (date) => canEditDay(date) && !(ctx.preventOutBoundsChanges && isPastDay(dateUtils, date)),
-    fits: (date, info, original) => {
-      const wasAllDay = original?.allDay ?? false;
-      const days = original && !original.allDay ? getEventDataDayCount(dateUtils, original) : 1;
-      return (
-        canCoverDates(dateUtils, date, info, canEditDay) &&
-        (!ctx.preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, ctx.bounds, wasAllDay, original)) &&
-        (ctx.allowAcrossMidnight || keepsToDays(dateUtils, date, info, days, wasAllDay))
-      );
-    },
+    canStartOn: (date) => limits.canEditDay(date) && !(ctx.preventOutBoundsChanges && isPastDay(dateUtils, date)),
+    fits: (date, info, original) => fitsEventLimits(dateUtils, { date, info }, limits, original),
   };
 }
