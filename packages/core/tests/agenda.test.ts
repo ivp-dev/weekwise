@@ -4,6 +4,8 @@ import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 import { LuxonAdapter } from "@weekwise/adapter-luxon";
 
 import {
+  arrangeAllDayRow,
+  arrangeMonthWeek,
   buildEventMap,
   formatAgendaTime,
   getAgendaDays,
@@ -195,6 +197,10 @@ describe("the days of the agenda", () => {
         { hourMin: 0, hideMinMaxTime: false }
       );
       expect(groupEventsByDay(map, berlin).size).toBe(3);
+      // its bar too, in the month and above the timeline
+      const shown = Array.from({ length: 7 }, (_, index) => berlin.addDays(items[0].start, index));
+      expect(arrangeAllDayRow(map, berlin, shown, 3).bars).toMatchObject([{ column: 0, span: 3, isEnd: true }]);
+      expect(arrangeMonthWeek(map, berlin, shown, 3).bars).toMatchObject([{ column: 0, span: 3, isEnd: true }]);
       const night = [
         { start: berlin.setHours(items[0].start, 22), end: berlin.setHours(berlin.addDays(items[0].start, 1), 6) },
       ];
