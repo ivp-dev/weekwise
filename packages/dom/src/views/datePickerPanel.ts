@@ -24,8 +24,6 @@ export function createDatePickerPanel({ compact = false, onPick }: DatePickerOpt
       ctx?.setViewValue(date);
       onPick?.();
     },
-    // always open: Escape has nothing to close
-    onClose: () => {},
   });
   const element = h(
     "div",

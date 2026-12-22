@@ -20,8 +20,8 @@ export type UseDatePickerParams = {
   autoFocus: boolean;
   /** A date picked at the view's own level. */
   onCommit: (date: CalendarDate) => void;
-  /** Escape at the view's own level. */
-  onClose: () => void;
+  /** Escape at the view's own level. Without it the picker is always open: the key is the page's. */
+  onClose?: () => void;
   /**
    * Opens again on the calendar's period whenever it moves: a picker that stays mounted, as the
    * sidebar's month. One mounted when it opens shows what it was opened on.
@@ -99,11 +99,13 @@ export default function useDatePicker({ autoFocus, onCommit, onClose, follow = f
   /** Keys of the whole picker: Escape zooms back in, then closes. */
   const handleKeyDown = useEventCallback((event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape") return;
+    const zoomed = zoomInDatePicker(pickerCtx, state);
+    // always open: the key is the page's, e.g. for the drawer it is in
+    if (!zoomed && !onClose) return;
     event.preventDefault();
     event.stopPropagation();
-    const zoomed = zoomInDatePicker(pickerCtx, state);
     if (zoomed) show(zoomed, true);
-    else onClose();
+    else onClose?.();
   });
 
   /** Keys of the grid: arrows, Home, End, Page Up and Page Down move the focus. */

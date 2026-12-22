@@ -14,9 +14,6 @@ export type CalendarDatePickerProps = {
   onPick?: () => void;
 };
 
-/** Always open: Escape has nothing to close. */
-const noop = () => {};
-
 /**
  * The calendar's date picker, always open: days, months or years, as the calendar's view; it shows
  * the period the calendar shows and follows it, and a pick moves the calendar there. For your own
@@ -33,7 +30,7 @@ export default function CalendarDatePicker({ compact = false, className, onPick 
 
   return (
     <div className={cx(className, styles.root)}>
-      <DatePicker compact={compact} follow autoFocus={false} onCommit={handleCommit} onClose={noop} />
+      <DatePicker compact={compact} follow autoFocus={false} onCommit={handleCommit} />
     </div>
   );
 }

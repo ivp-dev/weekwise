@@ -144,6 +144,30 @@ describe("renderDateNavigator", () => {
     expect(screen.getByText("June 2024")).toBeTruthy();
   });
 
+  it("leaves Escape to the page, but to zoom back in", () => {
+    const onEscape = vi.fn();
+    setup(
+      () => (
+        <div onKeyDown={onEscape}>
+          <DatePicker />
+        </div>
+      ),
+      "day"
+    );
+    // fireEvent returns false once the default is prevented
+    const escape = () =>
+      fireEvent.keyDown(screen.getByRole("button", { name: /^Next (month|year)$/ }), { key: "Escape" });
+    fireEvent.click(screen.getByText("May 2024"));
+    expect(screen.queryByText("May 2024")).toBeNull();
+    // back to the days
+    expect(escape()).toBe(false);
+    expect(screen.getByText("May 2024")).toBeTruthy();
+    expect(onEscape).not.toHaveBeenCalled();
+    // nothing of the picker's to close: e.g. the page's drawer closes
+    expect(escape()).toBe(true);
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
   it("marks the new day past midnight", () => {
     vi.useFakeTimers();
     try {
