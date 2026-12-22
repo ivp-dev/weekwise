@@ -1477,10 +1477,9 @@ function arrangeBars<TValue, TDate>(
 
   const items: { bar: Omit<MonthBar<TValue, TDate>, "lane">; days: number }[] = [];
   for (const event of events) {
-    const start = toDayMinutes(dateUtils, origin, event.date);
-    const end = start + event.duration;
-    const firstDay = Math.floor(start / DAY_MINUTES);
-    const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : firstDay;
+    const firstDay = Math.floor(toDayMinutes(dateUtils, origin, event.date) / DAY_MINUTES);
+    // counted by the calendar: a day of 25 hours, as the clocks go back, is a day
+    const lastDay = firstDay + getEventDataDayCount(dateUtils, event) - 1;
     for (const resource of getEventColumnResources(event.resources, columns)) {
       for (const { column, span } of getColumnRuns(columns, resource, firstDay, lastDay)) {
         items.push({
