@@ -32,7 +32,7 @@ type EventData = CoreEventData<unknown, CalendarDate>;
 import { pickDropOperation, type IDragTypes } from "@weekwise/dnd";
 import type { ExternalDrag } from "../types";
 
-import { blockTouchScroll, h, setDragCursor, trackPointer } from "../dom";
+import { blockTouchScroll, createAutoScroller, h, setDragCursor, trackPointer } from "../dom";
 import {
   bindEventShortcuts,
   dragCursorOf,
@@ -268,7 +268,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const body = h("div", { class: "ww-month__body" }, weeks);
   const root = h(
     "div",
-    { class: "ww-month" },
+    { class: "ww-month", "data-ww-scroll": "month" },
     h(
       "div",
       { class: "ww-month__head" },
@@ -318,7 +318,12 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   };
 
   let session: ReturnType<typeof trackPointer> | null = null;
-  ctx.onCleanup(() => session?.abort());
+  // a month taller than the calendar scrolls while a gesture is held near its top or bottom
+  const autoScroll = createAutoScroller({ onScroll: () => session?.refresh() });
+  ctx.onCleanup(() => {
+    session?.abort();
+    autoScroll.stop();
+  });
 
   // Stretch an event into other days by the left or right edge of its bar.
   const startResize = (down: PointerEvent, element: HTMLElement, key: EventKey, edge: "start" | "end") => {
@@ -329,6 +334,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     const cleanup = () => {
       document.documentElement.classList.remove("ww-cursor-ew-resize");
       setDragCursor(null);
+      autoScroll.stop();
       release();
       session = null;
     };
@@ -339,6 +345,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         document.documentElement.classList.add("ww-cursor-ew-resize");
       },
       onMove: (e) => {
+        autoScroll.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [root] });
         const index = nearestCellIndex(e.clientX, e.clientY);
         const target = days[index];
         if (!target) return;
@@ -453,7 +460,15 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     markDrag();
   };
 
-  ctx.onCleanup(ctx.dnd.subscribe(markDrag));
+  ctx.onCleanup(
+    ctx.dnd.subscribe(({ draggable }) => {
+      markDrag();
+      // the calendar's own event wherever it is, a drag from elsewhere over the days
+      if (draggable.isDragging && (moving || over || shown)) {
+        autoScroll.update({ pointer: { x: draggable.x, y: draggable.y }, containers: [root] });
+      } else if (!session) autoScroll.stop();
+    })
+  );
   markDrag();
 
   if (!ctx.disabled) {
