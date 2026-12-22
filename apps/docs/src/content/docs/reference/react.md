@@ -28,7 +28,7 @@ import "@weekwise/react/styles.css";
 | `eventTimeFrameResolver`    | `(item) => { start: Date; end: Date }`        | Resolves an item to its time span.                                  |
 | `eventKeyResolver`          | `(item) => string \| number`                  | Resolves an item to a unique key.                                   |
 | `eventAllDayResolver`       | `(item) => boolean`| Tells an all-day event: it shows in a row above the timeline (see All-day events). Without it there is no row. |
-| `eventRecurrenceResolver`   | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see Recurring events). Each occurrence on screen is an event of its own. |
+| `eventRecurrenceResolver`   | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see [Recurring events](/guides/recurring-events/)). Each occurrence on screen is an event of its own. |
 | `disabled`                  | `boolean`                                     | Read-only mode: no event can be created, moved, resized, opened (double click, Enter) or deleted (Delete), and nothing dragged from outside is taken. Navigating and switching views still work. To lock only some days, use `getIsDayDisabled`.                                              |
 | `scrollable`                | `boolean`                                     | Makes the timeline scrollable.                                      |
 | `getIsDayDisabled`          | `(date: Date) => boolean`                     | Disables a day for event creation/drop.                             |
@@ -46,7 +46,7 @@ import "@weekwise/react/styles.css";
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
 | `renderEvent`               | `(item, view, part) => ReactNode`             | **Required.** Renders an event item. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says whether the card continues from / into another day, to flatten its edges there, whether the event is all-day, which occurrence of a recurring event it is, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
-| `renderDateNavigator` | `() => ReactNode` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see Date navigator). |
+| `renderDateNavigator` | `() => ReactNode` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see [Date navigator](#date-navigator)). |
 
 Any other props are spread onto the root `div`.
 
@@ -179,6 +179,8 @@ function SidebarNavigator() {
 
 A sidebar that slides in: a button of yours before `<DateNavigator />`, and `<DatePicker compact
 onPick={close} />` in a drawer of yours (e.g. a `<dialog>`) in the calendar's element.
+
+See the [sidebar example](/examples/sidebar/) for both, live.
 
 | `DateNavigator` prop | Value                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------- |

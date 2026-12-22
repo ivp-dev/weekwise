@@ -1,0 +1,216 @@
+---
+title: Sidebar
+description: The date picker and a list of calendars beside the calendar, or in a drawer.
+sidebar:
+  order: 7
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import Example from "../../../components/Example.astro";
+import Demo from "../../../components/Demo.astro";
+
+`renderDateNavigator` puts your content in place of the toolbar's date navigator. It is built from
+the calendar's own parts, the period's heading and the date picker, and both follow the calendar:
+a day picked in the sidebar opens in the calendar, and the picker follows its arrows and views.
+What else is in the sidebar is yours, here a list of calendars that hides their events.
+
+## A column
+
+The heading alone stays in the toolbar. The date picker goes in an element of yours inside the
+calendar's element, which makes it a column beside the calendar, with the calendar's theme and font.
+
+<Example hint="pick a day, switch the view, hide a calendar">
+  <Demo name="sidebar" />
+</Example>
+
+<Tabs syncKey="framework">
+  <TabItem label="React">
+
+```tsx
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { Calendar, DateNavigator, DatePicker } from "@weekwise/react";
+
+function Planner() {
+  // the calendar's element, from its ref
+  const [calendarElement, setCalendarElement] = useState<HTMLElement | null>(null);
+
+  const column = (
+    <aside>
+      <DatePicker compact />
+      <CalendarList />
+    </aside>
+  );
+
+  return (
+    <Calendar<Event>
+      ref={setCalendarElement}
+      {...props}
+      renderDateNavigator={() => (
+        <>
+          <DateNavigator picker={false} />
+          {calendarElement && createPortal(column, calendarElement)}
+        </>
+      )}
+    />
+  );
+}
+```
+
+  </TabItem>
+  <TabItem label="Vanilla DOM">
+
+```ts
+import { createCalendar } from "@weekwise/dom";
+
+const column = document.createElement("aside");
+
+const calendar = createCalendar<Event>(container, {
+  ...options,
+  renderDateNavigator: ({ dateNavigator, datePicker }) => {
+    column.append(datePicker({ compact: true }), calendarList);
+    return dateNavigator({ picker: false });
+  },
+});
+calendar.element.prepend(column);
+```
+
+  </TabItem>
+</Tabs>
+
+The column is 248px wide: set `--ww-sidebar-width` or a width of its own to change it. The calendar
+fits its layout to the room that is left. On a narrow page, leave the column out and the heading its
+popover (`picker` is `true` by default), as the demo does on a phone.
+
+## A drawer
+
+A button of yours goes before the heading, and the date picker in a `<dialog>` in the calendar's
+element, where it takes no column. Opened with `show()` and laid over the calendar, it stays inside
+it: the dialog is the shade, with the panel on it. `onPick` closes it once a date is picked.
+
+<Example hint="☰ opens the sidebar; Escape or a press beside it closes it">
+  <Demo name="drawer" />
+</Example>
+
+<Tabs syncKey="framework">
+  <TabItem label="React">
+
+```tsx
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Calendar, DateNavigator, DatePicker } from "@weekwise/react";
+
+function Planner() {
+  const [calendarElement, setCalendarElement] = useState<HTMLElement | null>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
+
+  const drawer = (
+    <dialog
+      ref={drawerRef}
+      className="drawer"
+      aria-label="Sidebar"
+      // a press on the shade
+      onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
+      onKeyDown={(event) => event.key === "Escape" && event.currentTarget.close()}
+    >
+      <div className="drawer__panel">
+        <DatePicker compact onPick={() => drawerRef.current?.close()} />
+        <CalendarList />
+      </div>
+    </dialog>
+  );
+
+  return (
+    <Calendar<Event>
+      ref={setCalendarElement}
+      {...props}
+      renderDateNavigator={() => (
+        <>
+          <button type="button" aria-label="Open the sidebar" onClick={() => drawerRef.current?.show()}>
+            ☰
+          </button>
+          <DateNavigator picker={false} />
+          {calendarElement && createPortal(drawer, calendarElement)}
+        </>
+      )}
+    />
+  );
+}
+```
+
+  </TabItem>
+  <TabItem label="Vanilla DOM">
+
+```ts
+import { createCalendar } from "@weekwise/dom";
+
+const drawer = document.createElement("dialog");
+drawer.className = "drawer";
+drawer.setAttribute("aria-label", "Sidebar");
+drawer.addEventListener("click", (event) => {
+  // a press on the shade
+  if (event.target === drawer) drawer.close();
+});
+drawer.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") drawer.close();
+});
+
+const panel = document.createElement("div");
+panel.className = "drawer__panel";
+drawer.append(panel);
+
+const calendar = createCalendar<Event>(container, {
+  ...options,
+  renderDateNavigator: ({ dateNavigator, datePicker }) => {
+    panel.append(datePicker({ compact: true, onPick: () => drawer.close() }), calendarList);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "☰";
+    button.setAttribute("aria-label", "Open the sidebar");
+    button.addEventListener("click", () => drawer.show());
+
+    const content = document.createDocumentFragment();
+    content.append(button, dateNavigator({ picker: false }));
+    return content;
+  },
+});
+calendar.element.append(drawer);
+```
+
+  </TabItem>
+</Tabs>
+
+```css
+/* the shade, over the calendar */
+.drawer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgb(24 24 27 / 0.32);
+  color: var(--ww-text, #18181b);
+}
+
+.drawer__panel {
+  box-sizing: border-box;
+  width: 288px;
+  max-width: calc(100% - 48px);
+  height: 100%;
+  padding: 12px 16px;
+  overflow-y: auto;
+  background: var(--ww-bg, #fff);
+}
+```
+
+For a drawer over the whole page, open it with `showModal()` and `position: fixed`: the browser then
+also keeps the focus in it and closes it on <kbd>Escape</kbd>.
+
+All the options of both parts are in the [React](/reference/react/#date-navigator) and
+[DOM](/reference/dom/#date-navigator) references.
