@@ -25,12 +25,12 @@ const calendar = createCalendar<Event>(element, options);
 | `resources` | `CalendarResource[]` | What events belong to, people or rooms: `{ id, title }` each. The day and week views show a column for each with their `resources` option (see [Resources](/guides/resources/)). |
 | `eventResourceResolver` | `(item) => ResourceKey \| ResourceKey[] \| null \| undefined` | The id of the resource an item belongs to, or of several. |
 | `renderEvent` | `(item, view, part) => string \| Node` | An event's card; defaults to its key. An element is the whole card, with the calendar's look if it has the class `ww-event-card`; text is shown in the calendar's card. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
-| `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
+| `views` | `{ day?, week?, month?, year?, agenda? }` | Options of the views (see Views). |
 | `renderDateNavigator` | `({ dateNavigator, datePicker }) => Node \| string \| null` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see [Date navigator](#date-navigator)). |
-| `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
+| `view` | `"day" \| "week" \| "month" \| "year" \| "agenda"` | Current view (defaults to `"week"`, or the first view offered without week). |
 | `viewValue` | `Date` | Visible date (defaults to today). |
 | `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
-| `hiddenDays` | `WeekDay[]` | Days of the week the week and month views leave out, e.g. `[0, 6]` for weekends, and the arrows of the day view go over (see [Days shown](/guides/days/)). |
+| `hiddenDays` | `WeekDay[]` | Days of the week the week, month and agenda views leave out, e.g. `[0, 6]` for weekends, and the arrows of the day view go over (see [Days shown](/guides/days/)). |
 | `messages` | `Partial<CalendarMessages>` | Interface strings over the built-in translation (see Localization). |
 | `timeFrame` | `{ hourMin?: number; hourMax?: number }` | Visible hour range. When set, edits stay inside it and cannot go into the past, in every view. An event across midnight starts and ends inside it; the hours between are not checked. |
 | `allowAcrossMidnight` | `boolean` | Whether the user may take an event across midnight (default `true`). With `false` a resized edge stays in the event's days, a drop from elsewhere across midnight is refused, and in the month view an event at a time of day is not stretched into other days; events across midnight in `items` show and move as they are. |
@@ -75,17 +75,18 @@ const calendar = createCalendar<Event>(element, {
 | `week`  | The same as for `day`, with `days` as well, and `resources` is the order of the columns: `"byDay"`, each day split between the resources, or `"byResource"`, each resource with its week. `days`: shows as many days in a row in place of the week, from any day; the arrows go by as many. |
 | `month` | `{ renderDay, onDayClick, timeStep }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. `timeStep`: minutes that the start of an event created by a double click is rounded up to (defaults to `15`). |
 | `year`  | `{ renderDay, onDayClick }`: see Year view. |
+| `agenda` | `{ period, emptyDays }`: see Agenda. |
 
 `timeStep`, `hideMinMaxTime` and `rowHeight`, now `hourHeight`, were options of the calendar itself before:
 give them to each view that needs them.
 
-Every view is offered: day, week, month and year. To offer only some, use `createCalendarBase` (see Choosing views).
+Every view is offered: day, week, month, year and agenda. To offer only some, use `createCalendarBase` (see Choosing views).
 
 `update({ views })` changes their options.
 
 ## Choosing views
 
-`createCalendar` offers day, week, month and year, and has all of them in your bundle. To offer only some,
+`createCalendar` offers day, week, month, year and agenda, and has all of them in your bundle. To offer only some,
 use `createCalendarBase` with the views you import: it takes the same options, and `views` holds
 the views themselves.
 
@@ -103,7 +104,7 @@ const calendar = createCalendarBase<Event>(element, {
 ```
 
 Only the views given are offered: here week and month. With one view the switch is hidden. The
-tabs always go day, week, month, year. A `view` that is not offered shows as week, or as the first view
+tabs always go day, week, month, year, agenda. A `view` that is not offered shows as week, or as the first view
 offered without week. `update({ views })` changes them; when the view shown is no longer offered,
 it gives way the same way.
 
@@ -138,6 +139,31 @@ the tab order, today or 1 January; the arrow keys move between days.
 | `renderDay`  | `(date, items) => string | Node | null`: the mark under a day's number in place of the dot, e.g. a count. Called for every day; gets the events that touch it. |
 | `onDayClick` | `(date) => void`: a day was clicked, or Enter or Space was pressed on it, in place of opening it.         |
 
+## Agenda
+
+The events of a month as a list, day by day, opened at today. `createCalendar`
+offers it, with its options in `views.agenda`; with `createCalendarBase`, `agendaView()` adds it:
+
+```ts
+import { agendaView, createCalendarBase, dayView } from "@weekwise/dom";
+
+const calendar = createCalendarBase<Event>(element, {
+  adapter,
+  items: events,
+  view: "agenda",
+  views: { day: dayView(), agenda: agendaView({ period: "week" }) },
+});
+```
+
+The calendar writes the time of each event beside its card, and an event of several days is listed
+in each of them. A date opens in the day view, else the week view. The arrow keys go through the
+events, and with Alt they move the focused one; events are not dragged here.
+
+| Option      | Value                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `period`    | `"month"` or `"week"`: what it lists, and how far the arrows of the toolbar go (defaults to `"month"`).    |
+| `emptyDays` | `true` lists the days without events too; without it only today is listed when empty.                      |
+
 ## Date navigator
 
 The toolbar's date navigator is the period's heading, a button with the date picker in a popover.
@@ -145,7 +171,7 @@ The toolbar's date navigator is the period's heading, a button with the date pic
 `dateNavigator()` (the heading, with its popover or alone with `{ picker: false }`) and
 `datePicker()` (the date picker, always open). Each is an element that follows the calendar: the
 date picker is at its view (days to pick a day in the day view, a week in the week view, months in
-the month view, years in the year view), shows the period it shows, and a pick moves the calendar
+the month view, years in the year view, its month or week in the agenda), shows the period it shows, and a pick moves the calendar
 there. Its title zooms out. `renderDateNavigator` is called once, as the calendar is made: the
 calendar's re-renders keep your content, and update the parts in place.
 

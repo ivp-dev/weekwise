@@ -57,23 +57,29 @@ describe("resolveMessages", () => {
 
   it("has every label in every built-in language", () => {
     const labels = [
+      "agenda",
       "allDay",
       "chooseDate",
       "chooseMonth",
       "chooseView",
       "chooseYear",
+      "dayOf",
       "earlier",
+      "fromTime",
       "later",
       "more",
       "next",
       "nextMonth",
       "nextYear",
       "nextYears",
+      "noEvents",
       "noResource",
       "previous",
       "previousMonth",
       "previousYear",
       "previousYears",
+      "repeats",
+      "untilTime",
     ];
     // English is the full fallback set, so it has the labels and more
     const { en, ...others } = builtInMessages;
@@ -83,6 +89,9 @@ describe("resolveMessages", () => {
       expect(messages.more(2)).toContain("2");
       expect(messages.earlier(2)).toContain("2");
       expect(messages.later(2)).toContain("2");
+      expect(messages.fromTime("22:00")).toContain("22:00");
+      expect(messages.untilTime("06:00")).toContain("06:00");
+      expect(messages.dayOf(2, 4)).toMatch(/2.*4|4.*2/);
     }
   });
 

@@ -30,14 +30,14 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
     </>
   );
 
-  // the calendar's card in the event's colors: a bar, a line of the month or a block of the timeline
+  // the calendar's card in the event's colors: a bar, a line of the month or the agenda, a block of the timeline
   const colors = {
     "--ww-event-bg": color.background,
     "--ww-event-border": color.border,
     "--ww-event-text": color.text,
     "--ww-event-dot": color.dot,
   } as CSSProperties;
-  if (part.allDay || view === "month") {
+  if (part.allDay || view === "month" || view === "agenda") {
     return (
       <div className="ww-event-card" style={colors}>
         {title}
@@ -79,11 +79,13 @@ export function DemoCalendar({ initialEvents, isShown, onElement, ...props }: De
     [onElement]
   );
 
+  // the agenda opens at today by itself
+  const opensAtHour = props.defaultView !== "agenda";
   useEffect(() => {
-    if (rootRef.current) {
+    if (rootRef.current && opensAtHour) {
       scrollToHour(rootRef.current);
     }
-  }, []);
+  }, [opensAtHour]);
 
   return (
     <Calendar

@@ -82,6 +82,24 @@ export const weekendEvents: Event[] = [
   { id: "w4", title: "Hike", start: new Date(2024, 4, 18, 10), end: new Date(2024, 4, 18, 14), color: "green" },
 ];
 
+/** Around Wednesday 15 May 2024: past days, a night, a trip of four days and a weekly planning. */
+export const agendaEvents: Event[] = (
+  [
+    ["Dentist", [3, 11], [3, 12], "rose"],
+    ["Workshop", [8, 14], [8, 16], "amber"],
+    ["Client call", [15, 9, 30], [15, 10, 30], "blue"],
+    ["Design review", [15, 14], [15, 15], "green"],
+    ["Night shift", [16, 22], [17, 6], "amber"],
+    ["Trip", [20], [24], "violet", true],
+    ["Interview", [21, 14], [21, 15, 30], "rose"],
+    ["Demo", [30, 16], [30, 17], "green"],
+    ["Planning", [6, 10], [6, 11], "blue", false, { frequency: "weekly" }],
+  ] satisfies [string, number[], number[], EventColor, boolean?, Recurrence?][]
+).map(([title, start, end, color, allDay, rule], idx) => {
+  const at = ([day = 1, hour = 0, minute = 0]: number[]) => new Date(2024, 4, day, hour, minute);
+  return { id: `a${idx + 1}`, title, start: at(start), end: at(end), color, allDay, rule };
+});
+
 export const resources: CalendarResource[] = [
   { id: "anna", title: "Anna" },
   { id: "boris", title: "Boris" },
@@ -259,7 +277,7 @@ export const NO_EVENTS: Event[] = [];
  * Events in local state, and the calendar props that edit them:
  * - double click an empty slot to add an event
  * - drag or resize an event to update its time
- * - double click an event (or Enter on it) to rename it; Delete, Backspace or × deletes it
+ * - double click an event (or Enter on it) to rename it; Delete, Backspace or the button deletes it
  */
 export function useEditableEvents(
   initialEvents: Event[],
@@ -388,14 +406,30 @@ export function useEditableEvents(
           }}
           className={storyStyles.deleteButton}
         >
-          ×
+          <svg aria-hidden viewBox="0 0 8 8" className={storyStyles.deleteButton__icon}>
+            <path d="M1 1 7 7M7 1 1 7" />
+          </svg>
         </button>
       );
+
+      const cardColor = { "--ww-event-dot": color.dot } as CSSProperties;
+
+      // a line of the agenda: the button is at its end, after what the calendar adds to the card
+      if (view === "agenda") {
+        return (
+          <div className={storyStyles.agendaLine}>
+            <div className="ww-event-card" style={cardColor}>
+              {title}
+            </div>
+            {deleteButton}
+          </div>
+        );
+      }
 
       // a bar or a line of the month: the calendar's card, with the event's color
       if (part.allDay || view === "month") {
         return (
-          <div className="ww-event-card" style={{ "--ww-event-dot": color.dot } as CSSProperties}>
+          <div className="ww-event-card" style={cardColor}>
             <div className={storyStyles.card__line}>
               {title}
               {deleteButton}

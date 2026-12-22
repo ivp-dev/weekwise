@@ -4,12 +4,12 @@
 
 📖 **[Documentation and live examples on weekwise.dev](https://weekwise.dev)**
 
-Day, week, month and year calendar with drag-and-drop event management, for React or plain DOM.
+Day, week, month, year and agenda calendar with drag-and-drop event management, for React or plain DOM.
 
 ![The weekwise icon opens into a week calendar, events are dragged and resized, the calendar comes apart into its named parts, turns into a month and folds back into the icon](.github/assets/weekwise.webp)
 
-- **Four views**: day and week on a timeline, month as a grid, the year as twelve months with a
-  mark on each busy day; a toolbar to navigate and switch views, and a date picker popover.
+- **Five views**: day and week on a timeline, month as a grid, the year as twelve months with a
+  mark on each busy day, the agenda as a list; a toolbar to navigate and switch views, and a date picker popover.
 - **Direct manipulation**: drag events to another day or time, resize them by their edges
   (into other days too), draw new events on the timeline, stretch multi-day events in the month view.
 - **Multi-day events**: an event across midnight is drawn in every day it covers; in the

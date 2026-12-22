@@ -1,0 +1,88 @@
+---
+title: Agenda
+description: The events of a month or a week as a list, day by day.
+sidebar:
+  order: 4
+---
+
+import Example from "../../../components/Example.astro";
+import Demo from "../../../components/Demo.astro";
+
+The agenda lists events day by day, with no grid of hours. It is the easiest view to read on a
+phone, and the one to answer "what is next?": the list opens at today, with a line at the current
+time: it passes down an event as the event goes on, and waits between two of them.
+
+<Example hint="Click a date to open the day, or press Alt and an arrow on a focused event to move it">
+  <Demo name="agenda" />
+</Example>
+
+`Calendar` and `createCalendar` offer the agenda with the other views; `views.agenda` takes its
+options. With `CalendarBase` or `createCalendarBase`, `agendaView()` adds it next to the other
+views you offer. A phone may need no more than these two:
+
+```tsx
+import { CalendarBase, agendaView, dayView } from "@weekwise/react";
+
+<CalendarBase<Event>
+  defaultView="agenda"
+  items={events}
+  renderEvent={(event) => event.title}
+  views={{ day: dayView(), agenda: agendaView() }}
+/>;
+```
+
+In the DOM package:
+
+```ts
+import { agendaView, createCalendarBase, dayView } from "@weekwise/dom";
+
+const calendar = createCalendarBase<Event>(element, {
+  ...options,
+  view: "agenda",
+  views: { day: dayView(), agenda: agendaView() },
+});
+```
+
+## What it lists
+
+It lists a month, and the arrows of the toolbar go by a month. With `period: "week"` it is a week.
+
+Days without events are left out, except today. `emptyDays` lists them too, each with "No events".
+[Hidden days](/guides/days/#hidden-days) are never listed.
+
+```tsx
+<Calendar {...props} views={{ agenda: { period: "week", emptyDays: true } }} />
+```
+
+In a day, all-day events come first, then the rest by their start. An event of several days is
+listed in each of them, with "day 2 of 4" beside it; one across midnight is "from 22:00" in its
+first day and "until 06:00" in the next.
+
+## Event cards
+
+The calendar writes the time, "day 2 of 4" and "repeats" itself, so a card needs only the rest,
+such as the title. If your card shows its time, leave it out when `view` is `"agenda"`:
+
+```tsx
+renderEvent={(event, view) => (
+  <div className="ww-event-card">
+    {event.title}
+    {view !== "agenda" && <EventTime event={event} />}
+  </div>
+)}
+```
+
+A card with the class `ww-event-card` is drawn here as a line with a dot. The dot takes
+`--ww-event-dot`, that of an all-day event `--ww-all-day-bg`: see
+[Rendering events](/guides/rendering-events/).
+
+## By the keyboard
+
+<kbd>↑</kbd> <kbd>↓</kbd> go through the list, <kbd>←</kbd> <kbd>→</kbd> to the first event of the
+day before or after. With <kbd>Alt</kbd> they move the focused event by a `timeStep` or by a day, as
+on the timeline. Events are not dragged in the agenda, and new ones are not drawn there.
+
+A date opens its day in the day view, or the week view if there is no day view.
+
+See the [React](/reference/react/#agenda) and [DOM](/reference/dom/#agenda) references for every
+option.

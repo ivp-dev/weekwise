@@ -29,6 +29,7 @@ This is the place for validation, server calls and undo. The last argument of bo
 | Click a month's name in the year view | opens the month view |
 | Click a day's number in the month view | opens it in the day view, else the week view; with the month view's `onDayClick` the whole day is the button instead |
 | Click a day's header in the week view | opens it in the day view |
+| Click a date in the agenda | opens it in the day view, else the week view |
 | Arrow keys in the year view | move between days |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit(item)` |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete(item)` |
@@ -49,6 +50,9 @@ from it to the others:
 | <kbd>↑</kbd> <kbd>↓</kbd> | the previous or next event of the day, all-day events first; in the month view, then on to the same day of other weeks; from an event across several days of the timeline, on to the events of its other days; and between the row of all-day events and the timeline |
 | <kbd>←</kbd> <kbd>→</kbd> | the nearest day another event starts on, to the one closest in time; all-day events and those of the timeline are gone through apart |
 
+In the [agenda](/examples/agenda/) <kbd>↑</kbd> <kbd>↓</kbd> go through the whole list, and
+<kbd>←</kbd> <kbd>→</kbd> to the first event of the nearest other day.
+
 When the focused event is deleted, the closest one takes the focus. Deleted by a button of yours that
 the pointer pressed, it passes the focus on only if it had the focus ring before.
 
@@ -57,7 +61,7 @@ other events are passed over. Give it `tabIndex={-1}` where a key does the same,
 
 The arrows with <kbd>Alt</kbd> move the focused event, and with <kbd>Alt</kbd> + <kbd>Shift</kbd> move its end:
 
-| Keys | Day and week views | Month view | Row of all-day events |
+| Keys | Day and week views, agenda | Month view | Row of all-day events |
 | --- | --- | --- | --- |
 | <kbd>←</kbd> <kbd>→</kbd> | a day; in a day split into [resources](/guides/resources/#by-the-keyboard), the next resource | a day | as in the timeline below it |
 | <kbd>↑</kbd> <kbd>↓</kbd> | a `timeStep` | a week | nothing |

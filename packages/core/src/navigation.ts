@@ -9,7 +9,7 @@ export interface EventSlot {
   last: number;
   /** Its place in a day, from the top. */
   order: number;
-  /** Days in a row of the grid, in the month; 0 where the days are in one row. */
+  /** Days in a row of the grid, in the month; 0 where the days are in one row; {@link LIST_ROW} in the agenda. */
   rowDays: number;
 }
 
@@ -23,6 +23,9 @@ export const EVENT_SLOT_ATTRIBUTE = "data-ww-slot";
 
 // the row of all-day events is above every minute of the timeline, and far from them
 const ALL_DAY_ORDER = -100_000;
+
+/** `rowDays` of the agenda: the days are one list, from the first event to the last. */
+const LIST_ROW = -1;
 
 const formatSlot = (first: number, last: number, order: number, rowDays = 0) => [first, last, order, rowDays].join(" ");
 
@@ -41,6 +44,9 @@ export const getMonthSlot = (
   rowDays = 7
 ) => formatSlot(firstDayIndex + column, firstDayIndex + column + span - 1, lane, rowDays);
 
+/** The slot of an event listed in the agenda: its place among those of the day at `dayIndex` of the period. */
+export const getAgendaSlot = (dayIndex: number, order: number) => formatSlot(dayIndex, dayIndex, order, LIST_ROW);
+
 export function parseEventSlot(value: string): EventSlot {
   const [first = 0, last = 0, order = 0, rowDays = 0] = value.split(" ").map(Number);
   return { first, last, order, rowDays };
@@ -56,6 +62,31 @@ export interface NavigationKeyEvent {
 }
 
 /**
+ * In a list, up and down go to the event beside, each day of a long one being a row of its own; left
+ * and right to the first event of the closest day with some.
+ */
+function getListNavigation(
+  cards: readonly EventCard[],
+  index: number,
+  key: string
+): { index: number; day: number } | null {
+  const { first } = cards[index];
+  const list = cards
+    .map((card, idx) => ({ index: idx, day: card.first, order: card.order }))
+    .sort((a, b) => a.day - b.day || a.order - b.order);
+  const place = list.findIndex((row) => row.index === index);
+  const firstOf = (day: number | undefined) => list.find((row) => row.day === day);
+  const rows: Partial<Record<string, (typeof list)[number]>> = {
+    ArrowUp: list[place - 1],
+    ArrowDown: list[place + 1],
+    ArrowLeft: firstOf(list.findLast((row) => row.day < first)?.day),
+    ArrowRight: list.find((row) => row.day > first),
+  };
+  const next = rows[key];
+  return next ? { index: next.index, day: next.day } : null;
+}
+
+/**
  * The card an arrow key moves the focus to from `cards[index]`, and the day it is then on; null where
  * there is none. `day` tells which day of a card across several days the focus is on.
  *
@@ -64,7 +95,7 @@ export interface NavigationKeyEvent {
  * the row of all-day events and the timeline, to the nearest day with one there. Left and right stay
  * in the row or on the timeline: they go to the nearest day another event starts on, to the one
  * closest in time. So every event can be reached, and a key goes to each once: neither to another
- * part of the same nor back to one before.
+ * part of the same nor back to one before. The agenda is a list (see {@link getListNavigation}).
  */
 export function getEventNavigation(
   cards: readonly EventCard[],
@@ -74,6 +105,7 @@ export function getEventNavigation(
 ): { index: number; day: number } | null {
   const current = cards[index];
   if (!current || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return null;
+  if (current.rowDays === LIST_ROW) return getListNavigation(cards, index, e.key);
 
   /** The cards of a day from the top; those that start together, as they are drawn. */
   const cardsOf = (date: number) =>

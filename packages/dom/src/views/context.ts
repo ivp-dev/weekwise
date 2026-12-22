@@ -170,6 +170,38 @@ export const dragCursorOf = (ctx: ViewContext) =>
 
 export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
+/** Calls `update` as each minute begins, while the current render is shown. */
+export function onMinute(ctx: ViewContext, update: () => void) {
+  // A chain of timeouts (not setInterval) re-aligns after throttling or sleep instead of drifting.
+  let tick: ReturnType<typeof setTimeout>;
+  const schedule = () => {
+    tick = setTimeout(
+      () => {
+        update();
+        schedule();
+      },
+      60_000 - (Date.now() % 60_000) + 50
+    );
+  };
+  schedule();
+
+  // Catch up immediately when the tab becomes visible again (e.g. after sleep).
+  const handleVisibility = () => document.visibilityState === "visible" && update();
+  document.addEventListener("visibilitychange", handleVisibility);
+
+  ctx.onCleanup(() => {
+    clearTimeout(tick);
+    document.removeEventListener("visibilitychange", handleVisibility);
+  });
+}
+
+/** Calls `update` when "today" moves, at the next midnight in the adapter's time zone. */
+export function onMidnight({ dateUtils, onCleanup }: ViewContext, update: () => void) {
+  const midnight = dateUtils.toMillis(dateUtils.addDays(dateUtils.getToday(), 1));
+  const rollover = setTimeout(update, midnight - Date.now() + 1000);
+  onCleanup(() => clearTimeout(rollover));
+}
+
 /** Shows the focus ring on every part of the event of this `data-key`, and on no other event. */
 export function showEventFocus(root: HTMLElement, key: string | undefined) {
   for (const part of root.querySelectorAll<HTMLElement>("[data-key]")) {

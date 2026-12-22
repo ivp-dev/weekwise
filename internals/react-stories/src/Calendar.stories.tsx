@@ -50,6 +50,7 @@ import Calendar, {
   DateLocalizationProvider,
   DateNavigator,
   DatePicker,
+  type AgendaPeriod,
   type CalendarView,
   type EventPart,
 } from "@weekwise/react";
@@ -65,6 +66,7 @@ import {
   resources,
   resourceEvents,
   weekendEvents,
+  agendaEvents,
   type SeriesScope,
   formatTime,
   occurrenceTimes,
@@ -210,6 +212,40 @@ export const Recurring = () => {
         initialEvents={recurringEvents}
         eventAllDayResolver={(event) => event.allDay ?? false}
         seriesScope={scope}
+      />
+    </Demo>
+  );
+};
+
+/**
+ * The agenda: the events of a month or a week as a list. One of several days is in each of them, a
+ * recurring one each time; today is always listed.
+ */
+export const Agenda = () => {
+  const [period, setPeriod] = useState<AgendaPeriod>("month");
+  const [emptyDays, setEmptyDays] = useState(false);
+  return (
+    <Demo>
+      <div style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 12, fontSize: 14 }}>
+        <label>
+          Lists{" "}
+          <select value={period} onChange={(e) => setPeriod(e.target.value as AgendaPeriod)} aria-label="Period">
+            <option value="month">a month</option>
+            <option value="week">a week</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" checked={emptyDays} onChange={(e) => setEmptyDays(e.target.checked)} /> Empty days
+        </label>
+      </div>
+      <EditableCalendar
+        defaultView="agenda"
+        defaultViewValue={new Date(2024, 4, 15)}
+        initialEvents={agendaEvents}
+        eventAllDayResolver={(event) => event.allDay ?? false}
+        views={{ agenda: { period, emptyDays } }}
+        scrollable
+        style={{ height: "calc(100vh - 150px)", minHeight: 360 }}
       />
     </Demo>
   );
@@ -524,7 +560,7 @@ Playground.args = {
 };
 
 Playground.argTypes = {
-  view: { options: ["day", "week", "month"], control: { type: "radio" } },
+  view: { options: ["day", "week", "month", "year", "agenda"], control: { type: "radio" } },
   timeStep: { options: [5, 10, 15, 30, 60], control: { type: "select" } },
   hourHeight: { control: { type: "range", min: 30, max: 120, step: 2 } },
   startWeek: { options: [0, 1, 2, 3, 4, 5, 6], control: { type: "select" } },

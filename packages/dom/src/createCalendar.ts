@@ -1,5 +1,6 @@
 import { createCalendarBase } from "./createCalendarBase";
 import type { CalendarBaseOptions, CalendarBaseViews, CalendarInstance, CalendarOptions } from "./types";
+import { agendaView } from "./views/agendaView";
 import { dayView } from "./views/dayView";
 import { monthView } from "./views/monthView";
 import { weekView } from "./views/weekView";
@@ -12,11 +13,12 @@ function toBaseViews<TValue, TDate>(views: CalendarOptions<TValue, TDate>["views
     week: weekView(views?.week),
     month: monthView(views?.month),
     year: yearView(views?.year),
+    agenda: agendaView(views?.agenda),
   };
 }
 
 /**
- * Renders a day/week/month/year calendar into `container`. `views` gives its views options. To offer
+ * Renders a day/week/month/year/agenda calendar into `container`. `views` gives its views options. To offer
  * only some views, and have only their code in your bundle, use `createCalendarBase`.
  *
  * ```ts
