@@ -11,6 +11,7 @@ import {
   getDayKey,
   getMonthGrid,
   getWeekdayNames,
+  splitIntoWeeks,
   groupEventsByDay,
   monthMoveDrop,
   MOVE_DROP_KEY,
@@ -32,7 +33,7 @@ import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 
 import DragOverlay from "../drag-overlay";
 
-import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
+import { cssVariables, MAX_LANES } from "./MonthView.utils";
 import MonthViewWeek from "./MonthViewWeek";
 import useMonthAutoScroll from "./useMonthAutoScroll";
 import useMonthDrop from "./useMonthDrop";
@@ -63,6 +64,7 @@ export default function MonthView(props: MonthViewProps) {
     viewValue,
     eventMap,
     startWeek,
+    shownDays,
     disabled,
     onEventChange,
     getDraggedFromElsewhere,
@@ -79,9 +81,15 @@ export default function MonthView(props: MonthViewProps) {
   // the day cells by index in the grid: resizing an event picks its day among them
   const cells = useRefList<HTMLDivElement>();
 
-  const days = useMemo(() => getMonthGrid(dateUtils, viewValue, startWeek), [dateUtils, startWeek, viewValue]);
+  const days = useMemo(
+    () => getMonthGrid(dateUtils, viewValue, startWeek, shownDays),
+    [dateUtils, shownDays, startWeek, viewValue]
+  );
   const weeks = useMemo(() => splitIntoWeeks(days), [days]);
-  const weekdayNames = useMemo(() => getWeekdayNames(dateUtils, startWeek), [dateUtils, startWeek]);
+  const weekdayNames = useMemo(
+    () => getWeekdayNames(dateUtils, startWeek, shownDays),
+    [dateUtils, shownDays, startWeek]
+  );
 
   const placement = useMonthPlacement();
   // a drag from elsewhere over the days, or this calendar's own event wherever it is
@@ -270,7 +278,7 @@ export default function MonthView(props: MonthViewProps) {
           // its own drags; one from elsewhere is known by the day it is over
           [styles.root_isDragging]: isAnyDragging || dropState !== null,
         })}
-        style={cssVariables({ "--ww-month-lanes": lanes }, style)}
+        style={cssVariables({ "--ww-month-lanes": lanes, "--_ww-week-length": weekdayNames.length }, style)}
       >
         <div className={styles.root__head}>
           {weekdayNames.map((weekdayName) => (
@@ -285,7 +293,7 @@ export default function MonthView(props: MonthViewProps) {
               <MonthViewWeek
                 key={dateUtils.toMillis(week[0])}
                 days={week}
-                firstDayIndex={weekIndex * 7}
+                firstDayIndex={weekIndex * week.length}
                 cellRef={cells.refAt}
                 layout={shownLayouts[weekIndex]}
                 sourceBars={sourceBarsOf(weekIndex)}

@@ -36,7 +36,7 @@ export default function DateNavigator({
   className,
   ...buttonProps
 }: DateNavigatorProps) {
-  const { view, viewValue, changeViewValue, startWeek } = useCalendarContext();
+  const { view, viewValue, changeViewValue, startWeek, shownDays } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
 
@@ -63,8 +63,9 @@ export default function DateNavigator({
   );
 
   const heading = useMemo(
-    () => (renderHeading ? renderHeading(viewValue, view) : getViewHeading(dateUtils, view, viewValue, startWeek)),
-    [dateUtils, renderHeading, startWeek, view, viewValue]
+    () =>
+      renderHeading ? renderHeading(viewValue, view) : getViewHeading(dateUtils, view, viewValue, startWeek, shownDays),
+    [dateUtils, renderHeading, shownDays, startWeek, view, viewValue]
   );
 
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {

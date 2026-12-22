@@ -40,6 +40,7 @@ type DemoEvent = {
 // above the timeline, ?recurring for Gym every day at 07:00 from three days ago, but tomorrow,
 // ?resources for a column for each of three people and a room, in the week ?resources=byResource for
 // each one's whole week in place of the days split among them,
+// ?days for events around a weekend, ?days=3 for three days in a row in place of the week, ?hideWeekends,
 // ?theme=fjord|paper|midnight for a ready theme
 const params = new URLSearchParams(location.search);
 
@@ -61,35 +62,48 @@ const resourceEvents = (): DemoEvent[] => [
   { id: "r8", title: "On duty", start: at(0, 0), end: at(1, 0), allDay: true, resources: ["anna"] },
 ];
 
+const weekendEvents = (): DemoEvent[] => {
+  // Friday 17 May 2024
+  const may = (day: number, hour = 0) => new Date(2024, 4, day, hour);
+  return [
+    { id: "w1", title: "Review", start: may(17, 10), end: may(17, 11) },
+    { id: "w2", title: "Trip", start: may(17), end: may(21), allDay: true },
+    { id: "w3", title: "Migration", start: may(17, 13), end: may(20, 8) },
+    { id: "w4", title: "Hike", start: may(18, 10), end: may(18, 14) },
+  ];
+};
+
 let events: DemoEvent[] = params.has("empty")
   ? []
-  : params.has("resources")
-    ? resourceEvents()
-    : [
-        { id: "1", title: "Standup", start: at(0, 9), end: at(0, 9, 30), kind: "meeting" },
-        { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
-        { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
-        { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
-        ...(params.has("allDay")
-          ? [
-              { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
-              { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
-            ]
-          : []),
-        // across midnight: drawn in both days it reaches
-        ...(params.has("night") ? [{ id: "8", title: "Night deploy", start: at(-1, 22), end: at(0, 2) }] : []),
-        ...(params.has("recurring")
-          ? [
-              {
-                id: "7",
-                title: "Gym",
-                start: at(-3, 7),
-                end: at(-3, 8),
-                rule: { frequency: "daily", exclude: [at(1, 7)] } satisfies Recurrence,
-              },
-            ]
-          : []),
-      ];
+  : params.has("days")
+    ? weekendEvents()
+    : params.has("resources")
+      ? resourceEvents()
+      : [
+          { id: "1", title: "Standup", start: at(0, 9), end: at(0, 9, 30), kind: "meeting" },
+          { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
+          { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
+          { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
+          ...(params.has("allDay")
+            ? [
+                { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
+                { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
+              ]
+            : []),
+          // across midnight: drawn in both days it reaches
+          ...(params.has("night") ? [{ id: "8", title: "Night deploy", start: at(-1, 22), end: at(0, 2) }] : []),
+          ...(params.has("recurring")
+            ? [
+                {
+                  id: "7",
+                  title: "Gym",
+                  start: at(-3, 7),
+                  end: at(-3, 8),
+                  rule: { frequency: "daily", exclude: [at(1, 7)] } satisfies Recurrence,
+                },
+              ]
+            : []),
+        ];
 
 /** Callback log, read by e2e tests. */
 const log: unknown[] = [];
@@ -124,7 +138,14 @@ const options: CalendarOptions<DemoEvent> = {
   timeFrame: params.has("timeFrame") ? { hourMin: 8, hourMax: 20 } : undefined,
   eventKeyResolver: (event) => event.id,
   eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
-  eventAllDayResolver: params.has("allDay") || params.has("resources") ? (event) => event.allDay ?? false : undefined,
+  eventAllDayResolver: ["allDay", "resources", "days"].some((name) => params.has(name))
+    ? (event) => event.allDay ?? false
+    : undefined,
+  hiddenDays: params.has("hideWeekends") ? [0, 6] : undefined,
+  ...(params.has("days") && {
+    viewValue: new Date(2024, 4, 17),
+    views: { week: { days: Number(params.get("days")) || undefined } },
+  }),
   eventRecurrenceResolver: (event) => event.rule,
   ...(params.has("resources") && {
     resources: [

@@ -19,7 +19,6 @@ import {
   getTimeFrame as getDayTimeFrame,
   getRangePreview,
   getTimelineColumnGroups,
-  getVisibleDays,
   resolveEventChange,
   splitIntoColumns,
   type ColumnResource,
@@ -93,7 +92,6 @@ const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
 
 export default function DayWeekView(props: DayWeekViewProps) {
   const {
-    viewValue,
     hourMin,
     hourMax,
     view,
@@ -118,6 +116,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
     onExternalDrop,
     resources,
     resourceOrder,
+    days,
     columns: timeline,
   } = useCalendarContext();
 
@@ -147,7 +146,6 @@ export default function DayWeekView(props: DayWeekViewProps) {
   const timeLabelElements = useRefList<HTMLTimeElement>();
   const timeColumnWidth = useTimeColumnWidth(rootRef, timeLabelElements.elements, timeLabels, TIME_COLUMN_WIDTH[size]);
 
-  const days = useMemo(() => getVisibleDays(dateUtils, view, viewValue), [dateUtils, view, viewValue]);
   const bounds = useMemo(() => ({ hourMin, hourMax, hideMinMaxTime }), [hourMin, hourMax, hideMinMaxTime]);
 
   // Laid out in minutes (rects are percentages of the timeline).

@@ -8,11 +8,9 @@ import {
   createEventDragType,
   getEventDragData,
   getViewList,
+  getShownDays,
   getViewRange,
   getViewTimeOptions,
-  getResourceOrder,
-  getTimelineColumns,
-  getVisibleDays,
   cx,
   readEventDragData,
   formatTimelineRange,
@@ -27,6 +25,7 @@ import {
   useEventCallback,
   useEventNavigation,
   useFocusedEvent,
+  useTimelineColumns,
   useKeyboardEditing,
   useMergedRefs,
 } from "./hooks";
@@ -80,6 +79,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     timeFrame,
     allowAcrossMidnight = true,
     startWeek: startWeekProp,
+    hiddenDays,
     items,
     onEventCreate,
     onEventChange,
@@ -118,6 +118,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   });
   const dateUtils = useCalendarDateUtils();
   const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
+  // the same object for the same days, though `hiddenDays` is a new list each render
+  const shownDays = getShownDays(hiddenDays, viewsProp.week?.options.days);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const handleRootRef = useMergedRefs(rootRef, forwardedRef);
   // the same list for the same views, though `views` is a new object each render
@@ -133,6 +135,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     onChangeViewValue: onChangeViewValueProp,
     dateUtils,
     startWeek,
+    shownDays,
   });
 
   const size = useCalendarSize(rootRef, isOwnPart);
@@ -161,28 +164,27 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         dateUtils,
         { hourMin, hideMinMaxTime },
         // the occurrences of recurring events in the dates shown
-        getViewRange(dateUtils, view, viewValue, startWeek)
+        getViewRange(dateUtils, view, viewValue, startWeek, shownDays)
       ),
-    [dateUtils, hideMinMaxTime, hourMin, items, resolversRef, view, viewValue, startWeek]
+    [dateUtils, hideMinMaxTime, hourMin, items, resolversRef, view, viewValue, startWeek, shownDays]
   );
 
-  const resourceOrder = getResourceOrder(
+  const { days, columns, resourceOrder } = useTimelineColumns({
+    dateUtils,
     view,
-    { day: viewsProp.day?.options, week: viewsProp.week?.options },
-    resources
-  );
-  const columns = useMemo(
-    () =>
-      view === "day" || view === "week"
-        ? getTimelineColumns(dateUtils, getVisibleDays(dateUtils, view, viewValue), resourceOrder, resources, eventMap)
-        : [],
-    [dateUtils, eventMap, resourceOrder, resources, view, viewValue]
-  );
+    viewValue,
+    startWeek,
+    shownDays,
+    eventMap,
+    resources,
+    views: { day: viewsProp.day?.options, week: viewsProp.week?.options },
+  });
 
   const { goBackward, goForward, goToday } = useNavigation({
     changeViewValue,
     dateUtils,
     startWeek,
+    shownDays,
     view,
     viewValue,
     selectedDate,
@@ -309,6 +311,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     view,
     viewValue,
     startWeek,
+    shownDays,
     columns,
     resources,
     onEventChange: handleOnEventChange,
@@ -341,6 +344,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         scrollable,
         size,
         startWeek,
+        shownDays,
+        days,
         view,
         views,
         viewValue,
@@ -386,6 +391,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       scrollable,
       size,
       startWeek,
+      shownDays,
+      days,
       timeStep,
       view,
       viewValue,

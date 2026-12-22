@@ -1,3 +1,6 @@
+import type { CalendarView } from "./calendar";
+import type { ShownDays } from "./shownDays";
+
 /**
  * Interface strings of the calendar (buttons, labels, accessible names).
  * Dates are formatted by the date adapter; these are the words around them.
@@ -418,4 +421,19 @@ export function resolveMessages(locale: string, overrides?: Partial<CalendarMess
   }
 
   return overrides ? { ...base, ...overrides } : base;
+}
+
+/**
+ * The name of a view in the toolbar. A week view of some days in a row is named by their number,
+ * "3 days", unless `messages` have a word of their own for it.
+ */
+export function getViewName(
+  locale: string,
+  messages: CalendarMessages,
+  view: CalendarView,
+  { count }: ShownDays
+): string {
+  if (view !== "week" || count === undefined || messages.week !== resolveMessages(locale).week) return messages[view];
+  const tag = locale.replace(/_/g, "-");
+  return new Intl.NumberFormat(tag, { style: "unit", unit: "day", unitDisplay: "long" }).format(count);
 }

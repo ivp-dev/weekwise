@@ -24,6 +24,7 @@ import {
   type ColumnResource,
   type TimelineColumn,
 } from "./resources";
+import { ALL_DAYS, isDayShown, type ShownDays } from "./shownDays";
 import shallowEqual from "./utils/shallowEqual";
 
 /** What limits the changes of events: the calendar's options. */
@@ -92,6 +93,8 @@ export function getEventKeyChange<TDate>(
     timeStep: number;
     columns?: readonly TimelineColumn<TDate>[];
     resource?: ColumnResource;
+    /** The days shown: a key goes over those that are hidden. */
+    shown?: ShownDays;
   }
 ): EventChange<TDate> | null | undefined {
   const arrow = ARROWS.get(keys.key);
@@ -162,9 +165,13 @@ export function getEventKeyChange<TDate>(
   const days = x !== 0 ? x : view === "month" ? y * 7 : 0;
   if (days === 0) return null;
   const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
-  const tries = isResize && days > 0 ? 1 : Math.floor(MAX_SKIPPED_DAYS / Math.abs(days));
-  for (let step = 1; step <= tries; step++) {
+  const { shown = ALL_DAYS } = options;
+  const isShown = (day: number) => isDayShown(dateUtils, dateUtils.addDays(origin, day), shown);
+  for (let step = 1; step <= Math.floor(MAX_SKIPPED_DAYS / Math.abs(days)); step++) {
     const shift = days * step;
+    // out of sight there: a move would lose the event, an end would seem not to move
+    const covered = isResize ? [lastDay] : Array.from({ length: Math.min(lastDay + 1, 7) }, (_, idx) => idx);
+    if (!covered.some((day) => isShown(day + shift))) continue;
     let change: EventChange<TDate> | null;
     if (!isResize) {
       change = moveToDay(dateUtils, event, origin, dateUtils.addDays(origin, shift));
@@ -176,6 +183,8 @@ export function getEventKeyChange<TDate>(
     }
     if (!change) return null;
     if (fitsEventLimits(dateUtils, change, options, event)) return change;
+    // an end only comes back over the days it may not go to
+    if (isResize && days > 0) return null;
   }
   return null;
 }

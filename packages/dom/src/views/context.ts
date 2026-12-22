@@ -22,6 +22,7 @@ import type {
   EventMap,
   PinnedLanes,
   ResourceOrder,
+  ShownDays,
   TimeBounds,
   TimelineColumn,
   WeekDay,
@@ -40,6 +41,8 @@ export interface ViewContext {
   /** The day the user last picked; it stays selected across views. */
   selectedDate: CalendarDate;
   startWeek: WeekDay;
+  /** The days shown: the ones hidden, and how many in a row in the week view. */
+  shownDays: ShownDays;
   /** Interface strings in the adapter's language. */
   messages: CalendarMessages;
   timeStep: number;

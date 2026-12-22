@@ -6,6 +6,7 @@ import { cx } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useMessages } from "../../date-localization";
+import useViewName from "../../hooks/useViewName";
 import { usePointerDownOutside } from "../../hooks";
 import ChevronIcon from "../../icons/chevron";
 import Portal from "../../portal";
@@ -22,6 +23,7 @@ export type ViewSelectProps = { className?: string };
 export default function ViewSelect({ className }: ViewSelectProps) {
   const { view, views, changeView } = useCalendarContext();
   const messages = useMessages();
+  const getName = useViewName();
   const id = useId();
 
   const [open, setOpen] = useState(false);
@@ -107,12 +109,12 @@ export default function ViewSelect({ className }: ViewSelectProps) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-label={`${messages.chooseView}: ${messages[view]}`}
+        aria-label={`${messages.chooseView}: ${getName(view)}`}
         className={cx(className, styles.root)}
         onClick={() => (open ? close(false) : openList())}
         onKeyDown={handleToggleKeyDown}
       >
-        {messages[view]}
+        {getName(view)}
         <ChevronIcon aria-hidden="true" className={cx(styles.root__icon, { [styles.root__icon_open]: open })} />
       </button>
 
@@ -142,7 +144,7 @@ export default function ViewSelect({ className }: ViewSelectProps) {
                 onClick={() => select(option)}
                 onPointerMove={() => setActive(option)}
               >
-                {messages[option]}
+                {getName(option)}
                 {option === view && (
                   <svg aria-hidden="true" className={styles.list__check} viewBox="0 0 16 16" width="14" height="14">
                     <path

@@ -16,6 +16,7 @@ import {
 } from "./resources";
 import { getOccurrences, parseRecurrenceRule, type Occurrence, type Recurrence } from "./recurrence";
 import { HOUR_HEIGHTS, type CalendarSize } from "./size";
+import { addShownDays, ALL_DAYS, isDayShown, type ShownDays } from "./shownDays";
 import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
 
 /** An event starting this many minutes after another lies on it instead of beside it. */
@@ -44,6 +45,11 @@ export interface DayViewOptions extends DayWeekViewOptions {
 
 /** Options of the week view. */
 export interface WeekViewOptions extends DayWeekViewOptions {
+  /**
+   * Shows this many days in a row in place of the whole week, e.g. `3`: from any day, as today's,
+   * and the arrows go by as many. Days hidden by the calendar's `hiddenDays` do not count.
+   */
+  days?: number;
   /**
    * Splits the week into columns of the calendar's `resources`: `"byDay"`, each day into the
    * resources; `"byResource"`, each resource with its whole week.
@@ -286,12 +292,16 @@ export interface TimeRowData {
 
 export const MONTH_GRID_DAYS = 42;
 
+/** Weeks of the month grid: a row each. */
+const MONTH_GRID_WEEKS = MONTH_GRID_DAYS / 7;
+
 /** Aligns a date to the first visible day of the given view. */
 export function normalizeViewValue<TDate>(
   dateUtils: DateAdapter<TDate>,
   view: CalendarView,
   value: TDate = dateUtils.getToday(),
-  startWeek: WeekDay
+  startWeek: WeekDay,
+  shown: ShownDays = ALL_DAYS
 ): TDate {
   switch (view) {
     case "year":
@@ -299,11 +309,19 @@ export function normalizeViewValue<TDate>(
     case "month":
       return dateUtils.getStartOfMonth(value);
     case "week":
-      return dateUtils.getStartOfWeek(value, startWeek);
+      return shown.count === undefined
+        ? dateUtils.getStartOfWeek(value, startWeek)
+        : addShownDays(dateUtils, dateUtils.getStartOfDay(value), 0, shown);
     case "day":
     default:
       return value;
   }
+}
+
+/** The midnight after the period the week view shows from `start`. */
+function getWeekEnd<TDate>(dateUtils: DateAdapter<TDate>, start: TDate, shown: ShownDays): TDate {
+  if (shown.count === undefined) return dateUtils.addDays(start, 7);
+  return dateUtils.addDays(addShownDays(dateUtils, start, shown.count - 1, shown), 1);
 }
 
 /** Whether `date` falls inside the period shown by `view` at `viewValue`. */
@@ -311,13 +329,14 @@ export function isInViewPeriod<TDate>(
   dateUtils: DateAdapter<TDate>,
   view: CalendarView,
   viewValue: TDate,
-  date: TDate
+  date: TDate,
+  shown: ShownDays = ALL_DAYS
 ): boolean {
   if (view === "day") return dateUtils.isSameDay(date, viewValue);
   if (view === "month") return dateUtils.isSameMonth(date, viewValue);
   if (view === "year") return dateUtils.isSameYear(date, viewValue);
   const start = dateUtils.getStartOfDay(viewValue);
-  return !dateUtils.isBefore(date, start) && dateUtils.isBefore(date, dateUtils.addDays(start, 7));
+  return !dateUtils.isBefore(date, start) && dateUtils.isBefore(date, getWeekEnd(dateUtils, start, shown));
 }
 
 /**
@@ -335,28 +354,38 @@ export function getViewChangeTarget<TDate>(
   toView: CalendarView,
   viewValue: TDate,
   startWeek: WeekDay,
-  selectedDate?: TDate
+  selectedDate?: TDate,
+  shown: ShownDays = ALL_DAYS,
+  /** The days `fromView` showed, if they are changing. */
+  fromShown = shown
 ): TDate {
   const today = dateUtils.getToday();
   let anchor = viewValue;
-  if (selectedDate !== undefined && isInViewPeriod(dateUtils, fromView, viewValue, selectedDate)) {
+  if (selectedDate !== undefined && isInViewPeriod(dateUtils, fromView, viewValue, selectedDate, fromShown)) {
     anchor = selectedDate;
-  } else if (isInViewPeriod(dateUtils, fromView, viewValue, today)) {
+  } else if (isInViewPeriod(dateUtils, fromView, viewValue, today, fromShown)) {
     anchor = today;
-  } else if (fromView === "week") {
+  } else if (fromView === "week" && fromShown.count === undefined) {
     anchor = dateUtils.addDays(dateUtils.getStartOfDay(viewValue), 3);
   }
-  return normalizeViewValue(dateUtils, toView, anchor, startWeek);
+  return normalizeViewValue(dateUtils, toView, anchor, startWeek, shown);
 }
 
-/** `date` moved by one period of `view`: a day, a week, a month or a year; the day of the period stays. */
+/**
+ * `date` moved by one period of `view`: a day, a week or the days shown in its place, a month or a
+ * year; the day of the period stays. Days that are hidden are gone over.
+ */
 export function shiftByView<TDate>(
   dateUtils: DateAdapter<TDate>,
   view: CalendarView,
   date: TDate,
-  direction: -1 | 0 | 1
+  direction: -1 | 0 | 1,
+  shown: ShownDays = ALL_DAYS
 ): TDate {
-  if (view === "day") return dateUtils.addDays(date, direction);
+  if (view === "day") return direction === 0 ? date : addShownDays(dateUtils, date, direction, shown);
+  if (view === "week" && shown.count !== undefined) {
+    return addShownDays(dateUtils, date, direction * shown.count, shown);
+  }
   if (view === "week") return dateUtils.addDays(date, 7 * direction);
   if (view === "year") return dateUtils.addYears(date, direction);
   return dateUtils.addMonths(date, direction);
@@ -371,27 +400,31 @@ export function getNavigationTarget<TDate>(
   view: CalendarView,
   from: TDate,
   direction: -1 | 0 | 1,
-  startWeek: WeekDay
+  startWeek: WeekDay,
+  shown: ShownDays = ALL_DAYS
 ): TDate {
-  return normalizeViewValue(dateUtils, view, shiftByView(dateUtils, view, from, direction), startWeek);
+  return normalizeViewValue(dateUtils, view, shiftByView(dateUtils, view, from, direction, shown), startWeek, shown);
 }
 
 /**
  * The selected day after navigating by one view step from the period at `viewValue`: the
  * selected day moved by the step, so that the next week keeps its weekday and the next month
  * its day; today for "Today" (`direction` 0). A selected day out of the period shown (e.g. a
- * view value the parent changed) moves the view value instead.
+ * view value the parent changed) moves the view value instead; so it does where the week view shows
+ * some days in a row, which begin at the selected day.
  */
 export function getNavigationDay<TDate>(
   dateUtils: DateAdapter<TDate>,
   view: CalendarView,
   viewValue: TDate,
   selectedDate: TDate,
-  direction: -1 | 0 | 1
+  direction: -1 | 0 | 1,
+  shown: ShownDays = ALL_DAYS
 ): TDate {
   if (direction === 0) return dateUtils.getToday();
-  const from = isInViewPeriod(dateUtils, view, viewValue, selectedDate) ? selectedDate : viewValue;
-  return shiftByView(dateUtils, view, from, direction);
+  const isAnyStart = view === "week" && shown.count !== undefined;
+  const isSelectedShown = isInViewPeriod(dateUtils, view, viewValue, selectedDate, shown);
+  return shiftByView(dateUtils, view, isSelectedShown && !isAnyStart ? selectedDate : viewValue, direction, shown);
 }
 
 /** Without a resolver every item is today from 01:00 to 02:00. */
@@ -408,9 +441,10 @@ export function getViewRange<TDate>(
   dateUtils: DateAdapter<TDate>,
   view: CalendarView,
   viewValue: TDate,
-  startWeek: WeekDay
+  startWeek: WeekDay,
+  shown: ShownDays = ALL_DAYS
 ): { start: TDate; end: TDate } {
-  const value = normalizeViewValue(dateUtils, view, viewValue, startWeek);
+  const value = normalizeViewValue(dateUtils, view, viewValue, startWeek, shown);
   switch (view) {
     case "year": {
       const start = dateUtils.getStartOfWeek(value, startWeek);
@@ -418,14 +452,14 @@ export function getViewRange<TDate>(
       return { start, end: dateUtils.addDays(dateUtils.getStartOfWeek(lastMonth, startWeek), MONTH_GRID_DAYS) };
     }
     case "month": {
-      const start = dateUtils.getStartOfWeek(value, startWeek);
+      const start = getMonthGridStart(dateUtils, value, startWeek, shown);
       return { start, end: dateUtils.addDays(start, MONTH_GRID_DAYS) };
     }
     case "week":
     case "day":
     default: {
       const start = dateUtils.getStartOfDay(value);
-      return { start, end: dateUtils.addDays(start, view === "week" ? 7 : 1) };
+      return { start, end: view === "week" ? getWeekEnd(dateUtils, start, shown) : dateUtils.addDays(start, 1) };
     }
   }
 }
@@ -1180,20 +1214,66 @@ export function placeEventRange(
   };
 }
 
-/** Days shown by the day (1) or week (7) view. */
-export function getVisibleDays<TDate>(dateUtils: DateAdapter<TDate>, view: CalendarView, viewValue: TDate): TDate[] {
-  return Array.from({ length: view === "day" ? 1 : 7 }, (_, idx) => dateUtils.addDays(viewValue, idx));
+/**
+ * The days the day and week views show, from the first to the last, in a row: the hidden ones
+ * between them too, which get no column (see `getTimelineColumns`).
+ */
+export function getVisibleDays<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  view: CalendarView,
+  viewValue: TDate,
+  startWeek: WeekDay = dateUtils.getWeekDay(viewValue) as WeekDay,
+  shown: ShownDays = ALL_DAYS
+): TDate[] {
+  if (view === "day") return [viewValue];
+  const start = normalizeViewValue(dateUtils, "week", viewValue, startWeek, shown);
+  const { end } = getViewRange(dateUtils, "week", start, startWeek, shown);
+  const days: TDate[] = [];
+  for (let day = start; dateUtils.isBefore(day, end); day = dateUtils.addDays(day, 1)) days.push(day);
+  const isShown = days.map((day) => isDayShown(dateUtils, day, shown));
+  return days.slice(isShown.indexOf(true), isShown.lastIndexOf(true) + 1);
 }
 
-/** 6×7 grid of days for a month, starting on `startWeek`. */
-export function getMonthGrid<TDate>(dateUtils: DateAdapter<TDate>, month: TDate, startWeek: WeekDay): TDate[] {
-  const gridStart = dateUtils.getStartOfWeek(dateUtils.getStartOfMonth(month), startWeek);
-  return Array.from({ length: MONTH_GRID_DAYS }, (_, idx) => dateUtils.addDays(gridStart, idx));
+/** The first day of the grid of a month: its first week with a day of the month to show. */
+function getMonthGridStart<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  month: TDate,
+  startWeek: WeekDay,
+  shown: ShownDays
+): TDate {
+  // the month may begin on hidden days alone, a weekend
+  const first = addShownDays(dateUtils, dateUtils.getStartOfMonth(month), 0, shown);
+  return dateUtils.getStartOfWeek(first, startWeek);
 }
 
-/** Short weekday names in display order. */
-export function getWeekdayNames<TDate>(dateUtils: DateAdapter<TDate>, startWeek: WeekDay): string[] {
-  return Array.from({ length: 7 }, (_, idx) => dateUtils.weekDayShortName((startWeek + idx) % 7));
+/** The days of a month in 6 weeks from `startWeek`, but for the hidden ones: 7 or fewer in a week. */
+export function getMonthGrid<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  month: TDate,
+  startWeek: WeekDay,
+  shown: ShownDays = ALL_DAYS
+): TDate[] {
+  const gridStart = getMonthGridStart(dateUtils, month, startWeek, shown);
+  return Array.from({ length: MONTH_GRID_DAYS }, (_, idx) => dateUtils.addDays(gridStart, idx)).filter((day) =>
+    isDayShown(dateUtils, day, shown)
+  );
+}
+
+/** The cells of a month's grid (see {@link getMonthGrid}) a week each: 7 of them, or fewer with days hidden. */
+export function splitIntoWeeks<T>(cells: readonly T[]): T[][] {
+  const length = cells.length / MONTH_GRID_WEEKS;
+  return Array.from({ length: MONTH_GRID_WEEKS }, (_, week) => cells.slice(week * length, (week + 1) * length));
+}
+
+/** Short weekday names in display order, those shown. */
+export function getWeekdayNames<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  startWeek: WeekDay,
+  { hidden }: ShownDays = ALL_DAYS
+): string[] {
+  return Array.from({ length: 7 }, (_, idx) => ((startWeek + idx) % 7) as WeekDay)
+    .filter((day) => !hidden.includes(day))
+    .map((day) => dateUtils.weekDayShortName(day));
 }
 
 /** Events grouped by {@link getDayKey}, sorted by start time. */
@@ -1279,7 +1359,7 @@ export function getMonthLaneCount(height: number, maxLanes: number): number {
 }
 
 /**
- * Lays out one week row of the month grid: every event that touches the week becomes one
+ * Lays out one week row of the month grid (`weekDays`, those shown): every event that touches the week becomes one
  * bar across its days there, in the lowest lane free on all of them. All-day events come
  * first, then events that span several days, then the rest by start. An end at midnight
  * does not reach the next day. A bar with no lane free on all its days is drawn in parts on
@@ -1354,7 +1434,17 @@ export function getKeptEvent(
   return { key, lane: pinned.weeks[week] ?? pinned.lane, isSettled: resizingKey === undefined };
 }
 
-/** Bars of `events` across consecutive `weekDays`, in lanes: see {@link arrangeMonthWeek}. */
+/** A column for each day of a week of the month, some of whose days may be hidden. */
+function getWeekColumns<TDate>(dateUtils: DateAdapter<TDate>, weekDays: readonly TDate[]): TimelineColumn<TDate>[] {
+  return weekDays.map((date, idx) => ({
+    key: String(idx),
+    date,
+    dayIndex: Math.floor(toDayMinutes(dateUtils, weekDays[0], date) / DAY_MINUTES),
+    resource: undefined,
+  }));
+}
+
+/** Bars of `events` across `weekDays`, in lanes: see {@link arrangeMonthWeek}. */
 function arrangeBars<TValue, TDate>(
   events: Iterable<EventData<TValue, TDate>>,
   dateUtils: DateAdapter<TDate>,
@@ -1363,9 +1453,8 @@ function arrangeBars<TValue, TDate>(
   first?: EventKey,
   source?: EventKey,
   kept?: KeptEvent,
-  columns: readonly TimelineColumn<TDate>[] = getTimelineColumns(dateUtils, weekDays)
+  columns: readonly TimelineColumn<TDate>[] = getWeekColumns(dateUtils, weekDays)
 ): MonthWeekLayout<TValue, TDate> {
-  const dayCount = weekDays.length;
   const origin = weekDays[0];
   if (!origin) return { bars: [], hidden: columns.map(() => 0) };
 
@@ -1375,7 +1464,6 @@ function arrangeBars<TValue, TDate>(
     const end = start + event.duration;
     const firstDay = Math.floor(start / DAY_MINUTES);
     const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : firstDay;
-    if (lastDay < 0 || firstDay >= dayCount) continue;
     for (const resource of getEventColumnResources(event.resources, columns)) {
       for (const { column, span } of getColumnRuns(columns, resource, firstDay, lastDay)) {
         items.push({
@@ -1526,7 +1614,8 @@ export function getViewHeading<TDate>(
   dateUtils: DateAdapter<TDate>,
   view: CalendarView,
   viewValue: TDate,
-  startWeek: WeekDay
+  startWeek: WeekDay,
+  shown: ShownDays = ALL_DAYS
 ): string {
   const { toMillis } = dateUtils;
 
@@ -1535,11 +1624,10 @@ export function getViewHeading<TDate>(
   }
 
   if (view === "week") {
-    const start = dateUtils.getStartOfWeek(viewValue, startWeek);
-    const end = dateUtils.getEndOfWeek(viewValue, startWeek);
+    const days = getVisibleDays(dateUtils, view, viewValue, startWeek, shown);
     return intlFormat(dateUtils, { day: "numeric", month: "short", year: "numeric" }).formatRange(
-      toMillis(start),
-      toMillis(end)
+      toMillis(days[0]),
+      toMillis(days[days.length - 1])
     );
   }
 

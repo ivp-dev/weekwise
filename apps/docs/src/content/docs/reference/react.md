@@ -20,6 +20,7 @@ import "@weekwise/react/styles.css";
 | `viewValue`                 | `Date`                                        | Controlled visible date.                                            |
 | `defaultViewValue`          | `Date`                                        | Initial visible date (defaults to today).                           |
 | `startWeek`                 | `0 \| 1 \| ... \| 6`                          | First day of the week (defaults to the adapter's locale).           |
+| `hiddenDays` | `WeekDay[]` | Days of the week the week and month views leave out, e.g. `[0, 6]` for weekends, and the arrows of the day view go over (see [Days shown](/guides/days/)). |
 | `timeFrame`                 | `{ hourMin?: number; hourMax?: number }`      | Visible hour range. When set, edits stay inside it and cannot go into the past, in every view. An event across midnight starts and ends inside it; the hours between are not checked. |
 | `allowAcrossMidnight` | `boolean` | Whether the user may take an event across midnight (default `true`). With `false` a resized edge stays in the event's days, a drop from elsewhere across midnight is refused, and in the month view an event at a time of day is not stretched into other days; events across midnight in `items` show and move as they are. |
 | `items`                     | `TValue[]`                                    | Event data.                                                         |
@@ -72,7 +73,7 @@ of events per day:
 | Key     | Value                                                                                                     |
 | ------- | --------------------------------------------------------------------------------------------------------- |
 | `day`   | `{ timeStep, hourHeight, hideMinMaxTime, resources }`. `timeStep`: minutes that drawing, moving and resizing an event snap to (defaults to `15`). `hourHeight`: height of an hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). `hideMinMaxTime`: hides the hours outside `timeFrame`. `resources`: `true` for a column for each of the calendar's `resources`. |
-| `week`  | The same as for `day`, but `resources` is the order of the columns: `"byDay"`, each day split between the resources, or `"byResource"`, each resource with its week. |
+| `week`  | The same as for `day`, with `days` as well, and `resources` is the order of the columns: `"byDay"`, each day split between the resources, or `"byResource"`, each resource with its week. `days`: shows as many days in a row in place of the week, from any day; the arrows go by as many. |
 | `month` | `{ renderDay, onDayClick, timeStep }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. `timeStep`: minutes that the start of an event created by a double click is rounded up to (defaults to `15`). |
 | `year`  | `{ renderDay, onDayClick }`: see Year view. |
 

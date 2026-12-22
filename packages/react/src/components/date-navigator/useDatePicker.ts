@@ -34,7 +34,7 @@ export type UseDatePickerParams = {
  * view's level, pages, zooms and moves its focus by keyboard. Mount it when the picker opens.
  */
 export default function useDatePicker({ autoFocus, onCommit, onClose, follow = false }: UseDatePickerParams) {
-  const { view, viewValue, selectedDate, startWeek } = useCalendarContext();
+  const { view, viewValue, selectedDate, startWeek, shownDays } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
 
   // by their time: the page may give the same date as a new object on each render, and the picker
@@ -48,8 +48,9 @@ export default function useDatePicker({ autoFocus, onCommit, onClose, follow = f
       viewValue: dateUtils.fromMillis(viewTime),
       selectedDate: dateUtils.fromMillis(selectedTime),
       startWeek,
+      shown: shownDays,
     }),
-    [dateUtils, selectedTime, startWeek, view, viewTime]
+    [dateUtils, selectedTime, shownDays, startWeek, view, viewTime]
   );
   useToday();
 

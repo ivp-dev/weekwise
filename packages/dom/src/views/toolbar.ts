@@ -1,5 +1,6 @@
 import {
   getViewHeading,
+  getViewName,
   movePopoverFocus,
   type CalendarDate,
   type CalendarView,
@@ -53,7 +54,7 @@ export function renderToolbar(ctx: ViewContext, dateNavigator?: readonly Node[])
               "aria-selected": String(view === ctx.view),
               onclick: () => ctx.setView(view),
             },
-            ctx.messages[view]
+            nameOf(ctx, view)
           )
         )
       ),
@@ -61,6 +62,9 @@ export function renderToolbar(ctx: ViewContext, dateNavigator?: readonly Node[])
     ctx.views.length > 1 && h("div", { class: "ww-toolbar__view-select" }, renderViewSelect(ctx))
   );
 }
+
+const nameOf = (ctx: ViewContext, view: CalendarView) =>
+  getViewName(ctx.dateUtils.locale, ctx.messages, view, ctx.shownDays);
 
 /** The view as one button with a list: the view tabs of a calendar too narrow for them. */
 function renderViewSelect(ctx: ViewContext): HTMLElement {
@@ -75,7 +79,7 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
       class: "ww-view-select",
       "aria-haspopup": "listbox",
       "aria-expanded": "false",
-      "aria-label": `${ctx.messages.chooseView}: ${ctx.messages[ctx.view]}`,
+      "aria-label": `${ctx.messages.chooseView}: ${nameOf(ctx, ctx.view)}`,
       onclick: () => (list ? close(false) : open()),
       onkeydown: (e: Event) => {
         const { key } = e as KeyboardEvent;
@@ -85,7 +89,7 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
         }
       },
     },
-    ctx.messages[ctx.view],
+    nameOf(ctx, ctx.view),
     chevron("ww-icon ww-view-select__icon")
   );
 
@@ -102,7 +106,7 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
         onclick: () => select(view),
         onpointermove: () => focus(view),
       },
-      ctx.messages[view],
+      nameOf(ctx, view),
       view === ctx.view && check()
     )
   );
@@ -232,7 +236,11 @@ export function renderDateHeading(ctx: ViewContext): HTMLElement {
     h(
       "span",
       { class: "ww-navigator__toggle ww-navigator__toggle--static" },
-      h("span", { class: "ww-navigator__label" }, getViewHeading(ctx.dateUtils, ctx.view, ctx.viewValue, ctx.startWeek))
+      h(
+        "span",
+        { class: "ww-navigator__label" },
+        getViewHeading(ctx.dateUtils, ctx.view, ctx.viewValue, ctx.startWeek, ctx.shownDays)
+      )
     )
   );
 }
@@ -246,6 +254,7 @@ export function renderDateNavigator(ctx: ViewContext): HTMLElement {
     viewValue: ctx.viewValue,
     selectedDate: ctx.selectedDate,
     startWeek: ctx.startWeek,
+    shown: ctx.shownDays,
   };
   let popover: HTMLElement | null = null;
 
@@ -277,7 +286,11 @@ export function renderDateNavigator(ctx: ViewContext): HTMLElement {
         }
       },
     },
-    h("span", { class: "ww-navigator__label" }, getViewHeading(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek)),
+    h(
+      "span",
+      { class: "ww-navigator__label" },
+      getViewHeading(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek, ctx.shownDays)
+    ),
     chevron("ww-icon ww-navigator__icon")
   );
 

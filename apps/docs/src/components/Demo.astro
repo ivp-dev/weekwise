@@ -8,6 +8,7 @@ import type { CalendarView } from "@weekwise/react";
 import { isLlmsRender } from "../llms";
 import AllDayDemo from "./demos/AllDayDemo";
 import BlockedTimeDemo from "./demos/BlockedTimeDemo";
+import DaysDemo from "./demos/DaysDemo";
 import LocaleDemo from "./demos/LocaleDemo";
 import RecurringDemo from "./demos/RecurringDemo";
 import ResourcesDemo from "./demos/ResourcesDemo";
@@ -18,7 +19,7 @@ import WeekDemo from "./demos/WeekDemo";
 import YearDemo from "./demos/YearDemo";
 
 interface Props {
-  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale" | "year" | "all-day" | "recurring" | "resources" | "sidebar" | "drawer";
+  name: "week" | "time-zone" | "blocked-time" | "theme" | "locale" | "year" | "all-day" | "recurring" | "days" | "resources" | "sidebar" | "drawer";
   view?: CalendarView;
   height?: number;
 }
@@ -32,6 +33,7 @@ const skip = isLlmsRender(Astro.url);
 {!skip && name === "blocked-time" && <BlockedTimeDemo client:only="react" />}
 {!skip && name === "all-day" && <AllDayDemo client:only="react" />}
 {!skip && name === "recurring" && <RecurringDemo client:only="react" />}
+{!skip && name === "days" && <DaysDemo client:only="react" />}
 {!skip && name === "resources" && <ResourcesDemo client:only="react" />}
 {!skip && name === "theme" && <ThemeDemo client:only="react" />}
 {!skip && name === "locale" && <LocaleDemo client:only="react" />}
