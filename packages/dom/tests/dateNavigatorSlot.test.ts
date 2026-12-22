@@ -161,6 +161,30 @@ describe("renderDateNavigator", () => {
     expect(container.querySelectorAll(".ww-toolbar > *").length).toBeGreaterThan(2);
   });
 
+  it("leaves Escape to the page, but to zoom back in", () => {
+    const { picker } = mount({
+      renderDateNavigator: sidebarNavigator(container.appendChild(document.createElement("div"))),
+    });
+    const onEscape = vi.fn();
+    container.addEventListener("keydown", onEscape);
+    const title = () => picker()?.querySelector<HTMLElement>(".ww-popover__title");
+    const escape = () => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      title()?.dispatchEvent(event);
+      return event;
+    };
+    const days = title()?.textContent;
+    title()?.click();
+    expect(title()?.textContent).not.toBe(days);
+    // back to the days
+    expect(escape().defaultPrevented).toBe(true);
+    expect(title()?.textContent).toBe(days);
+    expect(onEscape).not.toHaveBeenCalled();
+    // nothing of the picker's to close: e.g. the page's drawer closes
+    expect(escape().defaultPrevented).toBe(false);
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
   it("marks the new day past midnight, on the month it was paged to", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {

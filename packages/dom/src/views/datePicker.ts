@@ -19,8 +19,8 @@ import { chevron, h } from "../dom";
 export interface DatePickerOptions {
   /** A date picked at the picker's own level. */
   onCommit: (date: CalendarDate) => void;
-  /** Escape at the picker's own level. */
-  onClose: () => void;
+  /** Escape at the picker's own level. Without it the picker is always open: the key is the page's. */
+  onClose?: () => void;
 }
 
 /** The days, months or years of a date picker: in the navigator's popover, or in the sidebar. */
@@ -63,10 +63,12 @@ export function createDatePicker({ onCommit, onClose }: DatePickerOptions): Date
     const e = event as KeyboardEvent;
     if (!pickerCtx || !state) return;
     if (e.key === "Escape") {
+      const zoomed = zoomInDatePicker(pickerCtx, state);
+      // always open: the key is the page's, e.g. for the drawer it is in
+      if (!zoomed && !onClose) return;
       e.preventDefault();
       e.stopPropagation();
-      const zoomed = zoomInDatePicker(pickerCtx, state);
-      return zoomed ? show(zoomed, true) : onClose();
+      return zoomed ? show(zoomed, true) : onClose?.();
     }
     // only the grid moves its focus; the header buttons keep their keys
     if (!(e.target as Element).closest(".ww-popover__cell")) return;
