@@ -3,6 +3,11 @@
  * rules are under `.root`, to win over the popover's button reset whichever stylesheet loads first.
  */
 .root {
+  /* a level's height: the names of the days and six weeks, a gap before each */
+  --_ww-picker-weekdays: 28px;
+  --_ww-picker-day: 36px;
+  --_ww-picker-gap: 2px;
+  --_ww-picker-level: calc(var(--_ww-picker-weekdays) + 6 * (var(--_ww-picker-gap) + var(--_ww-picker-day)));
   display: flex;
   flex-direction: column;
 }
@@ -61,8 +66,8 @@
 .root__days {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  height: 254px;
+  gap: var(--_ww-picker-gap);
+  height: var(--_ww-picker-level);
 }
 
 .root__weekdays,
@@ -75,9 +80,8 @@
   text-align: center;
   font-size: 11px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: var(--_ww-picker-weekdays);
   color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
-  padding: 6px 0;
 }
 
 .root__units {
@@ -85,7 +89,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  height: 254px;
+  height: var(--_ww-picker-level);
 }
 
 .root .root__cell {
@@ -101,7 +105,7 @@
 }
 
 .root .root__day {
-  height: 36px;
+  height: var(--_ww-picker-day);
   font-size: 13px;
 }
 
@@ -191,6 +195,11 @@
 }
 
 /* compact: the sidebar's month, smaller, its title before the arrows */
+.root_compact {
+  --_ww-picker-weekdays: 24px;
+  --_ww-picker-day: 30px;
+}
+
 .root_compact .root__header {
   gap: 2px;
   margin-bottom: 4px;
@@ -210,18 +219,11 @@
   border-radius: 8px;
 }
 
-.root_compact .root__days,
-.root_compact .root__units {
-  height: 212px;
-}
-
 .root_compact .root__weekday {
-  padding: 4px 0;
   font-size: 10.5px;
 }
 
 .root.root_compact .root__day {
-  height: 30px;
   font-size: 12.5px;
 }
 

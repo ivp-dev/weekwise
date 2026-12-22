@@ -125,7 +125,7 @@
   left: 4px;
   transform: translateY(-50%);
   box-sizing: border-box;
-  min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 8px);
+  min-width: calc(var(--ww-time-column, var(--_ww-time-column)) - 8px);
   padding: 0 3px;
   white-space: nowrap;
   height: 18px;
@@ -160,6 +160,6 @@
 :where([data-ww-size="narrow"]) .root__timeLine::before {
   font-size: 10px;
   left: 2px;
-  min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 4px);
+  min-width: calc(var(--ww-time-column, var(--_ww-time-column)) - 4px);
   padding: 0 2px;
 }

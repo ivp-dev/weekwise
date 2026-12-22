@@ -48,6 +48,7 @@
   }
 
   .ww-calendar {
+    --_ww-time-column: 64px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -391,12 +392,21 @@
     color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
   }
 
+  .ww-popover,
+  .ww-date-picker-panel {
+    /* a level's height: the names of the days and six weeks, a gap before each */
+    --_ww-picker-weekdays: 28px;
+    --_ww-picker-day: 36px;
+    --_ww-picker-gap: 2px;
+    --_ww-picker-level: calc(var(--_ww-picker-weekdays) + 6 * (var(--_ww-picker-gap) + var(--_ww-picker-day)));
+  }
+
   /* Every level is as tall as the days, so the popover keeps its size when it zooms. */
   .ww-popover__days {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    height: 254px;
+    gap: var(--_ww-picker-gap);
+    height: var(--_ww-picker-level);
   }
 
   .ww-popover__weekdays,
@@ -409,9 +419,8 @@
     text-align: center;
     font-size: 11px;
     font-weight: 600;
-    line-height: 16px;
+    line-height: var(--_ww-picker-weekdays);
     color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
-    padding: 6px 0;
   }
 
   .ww-popover__units {
@@ -419,7 +428,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: repeat(4, minmax(0, 1fr));
     gap: 6px;
-    height: 254px;
+    height: var(--_ww-picker-level);
   }
 
   .ww-popover__cell {
@@ -434,7 +443,7 @@
   }
 
   .ww-popover__day {
-    height: 36px;
+    height: var(--_ww-picker-day);
     font-size: 13px;
   }
 
@@ -554,6 +563,11 @@
   }
 
   /* the date picker of `datePicker({ compact: true })`: its grid smaller, its title before the arrows */
+  .ww-date-picker-panel--compact {
+    --_ww-picker-weekdays: 24px;
+    --_ww-picker-day: 30px;
+  }
+
   .ww-date-picker-panel--compact .ww-popover__header {
     gap: 2px;
     margin-bottom: 4px;
@@ -574,18 +588,11 @@
     border-radius: 8px;
   }
 
-  .ww-date-picker-panel--compact .ww-popover__days,
-  .ww-date-picker-panel--compact .ww-popover__units {
-    height: 212px;
-  }
-
   .ww-date-picker-panel--compact .ww-popover__weekday {
-    padding: 4px 0;
     font-size: 10.5px;
   }
 
   .ww-date-picker-panel--compact .ww-popover__day {
-    height: 30px;
     font-size: 12.5px;
   }
 
@@ -606,10 +613,7 @@
   .ww-dayweek__head,
   .ww-dayweek__viewport {
     display: grid;
-    grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
-        var(--ww-columns, 1),
-        minmax(0, 1fr)
-      );
+    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
   }
 
   .ww-dayweek__head {
@@ -626,17 +630,15 @@
   .ww-allday {
     --_ww-all-day-lane: 22px;
     --_ww-all-day-more: 20px;
+    --_ww-all-day-padding: 6px;
     position: relative;
     z-index: 9;
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
-        var(--ww-columns, 1),
-        minmax(0, 1fr)
-      );
+    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
     grid-template-rows: var(--_ww-all-day-lane);
     row-gap: 2px;
-    padding: 6px 0;
+    padding: var(--_ww-all-day-padding) 0;
     background-color: var(--ww-bg, light-dark(#fff, #18181b));
     border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
     box-shadow: 0 4px 6px -6px rgba(24, 24, 27, 0.18);
@@ -656,7 +658,7 @@
     grid-row: 1 / -1;
     min-width: 0;
     /* through the row's padding, up to its borders */
-    margin-block: -6px;
+    margin-block: calc(-1 * var(--_ww-all-day-padding));
     border-right: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
@@ -666,7 +668,7 @@
     justify-content: flex-end;
     align-items: flex-start;
     /* from the top of the first lane: two lines of a narrow column fit one lane */
-    padding: 6px 8px 0 4px;
+    padding: var(--_ww-all-day-padding) 8px 0 4px;
     font-size: 11px;
     font-weight: 600;
     line-height: 1.1;
@@ -961,10 +963,7 @@
     inset: 0;
     z-index: 9;
     display: grid;
-    grid-template-columns: var(--ww-time-column, var(--_ww-time-column, 64px)) repeat(
-        var(--ww-columns, 1),
-        minmax(0, 1fr)
-      );
+    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
     /* the timeline's scrollbar takes the same room */
     scrollbar-gutter: stable;
     overflow-y: hidden;
@@ -1042,7 +1041,7 @@
 
   .ww-dayweek__step {
     flex: 1;
-    margin-left: var(--ww-time-column, var(--_ww-time-column, 64px));
+    margin-left: var(--ww-time-column, var(--_ww-time-column));
   }
 
   .ww-dayweek__step:not(:last-child) {
@@ -1180,7 +1179,7 @@
     top: 0.5px;
     transform: translateY(-50%);
     box-sizing: border-box;
-    min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 8px);
+    min-width: calc(var(--ww-time-column, var(--_ww-time-column)) - 8px);
     padding: 0 3px;
     white-space: nowrap;
     height: 18px;
@@ -2041,7 +2040,7 @@
 
   .ww-calendar--narrow .ww-now-line::before {
     font-size: 10px;
-    min-width: calc(var(--ww-time-column, var(--_ww-time-column, 64px)) - 4px);
+    min-width: calc(var(--ww-time-column, var(--_ww-time-column)) - 4px);
     padding: 0 2px;
   }
 
