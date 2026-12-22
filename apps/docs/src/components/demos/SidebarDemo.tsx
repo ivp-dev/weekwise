@@ -81,7 +81,7 @@ function DrawerNavigator() {
   const { calendarElement } = useContext(SidebarContext);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const close = () => drawerRef.current?.close();
-  // over the calendar, not the page: its shade, and the panel on it
+  // over the calendar, not the page: its backdrop, and the panel on it
   const drawer = (
     <dialog
       ref={drawerRef}
@@ -102,7 +102,9 @@ function DrawerNavigator() {
         border: 0,
         borderRadius: "var(--ww-radius, 18px)",
         overflow: "hidden",
-        background: "rgba(24, 24, 27, 0.32)",
+        // the backdrop: a dialog's own `::backdrop` comes only with `showModal()`, over the page
+        background: "light-dark(rgba(24, 24, 27, 0.4), rgba(0, 0, 0, 0.65))",
+        backdropFilter: "blur(2px)",
         color: "var(--ww-text, light-dark(#18181b, #f4f4f5))",
       }}
     >
@@ -116,6 +118,7 @@ function DrawerNavigator() {
           padding: "12px 16px",
           overflowY: "auto",
           background: "var(--ww-bg, light-dark(#fff, #18181b))",
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.24)",
         }}
       >
         <DatePicker compact onPick={close} />

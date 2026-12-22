@@ -86,7 +86,7 @@ popover (`picker` is `true` by default), as the demo does on a phone.
 
 A button of yours goes before the heading, and the date picker in a `<dialog>` in the calendar's
 element, where it takes no column. Opened with `show()` and laid over the calendar, it stays inside
-it: the dialog is the shade, with the panel on it. `onPick` closes it once a date is picked.
+it: the dialog is the backdrop, with the panel on it. `onPick` closes it once a date is picked.
 
 <Example hint="☰ opens the sidebar; Escape or a press beside it closes it">
   <Demo name="drawer" />
@@ -109,7 +109,7 @@ function Planner() {
       ref={drawerRef}
       className="drawer"
       aria-label="Sidebar"
-      // a press on the shade
+      // a press on the backdrop
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
       onKeyDown={(event) => event.key === "Escape" && event.currentTarget.close()}
     >
@@ -148,7 +148,7 @@ const drawer = document.createElement("dialog");
 drawer.className = "drawer";
 drawer.setAttribute("aria-label", "Sidebar");
 drawer.addEventListener("click", (event) => {
-  // a press on the shade
+  // a press on the backdrop
   if (event.target === drawer) drawer.close();
 });
 drawer.addEventListener("keydown", (event) => {
@@ -182,7 +182,7 @@ calendar.element.append(drawer);
 </Tabs>
 
 ```css
-/* the shade, over the calendar */
+/* the backdrop, over the calendar: `::backdrop` comes only with showModal() */
 .drawer {
   position: absolute;
   inset: 0;
@@ -194,7 +194,8 @@ calendar.element.append(drawer);
   margin: 0;
   padding: 0;
   border: 0;
-  background: rgb(24 24 27 / 0.32);
+  background: light-dark(rgb(24 24 27 / 0.4), rgb(0 0 0 / 0.65));
+  backdrop-filter: blur(2px);
   color: var(--ww-text, #18181b);
 }
 
@@ -206,6 +207,7 @@ calendar.element.append(drawer);
   padding: 12px 16px;
   overflow-y: auto;
   background: var(--ww-bg, #fff);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.24);
 }
 ```
 
