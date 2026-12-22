@@ -35,7 +35,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
 
   const { eventMap, eventDragItems, eventDragType, ...options } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
-  const { timeStep, disabled, hideMinMaxTime, hourMin } = options;
+  const { timeStep, disabled, hideMinMaxTime, hourMin, hourMax } = options;
   // the timeline starts at `hourMin` when the hours outside the time frame are hidden
   const offset = hideMinMaxTime ? hourMin * 60 : 0;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -113,6 +113,17 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         transform.width = activeDrawerRect.width;
         transform.top = activeNodeRect.top - containerNodeRect.top;
         transform.height = activeNodeRect.height;
+
+        // An event within one day starts where the pointer puts it, rounded to a time step, as
+        // `placeEventRange` places it: the day under the pointer decides the drop and its cursor
+        // from the same (`fitsUnderPointer`), so what is drawn is where it lands.
+        if (eventData.isStart && eventData.isEnd) {
+          const timeline = (hideMinMaxTime ? hourMax - hourMin : 24) * 60;
+          const placed = Math.round((eventData.start + translate.y / pxPerMinute) / timeStep) * timeStep;
+          const start = Math.min(Math.max(placed, 0), timeline - eventData.duration);
+          transform.top += (start - eventData.start) * pxPerMinute;
+          return transform;
+        }
 
         let compensation: number;
         if (translate.y > 0) {
