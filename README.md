@@ -19,6 +19,8 @@ Day, week, month and year calendar with drag-and-drop event management, for Reac
 - **Recurring events**: with `eventRecurrenceResolver` an event repeats by a rule or by RRULE
   text (daily, weekly on given days, monthly on a day or the nth weekday, yearly); the
   callbacks say which occurrence changed, and helpers change this one, the following ones or all.
+- **Resources**: with `resources` the day and week views show a column for each person, room or
+  machine; drag events between them. An event may belong to several.
 - **Your data stays yours**: the calendar never changes the events; it reports what the user did.
 - **Any date library, any date type**: the UI talks to dates only through an adapter. Adapters
   for date-fns, Day.js and Luxon work with `Date`; the Temporal adapter with

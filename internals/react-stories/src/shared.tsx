@@ -10,11 +10,13 @@ import { excludeOccurrence, moveRecurrence, splitRecurrence } from "@weekwise/co
 
 import {
   DateLocalizationProvider,
+  type CalendarResource,
   type CalendarView,
   type EventChangeKind,
   type EventOccurrence,
   type EventPart,
   type Recurrence,
+  type ResourceKey,
 } from "@weekwise/react";
 
 /**
@@ -52,6 +54,8 @@ export type Event = {
   allDay?: boolean;
   /** How it repeats, if it does. */
   rule?: Recurrence;
+  /** The people and the room it belongs to. */
+  resources?: ResourceKey[];
 };
 
 /** What a change to one occurrence of a recurring event changes. */
@@ -69,6 +73,30 @@ export function occurrenceTimes(item: Event, part: EventPart): { start: Date; en
   const start = part.occurrence.start;
   return { start, end: new Date(start.getTime() + item.end.getTime() - item.start.getTime()) };
 }
+
+export const resources: CalendarResource[] = [
+  { id: "anna", title: "Anna" },
+  { id: "boris", title: "Boris" },
+  { id: "vera", title: "Vera" },
+  { id: "room", title: "Room 2" },
+];
+
+/** Of a clinic on Wednesday: one of three at once, one of nobody yet, one across midnight. */
+export const resourceEvents: Event[] = (
+  [
+    ["Check-up", [15, 9], [15, 10], "blue", ["anna"]],
+    ["Planning", [15, 11], [15, 12], "violet", ["anna", "boris", "room"]],
+    ["X-ray", [15, 9, 30], [15, 10, 30], "green", ["boris"]],
+    ["Massage", [15, 13], [15, 14, 30], "rose", ["vera"]],
+    ["Call back", [15, 15], [15, 15, 30], "amber"],
+    ["Night shift", [15, 22], [16, 6], "rose", ["vera"]],
+    ["Holiday", [15], [17], "rose", ["vera"], true],
+    ["On duty", [15], [16], "blue", ["anna"], true],
+  ] satisfies [string, number[], number[], EventColor, ResourceKey[]?, boolean?][]
+).map(([title, start, end, color, of, allDay], idx) => {
+  const at = ([day = 1, hour = 0, minute = 0]: number[]) => new Date(2024, 4, day, hour, minute);
+  return { id: `r${idx + 1}`, title, start: at(start), end: at(end), color, resources: of, allDay };
+});
 
 export const events: Event[] = [
   {
@@ -278,20 +306,20 @@ export function useEditableEvents(
     );
   }
 
-  function createEvent(start: Date, end: Date, { allDay }: EventChangeKind, title?: string) {
-    action("onEventCreate")({ start, end, allDay });
+  function createEvent(start: Date, end: Date, { allDay, resources }: EventChangeKind, title?: string) {
+    action("onEventCreate")({ start, end, allDay, resources });
     const id = String(nextId.current++);
     const color = COLOR_NAMES[(Number(id) - 1) % COLOR_NAMES.length];
-    setItems((prev) => [...prev, { id, title: title ?? `New event ${id}`, start, end, color, allDay }]);
+    setItems((prev) => [...prev, { id, title: title ?? `New event ${id}`, start, end, color, allDay, resources }]);
   }
 
-  function changeEvent(item: Event, start: Date, end: Date, { allDay, occurrence }: EventChangeKind) {
-    action("onEventChange")({ item, start, end, allDay, occurrence });
+  function changeEvent(item: Event, start: Date, end: Date, { allDay, occurrence, resources }: EventChangeKind) {
+    action("onEventChange")({ item, start, end, allDay, occurrence, resources });
     if (occurrence) {
       changeSeries(item, occurrence, { start, end, allDay });
       return;
     }
-    setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay } : e)));
+    setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay, resources } : e)));
   }
 
   function editEvent(item: Event) {

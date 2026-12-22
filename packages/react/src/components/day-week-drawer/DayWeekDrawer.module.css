@@ -146,6 +146,18 @@
   display: none;
 }
 
+/* columns of resources scroll sideways: the time stays beside them, over the times */
+:global([data-ww-resources]) > .root__timeLine {
+  z-index: 8;
+}
+
+:global([data-ww-resources]) > .root__timeLine::before {
+  position: sticky;
+  display: block;
+  width: max-content;
+  top: auto;
+}
+
 /* compact and narrow calendars: see `data-ww-size` */
 :where([data-ww-size]) .root__timeLine::before {
   height: 16px;

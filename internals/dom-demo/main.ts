@@ -18,6 +18,7 @@ import {
   type CalendarOptions,
   type CalendarView,
   type Recurrence,
+  type ResourceKey,
 } from "@weekwise/dom";
 import "@weekwise/dom/themes/fjord.css";
 import "@weekwise/dom/themes/paper.css";
@@ -31,11 +32,14 @@ type DemoEvent = {
   kind?: "meeting";
   allDay?: boolean;
   rule?: Recurrence;
+  resources?: ResourceKey[];
 };
 
 // Query parameters configure the demo for e2e tests: ?view=month&timeFrame&static&disabled&empty&locale=ru,
 // ?year for every view with the year (createCalendarBase), ?allDay for all-day events in a row
 // above the timeline, ?recurring for Gym every day at 07:00 from three days ago, but tomorrow,
+// ?resources for a column for each of three people and a room, in the week ?resources=byResource for
+// each one's whole week in place of the days split among them,
 // ?theme=fjord|paper|midnight for a ready theme
 const params = new URLSearchParams(location.search);
 
@@ -46,33 +50,46 @@ const at = (dayOffset: number, hour: number, minute = 0) => {
   return date;
 };
 
+const resourceEvents = (): DemoEvent[] => [
+  { id: "r1", title: "Check-up", start: at(0, 9), end: at(0, 10), resources: ["anna"] },
+  { id: "r2", title: "Planning", start: at(0, 11), end: at(0, 12), resources: ["anna", "boris", "room"] },
+  { id: "r3", title: "X-ray", start: at(0, 9, 30), end: at(0, 10, 30), resources: ["boris"] },
+  { id: "r4", title: "Massage", start: at(0, 13), end: at(0, 14, 30), resources: ["vera"] },
+  { id: "r5", title: "Call back", start: at(0, 15), end: at(0, 15, 30) },
+  { id: "r6", title: "Night shift", start: at(0, 22), end: at(1, 6), resources: ["vera"] },
+  { id: "r7", title: "Holiday", start: at(0, 0), end: at(2, 0), allDay: true, resources: ["vera"] },
+  { id: "r8", title: "On duty", start: at(0, 0), end: at(1, 0), allDay: true, resources: ["anna"] },
+];
+
 let events: DemoEvent[] = params.has("empty")
   ? []
-  : [
-      { id: "1", title: "Standup", start: at(0, 9), end: at(0, 9, 30), kind: "meeting" },
-      { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
-      { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
-      { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
-      ...(params.has("allDay")
-        ? [
-            { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
-            { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
-          ]
-        : []),
-      // across midnight: drawn in both days it reaches
-      ...(params.has("night") ? [{ id: "8", title: "Night deploy", start: at(-1, 22), end: at(0, 2) }] : []),
-      ...(params.has("recurring")
-        ? [
-            {
-              id: "7",
-              title: "Gym",
-              start: at(-3, 7),
-              end: at(-3, 8),
-              rule: { frequency: "daily", exclude: [at(1, 7)] } satisfies Recurrence,
-            },
-          ]
-        : []),
-    ];
+  : params.has("resources")
+    ? resourceEvents()
+    : [
+        { id: "1", title: "Standup", start: at(0, 9), end: at(0, 9, 30), kind: "meeting" },
+        { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
+        { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
+        { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
+        ...(params.has("allDay")
+          ? [
+              { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
+              { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
+            ]
+          : []),
+        // across midnight: drawn in both days it reaches
+        ...(params.has("night") ? [{ id: "8", title: "Night deploy", start: at(-1, 22), end: at(0, 2) }] : []),
+        ...(params.has("recurring")
+          ? [
+              {
+                id: "7",
+                title: "Gym",
+                start: at(-3, 7),
+                end: at(-3, 8),
+                rule: { frequency: "daily", exclude: [at(1, 7)] } satisfies Recurrence,
+              },
+            ]
+          : []),
+      ];
 
 /** Callback log, read by e2e tests. */
 const log: unknown[] = [];
@@ -107,8 +124,21 @@ const options: CalendarOptions<DemoEvent> = {
   timeFrame: params.has("timeFrame") ? { hourMin: 8, hourMax: 20 } : undefined,
   eventKeyResolver: (event) => event.id,
   eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
-  eventAllDayResolver: params.has("allDay") ? (event) => event.allDay ?? false : undefined,
+  eventAllDayResolver: params.has("allDay") || params.has("resources") ? (event) => event.allDay ?? false : undefined,
   eventRecurrenceResolver: (event) => event.rule,
+  ...(params.has("resources") && {
+    resources: [
+      { id: "anna", title: "Anna" },
+      { id: "boris", title: "Boris" },
+      { id: "vera", title: "Vera" },
+      { id: "room", title: "Room 2" },
+    ],
+    eventResourceResolver: (event: DemoEvent) => event.resources,
+    views: {
+      day: { resources: true },
+      week: { resources: params.get("resources") === "byResource" ? "byResource" : "byDay" },
+    },
+  }),
   renderEvent: (event, _view, { preview }) => {
     // while an event is moved or resized, its time there too
     const text =
@@ -122,7 +152,7 @@ const options: CalendarOptions<DemoEvent> = {
     card.textContent = text;
     return card;
   },
-  onEventChange(event, start, end, { allDay, occurrence }) {
+  onEventChange(event, start, end, { allDay, occurrence, resources }) {
     log.push({
       type: "change",
       id: event.id,
@@ -130,6 +160,7 @@ const options: CalendarOptions<DemoEvent> = {
       end: end.toISOString(),
       allDay,
       occurrence: occurrence?.index,
+      resources,
     });
     // one occurrence of a series: it leaves the series, as an event of its own
     events = occurrence
@@ -141,12 +172,12 @@ const options: CalendarOptions<DemoEvent> = {
               ]
             : [item]
         )
-      : events.map((item) => (item.id === event.id ? { ...item, start, end, allDay } : item));
+      : events.map((item) => (item.id === event.id ? { ...item, start, end, allDay, resources } : item));
     calendar.update({ items: events });
   },
-  onEventCreate(start, end, { allDay }) {
-    log.push({ type: "create", start: start.toISOString(), end: end.toISOString(), allDay });
-    events = [...events, { id: String(Date.now()), title: "New event", start, end, allDay }];
+  onEventCreate(start, end, { allDay, resources }) {
+    log.push({ type: "create", start: start.toISOString(), end: end.toISOString(), allDay, resources });
+    events = [...events, { id: String(Date.now()), title: "New event", start, end, allDay, resources }];
     calendar.update({ items: events });
   },
   onEventEdit(event, occurrence) {

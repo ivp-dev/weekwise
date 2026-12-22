@@ -9,6 +9,7 @@ export { default as useGlobalListeners } from "./useGlobalListeners";
 export { default as useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 export { default as useKeyboardEditing } from "./useKeyboardEditing";
 export { default as useLayoutWatcher } from "./useLayoutWatcher";
+export { default as useLinkedScroll } from "./useLinkedScroll";
 export { default as useItemsLayout, type ItemsLayout } from "./useItemsLayout";
 export { default as useMergedRefs } from "./useMergedRefs";
 export { default as useMove } from "./useMove";

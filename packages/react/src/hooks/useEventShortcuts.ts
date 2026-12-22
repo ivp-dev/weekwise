@@ -1,6 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 
-import type { EventKey } from "@weekwise/core";
+import type { ColumnResource, EventKey } from "@weekwise/core";
 
 import { useCalendarContext } from "../contexts/CalendarContext";
 
@@ -12,9 +12,9 @@ import useEventCallback from "./useEventCallback";
  * the event and with Shift its end (see `useKeyboardEditing`). A disabled calendar does none.
  *
  * `onKeyDown` goes on the card's focusable element: keys pressed in a control inside it are
- * the control's.
+ * the control's. `resource` is that of the column the card is in, if the view has them.
  */
-export default function useEventShortcuts(key: EventKey) {
+export default function useEventShortcuts(key: EventKey, resource?: ColumnResource) {
   const { disabled, onEventEdit, onEventDelete, onEventKey } = useCalendarContext();
 
   const onDoubleClick = useEventCallback((e: MouseEvent) => {
@@ -25,7 +25,7 @@ export default function useEventShortcuts(key: EventKey) {
 
   const onKeyDown = useEventCallback((e: KeyboardEvent) => {
     if (disabled || e.target !== e.currentTarget) return;
-    if (onEventKey(key, e)) return;
+    if (onEventKey(key, e, resource)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       onEventEdit(key);

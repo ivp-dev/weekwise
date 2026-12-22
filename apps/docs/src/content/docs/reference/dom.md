@@ -22,6 +22,8 @@ const calendar = createCalendar<Event>(element, options);
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
 | `eventAllDayResolver` | `(item) => boolean` | Tells an all-day event: it shows in a row above the timeline. Without it there is no row. |
 | `eventRecurrenceResolver` | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see [Recurring events](/guides/recurring-events/)). Each occurrence on screen is an event of its own. |
+| `resources` | `CalendarResource[]` | What events belong to, people or rooms: `{ id, title }` each. The day and week views show a column for each with their `resources` option (see [Resources](/guides/resources/)). |
+| `eventResourceResolver` | `(item) => ResourceKey \| ResourceKey[] \| null \| undefined` | The id of the resource an item belongs to, or of several. |
 | `renderEvent` | `(item, view, part) => string \| Node` | An event's card; defaults to its key. An element is the whole card, with the calendar's look if it has the class `ww-event-card`; text is shown in the calendar's card. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
 | `renderDateNavigator` | `({ dateNavigator, datePicker }) => Node \| string \| null` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see [Date navigator](#date-navigator)). |
@@ -35,10 +37,10 @@ const calendar = createCalendar<Event>(element, options);
 | `disabled` | `boolean` | Read-only mode: no event can be created, moved, resized, opened (double click, Enter) or deleted (Delete), and nothing dragged from outside is taken. Navigating and switching views still work. To lock only some days, use `getIsDayDisabled`. |
 | `getIsDayDisabled` | `(date) => boolean` | Disables creating and dropping events on a day. |
 | `pointerPreviewFormat` | `(from, to) => string` | Label shown next to the pointer while dragging. |
-| `onEventChange` | `(item, start, end, { allDay, occurrence }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. |
-| `onEventCreate` | `(start, end, { allDay }) => void` | A new event was drawn, or a day was double-clicked. |
+| `onEventChange` | `(item, start, end, { allDay, occurrence, resources }) => void` | An event was moved or resized; `allDay` says whether it is all-day after the change, `occurrence` which occurrence of a recurring event it was. `resources`, in a calendar with `resources`, is everything it belongs to after the change. |
+| `onEventCreate` | `(start, end, { allDay, resources }) => void` | A new event was drawn, or a day was double-clicked. `resources`: what its column is of, in a calendar with `resources`. |
 | `acceptExternalDrop` | `(types) => boolean` | Whether the calendar takes a drag from elsewhere, by its types (`types.has(type)`): an item of the page dragged with the `dragAndDrop` store, an event of another calendar (`WEEKWISE_EVENT_TYPE`), or text or files from another app. Without it the calendar takes none. |
-| `onExternalDrop` | `({ start, end, allDay, items }) => void` | Something `acceptExternalDrop` took was dropped: on the timeline it lasts `externalDropDuration` from the step under the pointer, on a day of the month or of the row of all-day events it is all-day. An event of another calendar on the same store keeps its length (on the timeline, with the point it was grabbed at under the pointer, across midnight into the days after), its days, and on a month day its time; it is not cut to fit, so it is refused where it would start or end outside a time frame or reach a disabled day. Read `items` with `getText(type)` or `getFile()`. |
+| `onExternalDrop` | `({ start, end, allDay, resources, items }) => void` | Something `acceptExternalDrop` took was dropped: on the timeline it lasts `externalDropDuration` from the step under the pointer, on a day of the month or of the row of all-day events it is all-day. An event of another calendar on the same store keeps its length (on the timeline, with the point it was grabbed at under the pointer, across midnight into the days after), its days, and on a month day its time; it is not cut to fit, so it is refused where it would start or end outside a time frame or reach a disabled day. Read `items` with `getText(type)` or `getFile()`. |
 | `externalDropDuration` | `number` | Minutes a drop from elsewhere lasts on the timeline (defaults to `60`); an event of another calendar keeps its own. |
 | `renderExternalDrop` | `(drag, view, part) => string \| Node \| null` | Content of a drag from elsewhere where it would land, on the timeline or on a day of the month, drawn as a moved event is, in every day it reaches. `drag` is `{ types, event }`, `event` the `WEEKWISE_EVENT_TYPE` data of another calendar's event or `null`; `part.preview` is where it would be. Where it cannot land it is drawn blocked under the pointer. Returning nothing highlights the place instead, only where it can land. |
 | `dragAndDrop` | `DragAndDropApi` | The page's drag and drop store (`createDragAndDropApi({ input: "pointer" })`), taken when the calendar is created: the page's drag sources drop on the calendar, its events on the page's drop targets. Defaults to a store of its own. |
@@ -68,8 +70,8 @@ const calendar = createCalendar<Event>(element, {
 
 | Key     | Value                                                                                                     |
 | ------- | --------------------------------------------------------------------------------------------------------- |
-| `day`   | `{ timeStep, hourHeight, hideMinMaxTime }`. `timeStep`: minutes that drawing, moving and resizing an event snap to (defaults to `15`). `hourHeight`: height of an hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). `hideMinMaxTime`: hides the hours outside `timeFrame`. |
-| `week`  | The same as for `day`.                                                                  |
+| `day`   | `{ timeStep, hourHeight, hideMinMaxTime, resources }`. `timeStep`: minutes that drawing, moving and resizing an event snap to (defaults to `15`). `hourHeight`: height of an hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). `hideMinMaxTime`: hides the hours outside `timeFrame`. `resources`: `true` for a column for each of the calendar's `resources`. |
+| `week`  | The same as for `day`, but `resources` is the order of the columns: `"byDay"`, each day split between the resources, or `"byResource"`, each resource with its week. |
 | `month` | `{ renderDay, onDayClick, timeStep }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. `timeStep`: minutes that the start of an event created by a double click is rounded up to (defaults to `15`). |
 | `year`  | `{ renderDay, onDayClick }`: see Year view. |
 
@@ -213,6 +215,6 @@ a `[popover]` takes no column.
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit` |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete` |
 | Arrow keys on a focused event | moves the focus to another event |
-| <kbd>Alt</kbd> + arrows on a focused event | `onEventChange`: moves it by a day or a `timeStep`, in the month view by a day or a week |
+| <kbd>Alt</kbd> + arrows on a focused event | `onEventChange`: moves it by a day or a `timeStep`, in the month view by a day or a week, in a day with columns of resources to the next one |
 | <kbd>Alt</kbd> + <kbd>Shift</kbd> + arrows on a focused event | `onEventChange`: moves its end by the same |
 | <kbd>Esc</kbd> during a drag | cancels it |

@@ -4,7 +4,13 @@ import {
   EVENT_CARD_CLASS,
   EventNavigator,
   formatEventRange,
+  formatEventResources,
+  getEventColumnResources,
   getEventKeyChange,
+  getResourceAttribute,
+  getResourceOrder,
+  getTimelineColumns,
+  getVisibleDays,
   getViewRange,
   isEventInRange,
   isSameEventRange,
@@ -21,6 +27,7 @@ import {
   normalizeViewValue,
   resolveEventChange,
   resolveView,
+  shallowEqual,
   TOUCH_HOLD_DELAY,
   transferDay,
   type CalendarDate,
@@ -28,6 +35,7 @@ import {
   type IsOwnPart,
   type LayoutWatcher,
   type CalendarView,
+  type ColumnResource,
   type EventChangeInfo,
   type EventData,
   type EventKey,
@@ -92,6 +100,8 @@ export function createCalendarBase<TValue, TDate = Date>(
   let pinned: { view: CalendarView; lanes: PinnedLanes } | null = null;
   // that event as it was when the key was pressed, until `items` have the change
   let pending: EventData<TValue, CalendarDate> | null = null;
+  // the resource its focus goes to: an event of several has a card in the column of each
+  let pendingResource: ColumnResource;
   let destroyed = false;
 
   const root = h("div", { class: "ww-calendar" });
@@ -205,12 +215,16 @@ export function createCalendarBase<TValue, TDate = Date>(
     if (!item) return;
     heldKey = key;
     const { start, end, allDay } = resolveEventChange(options.adapter, date, info, item.allDay);
-    options.onEventChange?.(
-      item.value,
-      start,
-      end,
-      item.occurrence ? { allDay, occurrence: item.occurrence } : { allDay }
-    );
+    options.onEventChange?.(item.value, start, end, {
+      allDay,
+      ...(item.occurrence && { occurrence: item.occurrence }),
+      ...withResources(info.resources ?? item.resources),
+    });
+  }
+
+  /** What a change, a new event or a drop belongs to, in a calendar with resources. */
+  function withResources(resources: EventChangeInfo["resources"] = []) {
+    return options.resources && { resources: [...resources] };
   }
 
   function setView(nextView: CalendarView) {
@@ -272,6 +286,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     let moved = pending ? eventMap.get(pending.key) : undefined;
     if (pending && moved && isSameEventRange(dateUtils, pending, moved)) moved = undefined;
     let isPeriodChanged = false;
+    const isResourceMoved = moved && pending && !shallowEqual(moved.resources, pending.resources);
     if (moved) {
       pending = null;
       if (!isEventInRange(dateUtils, moved, getViewRange(dateUtils, view, viewValue, startWeek()))) {
@@ -281,6 +296,16 @@ export function createCalendarBase<TValue, TDate = Date>(
         eventMap = buildEvents();
       }
     }
+    const { resources = [] } = options;
+    const resourceOrder = getResourceOrder(
+      view,
+      { day: views.day?.options, week: views.week?.options },
+      options.resources
+    );
+    const columns =
+      view === "day" || view === "week"
+        ? getTimelineColumns(dateUtils, getVisibleDays(dateUtils, view, viewValue), resourceOrder, resources, eventMap)
+        : [];
     const active = document.activeElement;
     const focusedKey =
       active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
@@ -313,6 +338,10 @@ export function createCalendarBase<TValue, TDate = Date>(
       scrollable: options.scrollable ?? false,
       disabled: options.disabled ?? false,
       eventMap: eventMap,
+      resources,
+      resourceOrder,
+      columns,
+      grabbedResource: undefined,
       isDayDisabled: (date) => options.getIsDayDisabled?.(date) ?? false,
       renderEventContent: (event: EventData<unknown, CalendarDate>, part) => {
         const content = options.renderEvent
@@ -357,7 +386,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       changeEvent,
       createEvent: (date, info) => {
         const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
-        options.onEventCreate?.(start, end, { allDay });
+        options.onEventCreate?.(start, end, { allDay, ...withResources(info.resources) });
       },
       editEvent: (key) => {
         const event = eventMap.get(key);
@@ -370,10 +399,12 @@ export function createCalendarBase<TValue, TDate = Date>(
         if (event?.occurrence) options.onEventDelete?.(event.value, event.occurrence);
         else if (event) options.onEventDelete?.(event.value);
       },
-      changeEventByKey: (key, e) => {
+      changeEventByKey: (key, e, resource) => {
         const event = eventMap.get(key);
         const { view, timeStep } = ctx;
-        const change = event && getEventKeyChange(dateUtils, event, e, { ...getEventLimits(ctx), view, timeStep });
+        const change =
+          event &&
+          getEventKeyChange(dateUtils, event, e, { ...getEventLimits(ctx), view, timeStep, columns, resource });
         if (change === undefined) return false;
         // also where the event cannot go: Alt and the left arrow is the browser's "Back"
         e.preventDefault();
@@ -381,6 +412,11 @@ export function createCalendarBase<TValue, TDate = Date>(
         showEventFocus(body, String(key));
         if (event && change) {
           pending = event;
+          const { resources: moved } = change.info;
+          const before = getEventColumnResources(event.resources, columns);
+          pendingResource = moved
+            ? getEventColumnResources(moved, columns).find((id) => !before.includes(id))
+            : resource;
           changeEvent(key, change.date, change.info);
         }
         return true;
@@ -414,13 +450,13 @@ export function createCalendarBase<TValue, TDate = Date>(
       },
       dropExternal: (date, info, items) => {
         const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
-        options.onExternalDrop?.({ start, end, allDay, items });
+        options.onExternalDrop?.({ start, end, allDay, ...withResources(info.resources), items });
       },
     };
 
     // Keep the scroll position across re-renders: the timeline's for the timeline, the month's for the month.
     const scrolled = root.querySelector<HTMLElement>("[data-ww-scroll]");
-    const scrollTop = scrolled?.scrollTop ?? 0;
+    const { scrollTop = 0, scrollLeft = 0 } = scrolled ?? {};
 
     root.classList.toggle("ww-calendar--disabled", ctx.disabled);
     const toolbar = putToolbar(ctx);
@@ -431,17 +467,26 @@ export function createCalendarBase<TValue, TDate = Date>(
     for (const follow of followers) follow(ctx);
 
     const scroller = root.querySelector<HTMLElement>("[data-ww-scroll]");
-    if (scroller && scroller.dataset.wwScroll === scrolled?.dataset.wwScroll) scroller.scrollTop = scrollTop;
+    if (scroller && scroller.dataset.wwScroll === scrolled?.dataset.wwScroll) {
+      scroller.scrollTop = scrollTop;
+      scroller.scrollLeft = scrollLeft;
+    }
     if (focusedKey !== undefined) {
       const parts = [...root.querySelectorAll<HTMLElement>("[data-key]")].filter((el) => el.dataset.key === focusedKey);
       // the part the focus was on, which the navigator keeps
-      const card = parts.find((el) => el.tabIndex === 0) ?? parts[0];
+      // moved to another resource: its card there
+      const own = moved ? parts.filter((el) => el.dataset.resource === getResourceAttribute(pendingResource)) : parts;
+      const card = own.find((el) => el.tabIndex === 0) ?? own[0] ?? parts[0];
       card?.focus({ preventScroll: moved !== undefined });
       if (card && (moved || isRingShown)) showEventFocus(body, focusedKey);
       // jsdom has none
       if (moved) card?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
-    if (moved) announcer.textContent = formatEventRange(dateUtils, moved, formatTime);
+    if (moved) {
+      const names =
+        isResourceMoved && formatEventResources(moved.resources, columns, resources, ctx.messages.noResource);
+      announcer.textContent = [names, formatEventRange(dateUtils, moved, formatTime)].filter(Boolean).join(", ");
+    }
     // last: the page may update the calendar from it
     if (isPeriodChanged) options.onChangeViewValue?.(viewValue, view);
   }

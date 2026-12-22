@@ -2,18 +2,23 @@ import type { HTMLAttributes, KeyboardEvent, ReactNode, RefAttributes, RefObject
 
 import type {
   CalendarDate,
+  CalendarResource,
   CalendarSize,
   CalendarView,
+  ColumnResource,
+  ColumnSegment,
   DateUtils,
   EventChangeInfo,
   EventKey,
   EventMap,
   EventOccurrence,
   EventPreview,
-  EventSegment,
   MonthViewOptions as CoreMonthViewOptions,
   YearViewOptions as CoreYearViewOptions,
   Recurrence,
+  ResourceKey,
+  ResourceOrder,
+  TimelineColumn,
   ViewsOption,
   WeekDay,
   WeekwiseEventDragData,
@@ -26,7 +31,9 @@ import type { TimelineDropActions } from "./hooks/useTimelineDrop";
 import type { CalendarBaseViews } from "./views/types";
 
 export type {
+  CalendarResource,
   CalendarView,
+  DayViewOptions,
   DayWeekViewOptions,
   EventChangeInfo,
   EventData,
@@ -37,8 +44,11 @@ export type {
   Occurrence,
   Recurrence,
   RecurrenceFrequency,
+  ResourceKey,
+  ResourceOrder,
   MonthDay,
   WeekOfMonth,
+  WeekViewOptions,
   WeekwiseEventDragData,
 } from "@weekwise/core";
 
@@ -49,9 +59,16 @@ export type {
  * move would: on the timeline it keeps its length and the point it was grabbed at stays under the
  * pointer, one across midnight reaching into the days after (refused where a time frame leaves
  * out the hours it passes); in the row it keeps its days, and on a day of the month its time of
- * day too. Read `items` with `getText(type)` (or `getFile()` for a file).
+ * day too. `resources`, in a calendar with `resources`, is what the column it landed in is of.
+ * Read `items` with `getText(type)` (or `getFile()` for a file).
  */
-export type ExternalDrop<TDate = Date> = { start: TDate; end: TDate; allDay: boolean; items: DropItem[] };
+export type ExternalDrop<TDate = Date> = {
+  start: TDate;
+  end: TDate;
+  allDay: boolean;
+  resources?: ResourceKey[];
+  items: DropItem[];
+};
 
 /**
  * Which part of an event a card shows. An event across midnight is drawn as one card per
@@ -79,8 +96,14 @@ export type EventPart<TDate = Date> = {
  * time of day. An all-day event's `start` and `end` are midnights. `occurrence` is set when the
  * user changed one occurrence of a recurring event (see `eventRecurrenceResolver`): the item is
  * the series, and what changes, this occurrence, the following ones or all, is yours to decide.
+ * `resources`, in a calendar with `resources`, is everything the event belongs to now, whether that
+ * changed or not: moved from one column to another, it has the one in place of the other.
  */
-export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: EventOccurrence<TDate> };
+export type EventChangeKind<TDate = Date> = {
+  allDay: boolean;
+  occurrence?: EventOccurrence<TDate>;
+  resources?: ResourceKey[];
+};
 
 /**
  * A drag from elsewhere over the calendar, for `renderExternalDrop`: its types, and the event of
@@ -149,6 +172,13 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * event of its own, and the callbacks get the occurrence the user acted on.
      */
     eventRecurrenceResolver?: (item: TValue) => Recurrence<TDate> | string | null | undefined;
+    /**
+     * What events belong to: people, rooms, machines. The day and week views show a column for each
+     * with their `resources` option, e.g. `views: { day: { resources: true }, week: { resources: "byDay" } }`.
+     */
+    resources?: readonly CalendarResource[];
+    /** What an item belongs to: the id of one of `resources`, or of several. */
+    eventResourceResolver?: (item: TValue) => ResourceKey | readonly ResourceKey[] | null | undefined;
     /**
      * The user moved or resized an event; `kind.allDay` tells whether it is all-day now, and
      * `kind.occurrence` which occurrence it was, for a recurring event.
@@ -239,6 +269,12 @@ export type CalendarState<TValue> = {
   /** Layout for the width of the calendar's container. */
   size: CalendarSize;
   startWeek: WeekDay;
+  /** What events belong to (`resources`). */
+  resources: readonly CalendarResource[];
+  /** The order of the columns of resources; undefined in a view with one column a day. */
+  resourceOrder: ResourceOrder | undefined;
+  /** The columns of the day and week views: a day each or, with resources, a resource's day each. */
+  columns: readonly TimelineColumn<CalendarDate>[];
   viewValue: CalendarDate;
   /** The day the user last picked; it stays selected across views. */
   selectedDate: CalendarDate;
@@ -259,8 +295,11 @@ export type CalendarState<TValue> = {
   onEventChange: (key: EventKey, date: CalendarDate, info: EventChangeInfo) => void;
   onEventEdit: (key: EventKey) => void;
   onEventDelete: (key: EventKey) => void;
-  /** Moves or resizes an event by a key pressed on it; whether the key was one for that. */
-  onEventKey: (key: EventKey, event: KeyboardEvent) => boolean;
+  /**
+   * Moves or resizes an event by a key pressed on it, on its card in the column of `resource`;
+   * whether the key was one for that.
+   */
+  onEventKey: (key: EventKey, event: KeyboardEvent, resource?: ColumnResource) => boolean;
   /** The event last changed, by the pointer or the keyboard: not collapsed into "+N more". */
   heldEventKey: EventKey | undefined;
   /** The event focused by the keyboard, as in `data-key`: all its parts show the focus ring. */
@@ -315,8 +354,8 @@ export type DayWeekViewContextValue = {
   resizing: ResizeState | null;
   /** Places and drops a drag from elsewhere, or an event across midnight moved, on the timeline. */
   timelineDrop: TimelineDropActions;
-  /** Where a drag from elsewhere would land: one part per day it reaches. */
-  externalParts: EventSegment[];
+  /** Where a drag from elsewhere would land: one part per column it reaches. */
+  externalParts: ColumnSegment[];
 };
 
 export type CalendarContextValue<TValue = unknown> = Pick<
@@ -324,6 +363,9 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "disabled"
   | "eventMap"
   | "allDayRow"
+  | "resources"
+  | "resourceOrder"
+  | "columns"
   | "viewValue"
   | "selectedDate"
   | "changeViewValue"

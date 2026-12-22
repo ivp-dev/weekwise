@@ -1,6 +1,8 @@
 import {
   EVENT_SLOT_ATTRIBUTE,
   getAllDaySlot,
+  getColumnEventResources,
+  getColumnRuns,
   arrangeAllDayRow,
   getKeptEvent,
   canCoverDates,
@@ -10,9 +12,11 @@ import {
   getChangedEventPreview,
   getEventTimeFrameFromInfo,
   isPastDay,
+  moveEventResource,
   resizeEventDays,
   TOUCH_HOLD_DELAY,
   type CalendarDate,
+  type ColumnResource,
   type EventChangeInfo,
   type EventData as CoreEventData,
   type EventKey,
@@ -30,6 +34,8 @@ import {
   draggedFromElsewhere,
   eventDragItems,
   parseKey,
+  resourceAttributes,
+  resourceOf,
   type ViewContext,
 } from "./context";
 import { createMonthPlacement } from "./placement";
@@ -63,20 +69,20 @@ type Shown = {
   draggingKey?: EventKey;
   /** An event of the timeline drawn where it would go. */
   previewKey?: EventKey;
-  /** The days of a new event drawn along the row. */
-  draft?: [number, number];
+  /** The days of a new event drawn along the row, by index, and the resource it is drawn for. */
+  draft?: { days: [number, number]; resource: ColumnResource };
 };
 
 /**
  * The row of all-day events above the timeline of the day and week views: each event is one
- * bar across its days there. Past {@link ALL_DAY_COLLAPSED_LANES} lanes the row collapses, with
+ * bar across its days there, or one in each of its columns of resources. Past {@link ALL_DAY_COLLAPSED_LANES} lanes the row collapses, with
  * "+N more" under each day; its label expands it. Bars are dragged to other days, stretched by
  * their edges or dragged onto the timeline; drawing along the row (or a double click) makes a
  * new all-day event. The row is a drop target of the calendar's store too: an event of the
  * timeline dropped on it becomes all-day.
  */
 export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayRow {
-  const { dateUtils } = ctx;
+  const { dateUtils, columns } = ctx;
 
   const canCreate = (day: CalendarDate | undefined): day is CalendarDate =>
     day !== undefined && !ctx.disabled && !ctx.isDayDisabled(day);
@@ -87,7 +93,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   const placement = createMonthPlacement(ctx);
 
   const label = h("div", { class: "ww-allday__label" });
-  const cells = days.map((day, idx) =>
+  const cells = columns.map(({ date: day }, idx) =>
     h("div", {
       class: "ww-allday__cell",
       style: { "--ww-column": idx + 2 },
@@ -145,14 +151,14 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
         element.removeAttribute("data-key");
       });
 
-    const full = arrangeAllDayRow(next.eventMap, dateUtils, days, Number.POSITIVE_INFINITY);
+    const full = arrangeAllDayRow(next.eventMap, dateUtils, days, Number.POSITIVE_INFINITY, undefined, columns);
     const laneCount = countLanes(full.bars);
     const collapsible = laneCount > ALL_DAY_COLLAPSED_LANES;
     const collapsed = collapsible && !ctx.allDayExpanded;
     // what is changed is in sight, and in its lane
     const kept = getKeptEvent(0, next.resizingKey, next.movingKey ?? ctx.heldEventKey, ctx.pinnedLanes);
     const maxLanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Number.POSITIVE_INFINITY;
-    const layout = arrangeAllDayRow(next.eventMap, dateUtils, days, maxLanes, kept);
+    const layout = arrangeAllDayRow(next.eventMap, dateUtils, days, maxLanes, kept, columns);
     bars = layout.bars;
     const lanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Math.max(countLanes(layout.bars), 1);
     row.classList.toggle("ww-allday--resizing", next.resizingKey !== undefined);
@@ -194,6 +200,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
                   role: "button",
                   tabindex: 0,
                   "data-key": String(bar.key),
+                  ...resourceAttributes(columns[bar.column].resource),
                   [EVENT_SLOT_ATTRIBUTE]: getAllDaySlot(bar),
                 }),
           },
@@ -231,13 +238,11 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     }
 
     if (next.draft) {
-      const [from, to] = next.draft;
-      row.append(
-        h("div", {
-          class: "ww-allday__draft",
-          style: { "--ww-column": Math.min(from, to) + 2, "--ww-span": Math.abs(to - from) + 1 },
-        })
-      );
+      const [from, to] = next.draft.days;
+      const runs = getColumnRuns(columns, next.draft.resource, Math.min(from, to), Math.max(from, to));
+      for (const { column, span } of runs) {
+        row.append(h("div", { class: "ww-allday__draft", style: { "--ww-column": column + 2, "--ww-span": span } }));
+      }
     }
   };
   draw(shown);
@@ -251,11 +256,12 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
       date: dateUtils.getStartOfDay(start),
       duration: change.info.duration,
       allDay: true,
+      resources: change.info.resources ?? event.resources,
     });
   };
 
-  /** Index of the day under the pointer, or of the nearest one. */
-  const dayIndexAt = (x: number) => {
+  /** The column under the pointer, or the nearest one. */
+  const columnAt = (x: number) => {
     let best = 0;
     let bestDistance = Infinity;
     cells.forEach((cell, idx) => {
@@ -266,7 +272,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
         bestDistance = distance;
       }
     });
-    return best;
+    return columns[best];
   };
 
   let session: ReturnType<typeof trackPointer> | null = null;
@@ -290,7 +296,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
         document.documentElement.classList.add("ww-cursor-ew-resize");
       },
       onMove: (e) => {
-        const day = days[dayIndexAt(e.clientX)];
+        const day = columnAt(e.clientX).date;
         const next = placement.canStartOn(day) ? resizeEventDays(dateUtils, event, edge, day) : null;
         const allowed = placement.canStartOn(day) && (!next || placement.fits(next.date, next.info, event));
         setDragCursor(allowed ? null : "not-allowed");
@@ -320,13 +326,14 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
 
   /** Draws the dragged event where it would go in the day under `x`; returns the change, or null. */
   const showDrop = (event: EventData, x: number) => {
-    const day = days[dayIndexAt(x)];
+    const { date: day, resource } = columnAt(x);
     const own = moving?.event.key === event.key;
+    const resources = moveEventResource(event.resources, ctx.grabbedResource, resource);
     // an event of the row keeps the day it was grabbed by under the pointer
     const change = canDrop(day)
-      ? dropInAllDayRow(dateUtils, event, own && moving ? moving.grabbed : event.date, day)
+      ? dropInAllDayRow(dateUtils, event, own && moving ? moving.grabbed : event.date, day, resources)
       : null;
-    const key = change ? `${dateUtils.toMillis(change.date)}:${change.info.duration}` : "";
+    const key = change ? `${dateUtils.toMillis(change.date)}:${change.info.duration}:${resource}` : "";
     if (drawn !== key) {
       draw(
         change
@@ -344,16 +351,19 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
    * of: an all-day event of another calendar keeps its days, anything else covers one.
    */
   const showExternal = (x: number) => {
-    const index = dayIndexAt(x);
-    const day = days[index];
+    const { dayIndex: index, date: day, resource } = columnAt(x);
     const data = draggedFromElsewhere(ctx);
-    const info = getExternalAllDayDrop(data);
+    const resources = getColumnEventResources(resource);
+    const info = { ...getExternalAllDayDrop(data), ...(resources && { resources }) };
     const span = getExternalDropDays(data);
     // an all-day event of another calendar lands on every day it covers
     const can = canDrop(day) && canCoverDates(dateUtils, day, info, canCreate);
-    const key = can ? `external:${index}:${span}` : "";
+    const key = can ? `external:${index}:${span}:${resource}` : "";
     const last = Math.min(index + span, days.length) - 1;
-    if (drawn !== key) draw(day && key ? { eventMap: ctx.eventMap, draft: [index, last] } : { eventMap: ctx.eventMap });
+    if (drawn !== key)
+      draw(
+        day && key ? { eventMap: ctx.eventMap, draft: { days: [index, last], resource } } : { eventMap: ctx.eventMap }
+      );
     drawn = key;
     drop = can && day ? (items) => ctx.dropExternal(day, info, items) : null;
     return drop !== null;
@@ -368,7 +378,8 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
         onDragStart: ({ source, x }) => {
           const event = ctx.eventMap.get(parseKey(source, ctx));
           if (!event) return;
-          moving = { event, grabbed: days[dayIndexAt(x)] ?? event.date };
+          moving = { event, grabbed: columnAt(x).date };
+          ctx.grabbedResource = resourceOf(source, ctx);
           held = source;
           row.querySelectorAll<HTMLElement>(EVENT_SELECTOR).forEach((bar) => {
             if (bar.dataset.key === source.dataset.key) bar.classList.add("ww-allday__event--moving");
@@ -410,8 +421,9 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
 
   // Draw a new all-day event along the row, from one day to another.
   const startCreate = (down: PointerEvent) => {
-    const from = dayIndexAt(down.clientX);
+    const { dayIndex: from, resource } = columnAt(down.clientX);
     if (!canCreate(days[from])) return;
+    const resources = getColumnEventResources(resource);
     let to = from;
 
     session = trackPointer(
@@ -419,16 +431,17 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
       4,
       {
         onMove: (e) => {
-          const index = dayIndexAt(e.clientX);
+          const index = columnAt(e.clientX).dayIndex;
           // the draft does not reach into a day that cannot be edited
           if (canCreate(days[index])) to = index;
-          draw({ eventMap: ctx.eventMap, draft: [from, to] });
+          draw({ eventMap: ctx.eventMap, draft: { days: [from, to], resource } });
         },
         onEnd: () => {
           session = null;
           draw({ eventMap: ctx.eventMap });
           const day = days[Math.min(from, to)];
-          if (day) ctx.createEvent(day, { from: 0, duration: (Math.abs(to - from) + 1) * DAY_MINUTES, allDay: true });
+          const duration = (Math.abs(to - from) + 1) * DAY_MINUTES;
+          if (day) ctx.createEvent(day, { from: 0, duration, allDay: true, ...(resources && { resources }) });
         },
         onCancel: () => {
           session = null;
@@ -469,8 +482,15 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     const target = e.target as Element;
     if (target.closest(".ww-allday__event")) return;
     const cell = target.closest<HTMLElement>(".ww-allday__cell");
-    const day = cell ? days[Number(cell.dataset.index)] : undefined;
-    if (canCreate(day)) ctx.createEvent(day, { from: 0, duration: DAY_MINUTES, allDay: true });
+    const column = cell ? columns[Number(cell.dataset.index)] : undefined;
+    if (!column || !canCreate(column.date)) return;
+    const resources = getColumnEventResources(column.resource);
+    ctx.createEvent(column.date, {
+      from: 0,
+      duration: DAY_MINUTES,
+      allDay: true,
+      ...(resources && { resources }),
+    });
   });
 
   bindEventShortcuts(row, EVENT_SELECTOR, ctx);

@@ -2,7 +2,7 @@ import { useContext, useMemo, useRef, useState } from "react";
 import type { CSSProperties, HTMLAttributes } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
-import { cx, isMultiDayRange, toDayMinutes } from "@weekwise/core";
+import { cx, isInSeveralColumns, isMultiDayRange, toDayMinutes } from "@weekwise/core";
 
 import type { CalendarDate } from "@weekwise/core";
 
@@ -42,10 +42,10 @@ export type DragOverlayProps<TTarget = unknown> = HTMLAttributes<HTMLDivElement>
   pxPerMinute?: number;
   /**
    * The events the view draws itself where they would land, which the overlay leaves out: a timed
-   * event across midnight, in every day it reaches (the timeline, see useTimelineDrop), or every
+   * event across midnight or of several resources, in every column it reaches (the timeline, see useTimelineDrop), or every
    * event (the month, see useMonthDrop).
    */
-  drawsEvents?: "acrossDays" | "all";
+  drawsEvents?: "severalColumns" | "all";
   /**
    * Where the view draws the dragged event itself (see `drawsEvents`) now, the part by the pointer
    * at `point` (client coordinates); `null` where it draws none. Released where the event cannot
@@ -71,7 +71,7 @@ export default function DragOverlay<TTarget = unknown>({
   getPreview,
   ...props
 }: DragOverlayProps<TTarget>) {
-  const { eventMap, eventRenderer, pointerPreviewRenderer, view, eventDragType } = useCalendarContext();
+  const { eventMap, eventRenderer, pointerPreviewRenderer, view, eventDragType, columns } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
   const rootRef = useContext(ThemeSourceContext);
   const dateUtils = useCalendarDateUtils();
@@ -110,13 +110,13 @@ export default function DragOverlay<TTarget = unknown>({
     return eventMap.get(key) ?? null;
   }, [eventPayload, eventMap]);
   const eventValue = dragged?.value ?? null;
-  // The view draws the event itself: an event across midnight in every day it reaches, or every one.
+  // The view draws the event itself: one in several columns in each of them, or every one.
   const drawnByView = useMemo(() => {
     if (drawsEvents === "all") return true;
-    if (drawsEvents !== "acrossDays" || !dragged || dragged.allDay) return false;
+    if (drawsEvents !== "severalColumns" || !dragged || dragged.allDay) return false;
     const from = toDayMinutes(dateUtils, dragged.date, dragged.date);
-    return isMultiDayRange([from, from + dragged.duration]);
-  }, [dateUtils, dragged, drawsEvents]);
+    return isMultiDayRange([from, from + dragged.duration]) || isInSeveralColumns(dragged.resources, columns);
+  }, [columns, dateUtils, dragged, drawsEvents]);
   // what the event becomes where it is: the row of all-day events or the timeline say, else it stays
   const dropAllDay = (dropData as { allDay?: boolean } | undefined)?.allDay;
   const allDay = dropAllDay ?? dragged?.allDay ?? false;

@@ -36,6 +36,7 @@ The colours have a light and a dark default, picked by the page's `color-scheme`
 | `--ww-preview-bg` | `#18181b` | `#f4f4f5` | Drag, resize and create time label |
 | `--ww-preview-text` | `#fff` | `#18181b` | Its text |
 | `--ww-time-column` | `64px` | — | Width of the hour column (`44px` in a compact calendar, `40px` in a narrow one) |
+| `--ww-resource-column-width` | `120px` | — | Least width of a column of a [resource](/guides/resources/) (`96px` in a compact calendar); columns that do not fit scroll sideways |
 | `--ww-radius` | `18px` | — | Corner radius of the card (`14px` in a compact calendar) |
 | `--ww-sidebar-width` | `248px` | — | Width of an element of yours in the calendar's, e.g. a column with the date picker, unless it sets its own |
 

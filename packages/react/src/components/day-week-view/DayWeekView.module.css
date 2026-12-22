@@ -24,7 +24,7 @@
   display: grid;
   grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(
       var(--calendar-column-count, 1),
-      minmax(0, 1fr)
+      minmax(var(--_ww-column-min, 0px), 1fr)
     );
   background-color: var(--ww-bg, light-dark(#fff, #18181b));
   border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
@@ -50,10 +50,16 @@
   display: grid;
   grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(
       var(--calendar-column-count, 1),
-      minmax(0, 1fr)
+      minmax(var(--_ww-column-min, 0px), 1fr)
     );
   grid-template-rows: 1fr auto;
   overflow: hidden;
+}
+
+/* the times, and the lines of the rows behind the columns */
+.root__column:first-of-type,
+.root__times {
+  grid-area: 1 / 1;
 }
 
 .root__column:not(:first-of-type) {
@@ -181,7 +187,6 @@
   transform: translate3d(0, calc(var(--translateY) * 1px), 0);
   display: grid;
   grid-template-rows: repeat(var(--calendar-rows-count, 2), 1fr);
-  grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) 1fr;
   z-index: 1;
   pointer-events: none;
 }
@@ -198,6 +203,7 @@
 
 .root__timeStep {
   position: relative;
+  margin-left: var(--ww-time-column, var(--_ww-time-column));
 }
 
 .root__timeStep:not(:last-of-type)::before {
@@ -224,6 +230,8 @@
 }
 
 .root__rowHeadTime {
+  display: block;
+  box-sizing: border-box;
   /* left too: the column is widened to the longest label ("10:00 AM") with its padding */
   padding: 6px 12px 0 8px;
   white-space: nowrap;
@@ -233,7 +241,6 @@
   line-height: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
-  grid-row: 1 / -1;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -246,7 +253,7 @@
   display: grid;
   grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(
       var(--calendar-column-count, 1),
-      minmax(0, 1fr)
+      minmax(var(--_ww-column-min, 0px), 1fr)
     );
   pointer-events: none;
 }
@@ -317,7 +324,140 @@
   transform: rotate(180deg);
 }
 
+/* columns of resources: two rows of headings, and no column narrower than a card needs: many of
+   them scroll sideways beside the times */
+.root_hasResources {
+  --_ww-column-min: var(--ww-resource-column-width, 120px);
+}
+
+:where([data-ww-size]) .root_hasResources {
+  --_ww-column-min: var(--ww-resource-column-width, 96px);
+}
+
+.root_hasResources :is(.root__head, .root__allDay, .root__hiddenEventsLayer) {
+  overflow-x: hidden;
+}
+
+/* scrolled under the times, not over them */
+.root_hasResources .root__hiddenEventsLayer {
+  clip-path: inset(0 0 0 var(--ww-time-column, var(--_ww-time-column)));
+}
+
+.root_hasResources .root__body {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* a focused card is scrolled to beside the times, not under them */
+  scroll-padding-left: var(--ww-time-column, var(--_ww-time-column));
+}
+
+.root_hasResources .root__viewport {
+  min-width: calc(var(--ww-time-column, var(--_ww-time-column)) + var(--calendar-column-count) * var(--_ww-column-min));
+  /* clipped, not a scroll container: the times stick to the body */
+  overflow: clip;
+}
+
+.root_hasResources :is(.root__corner, .root__allDayLabel, .root__times) {
+  position: sticky;
+  left: 0;
+  z-index: 7;
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
+}
+
+.root_hasResources .root__corner {
+  grid-row: 1 / span 2;
+}
+
+/* the line beside the times goes with them */
+.root_hasResources .root__times {
+  box-shadow: inset -1px 0 0 var(--ww-border, light-dark(#ededeb, #2a2a2f));
+}
+
+/* a heading over several columns: what it says stays in sight while they scroll */
+.root__headerCell_isGroup,
+.root__resource_isGroup {
+  overflow: clip;
+  justify-content: flex-start;
+}
+
+.root__groupLabel,
+.root__resource_isGroup .root__resourceTitle {
+  position: sticky;
+  left: calc(var(--ww-time-column, var(--_ww-time-column)) + 10px);
+}
+
+.root__groupLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.root__headerCell.root__headerCell_isGroup {
+  min-height: 48px;
+  padding: 6px 10px 2px;
+}
+
+.root__resource {
+  position: relative;
+  min-width: 0;
+  padding: 2px 10px 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+}
+
+.root__resource::before {
+  content: "";
+  position: absolute;
+  width: 1px;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background-color: var(--ww-border, light-dark(#ededeb, #2a2a2f));
+}
+
+.root__resource[data-is-today="true"] {
+  background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
+}
+
+.root__resource.root__resource_isGroup {
+  display: flex;
+  padding: 8px 10px 4px;
+  overflow: clip;
+  font-size: 15px;
+  color: inherit;
+}
+
+.root__resourceTitle {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* where a day, or a resource, ends */
+.root__column_isGroupEnd::after {
+  background-color: var(--ww-control-border, light-dark(#e4e4e1, #35353b));
+}
+
 /* compact and narrow calendars: see `data-ww-size` */
+:where([data-ww-size]) .root__headerCell.root__headerCell_isGroup {
+  min-height: 34px;
+  align-items: flex-start;
+}
+
+:where([data-ww-size]) .root__groupLabel {
+  gap: 4px;
+}
+
+:where([data-ww-size]) .root__resource {
+  padding-bottom: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
 :where([data-ww-size]) .root {
   --_ww-time-column: 44px;
 }
@@ -415,7 +555,7 @@
   display: grid;
   grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(
       var(--calendar-column-count, 1),
-      minmax(0, 1fr)
+      minmax(var(--_ww-column-min, 0px), 1fr)
     );
   grid-template-rows: var(--_ww-all-day-lane);
   row-gap: 2px;

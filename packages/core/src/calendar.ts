@@ -6,6 +6,14 @@
 import type { DateAdapter, WeekDay } from "./DateAdapter";
 import { formatMonthYear, formatTimeOfDay, fromDayMinutes, getDayKey, isPastDay, toDayMinutes } from "./dates";
 import { addMinutesFromStart, DAY_MINUTES, intlFormat } from "./internal";
+import {
+  getColumnRuns,
+  getEventColumnResources,
+  getTimelineColumns,
+  type ResourceKey,
+  type ResourceOrder,
+  type TimelineColumn,
+} from "./resources";
 import { getOccurrences, parseRecurrenceRule, type Occurrence, type Recurrence } from "./recurrence";
 import { HOUR_HEIGHTS, type CalendarSize } from "./size";
 import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
@@ -26,6 +34,21 @@ export interface DayWeekViewOptions {
   hourHeight?: number;
   /** Hides the hours outside the calendar's `timeFrame`. */
   hideMinMaxTime?: boolean;
+}
+
+/** Options of the day view. */
+export interface DayViewOptions extends DayWeekViewOptions {
+  /** Splits the day into a column for each of the calendar's `resources`. */
+  resources?: boolean;
+}
+
+/** Options of the week view. */
+export interface WeekViewOptions extends DayWeekViewOptions {
+  /**
+   * Splits the week into columns of the calendar's `resources`: `"byDay"`, each day into the
+   * resources; `"byResource"`, each resource with its whole week.
+   */
+  resources?: ResourceOrder;
 }
 
 /** Options of the month view. `TContent` is what the UI package draws: a React node, a DOM node… */
@@ -97,8 +120,8 @@ export function getYearMonths<TDate>(dateUtils: DateAdapter<TDate>, viewValue: T
 
 /** The options of each view of a calendar that offers every view: day, week, month and year. */
 export interface ViewsOption<TValue, TDate, TContent> {
-  day?: DayWeekViewOptions;
-  week?: DayWeekViewOptions;
+  day?: DayViewOptions;
+  week?: WeekViewOptions;
   month?: MonthViewOptions<TValue, TDate, TContent>;
   year?: YearViewOptions<TValue, TDate, TContent>;
 }
@@ -166,6 +189,8 @@ export interface EventData<TValue = unknown, TDate = Date> {
   allDay: boolean;
   /** Set on each occurrence of a recurring event (see {@link EventResolvers.eventRecurrenceResolver}). */
   occurrence?: EventOccurrence<TDate>;
+  /** What the event belongs to (see {@link EventResolvers.eventResourceResolver}). */
+  resources?: readonly ResourceKey[];
   value: TValue;
 }
 
@@ -192,6 +217,8 @@ export type EventChangeInfo = {
    * or an event at a time of day (`false`), dropped on the timeline. Left out, it stays as it is.
    */
   allDay?: boolean;
+  /** Every resource it belongs to then, in a view with their columns. Left out, they stay. */
+  resources?: readonly ResourceKey[];
 };
 
 export interface MeasuredEventData<TValue = unknown, TDate = Date> extends EventData<TValue, TDate> {
@@ -222,6 +249,8 @@ export interface EventResolvers<TValue, TDate = Date> {
    * dates shown is then an event, with its {@link EventData.occurrence}.
    */
   eventRecurrenceResolver?: (item: TValue) => Recurrence<TDate> | string | null | undefined;
+  /** What an item belongs to: the id of a resource, or of several. */
+  eventResourceResolver?: (item: TValue) => ResourceKey | readonly ResourceKey[] | null | undefined;
 }
 
 /**
@@ -420,7 +449,17 @@ export function buildEventMap<TValue, TDate>(
     const startEvent = bounds.hideMinMaxTime
       ? (getHours(date) - bounds.hourMin) * 60 + getMinutes(date)
       : getHours(date) * 60 + getMinutes(date);
-    return { key, date, duration, allDay, value: item, start: startEvent };
+    const resource = resolvers.eventResourceResolver?.(item);
+    const resources = resource === null || resource === undefined ? [] : [resource].flat();
+    return {
+      key,
+      date,
+      duration,
+      allDay,
+      value: item,
+      start: startEvent,
+      ...(resolvers.eventResourceResolver && { resources }),
+    };
   };
 
   (items ?? []).forEach((item, idx) => {
@@ -582,25 +621,33 @@ export function getMonthNewEventInfo<TDate>(
  * Where an event dropped on the day `target` of the row of all-day events goes. An all-day
  * event moves by as many days as it was dragged: it may be grabbed by any of its days,
  * `grabbed`. Another event becomes all-day from `target`, over as many days as it touches.
- * Returns the change, or `null` when nothing changes.
+ * `resources` are what it belongs to in the column it is dropped on, when they change there (see
+ * `moveEventResource`). Returns the change, or `null` when nothing changes.
  */
 export function dropInAllDayRow<TDate>(
   dateUtils: DateAdapter<TDate>,
   event: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">,
   grabbed: TDate,
-  target: TDate
+  target: TDate,
+  resources?: readonly ResourceKey[]
 ): { date: TDate; info: EventChangeInfo } | null {
   const targetDay = dateUtils.getStartOfDay(target);
   const eventDay = dateUtils.getStartOfDay(event.date);
   if (event.allDay) {
     const shift = Math.round(toDayMinutes(dateUtils, dateUtils.getStartOfDay(grabbed), targetDay) / DAY_MINUTES);
-    if (shift === 0) return null;
-    return { date: dateUtils.addDays(eventDay, shift), info: { from: 0, duration: event.duration, allDay: true } };
+    if (shift === 0 && !resources) return null;
+    return {
+      date: dateUtils.addDays(eventDay, shift),
+      info: { from: 0, duration: event.duration, allDay: true, ...(resources && { resources }) },
+    };
   }
   const start = toDayMinutes(dateUtils, eventDay, event.date);
   const end = start + event.duration;
   const days = end > start ? Math.ceil(end / DAY_MINUTES) : 1;
-  return { date: targetDay, info: { from: 0, duration: days * DAY_MINUTES, allDay: true } };
+  return {
+    date: targetDay,
+    info: { from: 0, duration: days * DAY_MINUTES, allDay: true, ...(resources && { resources }) },
+  };
 }
 
 /**
@@ -761,8 +808,34 @@ export function splitIntoDays(start: number, end: number, dayCount: number, boun
   return segments;
 }
 
+/** The part of an event shown in one column of the timeline. */
+export interface ColumnSegment extends EventSegment {
+  column: number;
+}
+
 /**
- * Lays out the events of each of `days`, overlapping events side by side. Events that
+ * The parts a range is drawn in, as {@link splitIntoDays} gives them, in the `columns` of the days:
+ * with columns of resources, in those of `resources` on each day.
+ */
+export function splitIntoColumns(
+  [start, end]: readonly [number, number],
+  dayCount: number,
+  bounds: TimeBounds,
+  columns: readonly TimelineColumn<unknown>[],
+  resources: readonly ResourceKey[] | undefined
+): ColumnSegment[] {
+  const shown = getEventColumnResources(resources, columns);
+  return splitIntoDays(start, end, dayCount, bounds).flatMap((segment) =>
+    columns.flatMap(({ dayIndex, resource }, column) =>
+      dayIndex === segment.dayIndex && shown.includes(resource) ? [{ ...segment, column }] : []
+    )
+  );
+}
+
+/**
+ * Lays out the events of each of `days`, overlapping events side by side. With `columns` of
+ * resources, an event is in the column of each of its own, and makes room for the events of that
+ * column alone. Events that
  * cross midnight appear in every day they cover (see {@link splitIntoDays}). All-day events
  * are left out: they go in the row above the timeline (see {@link arrangeAllDayRow}).
  */
@@ -771,17 +844,24 @@ export function arrangeEventsByDay<TValue, TDate>(
   dateUtils: DateAdapter<TDate>,
   timelineHeight: number,
   days: TDate[],
-  bounds: TimeBounds
+  bounds: TimeBounds,
+  /** The columns the days are split into (see {@link getTimelineColumns}): a day each by default. */
+  columns: readonly TimelineColumn<TDate>[] = getTimelineColumns(dateUtils, days)
 ): EventGroup<TValue, TDate>[] {
-  const parts: (Omit<MeasuredEventData<TValue, TDate>, "rect"> & { origin: number })[][] = days.map(() => []);
+  const parts: (Omit<MeasuredEventData<TValue, TDate>, "rect"> & { origin: number })[][] = columns.map(() => []);
   const origin = days[0];
 
   if (origin) {
     for (const event of eventMap.values()) {
       if (event.allDay) continue;
       const start = toDayMinutes(dateUtils, origin, event.date);
-      for (const segment of splitIntoDays(start, start + event.duration, days.length, bounds)) {
-        parts[segment.dayIndex].push({
+      const segments = splitIntoDays(start, start + event.duration, days.length, bounds);
+      if (segments.length === 0) continue;
+      const resources = getEventColumnResources(event.resources, columns);
+      columns.forEach((column, idx) => {
+        const segment = segments.find(({ dayIndex }) => dayIndex === column.dayIndex);
+        if (!segment || !resources.includes(column.resource)) return;
+        parts[idx].push({
           ...event,
           date: segment.isStart ? event.date : days[segment.dayIndex],
           start: segment.start,
@@ -791,11 +871,11 @@ export function arrangeEventsByDay<TValue, TDate>(
           // where the event really starts on this day's timeline: before it, for a later day
           origin: start - segment.dayIndex * DAY_MINUTES - (bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0),
         });
-      }
+      });
     }
   }
 
-  return days.map((date, idx) => ({
+  return columns.map(({ date }, idx) => ({
     date,
     events: arrangeRects(
       parts[idx].map(({ origin, ...event }) => ({
@@ -1165,9 +1245,9 @@ export function groupEventsByDay<TValue, TDate>(
  * across the days it covers there.
  */
 export interface MonthBar<TValue = unknown, TDate = Date> extends DayEventData<TValue, TDate> {
-  /** First day of the bar in the week, 0–6. `isStart` / `isEnd` say whether the event starts / ends in this week. */
+  /** First column of the bar: a day of the week, 0–6, or a column of the timeline. `isStart` / `isEnd` say whether the event starts / ends in this week. */
   column: number;
-  /** Number of days the bar covers in the week. */
+  /** Number of days, or columns, the bar covers. */
   span: number;
   /** Row of the bar under the day numbers, from 0. */
   lane: number;
@@ -1225,17 +1305,21 @@ export function arrangeMonthWeek<TValue, TDate>(
 /**
  * Lays out the row of all-day events above the timeline of `days` (one day or a week) like a
  * week of the month grid: each all-day event is one bar across its days there. Other events
- * are left out: they are on the timeline. The event `kept` is not collapsed, as there.
+ * are left out: they are on the timeline. The event `kept` is not collapsed, as there. With
+ * `columns` of resources, an event has a bar in those of each of its own, one for every run of
+ * columns side by side.
  */
 export function arrangeAllDayRow<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
   dateUtils: DateAdapter<TDate>,
   days: TDate[],
   maxLanes: number,
-  kept?: KeptEvent
+  kept?: KeptEvent,
+  /** The columns the days are split into (see {@link getTimelineColumns}): a day each by default. */
+  columns?: readonly TimelineColumn<TDate>[]
 ): MonthWeekLayout<TValue, TDate> {
   const allDay = [...eventMap.values()].filter((event) => event.allDay);
-  return arrangeBars(allDay, dateUtils, days, maxLanes, undefined, undefined, kept);
+  return arrangeBars(allDay, dateUtils, days, maxLanes, undefined, undefined, kept, columns);
 }
 
 /** An event being changed, or last changed: it is not collapsed into "+N more". */
@@ -1278,12 +1362,12 @@ function arrangeBars<TValue, TDate>(
   maxLanes: number,
   first?: EventKey,
   source?: EventKey,
-  kept?: KeptEvent
+  kept?: KeptEvent,
+  columns: readonly TimelineColumn<TDate>[] = getTimelineColumns(dateUtils, weekDays)
 ): MonthWeekLayout<TValue, TDate> {
   const dayCount = weekDays.length;
-  const hidden = weekDays.map(() => 0);
   const origin = weekDays[0];
-  if (!origin) return { bars: [], hidden };
+  if (!origin) return { bars: [], hidden: columns.map(() => 0) };
 
   const items: { bar: Omit<MonthBar<TValue, TDate>, "lane">; days: number }[] = [];
   for (const event of events) {
@@ -1292,22 +1376,25 @@ function arrangeBars<TValue, TDate>(
     const firstDay = Math.floor(start / DAY_MINUTES);
     const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : firstDay;
     if (lastDay < 0 || firstDay >= dayCount) continue;
-    const column = Math.max(firstDay, 0);
-    items.push({
-      bar: {
-        ...event,
-        column,
-        span: Math.min(lastDay, dayCount - 1) - column + 1,
-        isStart: firstDay >= 0,
-        isEnd: lastDay < dayCount,
-      },
-      days: lastDay - firstDay + 1,
-    });
+    for (const resource of getEventColumnResources(event.resources, columns)) {
+      for (const { column, span } of getColumnRuns(columns, resource, firstDay, lastDay)) {
+        items.push({
+          bar: {
+            ...event,
+            column,
+            span,
+            isStart: columns[column].dayIndex === firstDay,
+            isEnd: columns[column + span - 1].dayIndex === lastDay,
+          },
+          days: lastDay - firstDay + 1,
+        });
+      }
+    }
   }
 
-  const place = (first?: EventKey) => placeBars(items, dateUtils, weekDays, maxLanes, first, source);
+  const place = (first?: EventKey) => placeBars(items, dateUtils, columns.length, maxLanes, first, source);
   if (kept?.lane !== undefined && kept.lane < maxLanes) {
-    const pinned = placeBars(items, dateUtils, weekDays, maxLanes, kept.key, source, kept.lane);
+    const pinned = placeBars(items, dateUtils, columns.length, maxLanes, kept.key, source, kept.lane);
     if (!kept.isSettled || !pinned.hasRoomAbove) return pinned;
   }
   const layout = place(first);
@@ -1318,14 +1405,14 @@ function arrangeBars<TValue, TDate>(
 function placeBars<TValue, TDate>(
   items: { bar: Omit<MonthBar<TValue, TDate>, "lane">; days: number }[],
   dateUtils: DateAdapter<TDate>,
-  weekDays: TDate[],
+  columnCount: number,
   maxLanes: number,
   first?: EventKey,
   source?: EventKey,
   /** The lane of `first`; the first one by default. */
   firstLane = 0
 ): MonthWeekLayout<TValue, TDate> & { collapsed: Set<EventKey>; hasRoomAbove: boolean } {
-  const hidden = weekDays.map(() => 0);
+  const hidden = Array.from({ length: columnCount }, () => 0);
   // the events in "+N more" on some day
   const collapsed = new Set<EventKey>();
 
@@ -1351,7 +1438,7 @@ function placeBars<TValue, TDate>(
     const days = Array.from({ length: bar.span }, (_, idx) => bar.column + idx);
     let lane = first !== undefined && bar.key === first ? firstLane : lanes.findIndex((taken) => isFree(taken, days));
     if (lane < 0) lane = lanes.length;
-    while (lanes.length <= lane) lanes.push(weekDays.map(() => false));
+    while (lanes.length <= lane) lanes.push(Array.from({ length: columnCount }, () => false));
     if (lane < maxLanes) {
       for (const day of days) lanes[lane][day] = true;
       bars.push({ ...bar, lane });
@@ -1382,8 +1469,9 @@ function placeBars<TValue, TDate>(
       }
     }
   }
-  const own = bars.find((bar) => bar.key === first);
-  const ownDays = own ? Array.from({ length: own.span }, (_, idx) => own.column + idx) : [];
+  const ownDays = bars
+    .filter((bar) => bar.key === first)
+    .flatMap((bar) => Array.from({ length: bar.span }, (_, idx) => bar.column + idx));
   const hasRoomAbove = lanes.slice(0, firstLane).some((taken) => isFree(taken, ownDays));
   return { bars, hidden, collapsed, hasRoomAbove };
 }

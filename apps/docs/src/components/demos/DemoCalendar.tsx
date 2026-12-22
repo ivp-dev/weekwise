@@ -92,13 +92,13 @@ export function DemoCalendar({ initialEvents, isShown, onElement, ...props }: De
       items={isShown ? items.filter(isShown) : items}
       eventKeyResolver={(item) => item.id}
       eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
-      onEventChange={(item, start, end, { allDay }) => {
-        setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay } : e)));
+      onEventChange={(item, start, end, { allDay, resources }) => {
+        setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay, resources } : e)));
       }}
-      onEventCreate={(start, end, { allDay }) => {
+      onEventCreate={(start, end, { allDay, resources }) => {
         const id = String(nextId.current++);
         const color = COLOR_NAMES[Number(id) % COLOR_NAMES.length] ?? "blue";
-        setItems((prev) => [...prev, { id, title: "New event", start, end, color, allDay }]);
+        setItems((prev) => [...prev, { id, title: "New event", start, end, color, allDay, resources }]);
       }}
       renderEvent={(item, view, part) => <EventCard item={item} view={view} part={part} />}
     />

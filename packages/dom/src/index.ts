@@ -46,11 +46,13 @@ export {
 } from "@weekwise/core";
 export type {
   CalendarMessages,
+  CalendarResource,
   CalendarView,
   DateAdapter,
   DateFormatPattern,
   DateFormatPatterns,
   DateUtils,
+  DayViewOptions,
   DayWeekViewOptions,
   EventKey,
   EventOccurrence,
@@ -58,8 +60,11 @@ export type {
   Occurrence,
   Recurrence,
   RecurrenceFrequency,
+  ResourceKey,
+  ResourceOrder,
   MonthDay,
   WeekOfMonth,
   WeekDay,
+  WeekViewOptions,
   WeekwiseEventDragData,
 } from "@weekwise/core";

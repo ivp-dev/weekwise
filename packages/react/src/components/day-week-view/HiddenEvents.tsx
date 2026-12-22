@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { formatNowOffset, getHiddenEvents, getRevealScrollTop } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
-import { useEventCallback, useGlobalListeners, useResizeObserver } from "../../hooks";
+import { useEventCallback, useGlobalListeners, useLinkedScroll, useResizeObserver } from "../../hooks";
 import ChevronIcon from "../../icons/chevron";
 
 import type { MeasuredEventData } from "./DayWeekView";
@@ -25,7 +25,7 @@ type ScrollState = { top: number; height: number };
  * above or below what is in view.
  */
 export default function HiddenEvents({ scrollerRef, columns, hourHeight }: HiddenEventsProps) {
-  const { hourMin, hideMinMaxTime, size } = useCalendarContext();
+  const { hourMin, hideMinMaxTime, size, resourceOrder } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
   const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
@@ -65,6 +65,10 @@ export default function HiddenEvents({ scrollerRef, columns, hourHeight }: Hidde
     [columns, pxPerMinute, scroll]
   );
 
+  // drawn once the timeline is measured: only then with it
+  const layerRef = useRef<HTMLDivElement>(null);
+  useLinkedScroll(resourceOrder !== undefined && hidden !== null, scrollerRef, layerRef);
+
   if (!hidden || !scroll) return null;
 
   const reveal = (event: MeasuredEventData) =>
@@ -96,7 +100,7 @@ export default function HiddenEvents({ scrollerRef, columns, hourHeight }: Hidde
   };
 
   return (
-    <div className={styles.root__hiddenEventsLayer}>
+    <div ref={layerRef} className={styles.root__hiddenEventsLayer}>
       <div />
       {hidden.map(({ above, below }, idx) => (
         // a column of the grid, by its place: the columns never reorder

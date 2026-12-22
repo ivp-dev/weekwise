@@ -69,6 +69,7 @@ describe("resolveMessages", () => {
       "nextMonth",
       "nextYear",
       "nextYears",
+      "noResource",
       "previous",
       "previousMonth",
       "previousYear",

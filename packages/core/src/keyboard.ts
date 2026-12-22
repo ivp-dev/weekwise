@@ -17,6 +17,14 @@ import {
 import type { CalendarView, EventChangeInfo, EventData, TimeBounds } from "./calendar";
 import { formatDayRange, fromDayMinutes } from "./dates";
 import { DAY_MINUTES } from "./internal";
+import {
+  getColumnResources,
+  getEventColumnResources,
+  moveEventResource,
+  type ColumnResource,
+  type TimelineColumn,
+} from "./resources";
+import shallowEqual from "./utils/shallowEqual";
 
 /** What limits the changes of events: the calendar's options. */
 export interface EventLimits<TDate> {
@@ -71,13 +79,20 @@ const MAX_SKIPPED_DAYS = 31;
  * The change a key makes of a focused event: Alt with an arrow moves it, Alt and Shift with an arrow
  * moves its end. Left and right go by a day; up and down by `timeStep` on the timeline, by a week in
  * the month view. A move goes over the days and the hours the event may not go to; an end only comes
- * back over them. `null` for such a key when the event cannot go there, `undefined` for any other key.
+ * back over them. In a day split into `columns` of resources, a move left or right is to the next
+ * one the event is not in yet, from that of `resource`, the card with the focus: its other
+ * resources stay. `null` for such a key when the event cannot go there, `undefined` for any other key.
  */
 export function getEventKeyChange<TDate>(
   dateUtils: DateAdapter<TDate>,
   event: EventData<unknown, TDate>,
   keys: Pick<KeyboardEvent, "key" | "altKey" | "shiftKey" | "ctrlKey" | "metaKey">,
-  options: EventLimits<TDate> & { view: CalendarView; timeStep: number }
+  options: EventLimits<TDate> & {
+    view: CalendarView;
+    timeStep: number;
+    columns?: readonly TimelineColumn<TDate>[];
+    resource?: ColumnResource;
+  }
 ): EventChange<TDate> | null | undefined {
   const arrow = ARROWS.get(keys.key);
   if (!arrow || !keys.altKey || keys.ctrlKey || keys.metaKey) return undefined;
@@ -129,6 +144,21 @@ export function getEventKeyChange<TDate>(
     return null;
   }
 
+  const { columns = [], resource } = options;
+  if (x !== 0 && !isResize && view === "day" && resource !== undefined) {
+    const shown = getColumnResources(columns);
+    const own = getEventColumnResources(event.resources, columns);
+    for (let idx = shown.indexOf(resource) + x; idx >= 0 && idx < shown.length; idx += x) {
+      const to = shown[idx];
+      // an event of several resources would lose one there, instead of moving
+      if (own.includes(to) || (to === null && own.length > 1)) continue;
+      const resources = moveEventResource(event.resources, resource, to);
+      const change = { date: origin, info: { from: start, duration: event.duration, resources } };
+      return fitsEventLimits(dateUtils, change, options, event) ? change : null;
+    }
+    return null;
+  }
+
   const days = x !== 0 ? x : view === "month" ? y * 7 : 0;
   if (days === 0) return null;
   const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
@@ -150,16 +180,17 @@ export function getEventKeyChange<TDate>(
   return null;
 }
 
-/** Whether two states of an event are at the same dates. */
+/** Whether two states of an event are at the same dates, and of the same resources. */
 export function isSameEventRange<TDate>(
   dateUtils: DateAdapter<TDate>,
-  left: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">,
-  right: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">
+  left: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay" | "resources">,
+  right: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay" | "resources">
 ): boolean {
   return (
     dateUtils.toMillis(left.date) === dateUtils.toMillis(right.date) &&
     left.duration === right.duration &&
-    left.allDay === right.allDay
+    left.allDay === right.allDay &&
+    shallowEqual(left.resources ?? [], right.resources ?? [])
   );
 }
 

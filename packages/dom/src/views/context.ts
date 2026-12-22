@@ -1,19 +1,29 @@
 import type { DragAndDropApi, DragAndDropState, DropItem, IDragTypes } from "@weekwise/dnd";
 
 import type { EventPart, ExternalDrag } from "../types";
-import { getEventDragData, readEventDragData, WEEKWISE_EVENT_TYPE } from "@weekwise/core";
+import {
+  getEventDragData,
+  getResourceAttribute,
+  parseResourceAttribute,
+  readEventDragData,
+  WEEKWISE_EVENT_TYPE,
+} from "@weekwise/core";
 import type {
   CalendarDate,
   CalendarMessages,
+  CalendarResource,
   CalendarSize,
   CalendarView,
+  ColumnResource,
   DateAdapter,
   EventChangeInfo,
   EventData,
   EventKey,
   EventMap,
   PinnedLanes,
+  ResourceOrder,
   TimeBounds,
+  TimelineColumn,
   WeekDay,
 } from "@weekwise/core";
 
@@ -45,6 +55,14 @@ export interface ViewContext {
   disabled: boolean;
   eventMap: EventMap<unknown, CalendarDate>;
   isDayDisabled(date: CalendarDate): boolean;
+  /** What events belong to (`resources`). */
+  resources: readonly CalendarResource[];
+  /** The order of the columns of resources; undefined in a view with one column a day. */
+  resourceOrder: ResourceOrder | undefined;
+  /** The columns of the day and week views: a day each or, with resources, a resource's day each. */
+  columns: readonly TimelineColumn<CalendarDate>[];
+  /** The resource of the column the dragged event was taken from; set as a drag starts. */
+  grabbedResource: ColumnResource;
   /** The card of an event, or of a part of it: the user's `renderEvent`, its text in the calendar's card. */
   renderEventContent(event: EventData<unknown, CalendarDate>, part: Omit<EventPart<CalendarDate>, "occurrence">): Node;
   /** True with `eventAllDayResolver`: the day and week views show the row of all-day events. */
@@ -67,8 +85,11 @@ export interface ViewContext {
   createEvent(date: CalendarDate, info: EventChangeInfo): void;
   editEvent(key: EventKey): void;
   deleteEvent(key: EventKey): void;
-  /** Moves or resizes an event by a key pressed on it; whether the key was one for that. */
-  changeEventByKey(key: EventKey, e: KeyboardEvent): boolean;
+  /**
+   * Moves or resizes an event by a key pressed on it, on its card in the column of `resource`;
+   * whether the key was one for that.
+   */
+  changeEventByKey(key: EventKey, e: KeyboardEvent, resource?: ColumnResource): boolean;
   /** The event last changed, by the pointer or the keyboard: not collapsed into "+N more". */
   heldEventKey: EventKey | undefined;
   /** The lanes of the event last stretched, in the month or the row of all-day events: it stays in them. */
@@ -171,7 +192,7 @@ export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: Vie
   root.addEventListener("keydown", (e) => {
     if (ctx.disabled || e.target !== (e.target as Element).closest(selector)) return;
     const key = keyOf(e.target);
-    if (key === undefined || ctx.changeEventByKey(key, e)) return;
+    if (key === undefined || ctx.changeEventByKey(key, e, resourceOf(e.target as HTMLElement, ctx))) return;
     if (e.key === "Enter") {
       e.preventDefault();
       ctx.editEvent(key);
@@ -198,6 +219,13 @@ export function bindEventShortcuts(root: HTMLElement, selector: string, ctx: Vie
 export function parseKey(element: HTMLElement, ctx: ViewContext): EventKey {
   return parseKeyString(element.dataset.key ?? "", ctx);
 }
+
+/** Marks a card with the resource of its column. */
+export const resourceAttributes = (resource: ColumnResource) => ({ "data-resource": getResourceAttribute(resource) });
+
+/** The resource of the column a card is in. */
+export const resourceOf = (element: HTMLElement, ctx: ViewContext): ColumnResource =>
+  parseResourceAttribute(element.dataset.resource, ctx.columns);
 
 /** An event key from its string form, as `data-key` and the drag items hold it. */
 function parseKeyString(raw: string, ctx: ViewContext): EventKey {
