@@ -11,6 +11,8 @@
   z-index: 6;
   /* the dragged event's content, as in the event: see DayWeekEvent's container */
   container: ww-event / size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .root_isDragging {

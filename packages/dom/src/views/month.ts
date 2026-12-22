@@ -204,7 +204,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
             "div",
             {
               class: [
-                ctx.eventClass(barClass("ww-month__event", bar), bar),
+                barClass("ww-month__event", bar),
                 bar.key === resizingKey && "ww-month__event--resizing",
                 bar.key === moving?.event.key && "ww-month__event--dragging",
               ]
@@ -259,12 +259,12 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       const whole = first && bar.isStart && bar.isEnd ? first : null;
       content = whole ?? ctx.renderExternalDrop(drag, { ...part, preview });
     }
-    const base = `${barClass("ww-month__event", bar)} ww-month__event--resizing`;
     return h(
       "div",
       {
         class: [
-          current.kind === "move" ? ctx.eventClass(base, bar) : base,
+          barClass("ww-month__event", bar),
+          "ww-month__event--resizing",
           !current.valid && "ww-month__event--blocked",
         ]
           .filter(Boolean)

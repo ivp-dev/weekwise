@@ -152,8 +152,9 @@ test("draws the same focus ring on every element, also on a bar under the pointe
   await page.goto("/?story=calendar--all-day");
   const ringOf = (locator: Locator) =>
     locator.evaluate((element) => {
-      const { boxShadow } = getComputedStyle(element);
-      return boxShadow === "none" ? getComputedStyle(element, "::after").boxShadow : boxShadow;
+      // over an event's card, else the element's own
+      const over = getComputedStyle(element, "::after").boxShadow;
+      return over && over !== "none" ? over : getComputedStyle(element).boxShadow;
     });
   const today = page.getByRole("button", { name: "Today", exact: true });
   await today.focus();

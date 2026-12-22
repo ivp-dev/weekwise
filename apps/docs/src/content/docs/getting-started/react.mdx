@@ -37,7 +37,8 @@ yarn add @weekwise/react @weekwise/adapter-date-fns date-fns
 ## 2. Render the calendar
 
 Wrap the calendar in a `DateLocalizationProvider` with an adapter. Then tell the calendar how to
-read your events: a key and a start–end pair. `renderEvent` renders one event card.
+read your events: a key and a start–end pair. `renderEvent` gives one
+event's text, or [a card of your own](/guides/rendering-events/).
 
 <Example>
   <Demo name="week" height={460} />
@@ -68,7 +69,7 @@ export function Schedule({ initial }: { initial: Event[] }) {
         onEventCreate={(start, end) =>
           setEvents((prev) => [...prev, { id: crypto.randomUUID(), title: "New event", start, end }])
         }
-        renderEvent={(event) => <div>{event.title}</div>}
+        renderEvent={(event) => event.title}
       />
     </DateLocalizationProvider>
   );

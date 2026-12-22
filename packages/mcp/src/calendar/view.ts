@@ -348,6 +348,10 @@ function render(data: CalendarViewData): void {
     showHint(data.view);
   };
 
+  /** The colors of an event: the user's busy time, a time proposed or the one chosen. */
+  const kindOf = (item: Item) =>
+    item.kind === "busy" ? "wwa-busy" : item.id === selectedId ? "wwa-candidate wwa-selected" : "wwa-candidate";
+
   calendar = createCalendarBase<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
     items,
@@ -359,7 +363,11 @@ function render(data: CalendarViewData): void {
     // a recurring busy event is in every week the user opens
     eventRecurrenceResolver: (item) => item.shownRule,
     renderEvent: (item, _view, part) => {
-      if (part.allDay) return element("span", "wwa-event-detail", item.title);
+      const card = element("div", `ww-event-card ${kindOf(item)}`);
+      if (part.allDay) {
+        card.append(element("span", "wwa-event-detail", item.title));
+        return card;
+      }
       const { start, end } = timesOf(item, part.occurrence);
       // as many lines as the event has room for: whole lines, never half a time
       const minutes = adapter.getDifferenceInMinutes(end, start);
@@ -379,10 +387,9 @@ function render(data: CalendarViewData): void {
       if (item.kind === "busy") content.append(element("span", "wwa-event-detail", item.title));
       else if (minutes >= 90 && !isWholeDays(adapter, start, end))
         content.append(element("span", "wwa-event-detail", formatDuration(minutes)));
-      return content;
+      card.append(content);
+      return card;
     },
-    eventClassName: (item) =>
-      item.kind === "busy" ? "wwa-busy" : item.id === selectedId ? "wwa-candidate wwa-selected" : "wwa-candidate",
     view: data.view,
     timeStep: data.timeStep,
     viewValue: adapter.parseISO(data.date),

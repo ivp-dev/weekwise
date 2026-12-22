@@ -57,7 +57,6 @@ export default function AllDayRow({ days }: AllDayRowProps) {
     heldEventKey,
     eventMap,
     eventRenderer,
-    eventClassName,
     view,
     disabled,
     getIsDayDisabled,
@@ -248,7 +247,6 @@ export default function AllDayRow({ days }: AllDayRowProps) {
           resize={resize.actions}
           isAnyResizing={resize.resizingKey !== undefined}
           isResizing={resize.resizingKey === bar.key}
-          className={eventClassName.current?.(bar.value)}
           isPreview={preview?.fromTimeline === true && preview.key === bar.key}
         >
           {eventRenderer.current?.(bar.value, view, {

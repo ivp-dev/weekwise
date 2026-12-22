@@ -83,8 +83,9 @@ Your theme variables win over both palettes; to give them a dark value too, use
 
 ## 2. Per event
 
-The content is yours to render (see [Rendering events](/guides/rendering-events/)), and
-`eventClassName` adds classes that can set the variables for one event.
+The card is yours to render: `renderEvent` returns one of your own, or one with the class
+`ww-event-card`, which has the calendar's look and takes the variables set on it. See
+[Rendering events](/guides/rendering-events/).
 
 ## 3. Your own rules
 
@@ -95,7 +96,7 @@ Every element of the DOM package has a stable `ww-` class (`.ww-event`, `.ww-mon
 overrides them regardless of specificity:
 
 ```css
-.ww-event {
+.ww-event-card {
   border-radius: 8px;
   font-weight: 600;
 }

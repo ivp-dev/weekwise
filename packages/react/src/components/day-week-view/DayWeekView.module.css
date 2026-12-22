@@ -497,41 +497,51 @@
 .root__allDayEvent {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  /* the card fills it */
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-width: 0;
   margin: 0 4px;
-  padding: 0 8px;
   box-sizing: border-box;
   overflow: hidden;
   border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-  color: var(--ww-all-day-text, #fff);
-  background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
   transition: opacity 0.15s;
 }
 
-.root__allDayEvent[data-focused],
 .root__allDayEvent:focus-visible {
-  z-index: 2;
   outline: none;
+}
+
+/* the focus ring, also while the bar is stretched: over the card, whatever it is */
+.root__allDayEvent[data-focused]::after,
+.root__allDayEvent:focus-visible::after,
+.root__allDayEvent_isResizing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
   box-shadow:
     inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
     inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+  pointer-events: none;
+}
+
+/* a solid bar */
+.root__allDayEvent :global(.ww-event-card) {
+  padding: 0 8px;
+  border: 0;
+  border-radius: inherit;
+  background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+  color: var(--ww-all-day-text, #fff);
+  line-height: var(--_ww-all-day-lane);
+  white-space: nowrap;
 }
 
 /* stretched by its edge: over the others, which are dimmed */
-.root__allDayEvent_isResizing,
-.root__allDayEvent_isResizing[data-focused] {
+.root__allDayEvent_isResizing {
   z-index: 3;
-  box-shadow:
-    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b)),
-    0 6px 16px rgba(24, 24, 27, 0.28);
+  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.28);
 }
 
 /* another event is being stretched */
@@ -539,14 +549,7 @@
   opacity: 0.35;
 }
 
-.root__allDayEventContent {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* a bar that continues from / into another week: flat at the edge, with an arrow */
+/* a bar that continues from / into another week: flat at the edge, its card with an arrow */
 .root__allDayEvent_continuesBefore {
   margin-left: 0;
   border-top-left-radius: 0;
@@ -559,21 +562,32 @@
   border-bottom-right-radius: 0;
 }
 
-.root__allDayEvent_continuesBefore::before,
-.root__allDayEvent_continuesAfter::after {
+.root__allDayEvent_continuesBefore :global(.ww-event-card) {
+  padding-left: 17px;
+}
+
+.root__allDayEvent_continuesAfter :global(.ww-event-card) {
+  padding-right: 17px;
+}
+
+.root__allDayEvent_continuesBefore :global(.ww-event-card)::before,
+.root__allDayEvent_continuesAfter :global(.ww-event-card)::after {
   content: "";
-  flex: none;
+  position: absolute;
+  top: calc(50% - 3px);
   width: 5px;
   height: 5px;
   border: solid currentColor;
   border-width: 0 0 1.5px 1.5px;
 }
 
-.root__allDayEvent_continuesBefore::before {
+.root__allDayEvent_continuesBefore :global(.ww-event-card)::before {
+  left: 8px;
   transform: rotate(45deg);
 }
 
-.root__allDayEvent_continuesAfter::after {
+.root__allDayEvent_continuesAfter :global(.ww-event-card)::after {
+  right: 8px;
   transform: rotate(-135deg);
 }
 

@@ -96,7 +96,7 @@ export function Schedule({ initial }: { initial: Event[] }) {
         onEventCreate={(start, end) =>
           setEvents((prev) => [...prev, { id: crypto.randomUUID(), title: "New event", start, end }])
         }
-        renderEvent={(event) => <div>{event.title}</div>}
+        renderEvent={(event) => event.title}
       />
     </DateLocalizationProvider>
   );
@@ -142,8 +142,8 @@ Full options, the instance API and styling: [`packages/dom`](packages/dom/README
 - `eventKeyResolver(item)` returns a unique, stable key;
 - `eventTimeFrameResolver(item)` returns `{ start: Date; end: Date }`.
 
-You render the content of each event yourself (`renderEvent`, in React and in the DOM
-package); the calendar positions it.
+`renderEvent` gives an event's text, or a whole card of your own, in React and in the DOM
+package; the calendar positions it.
 
 ### The calendar is controlled
 
@@ -226,8 +226,8 @@ Import the package stylesheet, then adjust it at the level you need:
 1. **Theme variables** on the container or `:root`: `--ww-accent`, `--ww-event-bg`,
    `--ww-event-text`, `--ww-now`, `--ww-surface`, `--ww-radius` and more
    ([full list](packages/dom/README.md#styling)). Both UI packages use the same variables.
-2. **Per event**: the content is yours to render; `eventClassName` adds
-   classes, and since variables cascade, a class can recolor one event.
+2. **Per event**: `renderEvent` returns the whole card. With the class `ww-event-card` it has the
+   calendar's look, and variables set on it recolor one event.
 3. **Your own CSS rules**: the built-in styles are in the `weekwise` cascade layer, so any
    unlayered CSS overrides them regardless of specificity.
 

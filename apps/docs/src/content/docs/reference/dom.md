@@ -22,8 +22,7 @@ const calendar = createCalendar<Event>(element, options);
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
 | `eventAllDayResolver` | `(item) => boolean` | Tells an all-day event: it shows in a row above the timeline. Without it there is no row. |
 | `eventRecurrenceResolver` | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see [Recurring events](/guides/recurring-events/)). Each occurrence on screen is an event of its own. |
-| `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
-| `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
+| `renderEvent` | `(item, view, part) => string \| Node` | An event's card; defaults to its key. An element is the whole card, with the calendar's look if it has the class `ww-event-card`; text is shown in the calendar's card. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
 | `renderDateNavigator` | `({ dateNavigator, datePicker }) => Node \| string \| null` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see [Date navigator](#date-navigator)). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |

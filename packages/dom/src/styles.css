@@ -795,41 +795,15 @@
     z-index: 1;
     grid-column: var(--ww-column) / span var(--ww-span, 1);
     grid-row: var(--ww-row);
-    display: flex;
-    align-items: center;
-    gap: 4px;
     min-width: 0;
     margin: 0 4px;
-    padding: 0 8px;
     box-sizing: border-box;
     overflow: hidden;
     border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
-    white-space: nowrap;
-    color: var(--ww-all-day-text, #fff);
-    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
     cursor: grab;
   }
 
-  .ww-allday__event[data-focused],
-  .ww-allday__event:focus-visible {
-    z-index: 2;
-    outline: none;
-    box-shadow:
-      inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-      inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
-  }
-
-  .ww-allday__content {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* a bar that continues from / into other days: flat at the edge, with an arrow */
+  /* a bar that continues from / into other days: flat at the edge */
   .ww-allday__event--continued-before {
     margin-left: 0;
     border-top-left-radius: 0;
@@ -842,32 +816,10 @@
     border-bottom-right-radius: 0;
   }
 
-  .ww-allday__event--continued-before::before,
-  .ww-allday__event--continued-after::after {
-    content: "";
-    flex: none;
-    width: 5px;
-    height: 5px;
-    border: solid currentColor;
-    border-width: 0 0 1.5px 1.5px;
-  }
-
-  .ww-allday__event--continued-before::before {
-    transform: rotate(45deg);
-  }
-
-  .ww-allday__event--continued-after::after {
-    transform: rotate(-135deg);
-  }
-
   /* stretched by its edge: over the others, which are dimmed */
-  .ww-allday__event--resizing,
-  .ww-allday__event--resizing[data-focused] {
+  .ww-allday__event--resizing {
     z-index: 3;
-    box-shadow:
-      inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-      inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b)),
-      0 6px 16px rgba(24, 24, 27, 0.28);
+    box-shadow: 0 6px 16px rgba(24, 24, 27, 0.28);
   }
 
   /* another event is being stretched */
@@ -1327,73 +1279,36 @@
     overflow: hidden;
     z-index: 2;
     border-radius: 8px;
-    border: 1px solid var(--ww-event-border, light-dark(#dadffb, #3b3c70));
-    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
-    color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
     cursor: grab;
     /* a long press drags the event: no text selection or callout under the finger */
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
-    /* a ring of the background: an event lying on another stands out from it */
-    box-shadow: 0 0 0 1px var(--ww-bg, light-dark(#fff, #18181b));
-    transition: box-shadow 0.15s;
     /* content can fit a short event: @container ww-event (max-height: ...) */
     container: ww-event / size;
   }
 
-  .ww-event:hover {
+  /* a ring of the background: an event lying on another stands out from it */
+  .ww-event:has(.ww-event-card) {
+    box-shadow: 0 0 0 1px var(--ww-bg, light-dark(#fff, #18181b));
+    transition: box-shadow 0.15s;
+  }
+
+  .ww-event:has(.ww-event-card):hover {
     box-shadow:
       0 0 0 1px var(--ww-bg, light-dark(#fff, #18181b)),
       0 4px 12px rgba(24, 24, 27, 0.08);
-  }
-
-  /* every part of an event across midnight, though one has the focus */
-  .ww-event[data-focused],
-  .ww-event:focus-visible {
-    outline: none;
-    border-color: var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5)));
-  }
-
-  /* The rest of the ring is inside the border, over the content. The event stays under those lying
-     on it, which may be in it whole: over them, it would hide them. */
-  .ww-event[data-focused]::after,
-  .ww-event:focus-visible::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: 7px;
-    box-shadow:
-      inset 0 0 0 1px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-      inset 0 0 0 2.5px var(--ww-bg, light-dark(#fff, #18181b));
-    pointer-events: none;
-  }
-
-  .ww-event--continued-before::after {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-  }
-
-  .ww-event--continued-after::after {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
   }
 
   /* a part of an event that continues from / into another day: flat at midnight */
   .ww-event--continued-before {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
-    border-top-style: dashed;
   }
 
   .ww-event--continued-after {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
-    border-bottom-style: dashed;
   }
 
   /* the event's own parts while its stand-ins are resized */
@@ -1403,14 +1318,73 @@
 
   .ww-event__content {
     height: 100%;
-    padding: 4px 8px;
-    box-sizing: border-box;
-    overflow: hidden;
+    border-radius: inherit;
   }
 
-  /* no room for the padding around a line (24px): the line is centred */
-  @container ww-event (max-height: 23px) {
-    .ww-event__content {
+  /*
+   * An event is a place of the calendar's, with no look of its own, and a card that fills it: the
+   * element `renderEvent` gave, or the calendar's card around its text. An element of the page's
+   * takes the calendar's look with the class `ww-event-card`.
+   */
+  .ww-event__content,
+  .ww-allday__event,
+  .ww-month__event {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  /*
+   * The focus ring of an event, also while it is dragged or stretched: over the card, whatever it
+   * is. On every part of an event across days, though one has the focus. On the timeline the event
+   * stays under those lying on it, which may be in it whole: over them, it would hide them.
+   */
+  .ww-event:focus-visible,
+  .ww-allday__event:focus-visible,
+  .ww-month__event:focus-visible {
+    outline: none;
+  }
+
+  :is(.ww-event, .ww-allday__event, .ww-month__event):is([data-focused], :focus-visible)::after,
+  .ww-allday__event--resizing::after,
+  .ww-month__event--resizing:not(.ww-month__event--blocked)::after,
+  .ww-month__event--dragging::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+      inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+    pointer-events: none;
+  }
+
+  .ww-event-card {
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 4px 8px;
+    border: 1px solid var(--ww-event-border, light-dark(#dadffb, #3b3c70));
+    border-radius: inherit;
+    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+    color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .ww-event--continued-before .ww-event-card {
+    border-top-style: dashed;
+  }
+
+  .ww-event--continued-after .ww-event-card {
+    border-bottom-style: dashed;
+  }
+
+  /* no room for the padding and the border around a line (26px): the line is centred */
+  @container ww-event (max-height: 25px) {
+    .ww-event-card {
       display: flex;
       align-items: center;
       padding-block: 0;
@@ -1419,10 +1393,98 @@
   }
 
   /* a quarter of an hour of a compact grid */
-  @container ww-event (max-height: 11px) {
-    .ww-event__content {
+  @container ww-event (max-height: 13px) {
+    .ww-event-card {
       font-size: 11px;
     }
+  }
+
+  /* a solid bar of the row of all-day events */
+  .ww-allday__event .ww-event-card {
+    padding: 0 8px;
+    border: 0;
+    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+    color: var(--ww-all-day-text, #fff);
+    line-height: var(--_ww-all-day-lane);
+    white-space: nowrap;
+  }
+
+  /* it continues from / into other days: an arrow */
+  .ww-allday__event--continued-before .ww-event-card {
+    padding-left: 17px;
+  }
+
+  .ww-allday__event--continued-after .ww-event-card {
+    padding-right: 17px;
+  }
+
+  .ww-allday__event--continued-before .ww-event-card::before,
+  .ww-allday__event--continued-after .ww-event-card::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 3px);
+    width: 5px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 0 1.5px 1.5px;
+  }
+
+  .ww-allday__event--continued-before .ww-event-card::before {
+    left: 8px;
+    transform: rotate(45deg);
+  }
+
+  .ww-allday__event--continued-after .ww-event-card::after {
+    right: 8px;
+    transform: rotate(-135deg);
+  }
+
+  /* one line of a month day: a coloured dot, then the text */
+  .ww-month__event .ww-event-card {
+    padding: 2px 8px 2px 21px;
+    border: 0;
+    background-color: transparent;
+    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+    white-space: nowrap;
+  }
+
+  .ww-month__event .ww-event-card::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - 3.5px);
+    left: 8px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ww-event-dot, var(--ww-event-text, light-dark(#3730a3, #c7d2fe)));
+  }
+
+  .ww-month__event:hover .ww-event-card {
+    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+  }
+
+  /* an event across several days: one filled bar */
+  .ww-month__event--span .ww-event-card {
+    padding-left: 8px;
+    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+    color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
+  }
+
+  /* an all-day event: a solid bar, apart from the events at a time of day */
+  .ww-month__event--all-day .ww-event-card,
+  .ww-month__event--all-day:hover .ww-event-card {
+    padding-left: 8px;
+    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+    color: var(--ww-all-day-text, #fff);
+  }
+
+  .ww-month__event--span .ww-event-card::before,
+  .ww-month__event--all-day .ww-event-card::before {
+    display: none;
+  }
+
+  .ww-month__event--all-day:has(.ww-event-card):hover {
+    box-shadow: 0 2px 8px rgba(24, 24, 27, 0.16);
   }
 
   .ww-event__resize {
@@ -1707,7 +1769,6 @@
     font-weight: 700;
   }
 
-  /* one line: coloured dot, then the event's content */
   .ww-month__event {
     position: relative;
     z-index: 1;
@@ -1715,16 +1776,9 @@
     grid-row: var(--ww-row);
     margin: 0 6px;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     box-sizing: border-box;
+    overflow: hidden;
     border-radius: 6px;
-    color: var(--ww-text, light-dark(#18181b, #f4f4f5));
-    padding: 2px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
     cursor: grab;
     /* a long press drags the event: no text selection or callout under the finger */
     -webkit-touch-callout: none;
@@ -1732,57 +1786,7 @@
     user-select: none;
   }
 
-  .ww-month__event::before {
-    content: "";
-    display: inline-block;
-    vertical-align: 1px;
-    width: 7px;
-    height: 7px;
-    margin-right: 6px;
-    border-radius: 50%;
-    background: var(--ww-event-dot, var(--ww-event-text, light-dark(#3730a3, #c7d2fe)));
-  }
-
-  .ww-month__event:hover {
-    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
-  }
-
-  /* every bar of an event across weeks, though one has the focus */
-  .ww-month__event[data-focused],
-  .ww-month__event:focus-visible {
-    outline: none;
-    box-shadow:
-      inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-      inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
-  }
-
-  /* an event across several days: one filled bar */
-  .ww-month__event--span {
-    background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
-    color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
-  }
-
-  .ww-month__event--span::before {
-    display: none;
-  }
-
   /* a bar that continues from / into another week: flat, up to the grid's edge */
-  /* an all-day event: a solid bar, apart from the events at a time of day */
-  .ww-month__event--all-day,
-  .ww-month__event--all-day:hover {
-    background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
-    color: var(--ww-all-day-text, #fff);
-  }
-
-  /* no weight, so a ring wins: the pointer is on a bar it stretches */
-  :where(.ww-month__event--all-day:hover) {
-    box-shadow: 0 2px 8px rgba(24, 24, 27, 0.16);
-  }
-
-  .ww-month__event--all-day::before {
-    display: none;
-  }
-
   .ww-month__event--continued-before {
     margin-left: 0;
     border-top-left-radius: 0;
@@ -1798,19 +1802,11 @@
   /* a drag or a resize where it would land: over the bars around, the moved event's dimmed one too */
   .ww-month__event--resizing {
     z-index: 2;
-    box-shadow:
-      inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-      inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
   }
 
   /* another event is being stretched */
   .ww-month--resizing .ww-month__event:not(.ww-month__event--resizing) {
     opacity: 0.35;
-  }
-
-  /* a bar where a drag cannot land: the dashed outline in place of the ring */
-  .ww-month__event--resizing.ww-month__event--blocked {
-    box-shadow: none;
   }
 
   /* edges that stretch the event into other days */
@@ -1832,13 +1828,7 @@
     right: 0;
   }
 
-  /* the dragged event: its ring is active; dimmed once it is drawn on another day */
-  .ww-month__event--dragging {
-    box-shadow:
-      inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-      inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
-  }
-
+  /* the dragged event, once it is drawn on another day */
   .ww-month--moving .ww-month__event--dragging {
     opacity: 0.5;
   }

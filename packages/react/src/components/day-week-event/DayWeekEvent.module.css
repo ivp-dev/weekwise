@@ -92,6 +92,21 @@
   height: 100%;
   width: 100%;
   container: ww-event / size;
+  /* the card fills it */
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.root[data-continues-before] :global(.ww-event-card) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-style: dashed;
+}
+
+.root[data-continues-after] :global(.ww-event-card) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-style: dashed;
 }
 
 .root__resizeTop,

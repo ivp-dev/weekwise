@@ -36,6 +36,7 @@ import { DragAndDropContext } from "@weekwise/dnd/react";
 import useRefWithInit from "./hooks/useRefWithInit";
 import useCalendarValue from "./hooks/useCalendarValue";
 import useNavigation from "./hooks/useNavigation";
+import { hasContent, toEventCard } from "./utils/content";
 // the toolbar only: the views come from `views`, so that a bundle has only those given
 import CalendarToolbar from "./components/calendar-toolbar";
 
@@ -70,7 +71,6 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const {
     disabled = false,
     renderEvent,
-    eventClassName,
     rowHeight: rowHeightProp,
     views: viewsProp,
     renderDateNavigator,
@@ -241,16 +241,18 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   });
 
   // without `renderEvent`, the event's key, as in @weekwise/dom
-  const renderEventKey: EventRenderer<TValue, CalendarDate> = (item, view, { allDay, occurrence }) => {
-    const key = occurrence
+  const renderEventKey: EventRenderer<TValue, CalendarDate> = (item, _view, { occurrence }) =>
+    occurrence
       ? `${occurrence.seriesKey}:${occurrence.index}`
       : String(eventKeyResolver ? eventKeyResolver(item) : (items ?? []).indexOf(item) + 1);
-    // a bar has its colors; on the timeline the content is the card
-    return view === "month" || allDay ? key : <div className={styles.root__event}>{key}</div>;
+  const drawEvent: EventRenderer<TValue, CalendarDate> = (...args) =>
+    toEventCard((renderEvent ?? renderEventKey)(...args));
+  const eventRendererRef = useCurrentRef(drawEvent);
+  const drawExternalDrop: typeof renderExternalDrop = (...args) => {
+    const content = renderExternalDrop?.(...args);
+    return hasContent(content) ? toEventCard(content) : null;
   };
-  const eventRendererRef = useCurrentRef(renderEvent ?? renderEventKey);
-  const eventClassNameRef = useCurrentRef(eventClassName);
-  const externalDropRendererRef = useCurrentRef(renderExternalDrop);
+  const externalDropRendererRef = useCurrentRef(drawExternalDrop);
 
   const rootProps = { ...restProps, ref: handleRootRef };
 
@@ -320,7 +322,6 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         heldEventKey: heldKey,
         focusedEventKey,
         eventRenderer: eventRendererRef,
-        eventClassName: eventClassNameRef,
         rowHeight,
         pointerPreviewRenderer: pointerPreviewRendererRef,
         eventDragType,
@@ -363,7 +364,6 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       heldKey,
       focusedEventKey,
       eventRendererRef,
-      eventClassNameRef,
       rowHeight,
       views,
       eventDragType,

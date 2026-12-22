@@ -67,7 +67,7 @@ import "@weekwise/react/styles.css";
     eventKeyResolver={(e) => e.id}
     eventTimeFrameResolver={(e) => ({ start: e.start, end: e.end })}
     onEventChange={move}
-    renderEvent={(event) => <div>{event.title}</div>}
+    renderEvent={(event) => event.title}
   />
 </DateLocalizationProvider>
 ```

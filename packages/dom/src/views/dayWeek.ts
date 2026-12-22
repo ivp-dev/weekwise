@@ -192,7 +192,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     const element = h(
       "div",
       {
-        class: ctx.eventClass(eventClasses(ctx.disabled ? "ww-event ww-event--disabled" : "ww-event", event), event),
+        class: eventClasses(ctx.disabled ? "ww-event ww-event--disabled" : "ww-event", event),
         role: "button",
         tabindex: 0,
         "data-key": String(event.key),
@@ -384,13 +384,11 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   /**
    * Stand-ins of an event while it is moved or resized, or of a drag from elsewhere: one per day
    * the range covers, across the full width of each day, so a range across midnight shows in
-   * every day. `render` draws the content of each, with where the range would be; `event`, when
-   * the calendar's own, adds its classes.
+   * every day. `render` draws the card of each, with where the range would be.
    */
   const createGhosts = (
     className: string,
-    render: (segment: EventSegment, preview: EventPreview<CalendarDate>) => Node | null,
-    event?: EventData
+    render: (segment: EventSegment, preview: EventPreview<CalendarDate>) => Node | null
   ) => {
     let elements: HTMLElement[] = [];
     /** The range the content shows the time of. */
@@ -415,8 +413,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         const where = getRangePreview(dateUtils, days[0], range);
         segments.forEach((segment, idx) => {
           const element = elements[idx];
-          const classes = eventClasses(`ww-event ${className}`, segment);
-          element.className = event ? ctx.eventClass(classes, event) : classes;
+          element.className = eventClasses(`ww-event ${className}`, segment);
           element.classList.toggle("ww-event--blocked", blocked);
           Object.assign(element.style, {
             top: toPercent(segment.start),
@@ -437,16 +434,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
 
   /** Stand-ins of the calendar's own `event`, its content showing where it would be. */
   const eventGhosts = (event: EventData, className: string) =>
-    createGhosts(
-      className,
-      (segment, where) =>
-        ctx.renderEventContent(event, {
-          isStart: segment.isStart,
-          isEnd: segment.isEnd,
-          allDay: false,
-          preview: where,
-        }),
-      event
+    createGhosts(className, (segment, where) =>
+      ctx.renderEventContent(event, {
+        isStart: segment.isStart,
+        isEnd: segment.isEnd,
+        allDay: false,
+        preview: where,
+      })
     );
 
   const finish = () => {

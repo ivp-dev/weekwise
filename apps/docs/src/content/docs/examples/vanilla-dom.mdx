@@ -8,7 +8,7 @@ sidebar:
 import Example from "../../../components/Example.astro";
 import DomDemo from "../../../components/DomDemo.astro";
 
-`@weekwise/dom` with `eventClassName` coloring events by category. Focus an event and press
+`@weekwise/dom` with `renderEvent` coloring events by category. Focus an event and press
 <kbd>Delete</kbd> to remove it.
 
 <Example hint="drag, resize, draw; Delete removes a focused event">
@@ -18,7 +18,12 @@ import DomDemo from "../../../components/DomDemo.astro";
 ```ts
 createCalendar(element, {
   // …
-  eventClassName: (event) => `event--${event.color}`,
+  renderEvent(event) {
+    const card = document.createElement("div");
+    card.className = `ww-event-card event--${event.color}`;
+    card.textContent = event.title;
+    return card;
+  },
   onEventDelete(event) {
     events = events.filter((e) => e.id !== event.id);
     calendar.update({ items: events });

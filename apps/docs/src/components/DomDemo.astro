@@ -25,8 +25,12 @@ const { height = 520 } = Astro.props;
       scrollable: true,
       eventKeyResolver: (event) => event.id,
       eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
-      eventClassName: (event) => `ww-dom-demo__event--${event.color}`,
-      renderEvent: (event) => event.title,
+      renderEvent: (event) => {
+        const card = document.createElement("div");
+        card.className = `ww-event-card ww-dom-demo__event--${event.color}`;
+        card.textContent = event.title;
+        return card;
+      },
       onEventChange(event, start, end) {
         events = events.map((e) => (e.id === event.id ? { ...e, start, end } : e));
         calendar.update({ items: events });

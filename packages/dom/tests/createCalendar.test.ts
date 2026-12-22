@@ -141,14 +141,28 @@ describe("rendering", () => {
     expect($(".ww-dayweek__day-header[data-today]").textContent).toContain("15");
   });
 
-  it("applies eventClassName and accepts DOM nodes from renderEvent", () => {
+  it.each(["week", "month"] as const)("takes text or a whole card from renderEvent in the %s view", (view) => {
+    const fragment = document.createDocumentFragment();
+    fragment.append("Re", document.createElement("b"));
+    const card = Object.assign(document.createElement("article"), { textContent: "own", title: "Mine" });
+    const contents: Record<string, string | Node> = { a: card, b: "text", c: fragment, d: "all day" };
     mount({
-      eventClassName: (item) => (item.kind ? `event--${item.kind}` : undefined),
-      renderEvent: (item) => Object.assign(document.createElement("strong"), { textContent: item.title }),
+      view,
+      items: ["a", "b", "c", "d"].map((id, idx) => ({
+        ...ITEMS[0],
+        id,
+        start: new Date(2024, 4, 13 + idx, 9),
+        end: new Date(2024, 4, 13 + idx, 10),
+      })),
+      eventAllDayResolver: (item) => item.id === "d",
+      renderEvent: (item) => contents[item.id] ?? "",
     });
-    expect($(".ww-event[data-key='a']").classList.contains("event--meeting")).toBe(true);
-    expect($(".ww-event[data-key='b']").className).toBe("ww-event");
-    expect($(".ww-event strong").textContent).toBe("Standup");
+    const event = (key: string) => $(`[data-ww-slot][data-key='${key}']`);
+    // an element is the card, as it is: none of the calendar's around it
+    expect(event("a").contains(card)).toBe(true);
+    expect(event("a").querySelector(".ww-event-card")).toBeNull();
+    const cards = ["b", "c", "d"].map((key) => event(key).querySelector(".ww-event-card")?.innerHTML);
+    expect(cards).toEqual(["text", "Re<b></b>", "all day"]);
   });
 
   it("does not interpret event text as HTML", () => {

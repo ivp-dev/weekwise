@@ -356,30 +356,14 @@ export function useEditableEvents(
         </button>
       );
 
-      // an all-day event: the calendar draws its bar, the content is the title alone
-      if (part.allDay) {
+      // a bar or a line of the month: the calendar's card, with the event's color
+      if (part.allDay || view === "month") {
         return (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-            {title}
-            {deleteButton}
-          </div>
-        );
-      }
-
-      if (view === "month") {
-        return (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#18181b" }}>
-            <span
-              style={{
-                flex: "none",
-                width: 8,
-                height: 8,
-                borderRadius: "50%",
-                background: color.dot,
-              }}
-            />
-            {title}
-            {deleteButton}
+          <div className="ww-event-card" style={{ "--ww-event-dot": color.dot } as CSSProperties}>
+            <div className={storyStyles.card__line}>
+              {title}
+              {deleteButton}
+            </div>
           </div>
         );
       }

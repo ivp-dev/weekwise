@@ -107,29 +107,42 @@
   white-space: nowrap;
 }
 
-/* an event on the timeline without `renderEvent` */
-.root__event {
-  height: 100%;
+/*
+ * An event is a place of the calendar's, with no look of its own, and a card that fills it: the
+ * element `renderEvent` gave, or the calendar's card around its text. An element of the page's takes
+ * the calendar's look with the class `ww-event-card`. Here as on the timeline; the bars of the month
+ * and of the row of all-day events are in their views' styles.
+ */
+:global(.ww-event-card) {
+  position: relative;
   box-sizing: border-box;
   overflow: hidden;
+  text-overflow: ellipsis;
   padding: 4px 8px;
   border: 1px solid var(--ww-event-border, light-dark(#dadffb, #3b3c70));
   border-radius: 8px;
+  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+  color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
-  color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
-  background: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
 }
 
-[data-continues-before] > * > .root__event {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+/* no room for the padding and the border around a line (26px): the line is centred */
+@container ww-event (max-height: 25px) {
+  :global(.ww-event-card) {
+    display: flex;
+    align-items: center;
+    padding-block: 0;
+    line-height: 1;
+  }
 }
 
-[data-continues-after] > * > .root__event {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+/* a quarter of an hour of a compact grid */
+@container ww-event (max-height: 13px) {
+  :global(.ww-event-card) {
+    font-size: 11px;
+  }
 }
 
 .root__body_readonly {
