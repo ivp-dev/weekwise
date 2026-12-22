@@ -15,18 +15,42 @@ export interface Slot {
   label: string;
 }
 
+/** A time that does not suit everyone, and why. */
+export interface AlternativeSlot extends Slot {
+  /**
+   * When someone is busy: the meeting itself or, with `repeat`, each of the meetings on busy time.
+   * `who` is empty where the busy time does not say whose it is.
+   */
+  conflicts: (Slot & { who: string[] })[];
+}
+
 export interface FreeSlotsResult {
   timeZone: string;
   /** Meeting-length slots, earliest first, at most `limit`. */
   slots: Slot[];
   /** Whether more slots fit than `limit` allowed. */
   truncated: boolean;
-  /** Free periods at least `duration` long, whole: a slot may start anywhere inside one. */
+  /**
+   * Free periods at least `duration` long, whole: a slot may start anywhere inside one. Empty with
+   * `repeat`: these are the free periods of one week.
+   */
   windows: Slot[];
+  /**
+   * When there are no slots: the times with the fewest meetings on busy time, then with the fewest
+   * people busy, at most MAX_ALTERNATIVES.
+   */
+  alternatives: AlternativeSlot[];
+  /** With `repeat`: how a meeting in one of the slots repeats, as the RRULE of iCalendar. */
+  rrule?: string;
 }
+
+/** Most times offered when none suits everyone. */
+export const MAX_ALTERNATIVES = 5;
 
 /** `[start, end)` in epoch milliseconds. */
 type Interval = [number, number];
+
+const DAY = 86_400_000;
 
 /** Sorts and joins intervals that overlap or touch. */
 function mergeIntervals(intervals: Interval[]): Interval[] {
@@ -96,35 +120,96 @@ function alignToStep<TDate>(adapter: DateAdapter<TDate>, millis: number, step: n
   return aligned;
 }
 
+/** Whether merged, sorted intervals take any of `[start, end)`. */
+function overlaps(intervals: Interval[], start: number, end: number): boolean {
+  // the first interval that ends after the start
+  let low = 0;
+  let high = intervals.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (intervals[middle][1] > start) high = middle;
+    else low = middle + 1;
+  }
+  return low < intervals.length && intervals[low][0] < end;
+}
+
+/**
+ * Moves a time by whole days on the wall clock. Many times of a day are moved, a slot each: where
+ * neither day has a change of the clocks they all move by as much, worked out once.
+ */
+function createDayShift<TDate>(adapter: DateAdapter<TDate>, days: number): (millis: number) => number {
+  if (days === 0) return (millis) => millis;
+  let from: Interval = [0, 0];
+  let shift: number | undefined;
+  return (millis) => {
+    if (millis < from[0] || millis >= from[1]) {
+      const day = adapter.getStartOfDay(adapter.fromMillis(millis));
+      const [start, end, movedStart, movedEnd] = [0, 1, days, days + 1].map((count) =>
+        adapter.toMillis(adapter.getStartOfDay(adapter.addDays(day, count)))
+      );
+      from = [start, end];
+      shift = end - start === DAY && movedEnd - movedStart === DAY ? movedStart - start : undefined;
+    }
+    return shift === undefined ? adapter.toMillis(adapter.addDays(adapter.fromMillis(millis), days)) : millis + shift;
+  };
+}
+
+/** Busy time by whose it is; under `undefined`, the busy time that does not say. */
+type BusyByPerson = Map<string | undefined, Interval[]>;
+
+function assertRange(range: Interval, isRepeated: boolean): void {
+  if (range[1] <= range[0]) throw new AgentToolError("range.end must be later than range.start.");
+  const days = isRepeated ? INPUT_LIMITS.repeatRangeDays : INPUT_LIMITS.rangeDays;
+  if (range[1] - range[0] <= days * DAY) return;
+  throw new AgentToolError(
+    isRepeated
+      ? `range is longer than ${days} days: with \`repeat\` it is where the first meeting may be.`
+      : `range is longer than ${days} days: search a shorter period.`
+  );
+}
+
 /**
  * Free time for a meeting of `duration` minutes in `range`, around everyone's `busy` time
- * (plus `buffer` minutes on each side), within `workingHours` when given. Days, working hours
- * and wall-clock inputs are read in the adapter's time zone.
+ * (plus `buffer` minutes on each side), within `workingHours` when given. With `repeat` the slots
+ * are free at each of its meetings. Days, working hours and wall-clock inputs are read in the
+ * adapter's time zone.
  */
 export function findFreeSlots<TDate>(adapter: DateAdapter<TDate>, input: FindFreeSlotsInput): FreeSlotsResult {
   const options = parseInput(findFreeSlotsInput, input);
-  const { duration, step, limit } = options;
+  const { step, limit, repeat } = options;
+  const duration = options.duration * 60_000;
   const toMillis = (value: string, field: string) => adapter.toMillis(parseIso(adapter, value, field));
 
   const range: Interval = [toMillis(options.range.start, "range.start"), toMillis(options.range.end, "range.end")];
-  if (range[1] <= range[0]) throw new AgentToolError("range.end must be later than range.start.");
-  if (range[1] - range[0] > INPUT_LIMITS.rangeDays * 86_400_000)
-    throw new AgentToolError(`range is longer than ${INPUT_LIMITS.rangeDays} days: search a shorter period.`);
+  assertRange(range, repeat !== undefined);
+  /** Days from the first meeting to each of them. */
+  const meetingDays = Array.from({ length: repeat?.count ?? 1 }, (_, idx) => idx * 7 * (repeat?.everyWeeks ?? 1));
+  const lastDay = meetingDays.at(-1) ?? 0;
 
   const buffer = options.buffer * 60_000;
-  // a recurring busy period counts by its occurrences in the range, and the buffers around it
-  const searched: Interval = [range[0] - buffer, range[1] + buffer];
+  // a recurring busy period counts by its occurrences in the range, and the buffers around it; the
+  // last meetings are a day of 25 hours away at most
+  const searched: Interval = [range[0] - buffer, range[1] + buffer + (lastDay > 0 ? (lastDay + 1) * DAY : 0)];
   const budget = { left: MAX_OCCURRENCES };
-  const busy = mergeIntervals(
-    options.busy.flatMap((item, index) =>
-      expandEventTimes(adapter, item, `busy[${index}]`, searched, budget).map((times): Interval => {
-        const start = adapter.toMillis(times.start);
-        const end = adapter.toMillis(times.end);
-        if (end < start) throw new AgentToolError(`busy[${index}]: end is earlier than start.`);
-        return [start - buffer, end + buffer];
-      })
-    )
-  );
+  const busyByPerson: BusyByPerson = new Map();
+  options.busy.forEach((item, index) => {
+    const times = expandEventTimes(adapter, item, `busy[${index}]`, searched, budget).map((time): Interval => {
+      const start = adapter.toMillis(time.start);
+      const end = adapter.toMillis(time.end);
+      if (end < start) throw new AgentToolError(`busy[${index}]: end is earlier than start.`);
+      return [start - buffer, end + buffer];
+    });
+    for (const person of item.who?.length ? new Set(item.who) : [undefined]) {
+      const own = busyByPerson.get(person);
+      if (own) own.push(...times);
+      else busyByPerson.set(person, [...times]);
+    }
+  });
+  if (busyByPerson.size > INPUT_LIMITS.people + 1) {
+    throw new AgentToolError(`busy names more than ${INPUT_LIMITS.people} people in \`who\`: check fewer.`);
+  }
+  for (const [person, intervals] of busyByPerson) busyByPerson.set(person, mergeIntervals(intervals));
+  const busy = mergeIntervals([...busyByPerson.values()].flat());
 
   const toSlot = ([start, end]: Interval): Slot => {
     const from = adapter.fromMillis(start);
@@ -136,24 +221,80 @@ export function findFreeSlots<TDate>(adapter: DateAdapter<TDate>, input: FindFre
     };
   };
 
-  const windows = getWorkingWindows(adapter, range, options.workingHours)
-    .flatMap((window) => subtract(window, busy))
-    .filter(([start, end]) => end - start >= duration * 60_000);
-
-  const slots: Interval[] = [];
-  let truncated = false;
-  for (const [start, end] of windows) {
-    let slotStart = alignToStep(adapter, start, step);
-    while (adapter.toMillis(adapter.addMinutes(adapter.fromMillis(slotStart), duration)) <= end) {
-      if (slots.length === limit) {
-        truncated = true;
-        break;
-      }
-      slots.push([slotStart, adapter.toMillis(adapter.addMinutes(adapter.fromMillis(slotStart), duration))]);
-      slotStart = adapter.toMillis(adapter.addMinutes(adapter.fromMillis(slotStart), step));
-    }
-    if (truncated) break;
+  /** The starts of the slots inside a window, at the steps of the clock. */
+  function* startsIn([start, end]: Interval) {
+    for (let millis = alignToStep(adapter, start, step); millis + duration <= end; millis += step * 60_000)
+      yield millis;
   }
 
-  return { timeZone: getTimeZone(adapter), slots: slots.map(toSlot), truncated, windows: windows.map(toSlot) };
+  const meetings = meetingDays.map((days) => createDayShift(adapter, days));
+  const working = getWorkingWindows(adapter, range, options.workingHours);
+  const windows = working.flatMap((window) => subtract(window, busy)).filter(([start, end]) => end - start >= duration);
+
+  const findSlots = (): { slots: Interval[]; truncated: boolean } => {
+    const slots: Interval[] = [];
+    for (const window of windows) {
+      for (const start of startsIn(window)) {
+        const isFree = meetings.every((shift, idx) => {
+          if (idx === 0) return true; // the window is
+          const own = shift(start);
+          return !overlaps(busy, own, own + duration);
+        });
+        if (!isFree) continue;
+        if (slots.length === limit) return { slots, truncated: true };
+        slots.push([start, start + duration]);
+      }
+    }
+    return { slots, truncated: false };
+  };
+
+  /** The times to offer when none suits everyone. */
+  const findAlternatives = (): AlternativeSlot[] => {
+    type Candidate = { start: number; conflicts: { start: number; who: string[] }[]; people: number };
+    const best: Candidate[] = [];
+    const isBetter = (a: Candidate, b: Candidate) =>
+      a.conflicts.length < b.conflicts.length || (a.conflicts.length === b.conflicts.length && a.people < b.people);
+    const people = [...busyByPerson].flatMap(([name, intervals]) => (name === undefined ? [] : [{ name, intervals }]));
+    const everyone = busyByPerson.get(undefined) ?? [];
+
+    for (const start of working.flatMap((window) => [...startsIn(window)])) {
+      const candidate: Candidate = { start, conflicts: [], people: 0 };
+      let lost = 0;
+      for (const shift of meetings) {
+        const own = shift(start);
+        if (!overlaps(busy, own, own + duration)) continue;
+        const names = people
+          .filter(({ intervals }) => overlaps(intervals, own, own + duration))
+          .map(({ name }) => name);
+        if (overlaps(everyone, own, own + duration)) lost++;
+        candidate.conflicts.push({ start: own, who: names });
+        candidate.people += names.length;
+      }
+      // busy time of no one in particular is everyone's: there is no meeting to offer
+      if (lost === meetings.length) continue;
+      const place = best.findIndex((other) => isBetter(candidate, other));
+      if (place >= 0) best.splice(place, 0, candidate);
+      else best.push(candidate);
+      if (best.length > MAX_ALTERNATIVES) best.pop();
+    }
+    return best.map(({ start, conflicts }) => ({
+      ...toSlot([start, start + duration]),
+      conflicts: conflicts.map((conflict) => ({
+        ...toSlot([conflict.start, conflict.start + duration]),
+        who: conflict.who,
+      })),
+    }));
+  };
+
+  const { slots, truncated } = findSlots();
+  return {
+    timeZone: getTimeZone(adapter),
+    slots: slots.map(toSlot),
+    truncated,
+    windows: repeat ? [] : windows.map(toSlot),
+    alternatives: slots.length > 0 ? [] : findAlternatives(),
+    ...(repeat && {
+      rrule: `FREQ=WEEKLY;${repeat.everyWeeks > 1 ? `INTERVAL=${repeat.everyWeeks};` : ""}COUNT=${repeat.count}`,
+    }),
+  };
 }
