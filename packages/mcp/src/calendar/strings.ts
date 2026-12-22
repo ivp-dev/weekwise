@@ -25,6 +25,8 @@ export interface ViewStrings {
   chosenAt: (time: string) => string;
   /** A month day's busy time: "busy 10:00–11:30". */
   busyAt: (range: string) => string;
+  /** A month day's busy time of several people: "busy: Anna, Ben". */
+  busyPeople: (names: string) => string;
   /** A month day that is busy all day. */
   busyAllDay: string;
 }
@@ -52,6 +54,7 @@ const english: ViewStrings = {
   proposals: plural("en", { one: "option", other: "options" }),
   chosenAt: (time) => `chosen ${time}`,
   busyAt: (range) => `busy ${range}`,
+  busyPeople: (names) => `busy: ${names}`,
   busyAllDay: "busy all day",
 };
 
@@ -74,6 +77,7 @@ const strings: Record<string, ViewStrings> = {
     proposals: plural("ru", { one: "вариант", few: "варианта", many: "вариантов", other: "варианта" }),
     chosenAt: (time) => `выбрано ${time}`,
     busyAt: (range) => `занято ${range}`,
+    busyPeople: (names) => `заняты: ${names}`,
     busyAllDay: "занят весь день",
   },
   uk: {
@@ -93,6 +97,7 @@ const strings: Record<string, ViewStrings> = {
     proposals: plural("uk", { one: "варіант", few: "варіанти", many: "варіантів", other: "варіанта" }),
     chosenAt: (time) => `вибрано ${time}`,
     busyAt: (range) => `зайнято ${range}`,
+    busyPeople: (names) => `зайняті: ${names}`,
     busyAllDay: "зайнятий весь день",
   },
   de: {
@@ -113,6 +118,7 @@ const strings: Record<string, ViewStrings> = {
     proposals: plural("de", { one: "Vorschlag", other: "Vorschläge" }),
     chosenAt: (time) => `gewählt ${time}`,
     busyAt: (range) => `belegt ${range}`,
+    busyPeople: (names) => `belegt: ${names}`,
     busyAllDay: "ganztägig belegt",
   },
   fr: {
@@ -133,6 +139,7 @@ const strings: Record<string, ViewStrings> = {
     proposals: plural("fr", { one: "créneau", other: "créneaux" }),
     chosenAt: (time) => `choisi ${time}`,
     busyAt: (range) => `occupé ${range}`,
+    busyPeople: (names) => `occupés : ${names}`,
     busyAllDay: "occupé toute la journée",
   },
   es: {
@@ -152,6 +159,7 @@ const strings: Record<string, ViewStrings> = {
     proposals: plural("es", { one: "propuesta", other: "propuestas" }),
     chosenAt: (time) => `elegida ${time}`,
     busyAt: (range) => `ocupado ${range}`,
+    busyPeople: (names) => `ocupados: ${names}`,
     busyAllDay: "ocupado todo el día",
   },
 };

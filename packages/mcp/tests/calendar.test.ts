@@ -210,6 +210,73 @@ describe("show_calendar", () => {
     );
   });
 
+  describe("with several people, some days or nothing to pick", () => {
+    const call = async (args: Record<string, unknown>) => {
+      const client = await connect();
+      return client.callTool({ name: "show_calendar", arguments: args });
+    };
+    const at = (from: string, to: string) => ({ start: `2026-12-08T${from}`, end: `2026-12-08T${to}` });
+
+    it("opens the day with a column for each person the events name", async () => {
+      const events = [
+        { title: "Planning", ...at("10:00", "12:00"), who: ["Anna", "Ben"] },
+        { title: "Standup", ...at("09:00", "09:15") },
+        { title: "Call", ...at("14:00", "15:00"), who: ["Clara"] },
+      ];
+      const { structuredContent } = await call({ events });
+      expect(structuredContent).toMatchObject({
+        view: "day",
+        people: ["Anna", "Ben", "Clara"],
+        events: [{ who: ["Anna", "Ben"] }, {}, { who: ["Clara"] }],
+      });
+
+      // the people asked for, in their order, and the events of no one else
+      const some = await call({ events, people: ["Ben", "Dora"], view: "week" });
+      expect(some.structuredContent).toMatchObject({ view: "week", people: ["Ben", "Dora"] });
+      expect((some.structuredContent as { events: unknown[] }).events).toEqual([
+        expect.objectContaining({ title: "Planning", who: ["Ben"] }),
+        expect.not.objectContaining({ who: expect.anything() }),
+      ]);
+    });
+
+    it("shows some days in a row, without the days off", async () => {
+      const { structuredContent } = await call({ date: "2026-12-10", days: 3, hideDaysOff: true });
+      expect(structuredContent).toMatchObject({
+        view: "week",
+        days: 3,
+        workingDays: [1, 2, 3, 4, 5],
+        hiddenDays: [0, 6],
+      });
+    });
+
+    it("only shows the events, and tells that no message follows", async () => {
+      const result = await call({ pick: "none", view: "agenda", date: "2026-12-08" });
+      expect(result.structuredContent).toMatchObject({ pick: "none", view: "agenda" });
+      expect(JSON.stringify(result.content)).toContain("no message follows");
+    });
+
+    it("tells the model what does not go together", async () => {
+      const errors: [Record<string, unknown>, RegExp][] = [
+        [{ pick: "none", proposals: [at("10:00", "11:00")] }, /leave out `proposals`/],
+        [{ view: "agenda" }, /"agenda" shows only with `pick/],
+        [{ view: "day", days: 3 }, /days are shown in the view/],
+        [
+          { hideDaysOff: true, proposals: [{ start: "2026-12-12T10:00", end: "2026-12-12T11:00" }] },
+          /proposals\[0\] starts on a day `hideDaysOff` hides/,
+        ],
+        [
+          { events: Array.from({ length: 13 }, (_, idx) => ({ ...at("10:00", "11:00"), who: [`Person ${idx}`] })) },
+          /13 people/,
+        ],
+      ];
+      for (const [args, message] of errors) {
+        const result = await call(args);
+        expect(result.isError).toBe(true);
+        expect((result.content as { text: string }[])[0]?.text).toMatch(message);
+      }
+    });
+  });
+
   it("tells the model what is wrong with the input", async () => {
     const client = await connect();
     const result = await client.callTool({

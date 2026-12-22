@@ -177,6 +177,20 @@ body {
   font-weight: 600;
 }
 
+/* what an event to look at is: first, on its own line */
+.wwa-event-title {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.wwa-event-title ~ .wwa-event-range {
+  font-weight: 400;
+}
+
 /* the busy time's title, or how long a proposed time lasts: on its own line */
 .wwa-event-detail {
   flex-basis: 100%;
@@ -260,6 +274,20 @@ body {
   --ww-all-day-bg: var(--wwa-accent);
   --ww-all-day-text: var(--wwa-accent-text);
   border-style: solid;
+}
+
+/* not a calendar out of use: one to look at */
+.wwa-calendar--shown .ww-calendar__body {
+  opacity: 1;
+}
+
+/* an event to look at, where nothing is picked */
+.wwa-event-shown {
+  --ww-event-bg: var(--wwa-candidate-bg);
+  --ww-event-border: var(--wwa-candidate-border);
+  --ww-event-text: var(--wwa-candidate-text);
+  --ww-all-day-bg: var(--wwa-candidate-bg);
+  --ww-all-day-text: var(--wwa-candidate-text);
 }
 
 /* proposed days: bars in the row above the hours and in the month, dashed until chosen */

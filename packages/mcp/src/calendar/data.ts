@@ -7,11 +7,17 @@ export interface CalendarViewData {
   locale: string;
   /**
    * What the user picks: a time on the hours, or whole days (e.g. for an offsite), as bars in
-   * the row above the hours and in the month.
+   * the row above the hours and in the month; "none" to look at the events only.
    */
-  pick: "time" | "days";
-  /** The view first shown; the month only when days are picked. */
-  view: "day" | "week" | "month";
+  pick: "time" | "days" | "none";
+  /** The view first shown; the month only when no time is picked, the agenda when nothing is. */
+  view: "day" | "week" | "month" | "agenda";
+  /** Days in a row the week view shows, from `date`; a whole week without it. */
+  days?: number;
+  /** Days of the week left out: 0 = Sunday … 6 = Saturday. */
+  hiddenDays?: number[];
+  /** People and rooms whose events the day view shows side by side, a column each. */
+  people?: string[];
   /** Day to show, "YYYY-MM-DD"; the week view shows the week around it. */
   date: string;
   /** Minutes the times snap to when the user moves, resizes or draws them. */
@@ -34,6 +40,8 @@ export interface CalendarViewData {
     allDay: boolean;
     rrule?: string;
     exclude?: string[];
+    /** Whose event it is, of `people`; everyone's without it. */
+    who?: string[];
   }[];
   /**
    * Times the agent proposes, or days when `pick` is "days" (from midnight to midnight); the

@@ -308,3 +308,72 @@ test.describe("picking days", () => {
     ]);
   });
 });
+
+test.describe("several people", () => {
+  test("shows them side by side, and a proposed time in the column of each", async ({ page }) => {
+    await page.goto("/?people");
+    const view = page.frameLocator("iframe");
+    for (const name of ["Anna", "Ben", "Clara"]) await expect(view.getByText(name, { exact: true })).toBeVisible();
+    // Anna's and Ben's; the standup is everyone's
+    await expect(view.locator(".ww-event .wwa-busy", { hasText: "Planning" })).toHaveCount(2);
+    await expect(view.locator(".ww-event .wwa-busy", { hasText: "09:00–09:30" })).toHaveCount(3);
+    const chosen = view.locator(".ww-event .wwa-selected");
+    await expect(chosen).toHaveCount(3);
+    await expect(view.locator(".wwa-warning")).toHaveText(" · overlaps Client call (Ben)");
+
+    // moved in one column, two hours earlier, it moves in each
+    const planning = await view.locator(".ww-event", { hasText: "Planning" }).first().boundingBox();
+    if (!planning) throw new Error("The planning meeting is not visible.");
+    await drag(page, chosen.first(), -planning.height);
+    await expect(view.locator(".wwa-choice")).toHaveText("Tue 8 December · 12:00–13:00 · 1 hr");
+    await expect(chosen).toHaveCount(3);
+  });
+
+  test("tells who is busy on a month day", async ({ page }) => {
+    await page.goto("/?people");
+    const view = page.frameLocator("iframe");
+    await view.getByRole("button", { name: "Month" }).click();
+    const day = (n: number) => view.getByRole("button", { name: `${n} December 2026`, exact: true });
+    await expect(day(8)).toContainText("busy: Anna, Ben, Clara");
+    await expect(day(11)).toContainText("busy: Anna");
+    await expect(day(11)).not.toContainText("Ben");
+  });
+
+  test("shows three days in a row without the weekend", async ({ page }) => {
+    await page.goto("/?people&days");
+    const view = page.frameLocator("iframe");
+    await expect(view.getByRole("button", { name: "3 days" })).toHaveAttribute("aria-pressed", "true");
+    await expect(view.locator(".ww-dayweek__drawer")).toHaveCount(3);
+    await expect(view.locator(".ww-toolbar")).toContainText("10 – 14 Dec 2026");
+    await expect(view.locator(".ww-event .wwa-busy")).toContainText("Review (Anna)");
+  });
+});
+
+test.describe("nothing to pick", () => {
+  test("shows the events from the hours asked for, and nothing to confirm", async ({ page }) => {
+    await page.goto("/?pick=none");
+    const view = page.frameLocator("iframe");
+    await expect(view.getByRole("button", { name: "Confirm" })).toHaveCount(0);
+    await expect(view.locator(".wwa-hint")).toHaveText("Europe/Berlin");
+    await expect(view.locator(".ww-event", { hasText: "Standup" })).toBeInViewport();
+    // before those hours, not left out
+    await expect(view.locator(".ww-event", { hasText: "Run" })).toHaveCount(1);
+    await expect(view.locator(".ww-event", { hasText: "Run" })).not.toBeInViewport();
+
+    // the events stay where they are
+    const planning = view.locator(".ww-event", { hasText: "Planning" });
+    const before = await planning.boundingBox();
+    await drag(page, planning, 60);
+    expect(await planning.boundingBox()).toEqual(before);
+  });
+
+  test("lists the week, and opens a day of it", async ({ page }) => {
+    await page.goto("/?pick=none&view=agenda");
+    const view = page.frameLocator("iframe");
+    await expect(view.locator(".ww-agenda__event")).toHaveCount(8);
+    await expect(view.locator(".ww-agenda__event", { hasText: "Run" })).toContainText("06:30");
+    await view.getByRole("button", { name: /^8 Tue/ }).click();
+    await expect(view.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(view.locator(".ww-event", { hasText: "Standup" })).toBeInViewport();
+  });
+});

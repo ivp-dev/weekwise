@@ -6,8 +6,8 @@ weekwise [date adapter](https://weekwise.dev/guides/date-adapters/).
 
 | Tool | |
 | --- | --- |
-| `find_free_slots` | Times a meeting of a given length fits around everyone's busy time, optionally within working hours. |
-| `detect_conflicts` | Every pair of events that overlap, with the overlapping period. |
+| `find_free_slots` | Times a meeting of a given length fits around everyone's busy time, optionally within working hours. For a recurring meeting, times free every week; with no time for everyone, the best ones and who is busy. |
+| `detect_conflicts` | Every pair of events that overlap, with the overlapping period. Events of different people do not conflict. |
 | `resolve_datetime` | An exact ISO date-time from the parts of a request: a date or now, `+2 weeks`, the next Friday, at 15:00. |
 
 Every result has ISO 8601 times with the offset of the time zone (`2026-12-11T15:00:00+01:00`)
@@ -80,3 +80,32 @@ Google Calendar and Outlook store it, and `exclude`, the starts of cancelled occ
 `find_free_slots` and `detect_conflicts` count each occurrence in the range they check;
 `detect_conflicts` takes a `range` for that, or checks the period of the events that do not
 recur. RRULE parts the tools cannot read, such as `BYHOUR`, are an error that names them.
+
+## Several people
+
+Say whose time an event takes in `who`: names of people, rooms or equipment, spelled the same way in
+every event. `detect_conflicts` then pairs only events with someone in common, and tells who. An event
+without `who` may be anyone's: it conflicts with every other.
+
+When no time suits everyone, `find_free_slots` returns `alternatives`: the times the fewest are busy at,
+with who is.
+
+```ts
+findFreeSlots(adapter, {
+  range: { start: "2026-12-07T09:00", end: "2026-12-07T11:00" },
+  duration: 60,
+  step: 60,
+  busy: [
+    { start: "2026-12-07T09:00", end: "2026-12-07T11:00", who: ["Anna"] },
+    { start: "2026-12-07T09:00", end: "2026-12-07T10:00", who: ["Ben"] },
+  ],
+}).alternatives[0];
+// → { start: "2026-12-07T10:00:00+01:00", …, conflicts: [{ start: "2026-12-07T10:00:00+01:00", …, who: ["Anna"] }] }
+```
+
+## A meeting every week
+
+With `repeat: { count: 8 }` the slots are free at each of the eight weekly meetings, `everyWeeks: 2` for
+every other week. `range` is where the first may be, up to 35 days, and `busy` the busy time of all the weeks. The
+result has the `rrule` to create the event with. When no time is free every week, the `alternatives` are those
+with the fewest meetings on busy time; `conflicts` lists which.

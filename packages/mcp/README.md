@@ -62,10 +62,10 @@ A model can also pass `timeZone` and `locale` in each call.
 
 | Tool | |
 | --- | --- |
-| `find_free_slots` | Times a meeting fits around everyone's busy time, optionally within working hours. |
-| `detect_conflicts` | Every pair of overlapping events, with the overlap. |
+| `find_free_slots` | Times a meeting fits around everyone's busy time, optionally within working hours. For a recurring meeting, times free every week; with no time for everyone, the best ones and who is busy. |
+| `detect_conflicts` | Every pair of overlapping events, with the overlap. Events of different people do not conflict. |
 | `resolve_datetime` | An exact ISO date-time from a relative or partial date. |
-| `show_calendar` | An interactive calendar in the conversation, where the user picks a time or days. |
+| `show_calendar` | An interactive calendar in the conversation, where the user picks a time or days, or looks at their events. |
 
 All are read-only and work offline: no calendar account is connected. The assistant passes
 in the events it already has, e.g. from a calendar connector.
@@ -94,6 +94,13 @@ in:
 
 > I choose Wed 9 December – Thu 10 December (all day: 2026-12-09 – 2026-12-11, the end exclusive; 2 days, Europe/Berlin).
 
+With the events of several people or rooms, named in `who`, the day view has a column for each, so the
+user sees who is free when; a proposed time is in every column, and the warning tells whose event it
+overlaps.
+
+To answer "what is on my calendar this week?" the assistant passes `pick: "none"`: the calendar only shows the
+events, in every view and as a list, the agenda, with nothing to confirm and no message after.
+
 Clients that declare their capabilities without MCP Apps are not offered `show_calendar` at all,
 so the model proposes the times in text instead of waiting for a choice the user cannot make. Over
 HTTP with the 2026-07-28 protocol every request carries the capabilities; with the 2025 protocol a
@@ -102,12 +109,15 @@ offered to every client.
 
 | Input | |
 | --- | --- |
-| `events` | The user's events in the period, shown as busy time that cannot be moved. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. A recurring one is its first occurrence with `rrule` and `exclude`: it shows in every week the user opens. |
+| `events` | The user's events in the period, shown as busy time that cannot be moved. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. A recurring one is its first occurrence with `rrule` and `exclude`: it shows in every week the user opens. `who` names the people or rooms it is of. |
+| `people` | The people or rooms the day view shows side by side, in this order; defaults to those the events name. |
 | `proposals` | Times the assistant proposes, or days (`allDay: true`); the first starts selected. |
-| `pick` | `"time"`, or `"days"` for whole days; defaults to what the proposals are. |
+| `pick` | `"time"`, `"days"` for whole days, or `"none"` to only show the events; defaults to what the proposals are. |
 | `title` | Heading above the calendar. |
-| `view`, `date` | `"week"` (default) or `"day"`, and `"month"` when days are picked, around a `"YYYY-MM-DD"` day. |
-| `hours` | Visible hours, `{ from: 7, to: 21 }` by default: times stay within them. |
+| `view`, `date` | `"week"` or `"day"`, `"month"` when no time is picked, and `"agenda"` with `pick: "none"`, around a `"YYYY-MM-DD"` day. Defaults to the day with several people, else the week. |
+| `days` | Days in a row from `date` in place of the week, 2 to 14. |
+| `hideDaysOff` | Leaves the days that are not in `workingDays` out, Monday–Friday by default. |
+| `hours` | Visible hours, `{ from: 7, to: 21 }` by default: times stay within them. With `pick: "none"` the day opens at them. |
 | `workingDays` | Days the user can pick, `0` = Sunday … `6` = Saturday; the others are disabled. |
 | `timeStep` | Minutes the times snap to, 15 by default. |
 | `timeZone`, `locale` | The zone of the times and the language of the calendar. |
