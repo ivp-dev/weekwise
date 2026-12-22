@@ -109,6 +109,12 @@ export function createCalendarBase<TValue, TDate = Date>(
   const dnd = options.dragAndDrop ?? createDragAndDropApi({ input: "pointer", touchDelay: TOUCH_HOLD_DELAY });
   // the type of this calendar's own events: another calendar on the store takes them from elsewhere
   const eventDragType = createEventDragType();
+  // one of its events is moved, wherever in the calendar: the others are dimmed
+  const unmarkMoving = dnd.subscribe(({ draggable }) => {
+    const [items] = draggable.dragTargets.values();
+    const isOwn = items?.some((item) => item[eventDragType] !== undefined) ?? false;
+    root.classList.toggle("ww-calendar--moving", draggable.isDragging && isOwn);
+  });
 
   // Layout for the container's width: compact in a widget, narrow on a phone.
   let size: CalendarSize = "regular";
@@ -510,6 +516,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       if (destroyed) return;
       destroyed = true;
       dnd.getState().cancelDrag();
+      unmarkMoving();
       sizeWatcher.disconnect();
       toolbarWatcher?.disconnect();
       eventNavigator.disconnect();

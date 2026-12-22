@@ -35,6 +35,8 @@ export type MonthViewEventProps = HTMLAttributes<HTMLDivElement> & {
   isAnyResizing?: boolean;
   /** The event is dragged, by this bar or another of its bars: its ring is active. */
   isDragging?: boolean;
+  /** Another event is being resized or moved: that one stands out. */
+  isDimmed?: boolean;
 };
 
 /**
@@ -59,6 +61,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
     isResizeSource = false,
     isAnyResizing = false,
     isDragging = false,
+    isDimmed = false,
     children,
     ...rootProps
   } = props;
@@ -153,7 +156,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
         [styles.root__event_continuesAfter]: !eventData.isEnd,
         [styles.root__event_isDragging]: isDragging,
         [styles.root__event_isResizeSource]: isResizeSource,
-        [styles.root__event_isDimmed]: isAnyResizing && !isResizeSource,
+        [styles.root__event_isDimmed]: isDimmed,
         [styles.root__event_isDisabled]: disabled,
       })}
     >

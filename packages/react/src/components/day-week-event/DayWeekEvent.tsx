@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
@@ -10,6 +10,7 @@ import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekDrawerContext } from "../../contexts/DayWeekDrawerContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
 import useCanResizeEvent from "../../hooks/useCanResizeEvent";
+import useDraggedEventKey from "../../hooks/useDraggedEventKey";
 import useEventShortcuts from "../../hooks/useEventShortcuts";
 import useMoveTransform, { type MoveTransform, type MoveTransformModifier } from "../../hooks/useMoveTransform";
 import useRect from "../../hooks/useRect";
@@ -35,7 +36,7 @@ export type DayWeekEventTransformContext = "bottom" | "top" | "overlay";
 export default function DayWeekEvent(props: DayWeekEventProps) {
   const { eventData, dayIndex, children, ...rootProps } = props;
 
-  const { eventMap, eventDragItems, eventDragType, focusedEventKey, ...options } = useCalendarContext();
+  const { eventMap, eventDragItems, focusedEventKey, ...options } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { timeStep, disabled, hideMinMaxTime, hourMin, hourMax } = options;
   // the timeline starts at `hourMin` when the hours outside the time frame are hidden
@@ -51,15 +52,12 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const canResize = useCanResizeEvent(eventMap.get(eventData.key) ?? eventData) && !disabled;
   const shortcuts = useEventShortcuts(eventData.key);
 
-  const { attributes, isDragging, draggedPayload, overElement, overData, register, setOverlayTransform } =
-    useDragAndDrop(({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
+  const { attributes, isDragging, overElement, overData, register, setOverlayTransform } = useDragAndDrop(
+    ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
       const isDragging = isActive(rootRef.current);
       const [overElement, overData] = isDragging ? ([...droppable.dropTargets].pop() ?? [null, null]) : [null, null];
-      // the calendar's own event being dragged, by whichever of its parts
-      const items = draggable.isDragging ? [...draggable.dragTargets.values()].shift() : undefined;
 
       return {
-        draggedPayload: items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType] ?? null,
         attributes: draggable.attributes,
         overElement,
         overData,
@@ -67,12 +65,11 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         register: registerDragSource,
         setOverlayTransform: setTransform,
       };
-    });
-  // every part of a dragged event across midnight looks dragged, not only the one picked up
-  const isDraggedEvent = useMemo(
-    () => draggedPayload !== null && (JSON.parse(draggedPayload) as DayWeekDragItem).key === eventData.key,
-    [draggedPayload, eventData.key]
+    }
   );
+  // every part of a dragged event across midnight looks dragged, not only the one picked up
+  const draggedKey = useDraggedEventKey();
+  const isDraggedEvent = draggedKey === eventData.key;
 
   const activeDrawerRect = useRect(isDragging ? overElement : null);
 
@@ -224,7 +221,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const rootClassName = cx(rootProps.className, styles.root, {
     [styles.root_isDragging]: isDragginOverlay || isDraggedEvent,
     [styles.root_isResizeSource]: isResizeSource,
-    [styles.root_isDimmed]: resizing !== null && !isResizeSource,
+    [styles.root_isDimmed]: (resizing !== null && !isResizeSource) || (draggedKey !== undefined && !isDraggedEvent),
     [styles.root_isDisabled]: disabled,
   });
 

@@ -544,7 +544,7 @@
   box-shadow: 0 6px 16px rgba(24, 24, 27, 0.28);
 }
 
-/* another event is being stretched */
+/* another event is being stretched or moved */
 .root__allDayEvent_isDimmed {
   opacity: 0.35;
 }

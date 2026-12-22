@@ -30,8 +30,10 @@ export type AllDayEventProps = {
   resize: MonthResizeActions;
   /** Some event is being resized: no bar is draggable meanwhile. */
   isAnyResizing: boolean;
-  /** This one is: it stands out, the others are dimmed. */
+  /** This one is. */
   isResizing: boolean;
+  /** Another event is being resized or moved: that one stands out. */
+  isDimmed: boolean;
   /** Drawn where a dragged event would go, not the event itself. */
   isPreview?: boolean;
   /** The page's classes for the event. */
@@ -44,7 +46,7 @@ export type AllDayEventProps = {
  * into other days, or onto the timeline, where it becomes an hour from the row it is dropped on.
  */
 export default function AllDayEvent(props: AllDayEventProps) {
-  const { bar, days, resize, isAnyResizing, isResizing, isPreview = false, className, children } = props;
+  const { bar, days, resize, isAnyResizing, isResizing, isDimmed, isPreview = false, className, children } = props;
   const shortcuts = useEventShortcuts(bar.key);
 
   const { disabled, timeStep, preventOutBoundsChanges, eventDragItems, focusedEventKey } = useCalendarContext();
@@ -186,7 +188,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
         [styles.root__allDayEvent_continuesAfter]: !bar.isEnd,
         [styles.root__allDayEvent_isDragging]: isDragging && overTimeline,
         [styles.root__allDayEvent_isResizing]: isResizing,
-        [styles.root__allDayEvent_isDimmed]: isAnyResizing && !isResizing,
+        [styles.root__allDayEvent_isDimmed]: isDimmed,
         [styles.root__allDayEvent_isPreview]: isPreview,
         [styles.root__allDayEvent_isDisabled]: disabled,
       })}
