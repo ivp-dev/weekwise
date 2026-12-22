@@ -1,31 +1,21 @@
 import { useState, type RefObject } from "react";
 
-import { getCalendarSize, type CalendarSize } from "@weekwise/core";
+import { watchCalendarSize, type CalendarSize, type IsOwnPart } from "@weekwise/core";
 
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
-import useResizeObserver from "./useResizeObserver";
+import useEventCallback from "./useEventCallback";
+import useLayoutWatcher from "./useLayoutWatcher";
 
 /**
- * Layout for the width of `ref`'s element, kept up to date as it is resized. `regular` on
- * the server and until the element is measured.
+ * Layout for the width of `ref`'s element that is the calendar's own, kept up to date as it is
+ * resized: its width less the page's columns in it (children not `isOwn`, see `getCalendarWidth`),
+ * which may come and go, and change their width with their content (another language, say).
+ * `regular` on the server and until the element is measured.
  */
-export default function useCalendarSize(ref: RefObject<HTMLElement | null>): CalendarSize {
+export default function useCalendarSize(ref: RefObject<HTMLElement | null>, isOwn: IsOwnPart): CalendarSize {
   const [size, setSize] = useState<CalendarSize>("regular");
+  const isOwnLatest = useEventCallback(isOwn);
 
-  const observer = useResizeObserver(([entry]) => {
-    if (!entry) return;
-    const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
-    setSize(getCalendarSize(width));
-  });
-
-  useIsomorphicLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return undefined;
-    // before the first paint, so the regular layout does not flash
-    setSize(getCalendarSize(element.getBoundingClientRect().width));
-    observer?.observe(element);
-    return () => observer?.unobserve(element);
-  }, [observer, ref]);
+  useLayoutWatcher(ref, (element, schedule) => watchCalendarSize(element, isOwnLatest, setSize, schedule));
 
   return size;
 }

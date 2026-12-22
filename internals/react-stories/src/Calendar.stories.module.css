@@ -78,3 +78,21 @@
     font-size: 11px;
   }
 }
+
+/* the Responsive story's container: the page's sidebar gives way in a small one */
+.responsiveFrame {
+  container-type: inline-size;
+}
+
+.responsiveSidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+@container (max-width: 640px) {
+  .responsiveSidebar {
+    display: none;
+  }
+}

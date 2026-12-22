@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
-import { useEventCallback } from "../../hooks";
+import { useEventCallback, useTabsFit } from "../../hooks";
 import { cx } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -28,6 +28,10 @@ export default function CalendarToolbar({
 
   const rootProps = props;
 
+  // The tabs give way to the view list where they do not fit in the line, whatever the layout
+  // size: how wide they and the heading are depends on the language and the period.
+  const { fit: tabsFit, toolbarRef, tabsRef, selectRef } = useTabsFit();
+
   const viewTabProps = (tab: CalendarView): ButtonHTMLAttributes<HTMLButtonElement> => ({
     type: "button",
     ["aria-selected"]: view === tab,
@@ -44,7 +48,11 @@ export default function CalendarToolbar({
   };
 
   return (
-    <div {...rootProps} className={cx(rootProps.className, styles.root)}>
+    <div
+      {...rootProps}
+      ref={toolbarRef}
+      className={cx(rootProps.className, styles.root, { [styles.root_isTabsCollapsed]: !tabsFit })}
+    >
       {renderDateNavigator()}
 
       <div className={styles.root__navigationPane} role="group">
@@ -56,14 +64,14 @@ export default function CalendarToolbar({
       {/* a single view needs no switch */}
       {views.length > 1 && (
         <>
-          <div className={styles.root__viewList}>
+          <div ref={tabsRef} className={styles.root__viewList}>
             {views.map((tab) => (
               <button key={tab} {...viewTabProps(tab)} />
             ))}
           </div>
 
-          {/* in place of the tabs in a narrow calendar */}
-          <div className={styles.root__viewSelect}>
+          {/* in place of the tabs in a narrow calendar, or where they do not fit */}
+          <div ref={selectRef} className={styles.root__viewSelect}>
             <ViewSelect />
           </div>
         </>

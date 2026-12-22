@@ -141,13 +141,18 @@ after the reset:
 ## Small containers
 
 The calendar adapts to the width of its container, not of the window, so it fits a widget or a
-side panel as well as a phone:
+side panel as well as a phone. A column of the page's in the calendar's element (the date picker of
+`renderDateNavigator`, say) is left out, with its margins, whatever its width: it may change with
+its content, in another language for one.
 
 | Width | Layout |
 | --- | --- |
 | over 900px | Regular |
 | 521–900px | Compact: a lower toolbar and day header, 44px hours, no lines between time steps |
 | up to 520px | Narrow: also 40px hours, and the view tabs become a list |
+
+At any width, the view tabs also become a list where they do not fit in the toolbar's line beside
+the heading and the navigation buttons: how wide those are depends on the language and the period.
 
 In a scrollable timeline, buttons at the top and bottom of each day point to the events out of
 view and scroll to them. The React calendar marks the layout with `data-ww-size="compact"` or

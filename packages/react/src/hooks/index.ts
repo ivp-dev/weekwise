@@ -5,6 +5,7 @@ export { default as useDocumentCursor, type DocumentCursor } from "./useDocument
 export { default as useEventCallback } from "./useEventCallback";
 export { default as useGlobalListeners } from "./useGlobalListeners";
 export { default as useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
+export { default as useLayoutWatcher } from "./useLayoutWatcher";
 export { default as useItemsLayout, type ItemsLayout } from "./useItemsLayout";
 export { default as useMergedRefs } from "./useMergedRefs";
 export { default as useMove } from "./useMove";
@@ -15,3 +16,4 @@ export { useScrollBarSize } from "./useScrollBarSize";
 export { default as useStateRef } from "./useStateRef";
 export { default as useTimeInterval } from "./useTimeInterval";
 export { default as useToday } from "./useToday";
+export { default as useTabsFit } from "./useTabsFit";

@@ -28,3 +28,6 @@ export { default as getWindow } from "./getWindow";
 export * from "./getOwnerDocument";
 export * from "./isScrollable";
 export { default as alignNumberToNearestMultiple } from "./alignNumberToNearestMultiple";
+export * from "./layoutBox";
+export { default as LayoutWatcher } from "./LayoutWatcher";
+export type { LayoutWatcherOptions, MeasureScheduler } from "./LayoutWatcher";
