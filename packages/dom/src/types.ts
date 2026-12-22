@@ -222,6 +222,12 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   viewValue?: TDate;
   /** First day of the week. Defaults to the adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
+  /**
+   * Days of the week the week and month views leave out, e.g. `[0, 6]` for weekends (0 is Sunday),
+   * and the arrows of the day view go over. An event across them keeps its length. To show the days but take
+   * no events on them, use `getIsDayDisabled`.
+   */
+  hiddenDays?: readonly WeekDay[];
   /** Visible hour range. When set, changes are constrained to the range. */
   timeFrame?: { hourMin?: number; hourMax?: number };
   /**

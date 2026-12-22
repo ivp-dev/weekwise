@@ -74,6 +74,14 @@ export function occurrenceTimes(item: Event, part: EventPart): { start: Date; en
   return { start, end: new Date(start.getTime() + item.end.getTime() - item.start.getTime()) };
 }
 
+/** Around a weekend, Friday to Monday: an event and a trip across it, a night and a day of it. */
+export const weekendEvents: Event[] = [
+  { id: "w1", title: "Review", start: new Date(2024, 4, 17, 10), end: new Date(2024, 4, 17, 11), color: "blue" },
+  { id: "w2", title: "Trip", start: new Date(2024, 4, 17), end: new Date(2024, 4, 21), color: "violet", allDay: true },
+  { id: "w3", title: "Migration", start: new Date(2024, 4, 17, 13), end: new Date(2024, 4, 20, 8), color: "amber" },
+  { id: "w4", title: "Hike", start: new Date(2024, 4, 18, 10), end: new Date(2024, 4, 18, 14), color: "green" },
+];
+
 export const resources: CalendarResource[] = [
   { id: "anna", title: "Anna" },
   { id: "boris", title: "Boris" },

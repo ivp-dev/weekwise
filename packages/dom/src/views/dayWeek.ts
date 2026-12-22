@@ -78,7 +78,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const rows = buildTimeRows(dateUtils, timeStep, bounds, preventOutBoundsChanges);
   const totalMinutes = rows.length * 60;
   const pxPerMinute = hourHeight / 60;
-  const days = getVisibleDays(dateUtils, ctx.view, ctx.viewValue);
+  const days = getVisibleDays(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek, ctx.shownDays);
   const { columns: timeline, resourceOrder } = ctx;
   const groups = arrangeEventsByDay(ctx.eventMap, dateUtils, totalMinutes, days, bounds, timeline);
   const todayIndex = days.findIndex((day) => dateUtils.isToday(day));

@@ -19,5 +19,6 @@ export { default as useResizeObserver } from "./useResizeObserver";
 export { useScrollBarSize } from "./useScrollBarSize";
 export { default as useStateRef } from "./useStateRef";
 export { default as useTimeInterval } from "./useTimeInterval";
+export { default as useTimelineColumns } from "./useTimelineColumns";
 export { default as useToday } from "./useToday";
 export { default as useTabsFit } from "./useTabsFit";

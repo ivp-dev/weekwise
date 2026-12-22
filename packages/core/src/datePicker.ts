@@ -11,6 +11,7 @@ import type { DateAdapter, WeekDay } from "./DateAdapter";
 import { type CalendarView, getMonthGrid, isInViewPeriod, normalizeViewValue } from "./calendar";
 import { formatMonthYear } from "./dates";
 import { intlFormat } from "./internal";
+import type { ShownDays } from "./shownDays";
 import type { CalendarMessages } from "./messages";
 
 /** What one page of the picker shows: the days of a month, the months of a year or a run of years. */
@@ -53,6 +54,8 @@ export interface DatePickerContext<TDate> {
   /** The day the user last picked, if the calendar keeps one. */
   selectedDate?: TDate;
   startWeek: WeekDay;
+  /** The days the calendar shows. The picker has them all; it marks those of the period. */
+  shown?: ShownDays;
 }
 
 /** Where the picker is: the level, its page and the cell with the keyboard focus. */
@@ -91,7 +94,7 @@ export interface DatePickerModel<TDate> {
   canZoomOut: boolean;
   /** Level the title zooms out to, for its accessible name. */
   parentLevel: DatePickerLevel | null;
-  /** Hovering a day marks its whole week (week view). */
+  /** Hovering a day marks its whole week (week view of a whole week). */
   isWeekPick: boolean;
   /** Short weekday names over the days; empty at the other levels. */
   weekdays: string[];
@@ -124,14 +127,17 @@ export function getDatePickerAnchor<TDate>(ctx: DatePickerContext<TDate>): TDate
   if (selectedDate !== undefined && isInPeriod(ctx, selectedDate)) return selectedDate;
   const today = dateUtils.getToday();
   if (isInPeriod(ctx, today)) return today;
-  const start = normalizeViewValue(dateUtils, view, ctx.viewValue, ctx.startWeek);
-  return view === "week" ? dateUtils.addDays(dateUtils.getStartOfDay(start), 3) : start;
+  const start = normalizeViewValue(dateUtils, view, ctx.viewValue, ctx.startWeek, ctx.shown);
+  return view === "week" && ctx.shown?.count === undefined
+    ? dateUtils.addDays(dateUtils.getStartOfDay(start), 3)
+    : start;
 }
 
 /** Whether `date` is in the period the calendar shows; a view value need not be its period's first day. */
 function isInPeriod<TDate>(ctx: DatePickerContext<TDate>, date: TDate): boolean {
-  const { dateUtils, view, viewValue, startWeek } = ctx;
-  return isInViewPeriod(dateUtils, view, normalizeViewValue(dateUtils, view, viewValue, startWeek), date);
+  const { dateUtils, view, viewValue, startWeek, shown } = ctx;
+  const start = normalizeViewValue(dateUtils, view, viewValue, startWeek, shown);
+  return isInViewPeriod(dateUtils, view, start, date, shown);
 }
 
 function stateAt<TDate>(dateUtils: DateAdapter<TDate>, level: DatePickerLevel, focused: TDate): DatePickerState<TDate> {
@@ -289,7 +295,8 @@ export function getDatePickerModel<TDate>(
   const today = dateUtils.getToday();
   const anchor = getDatePickerAnchor(ctx);
   const year = intlFormat(dateUtils, { year: "numeric" });
-  const isWeekPick = level === "days" && view === "week";
+  // a pick is of the whole week, but where some days are shown in a row: they begin at the day picked
+  const isWeekPick = level === "days" && view === "week" && ctx.shown?.count === undefined;
 
   const cell = (
     date: TDate,
@@ -315,16 +322,18 @@ export function getDatePickerModel<TDate>(
 
   if (level === "days") {
     const fullDate = intlFormat(dateUtils, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const days = getMonthGrid(dateUtils, page, startWeek).map((date, idx) => {
-      // only the day and week views open at the days: a day, or a week row as one band
-      const isSelected = (view === "day" || view === "week") && isInPeriod(ctx, date);
+    const grid = getMonthGrid(dateUtils, page, startWeek);
+    // only the day and week views open at the days: a day, or the days of the week view as a band
+    const selected = grid.map((date) => (view === "day" || view === "week") && isInPeriod(ctx, date));
+    const days = grid.map((date, idx) => {
+      const isSelected = selected[idx];
       return cell(date, String(dateUtils.getMonthDay(date)), fullDate.format(toMillis(date)), {
         isToday: isSameDay(date, today),
         isSelected,
         isOutside: !isSameMonth(date, page),
         isFocused: isSameDay(date, focused),
-        isRangeStart: isSelected && (view === "day" || idx % 7 === 0),
-        isRangeEnd: isSelected && (view === "day" || idx % 7 === 6),
+        isRangeStart: isSelected && (idx % 7 === 0 || !selected[idx - 1]),
+        isRangeEnd: isSelected && (idx % 7 === 6 || !selected[idx + 1]),
       });
     });
     return {

@@ -7,6 +7,7 @@ import type { DateAdapter } from "./DateAdapter";
 import type { CalendarView, EventData, EventMap } from "./calendar";
 import { toDayMinutes } from "./dates";
 import { DAY_MINUTES } from "./internal";
+import { ALL_DAYS, isDayShown, type ShownDays } from "./shownDays";
 
 export type ResourceKey = string | number;
 
@@ -60,22 +61,27 @@ export function getResourceOrder(
 /**
  * The columns of the timeline of `days`: a day each or, with an `order`, a resource's day each.
  * Events in these days that belong to none of the resources get a column of their own, the last.
+ * A hidden day has none: `days` have it, for an event across it to keep its place.
  */
 export function getTimelineColumns<TDate>(
   dateUtils: DateAdapter<TDate>,
   days: readonly TDate[],
   order?: ResourceOrder,
   resources: readonly CalendarResource[] = [],
-  eventMap?: EventMap<unknown, TDate>
+  eventMap?: EventMap<unknown, TDate>,
+  shown: ShownDays = ALL_DAYS
 ): TimelineColumn<TDate>[] {
   const toColumn = (dayIndex: number, resource: ColumnResource): TimelineColumn<TDate> => ({
     // by its place, not its date: a column stays the same one as the period changes
-    key: `${dateUtils.getWeekDay(days[dayIndex])}${resource === undefined ? "" : resource === null ? "/" : `/${typeof resource}:${resource}`}`,
+    key: `${dateUtils.getWeekDay(days[dayIndex])}${dayIndex < 7 ? "" : `+${Math.floor(dayIndex / 7)}`}${resource === undefined ? "" : resource === null ? "/" : `/${typeof resource}:${resource}`}`,
     date: days[dayIndex],
     dayIndex,
     resource,
   });
-  const indexes = days.map((_, idx) => idx);
+  // a day alone is shown, though hidden among others: the user has opened it
+  const indexes = days
+    .map((_, idx) => idx)
+    .filter((idx) => days.length === 1 || isDayShown(dateUtils, days[idx], shown));
   if (!order || resources.length === 0) return indexes.map((idx) => toColumn(idx, undefined));
 
   const ids: (ResourceKey | null)[] = resources.map(({ id }) => id);
@@ -83,7 +89,8 @@ export function getTimelineColumns<TDate>(
   const isShownOfNone = (event: EventData<unknown, TDate>) => {
     if (event.resources?.some((id) => known.has(id))) return false;
     const start = toDayMinutes(dateUtils, days[0], event.date);
-    return start < days.length * DAY_MINUTES && start + Math.max(event.duration, 1) > 0;
+    const end = start + Math.max(event.duration, 1);
+    return indexes.some((idx) => start < (idx + 1) * DAY_MINUTES && end > idx * DAY_MINUTES);
   };
   if (eventMap && days.length > 0 && [...eventMap.values()].some(isShownOfNone)) ids.push(null);
 

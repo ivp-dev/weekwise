@@ -41,6 +41,8 @@ export function createDatePickerPanel({ compact = false, onPick }: DatePickerOpt
         dateUtils.toMillis(next.viewValue),
         dateUtils.toMillis(next.selectedDate),
         next.startWeek,
+        next.shownDays.count,
+        next.shownDays.hidden,
         messages.previousMonth,
       ].join();
       const today = dateUtils.toMillis(dateUtils.getToday());
@@ -62,6 +64,7 @@ export function createDatePickerPanel({ compact = false, onPick }: DatePickerOpt
           selectedDate: next.selectedDate,
           // at the view's level: days for the day and week views, months, years
           startWeek: next.startWeek,
+          shown: next.shownDays,
         },
         messages,
         focus

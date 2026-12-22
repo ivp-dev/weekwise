@@ -142,7 +142,7 @@ export default function MonthViewEvent(props: MonthViewEventProps) {
       data-continues-before={eventData.isStart ? undefined : ""}
       data-continues-after={eventData.isEnd ? undefined : ""}
       // hidden while the view shows the new range
-      {...(isResizeSource ? null : { [EVENT_SLOT_ATTRIBUTE]: getMonthSlot(firstDayIndex, eventData) })}
+      {...(isResizeSource ? null : { [EVENT_SLOT_ATTRIBUTE]: getMonthSlot(firstDayIndex, eventData, weekDays.length) })}
       data-all-day={eventData.allDay ? "" : undefined}
       onPointerDown={handlePointerDown}
       role="button"

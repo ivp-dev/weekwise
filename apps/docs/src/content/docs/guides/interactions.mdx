@@ -63,7 +63,8 @@ The arrows with <kbd>Alt</kbd> move the focused event, and with <kbd>Alt</kbd> +
 | <kbd>↑</kbd> <kbd>↓</kbd> | a `timeStep` | a week | nothing |
 
 Each press calls `onEventChange`, under the same limits as a drag. A move goes over the days and
-hours that take no events: with weekends disabled, an event of Friday goes on to Monday.
+hours that take no events: with weekends disabled or [hidden](/guides/days/), an event of Friday goes
+on to Monday.
 
 Once `items` have the change, the event keeps the focus, the calendar shows the period it moved to
 (`onChangeViewValue`), and screen readers hear its new time, written by `pointerPreviewFormat`.

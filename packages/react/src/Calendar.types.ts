@@ -20,6 +20,7 @@ import type {
   ResourceOrder,
   TimelineColumn,
   ViewsOption,
+  ShownDays,
   WeekDay,
   WeekwiseEventDragData,
 } from "@weekwise/core";
@@ -154,6 +155,12 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     defaultViewValue?: TDate;
     /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
     startWeek?: WeekDay;
+    /**
+     * Days of the week the week and month views leave out, e.g. `[0, 6]` for weekends (0 is
+     * Sunday), and the arrows of the day view go over. An event across them keeps its length. To
+     * show the days but take no events on them, use `getIsDayDisabled`.
+     */
+    hiddenDays?: readonly WeekDay[];
     items?: TValue[];
     scrollable?: boolean;
     getIsDayDisabled?: (date: TDate) => boolean;
@@ -269,6 +276,10 @@ export type CalendarState<TValue> = {
   /** Layout for the width of the calendar's container. */
   size: CalendarSize;
   startWeek: WeekDay;
+  /** The days shown: the ones hidden, and how many in a row in the week view. */
+  shownDays: ShownDays;
+  /** The days of the day and week views from the first to the last, the hidden ones between them too. */
+  days: CalendarDate[];
   /** What events belong to (`resources`). */
   resources: readonly CalendarResource[];
   /** The order of the columns of resources; undefined in a view with one column a day. */
@@ -381,6 +392,8 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "scrollable"
   | "size"
   | "startWeek"
+  | "shownDays"
+  | "days"
   | "onEventCreate"
   | "onEventChange"
   | "onEventDelete"
@@ -418,6 +431,7 @@ export interface UseCalendarValueParams<TDate = CalendarDate> {
   defaultViewValue?: TDate;
   dateUtils: DateUtils<TDate>;
   startWeek: WeekDay;
+  shownDays?: ShownDays;
   onChangeView?: (view: CalendarView) => void;
   onChangeViewValue?: (viewValue: TDate, view: CalendarView) => void;
 }
@@ -429,5 +443,6 @@ export interface UseNavigationParams<TDate = CalendarDate> {
   /** The day the user last picked, moved by each step; the view value when out of its period. */
   selectedDate?: TDate;
   startWeek: WeekDay;
+  shownDays?: ShownDays;
   changeViewValue: (newValue: TDate, currentView: CalendarView) => void;
 }

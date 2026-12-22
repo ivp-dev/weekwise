@@ -12,6 +12,7 @@ import {
   getMonthLaneCount,
   getEventTimeFrameFromInfo,
   getMonthGrid,
+  splitIntoWeeks,
   getMonthNewEventInfo,
   getDayKey,
   getDayTarget,
@@ -69,8 +70,10 @@ function barClass(base: string, bar: MonthBar): string {
  */
 export function renderMonthView(ctx: ViewContext): HTMLElement {
   const { dateUtils } = ctx;
-  const days = getMonthGrid(dateUtils, ctx.viewValue, ctx.startWeek);
-  const weekDays = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
+  const days = getMonthGrid(dateUtils, ctx.viewValue, ctx.startWeek, ctx.shownDays);
+  const weekDays = splitIntoWeeks(days);
+  // fewer than 7 with some hidden
+  const weekLength = weekDays[0].length;
 
   // with a time frame, as on the timeline: no past day, and an event's start and end in the frame
   const { canStartOn, fits } = createMonthPlacement(ctx);
@@ -104,7 +107,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       "div",
       {
         class: "ww-month__day",
-        style: { "--ww-column": (idx % 7) + 1 },
+        style: { "--ww-column": (idx % weekLength) + 1 },
         "data-index": idx,
         "data-outside": !dateUtils.isSameMonth(day, ctx.viewValue),
         "data-today": dateUtils.isToday(day),
@@ -119,7 +122,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     )
   );
 
-  const weeks = weekDays.map((_, week) => h("div", { class: "ww-month__week" }, cells.slice(week * 7, week * 7 + 7)));
+  const weeks = splitIntoWeeks(cells).map((week) => h("div", { class: "ww-month__week" }, week));
 
   // lanes that fit into a week row: a short calendar shows more "+N more" instead of cut bars
   let lanes = MAX_LANES;
@@ -164,6 +167,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     drawn = { eventMap, resizingKey };
     root.classList.toggle("ww-month--resizing", resizingKey !== undefined);
     root.style.setProperty("--ww-month-lanes", String(lanes));
+    root.style.setProperty("--_ww-week-length", String(weekLength));
     weeks.forEach((week, weekIndex) => {
       week.querySelectorAll<HTMLElement>(":scope > .ww-month__event, :scope > .ww-month__more").forEach((element) => {
         if (element !== held) {
@@ -214,7 +218,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
               role: "button",
               tabindex: 0,
               "data-key": String(bar.key),
-              [EVENT_SLOT_ATTRIBUTE]: getMonthSlot(weekIndex * 7, bar),
+              [EVENT_SLOT_ATTRIBUTE]: getMonthSlot(weekIndex * weekLength, bar, weekLength),
               "data-all-day": bar.allDay,
             },
             ctx.renderEventContent(bar, {
@@ -283,7 +287,9 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     h(
       "div",
       { class: "ww-month__head" },
-      getWeekdayNames(dateUtils, ctx.startWeek).map((name) => h("div", { class: "ww-month__weekday" }, name))
+      getWeekdayNames(dateUtils, ctx.startWeek, ctx.shownDays).map((name) =>
+        h("div", { class: "ww-month__weekday" }, name)
+      )
     ),
     body
   );

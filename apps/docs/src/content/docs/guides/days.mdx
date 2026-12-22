@@ -1,0 +1,59 @@
+---
+title: Days shown
+description: Three days in place of the week, a working week without its weekend.
+sidebar:
+  order: 8
+---
+
+import Example from "../../../components/Example.astro";
+import Demo from "../../../components/Demo.astro";
+
+The week view shows seven days. Two options make it show others: some days in a row in place of
+the week, and days of the week left out.
+
+<Example hint="Change the number of days, hide the weekends, and drag the trip across them">
+  <Demo name="days" />
+</Example>
+
+## Some days in a row
+
+`days` of the week view shows as many days in a row, e.g. three on a phone, where seven columns are
+too narrow to read:
+
+```tsx
+<Calendar {...props} views={{ week: { days: 3 } }} />
+```
+
+They begin at any day: at today to start with, or at the one picked in the date picker. The arrows
+go by as many days. The view is still `"week"`, and its tab says how many days it shows, "3 days",
+in the calendar's language. To name it otherwise, give your own `week` in `messages`.
+
+To follow the width of the calendar, change the option with it: the selected day stays in sight.
+
+## Hidden days
+
+`hiddenDays` leaves days of the week out: `0` is Sunday, `6` is Saturday.
+
+```tsx
+<Calendar {...props} hiddenDays={[0, 6]} />
+```
+
+```ts
+createCalendar(element, { ...options, hiddenDays: [0, 6] }); // the DOM package
+```
+
+| View | With hidden days |
+| --- | --- |
+| Week | has no columns for them; with `days: 3`, Friday is followed by Monday and Tuesday |
+| Month | has no columns for them |
+| Day | the arrows go over them; one picked in the date picker or opened by "Today" is shown |
+| Year | shows every day |
+
+Hidden days are still there. An event from Friday to Monday keeps its length, and is drawn on both
+sides of the weekend: in the row of all-day events and in the month, as one bar. An event of Friday
+stretched into Monday covers the weekend too. An event on hidden days alone is not shown. With
+<kbd>Alt</kbd> and an arrow, an event of Friday goes on to Monday.
+
+To show the days but take no events on them, use
+[`getIsDayDisabled`](/examples/working-hours/) in place of `hiddenDays`. With both for the same days,
+an event cannot be stretched or moved across them.

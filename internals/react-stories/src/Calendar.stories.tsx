@@ -64,6 +64,7 @@ import {
   recurringEvents,
   resources,
   resourceEvents,
+  weekendEvents,
   type SeriesScope,
   formatTime,
   occurrenceTimes,
@@ -145,6 +146,43 @@ export const Resources = () => {
         eventResourceResolver={(event) => event.resources}
         eventAllDayResolver={(event) => event.allDay ?? false}
         views={{ day: { resources: true }, week: { resources: byResource ? "byResource" : "byDay" } }}
+      />
+    </Demo>
+  );
+};
+
+/**
+ * The days shown: a few in a row in place of the week, from any day, and the weekends hidden. The
+ * trip and the migration go from Friday to Monday, whether the weekend between them is shown or not.
+ */
+export const Days = () => {
+  const [days, setDays] = useState(3);
+  const [isWeekendHidden, setIsWeekendHidden] = useState(false);
+  return (
+    <Demo>
+      <div style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 12, fontSize: 14 }}>
+        <label>
+          Days{" "}
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Days">
+            <option value={0}>Week</option>
+            {[1, 2, 3, 4, 7, 14].map((count) => (
+              <option key={count}>{count}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={isWeekendHidden} onChange={(e) => setIsWeekendHidden(e.target.checked)} />
+          Hide weekends
+        </label>
+      </div>
+      <EditableCalendar
+        scrollable
+        style={{ height: "calc(100vh - 72px)", minHeight: 480 }}
+        defaultViewValue={new Date(2024, 4, 17)}
+        initialEvents={weekendEvents}
+        eventAllDayResolver={(event) => event.allDay ?? false}
+        hiddenDays={isWeekendHidden ? [0, 6] : undefined}
+        views={{ week: { days: days || undefined } }}
       />
     </Demo>
   );

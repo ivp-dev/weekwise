@@ -22,6 +22,7 @@ import {
   type EventLimits,
   type EventMap,
   type TimelineColumn,
+  type ShownDays,
   type WeekDay,
 } from "@weekwise/core";
 
@@ -39,6 +40,7 @@ interface UseKeyboardEditingParams {
   view: CalendarView;
   viewValue: CalendarDate;
   startWeek: WeekDay;
+  shownDays: ShownDays;
   /** The columns of the timeline: in a day split into resources, a move sideways is to the next one. */
   columns: readonly TimelineColumn<CalendarDate>[];
   resources: readonly CalendarResource[] | undefined;
@@ -64,7 +66,7 @@ function findCards(root: HTMLElement, key: EventKey): HTMLElement[] {
  * focus on it and gives its new time to announce.
  */
 export default function useKeyboardEditing(params: UseKeyboardEditingParams) {
-  const { rootRef, dateUtils, eventMap, limits, timeStep, view, viewValue, startWeek } = params;
+  const { rootRef, dateUtils, eventMap, limits, timeStep, view, viewValue, startWeek, shownDays } = params;
   const { columns, resources, onEventChange, changeViewValue, formatTime, showFocus } = params;
   const messages = useMessages();
 
@@ -88,7 +90,7 @@ export default function useKeyboardEditing(params: UseKeyboardEditingParams) {
       formatEventResources(event.resources, columns, resources, messages.noResource);
     // an array: `formatTime` may give an element of the page's
     setAnnouncement(names ? [`${names}, `, <Fragment key="time">{time}</Fragment>] : time);
-    if (!isEventInRange(dateUtils, event, getViewRange(dateUtils, view, viewValue, startWeek))) {
+    if (!isEventInRange(dateUtils, event, getViewRange(dateUtils, view, viewValue, startWeek, shownDays))) {
       changeViewValue(event.date, view);
     }
   });
@@ -128,7 +130,9 @@ export default function useKeyboardEditing(params: UseKeyboardEditingParams) {
 
   const handleEventKey = useEventCallback((key: EventKey, e: KeyboardEvent, resource?: ColumnResource): boolean => {
     const event = eventMap.get(key);
-    const change = event && getEventKeyChange(dateUtils, event, e, { ...limits, view, timeStep, columns, resource });
+    const change =
+      event &&
+      getEventKeyChange(dateUtils, event, e, { ...limits, view, timeStep, columns, resource, shown: shownDays });
     if (change === undefined) return false;
     // also where the event cannot go: Alt and the left arrow is the browser's "Back"
     e.preventDefault();

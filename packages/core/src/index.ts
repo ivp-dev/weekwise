@@ -11,6 +11,7 @@ export * from "./datePicker";
 export * from "./messages";
 export * from "./theme";
 export * from "./scroll";
+export * from "./shownDays";
 export * from "./size";
 export * from "./tabs";
 export * from "./drag";

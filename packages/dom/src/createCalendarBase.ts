@@ -10,6 +10,7 @@ import {
   getResourceAttribute,
   getResourceOrder,
   getTimelineColumns,
+  getShownDays,
   getVisibleDays,
   getViewRange,
   isEventInRange,
@@ -206,8 +207,13 @@ export function createCalendarBase<TValue, TDate = Date>(
     return options.startWeek ?? options.adapter.weekStartsOn;
   }
 
+  /** The days shown: `hiddenDays`, and the `days` of the week view. */
+  function shownDays() {
+    return getShownDays(options.hiddenDays, options.views.week?.options.days);
+  }
+
   function normalize(targetView: CalendarView, date?: CalendarDate) {
-    return normalizeViewValue(options.adapter, targetView, date, startWeek());
+    return normalizeViewValue(options.adapter, targetView, date, startWeek(), shownDays());
   }
 
   function changeEvent(key: EventKey, date: CalendarDate, info: EventChangeInfo) {
@@ -229,7 +235,7 @@ export function createCalendarBase<TValue, TDate = Date>(
 
   function setView(nextView: CalendarView) {
     if (destroyed || nextView === view || !names.includes(nextView)) return;
-    viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek(), selectedDate);
+    viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek(), selectedDate, shownDays());
     view = nextView;
     options.onChangeView?.(view);
     options.onChangeViewValue?.(viewValue, view);
@@ -258,7 +264,7 @@ export function createCalendarBase<TValue, TDate = Date>(
 
   /** Moves by one view step, or to today (`direction` 0): the selected day moves with it. */
   function navigate(direction: -1 | 0 | 1) {
-    setViewValue(getNavigationDay(options.adapter, view, viewValue, selectedDate, direction));
+    setViewValue(getNavigationDay(options.adapter, view, viewValue, selectedDate, direction, shownDays()));
   }
 
   function render() {
@@ -278,9 +284,16 @@ export function createCalendarBase<TValue, TDate = Date>(
     );
     const bounds = { hourMin, hourMax, hideMinMaxTime };
 
+    const shown = shownDays();
     // the occurrences of recurring events in the dates shown
     const buildEvents = () =>
-      buildEventMap(options.items, options, dateUtils, bounds, getViewRange(dateUtils, view, viewValue, startWeek()));
+      buildEventMap(
+        options.items,
+        options,
+        dateUtils,
+        bounds,
+        getViewRange(dateUtils, view, viewValue, startWeek(), shown)
+      );
     eventMap = buildEvents();
     // an event moved by the keyboard: once `items` have the change, the calendar shows its new dates
     let moved = pending ? eventMap.get(pending.key) : undefined;
@@ -289,7 +302,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     const isResourceMoved = moved && pending && !shallowEqual(moved.resources, pending.resources);
     if (moved) {
       pending = null;
-      if (!isEventInRange(dateUtils, moved, getViewRange(dateUtils, view, viewValue, startWeek()))) {
+      if (!isEventInRange(dateUtils, moved, getViewRange(dateUtils, view, viewValue, startWeek(), shown))) {
         selectedDate = moved.date;
         viewValue = normalize(view, moved.date);
         isPeriodChanged = true;
@@ -302,9 +315,10 @@ export function createCalendarBase<TValue, TDate = Date>(
       { day: views.day?.options, week: views.week?.options },
       options.resources
     );
+    const days = getVisibleDays(dateUtils, view, viewValue, startWeek(), shown);
     const columns =
       view === "day" || view === "week"
-        ? getTimelineColumns(dateUtils, getVisibleDays(dateUtils, view, viewValue), resourceOrder, resources, eventMap)
+        ? getTimelineColumns(dateUtils, days, resourceOrder, resources, eventMap, shown)
         : [];
     const active = document.activeElement;
     const focusedKey =
@@ -328,6 +342,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       viewValue,
       selectedDate,
       startWeek: startWeek(),
+      shownDays: shown,
       messages: resolveMessages(dateUtils.locale, options.messages),
       timeStep,
       size,
@@ -404,7 +419,7 @@ export function createCalendarBase<TValue, TDate = Date>(
         const { view, timeStep } = ctx;
         const change =
           event &&
-          getEventKeyChange(dateUtils, event, e, { ...getEventLimits(ctx), view, timeStep, columns, resource });
+          getEventKeyChange(dateUtils, event, e, { ...getEventLimits(ctx), view, timeStep, columns, resource, shown });
         if (change === undefined) return false;
         // also where the event cannot go: Alt and the left arrow is the browser's "Back"
         e.preventDefault();
@@ -530,6 +545,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     update(partial) {
       if (destroyed) return;
       const previousStartWeek = startWeek();
+      const previousDays = shownDays();
       const previousAdapter = options.adapter;
       options = { ...options, ...partial };
       // another adapter (e.g. another time zone): keep the day the user saw
@@ -543,10 +559,19 @@ export function createCalendarBase<TValue, TDate = Date>(
       if (partial.viewValue !== undefined) {
         selectedDate = partial.viewValue;
         viewValue = normalize(nextView, partial.viewValue);
-      } else if (nextView !== view || startWeek() !== previousStartWeek) {
+      } else if (nextView !== view || startWeek() !== previousStartWeek || shownDays() !== previousDays) {
         // anchor on the selected day, else today / mid-week: under a new first day of the
         // week (e.g. another locale) the old first visible day may belong to the previous week
-        viewValue = getViewChangeTarget(options.adapter, view, nextView, viewValue, startWeek(), selectedDate);
+        viewValue = getViewChangeTarget(
+          options.adapter,
+          view,
+          nextView,
+          viewValue,
+          startWeek(),
+          selectedDate,
+          shownDays(),
+          previousDays
+        );
       }
       view = nextView;
       if ("renderDateNavigator" in partial) mountDateNavigator(options.renderDateNavigator);

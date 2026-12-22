@@ -5,6 +5,7 @@ import { cx } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useMessages } from "../../date-localization";
+import useViewName from "../../hooks/useViewName";
 import type { CalendarView } from "../../Calendar.types";
 
 import DateNavigator from "../date-navigator";
@@ -25,6 +26,7 @@ export default function CalendarToolbar({
 }: CalendarToolbarProps) {
   const { goToday, changeView, view, views } = useCalendarContext();
   const messages = useMessages();
+  const getName = useViewName();
 
   const rootProps = props;
 
@@ -37,7 +39,7 @@ export default function CalendarToolbar({
     ["aria-selected"]: view === tab,
     onClick: () => changeView(tab),
     className: cx(styles.root__viewTab, { [styles.root__viewTab_isActive]: view === tab }),
-    children: messages[tab],
+    children: getName(tab),
   });
 
   const todayProps: ButtonHTMLAttributes<HTMLButtonElement> = {

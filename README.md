@@ -21,6 +21,8 @@ Day, week, month and year calendar with drag-and-drop event management, for Reac
   callbacks say which occurrence changed, and helpers change this one, the following ones or all.
 - **Resources**: with `resources` the day and week views show a column for each person, room or
   machine; drag events between them. An event may belong to several.
+- **The days you need**: `days` shows a few in a row in place of the week, `hiddenDays` leaves out
+  weekends.
 - **Your data stays yours**: the calendar never changes the events; it reports what the user did.
 - **Any date library, any date type**: the UI talks to dates only through an adapter. Adapters
   for date-fns, Day.js and Luxon work with `Date`; the Temporal adapter with

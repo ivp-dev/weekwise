@@ -36,8 +36,10 @@ export const getAllDaySlot = ({ column, span, lane }: Pick<MonthBar, "column" | 
 /** The slot of a bar in a week of the month whose first day is at `firstDayIndex` in the grid. */
 export const getMonthSlot = (
   firstDayIndex: number,
-  { column, span, lane }: Pick<MonthBar, "column" | "span" | "lane">
-) => formatSlot(firstDayIndex + column, firstDayIndex + column + span - 1, lane, 7);
+  { column, span, lane }: Pick<MonthBar, "column" | "span" | "lane">,
+  /** Days in a week: fewer with some hidden. */
+  rowDays = 7
+) => formatSlot(firstDayIndex + column, firstDayIndex + column + span - 1, lane, rowDays);
 
 export function parseEventSlot(value: string): EventSlot {
   const [first = 0, last = 0, order = 0, rowDays = 0] = value.split(" ").map(Number);
