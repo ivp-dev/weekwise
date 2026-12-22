@@ -11,8 +11,9 @@ The colours have a light and a dark default, picked by the page's `color-scheme`
 
 | Variable | Default | Dark | Used for |
 | --- | --- | --- | --- |
-| `--ww-accent` | `#4f46e5` | `#818cf8` | Today, focus rings, the active date in the picker |
+| `--ww-accent` | `#4f46e5` | `#818cf8` | Today, the active date in the picker |
 | `--ww-accent-soft` | `#eef0ff` | `#27284a` | Hover and drop-target tint |
+| `--ww-focus` | `--ww-text` | `--ww-text` | Focus rings, and the outline of an event while it is resized |
 | `--ww-now` | `#d93d42` | `#f0575c` | Current time line |
 | `--ww-border` | `#ededeb` | `#2a2a2f` | Grid lines |
 | `--ww-border-soft` | `#f2f2f0` | `#232327` | Time-step lines inside an hour |

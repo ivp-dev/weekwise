@@ -130,3 +130,36 @@ test("draws a new all-day event along the row", async ({ page }) => {
   await expect(created).toHaveCSS("grid-column-start", "2");
   await expect(created).toHaveCSS("grid-column-end", "span 2");
 });
+
+// two other events take the lanes of the collapsed row on the days it is stretched or cut to
+for (const days of [-1, 1]) {
+  test(`keeps an event in sight while its start is moved by ${days} day, and after`, async ({ page }) => {
+    const row = await openAllDay(page);
+    const bar = row.locator("[data-key]", { hasText: "Team offsite" });
+    const cell = await row.locator('[class*="allDayCell"]').first().boundingBox();
+    const before = await bar.boundingBox();
+    const edge = await bar.locator("[data-edge=start]").boundingBox();
+    if (!cell || !before || !edge) throw new Error("No bar");
+    const x = edge.x + edge.width / 2;
+    const y = edge.y + edge.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + days * cell.width + 20, y, { steps: 6 });
+    const isMoved = async () => {
+      await expect(bar).toHaveCount(1);
+      const box = await bar.boundingBox();
+      expect(Math.abs((box?.x ?? 0) - before.x - days * cell.width)).toBeLessThan(8);
+      expect(Math.abs((box?.width ?? 0) - before.width + days * cell.width)).toBeLessThan(8);
+    };
+    await isMoved();
+    // in the same lane, and the only one that is not dimmed
+    expect((await bar.boundingBox())?.y).toBe(before.y);
+    const other = row.locator("[data-key]", { hasText: "Code freeze" }).first();
+    await expect.poll(() => other.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeLessThan(0.5);
+    await expect(bar).toHaveCSS("opacity", "1");
+    await page.mouse.up();
+    await isMoved();
+    expect((await bar.boundingBox())?.y).toBe(before.y);
+    await expect(other).toHaveCSS("opacity", "1");
+  });
+}

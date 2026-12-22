@@ -86,8 +86,16 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
   } = props;
   const weekRef = useRef<HTMLDivElement>(null);
 
-  const { viewValue, eventRenderer, view, disabled, eventMap, getIsDayDisabled, preventOutBoundsChanges } =
-    useCalendarContext();
+  const {
+    viewValue,
+    eventRenderer,
+    eventClassName,
+    view,
+    disabled,
+    eventMap,
+    getIsDayDisabled,
+    preventOutBoundsChanges,
+  } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { format, getMonthDay, isSameMonth, isToday, toMillis } = dateUtils;
   // a day's number opens the day, else its week
@@ -113,6 +121,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
     <MonthViewEvent
       key={barKey(bar.key, bar.column)}
       eventData={bar}
+      firstDayIndex={firstDayIndex}
       weekDays={days}
       weekRef={weekRef}
       resizable={!disabled}
@@ -120,6 +129,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       isResizeSource={isResizeSource}
       isAnyResizing={isResizing}
       isDragging={bar.key === draggingKey}
+      className={eventClassName.current?.(bar.value)}
     >
       {renderEvent(bar)}
     </MonthViewEvent>
@@ -170,11 +180,20 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
             </MonthViewEventPreview>
           ) : bar.key === MOVE_DROP_KEY ? (
             // the calendar's own event where it would move, with the time it would have there
-            <MonthViewEventPreview key="move" bar={bar} blocked={dropBlocked}>
+            <MonthViewEventPreview
+              key="move"
+              bar={bar}
+              blocked={dropBlocked}
+              className={eventClassName.current?.(bar.value)}
+            >
               {renderEvent(bar, getEventPreview(dateUtils, bar))}
             </MonthViewEventPreview>
           ) : bar.key === resizingKey ? (
-            <MonthViewEventPreview key={barKey(`preview-${bar.key}`, bar.column)} bar={bar}>
+            <MonthViewEventPreview
+              key={barKey(`preview-${bar.key}`, bar.column)}
+              bar={bar}
+              className={eventClassName.current?.(bar.value)}
+            >
               {renderEvent(bar)}
             </MonthViewEventPreview>
           ) : (

@@ -5,6 +5,7 @@ import { useDragAndDrop } from "@weekwise/dnd/react";
 import {
   getChangedEventPreview,
   arrangeAllDayRow,
+  getKeptEvent,
   cx,
   canCoverDates,
   dropInAllDayRow,
@@ -14,6 +15,7 @@ import {
   TOUCH_HOLD_DELAY,
   type CalendarDate,
   type EventMap,
+  type MonthWeekLayout,
 } from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -35,6 +37,9 @@ export const ALL_DAY_COLLAPSED_LANES = 2;
 
 const DAY_MINUTES = 24 * 60;
 
+const countLanes = ({ bars }: MonthWeekLayout<unknown, CalendarDate>) =>
+  bars.reduce((count, bar) => Math.max(count, bar.lane + 1), 0);
+
 export type AllDayRowProps = {
   /** The days of the view, in its columns. */
   days: CalendarDate[];
@@ -48,8 +53,18 @@ export type AllDayRowProps = {
  * and drawing along the row (or a double click) makes a new all-day event.
  */
 export default function AllDayRow({ days }: AllDayRowProps) {
-  const { eventMap, eventRenderer, view, disabled, getIsDayDisabled, onEventChange, onEventCreate, eventDragType } =
-    useCalendarContext();
+  const {
+    heldEventKey,
+    eventMap,
+    eventRenderer,
+    eventClassName,
+    view,
+    disabled,
+    getIsDayDisabled,
+    onEventChange,
+    onEventCreate,
+    eventDragType,
+  } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
   const [expanded, setExpanded] = useState(false);
@@ -112,16 +127,28 @@ export default function AllDayRow({ days }: AllDayRowProps) {
     [preview, resize.eventMap]
   );
 
+  // what is changed is in sight, and in its lane: collapsed, it would also leave the pointer
+  const kept = useMemo(
+    () => getKeptEvent(0, resize.resizingKey, preview?.key ?? heldEventKey, resize.pinned),
+    [resize.resizingKey, preview?.key, heldEventKey, resize.pinned]
+  );
   const full = useMemo(
     () => arrangeAllDayRow(shownEventMap, dateUtils, days, Number.POSITIVE_INFINITY),
     [shownEventMap, dateUtils, days]
   );
-  const laneCount = full.bars.reduce((count, bar) => Math.max(count, bar.lane + 1), 0);
+  const laneCount = countLanes(full);
   const collapsible = laneCount > ALL_DAY_COLLAPSED_LANES;
   const collapsed = collapsible && !expanded;
   const layout = useMemo(
-    () => (collapsed ? arrangeAllDayRow(shownEventMap, dateUtils, days, ALL_DAY_COLLAPSED_LANES) : full),
-    [collapsed, shownEventMap, dateUtils, days, full]
+    () =>
+      arrangeAllDayRow(
+        shownEventMap,
+        dateUtils,
+        days,
+        collapsed ? ALL_DAY_COLLAPSED_LANES : Number.POSITIVE_INFINITY,
+        kept
+      ),
+    [collapsed, shownEventMap, dateUtils, days, kept]
   );
 
   // a new all-day event drawn along the row, from one day to another
@@ -169,7 +196,7 @@ export default function AllDayRow({ days }: AllDayRowProps) {
     if (isDayEditable(day)) onEventCreate(day, { from: 0, duration: DAY_MINUTES, allDay: true });
   };
 
-  const lanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Math.max(laneCount, 1);
+  const lanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Math.max(countLanes(layout), 1);
   const hasHidden = layout.hidden.some((count) => count > 0);
   const rowStyle: CSSVarStyle = {
     gridTemplateRows: `repeat(${lanes}, var(--_ww-all-day-lane))${hasHidden ? " var(--_ww-all-day-more)" : ""}`,
@@ -220,6 +247,8 @@ export default function AllDayRow({ days }: AllDayRowProps) {
           days={days}
           resize={resize.actions}
           isAnyResizing={resize.resizingKey !== undefined}
+          isResizing={resize.resizingKey === bar.key}
+          className={eventClassName.current?.(bar.value)}
           isPreview={preview?.fromTimeline === true && preview.key === bar.key}
         >
           {eventRenderer.current?.(bar.value, view, {

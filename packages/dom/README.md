@@ -64,6 +64,9 @@ event snaps back.
 | Drag an event onto a drop target of the page (shared `dragAndDrop` store) | the target gets `WEEKWISE_EVENT_TYPE` JSON: `{ key, start, end, allDay, grab? }` (`grab`: minutes from the start to where it was grabbed on the timeline) |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit` |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete` |
+| Arrow keys on a focused event | moves the focus to another event |
+| <kbd>Alt</kbd> + arrows on a focused event | `onEventChange`: moves it by a day or a `timeStep`, in the month view by a day or a week |
+| <kbd>Alt</kbd> + <kbd>Shift</kbd> + arrows on a focused event | `onEventChange`: moves its end by the same |
 | <kbd>Esc</kbd> during a drag | cancels it |
 
 ## Options
@@ -291,7 +294,7 @@ import "@weekwise/dom/themes/fjord.css"; // .ww-theme-fjord; also paper, midnigh
 
 ```css
 #calendar {
-  --ww-accent: #7c3aed;      /* today, focus rings, picker */
+  --ww-accent: #7c3aed;      /* today, picker */
   --ww-event-bg: #ede9fe;
   --ww-event-border: #ddd6fe;
   --ww-event-text: #4c1d95;  /* also the dot of month-view events */
@@ -300,7 +303,7 @@ import "@weekwise/dom/themes/fjord.css"; // .ww-theme-fjord; also paper, midnigh
 }
 ```
 
-All variables: `--ww-accent`, `--ww-accent-soft`, `--ww-now`, `--ww-border`,
+All variables: `--ww-accent`, `--ww-accent-soft`, `--ww-focus`, `--ww-now`, `--ww-border`,
 `--ww-border-soft`, `--ww-control-border`, `--ww-muted`, `--ww-text`, `--ww-bg`,
 `--ww-surface`, `--ww-bg-muted`, `--ww-bg-blocked`, `--ww-bg-blocked-stripe`, `--ww-today-bg`, `--ww-event-bg`,
 `--ww-event-border`, `--ww-event-text`, `--ww-event-dot`, `--ww-all-day-bg`, `--ww-all-day-text`,

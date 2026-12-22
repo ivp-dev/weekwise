@@ -152,8 +152,10 @@ button.root__dayNumber:hover {
 }
 
 button.root__dayNumber:focus-visible {
-  outline: 2px solid var(--ww-accent, light-dark(#4f46e5, #818cf8));
-  outline-offset: -2px;
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 /* the user's content of a day, from views.month.renderDay: under the day number */
@@ -175,7 +177,19 @@ button.root__dayNumber:focus-visible {
 
 .root__day[role="button"]:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+}
+
+/* the ring is a rounded one inside the cell, whose own corners are square */
+.root__day[role="button"]:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+  pointer-events: none;
 }
 
 .root__day[data-is-outside="true"] .root__dayNumber {
@@ -220,9 +234,13 @@ button.root__dayNumber:focus-visible {
   background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
 }
 
+/* every bar of an event across weeks, though one has the focus */
+.root__event[data-focused],
 .root__event:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 /* an event across several days: one filled bar */
@@ -238,7 +256,8 @@ button.root__dayNumber:focus-visible {
   color: var(--ww-all-day-text, #fff);
 }
 
-.root__event_allDay:hover {
+/* no weight, so a ring wins: the pointer is on a bar it stretches */
+:where(.root__event_allDay:hover) {
   box-shadow: 0 2px 8px rgba(24, 24, 27, 0.16);
 }
 
@@ -258,7 +277,9 @@ button.root__dayNumber:focus-visible {
 /* a drag or a resize where it would land: over the bars around, the moved event's dimmed one too */
 .root__event_isResizing {
   z-index: 2;
-  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 /* where a drag cannot land: grey, its outline in the colour of the "now" line */
@@ -271,6 +292,11 @@ button.root__dayNumber:focus-visible {
 
 .root__event_isResizeSource {
   visibility: hidden;
+}
+
+/* another event is being stretched */
+.root__event_isDimmed {
+  opacity: 0.35;
 }
 
 /* edges that stretch the event into other days */
@@ -299,7 +325,9 @@ button.root__dayNumber:focus-visible {
 
 /* the dragged event: its ring is active; dimmed once it is drawn on another day */
 .root__event_isDragging {
-  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 .root_isMoving .root__event_isDragging {

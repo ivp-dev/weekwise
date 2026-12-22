@@ -1,4 +1,10 @@
-import { getViewHeading, type CalendarDate, type CalendarView, type DatePickerContext } from "@weekwise/core";
+import {
+  getViewHeading,
+  movePopoverFocus,
+  type CalendarDate,
+  type CalendarView,
+  type DatePickerContext,
+} from "@weekwise/core";
 
 import { chevron, h, inheritTheme, placePopover } from "../dom";
 import type { ViewContext } from "./context";
@@ -134,7 +140,8 @@ function renderViewSelect(ctx: ViewContext): HTMLElement {
         e.preventDefault();
         return close(true);
       case "Tab":
-        return close(false);
+        // from the button on, as the list is at the end of the page
+        return close(true);
     }
   };
 
@@ -261,6 +268,7 @@ export function renderDateNavigator(ctx: ViewContext): HTMLElement {
       onclick: () => (popover ? close(false) : open()),
       onkeydown: (e: Event) => {
         const { key } = e as KeyboardEvent;
+        handleTab(e);
         if (key === "Escape") close(false);
         // into the grid, as from a combobox
         if (key === "ArrowDown" && !popover) {
@@ -273,6 +281,10 @@ export function renderDateNavigator(ctx: ViewContext): HTMLElement {
     chevron("ww-icon ww-navigator__icon")
   );
 
+  function handleTab(e: Event) {
+    if (popover && movePopoverFocus(e as KeyboardEvent, toggle, popover)) close(false);
+  }
+
   const handleOutside = (e: PointerEvent) => {
     const target = e.target as Node;
     if (!toggle.contains(target) && !popover?.contains(target)) close(false);
@@ -283,7 +295,11 @@ export function renderDateNavigator(ctx: ViewContext): HTMLElement {
   };
 
   function open(focus = false) {
-    popover = h("div", { class: "ww-popover", role: "dialog", "aria-label": messages.chooseDate }, picker.element);
+    popover = h(
+      "div",
+      { class: "ww-popover", role: "dialog", "aria-label": messages.chooseDate, onkeydown: handleTab },
+      picker.element
+    );
     inheritTheme(toggle, popover);
     document.body.append(popover);
     picker.open(pickerCtx, messages, focus);

@@ -13,7 +13,10 @@
   "devDependencies": {
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@weekwise/dom": "workspace:^",
     "@weekwise/dom-demo": "workspace:*",
+    "@weekwise/react": "workspace:^",
     "@weekwise/react-stories": "workspace:*",
     "typescript": "catalog:"
   }

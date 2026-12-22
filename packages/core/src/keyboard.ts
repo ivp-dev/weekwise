@@ -1,0 +1,188 @@
+/**
+ * Moving and resizing events by the keyboard, shared by the UI packages: which change a key
+ * makes of an event, under the same limits as the pointer's.
+ */
+import type { DateAdapter } from "./DateAdapter";
+import {
+  canCoverDates,
+  canResizeInTimeFrame,
+  fitsTimeFrameDates,
+  getEventDataDayCount,
+  isMultiDayRange,
+  keepsToDays,
+  moveToDay,
+  resizeEventDays,
+  resolveEventChange,
+} from "./calendar";
+import type { CalendarView, EventChangeInfo, EventData, TimeBounds } from "./calendar";
+import { formatDayRange, fromDayMinutes } from "./dates";
+import { DAY_MINUTES } from "./internal";
+
+/** What limits the changes of events: the calendar's options. */
+export interface EventLimits<TDate> {
+  bounds: TimeBounds;
+  /** Whether a time frame keeps changes inside `bounds` and out of the past (`timeFrame` is given). */
+  preventOutBoundsChanges: boolean;
+  /** Whether a change may take an event across midnight. */
+  allowAcrossMidnight: boolean;
+  canEditDay: (date: TDate) => boolean;
+}
+
+/** A change of an event: a day and the minutes into it. */
+export interface EventChange<TDate> {
+  date: TDate;
+  info: EventChangeInfo;
+}
+
+/**
+ * Whether an event at `date` changed by `info` may be there: every day it covers can be edited,
+ * with a time frame it keeps to it as on the timeline (see {@link fitsTimeFrameDates}; an edge left
+ * where it was in `original` is not checked), and without `allowAcrossMidnight` it reaches no more
+ * days than `original` did (one for a new event or a drop from elsewhere).
+ */
+export function fitsEventLimits<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  { date, info }: EventChange<TDate>,
+  limits: EventLimits<TDate>,
+  original?: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">
+): boolean {
+  const { bounds, preventOutBoundsChanges, allowAcrossMidnight, canEditDay } = limits;
+  const wasAllDay = original?.allDay ?? false;
+  const days = original && !original.allDay ? getEventDataDayCount(dateUtils, original) : 1;
+  return (
+    canCoverDates(dateUtils, date, info, canEditDay) &&
+    (!preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, bounds, wasAllDay, original)) &&
+    (allowAcrossMidnight || keepsToDays(dateUtils, date, info, days, wasAllDay))
+  );
+}
+
+/** The arrows, as days sideways and steps down. */
+const ARROWS = new Map<string, readonly [x: number, y: number]>([
+  ["ArrowLeft", [-1, 0]],
+  ["ArrowRight", [1, 0]],
+  ["ArrowUp", [0, -1]],
+  ["ArrowDown", [0, 1]],
+]);
+
+/** Days in a row a move goes over to reach one the event may go to. */
+const MAX_SKIPPED_DAYS = 31;
+
+/**
+ * The change a key makes of a focused event: Alt with an arrow moves it, Alt and Shift with an arrow
+ * moves its end. Left and right go by a day; up and down by `timeStep` on the timeline, by a week in
+ * the month view. A move goes over the days and the hours the event may not go to; an end only comes
+ * back over them. `null` for such a key when the event cannot go there, `undefined` for any other key.
+ */
+export function getEventKeyChange<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: EventData<unknown, TDate>,
+  keys: Pick<KeyboardEvent, "key" | "altKey" | "shiftKey" | "ctrlKey" | "metaKey">,
+  options: EventLimits<TDate> & { view: CalendarView; timeStep: number }
+): EventChange<TDate> | null | undefined {
+  const arrow = ARROWS.get(keys.key);
+  if (!arrow || !keys.altKey || keys.ctrlKey || keys.metaKey) return undefined;
+
+  const [x, y] = arrow;
+  const { view, timeStep } = options;
+  const isResize = keys.shiftKey;
+  const isTimed = view !== "month" && !event.allDay;
+  const origin = dateUtils.getStartOfDay(event.date);
+  const start = dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date);
+  const end = start + event.duration;
+
+  // an event out of working hours is not resized on the timeline by the pointer either
+  const { preventOutBoundsChanges, bounds } = options;
+  if (isResize && isTimed && preventOutBoundsChanges && !canResizeInTimeFrame(dateUtils, event, bounds)) return null;
+
+  /** The event at `[from, to]`, in minutes from the start of its first day. */
+  const rangeChange = (from: number, to: number): EventChange<TDate> => {
+    const day = Math.floor(from / DAY_MINUTES);
+    return {
+      date: fromDayMinutes(dateUtils, origin, day * DAY_MINUTES),
+      info: { from: from - day * DAY_MINUTES, duration: to - from },
+    };
+  };
+
+  if (isTimed && y !== 0) {
+    const edge = isResize ? end : start;
+    // from an edge between two steps to the nearest one in the direction, as the pointer snaps
+    const snapped = (y > 0 ? Math.floor(edge / timeStep) : Math.ceil(edge / timeStep)) * timeStep;
+    const isWithinDay = !isMultiDayRange([start, end]);
+    const goesOver = isResize ? y < 0 : isWithinDay;
+    const tries = goesOver ? Math.ceil(DAY_MINUTES / timeStep) : 1;
+    for (let step = 1; step <= tries; step++) {
+      const next = snapped + y * step * timeStep;
+      if (isResize) {
+        if (next < start + timeStep) return null;
+      } else if (isWithinDay && (next < 0 || next + event.duration > DAY_MINUTES)) {
+        // as under the pointer, an event within a day stays in it
+        return null;
+      }
+      const change = isResize ? rangeChange(start, next) : rangeChange(next, next + event.duration);
+      if (!isResize) {
+        // a time the clocks skip is set past the gap, which may be back where the event was
+        const moved = resolveEventChange(dateUtils, change.date, change.info).start;
+        if (Math.sign(dateUtils.toMillis(moved) - dateUtils.toMillis(event.date)) !== y) continue;
+      }
+      if (fitsEventLimits(dateUtils, change, options, event)) return change;
+    }
+    return null;
+  }
+
+  const days = x !== 0 ? x : view === "month" ? y * 7 : 0;
+  if (days === 0) return null;
+  const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
+  const tries = isResize && days > 0 ? 1 : Math.floor(MAX_SKIPPED_DAYS / Math.abs(days));
+  for (let step = 1; step <= tries; step++) {
+    const shift = days * step;
+    let change: EventChange<TDate> | null;
+    if (!isResize) {
+      change = moveToDay(dateUtils, event, origin, dateUtils.addDays(origin, shift));
+    } else if (isTimed) {
+      const next = end + shift * DAY_MINUTES;
+      change = next < start + timeStep ? null : rangeChange(start, next);
+    } else {
+      change = resizeEventDays(dateUtils, event, "end", dateUtils.addDays(origin, lastDay + shift));
+    }
+    if (!change) return null;
+    if (fitsEventLimits(dateUtils, change, options, event)) return change;
+  }
+  return null;
+}
+
+/** Whether two states of an event are at the same dates. */
+export function isSameEventRange<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  left: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">,
+  right: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">
+): boolean {
+  return (
+    dateUtils.toMillis(left.date) === dateUtils.toMillis(right.date) &&
+    left.duration === right.duration &&
+    left.allDay === right.allDay
+  );
+}
+
+/** Whether any of an event is in `range`, as `getViewRange` gives it. */
+export function isEventInRange<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  event: Pick<EventData<unknown, TDate>, "date" | "duration">,
+  range: { start: TDate; end: TDate }
+): boolean {
+  const end = dateUtils.addMinutes(event.date, Math.max(event.duration, 1));
+  return dateUtils.isBefore(event.date, range.end) && dateUtils.isAfter(end, range.start);
+}
+
+/**
+ * Where an event is now, to announce after a change by the keyboard: the days of an all-day event,
+ * else its time as `formatTime` writes it (the calendar's `pointerPreviewFormat`).
+ */
+export function formatEventRange<TDate, TContent>(
+  dateUtils: DateAdapter<TDate>,
+  event: Pick<EventData<unknown, TDate>, "date" | "duration" | "allDay">,
+  formatTime: (start: TDate, end: TDate) => TContent
+): TContent | string {
+  const from = dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date);
+  const { start, end } = resolveEventChange(dateUtils, event.date, { from, duration: event.duration }, event.allDay);
+  return event.allDay ? formatDayRange(dateUtils, start, dateUtils.addDays(end, -1)) : formatTime(start, end);
+}

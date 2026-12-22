@@ -114,7 +114,8 @@ export default function useMove<Element extends HTMLElement = HTMLElement>(param
 
     listeners.onKeyDown = (e) => {
       const delta = KEY_DELTAS[e.key];
-      if (!delta) return;
+      // an arrow pressed on an event inside is not one of the day around it
+      if (!delta || e.target !== e.currentTarget) return;
       e.stopPropagation();
       e.preventDefault();
       moveByKey(e, ...delta);

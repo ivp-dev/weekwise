@@ -1,6 +1,11 @@
 /* Theme: the same --ww-* custom properties as @weekwise/dom (see its styles.css). */
 
 /*
+ * The focus ring, the same in every stylesheet: a line inside the element, where nothing clips it,
+ * and one of the background's inside that. One of the two shows on any colour, also on a filled bar.
+ */
+
+/*
  * light-dark() needs Safari 17.5, Chrome 123, Firefox 120. A bundler with an older CSS target
  * rewrites it into var(--lightningcss-light, a) var(--lightningcss-dark, b): these defaults keep
  * that light instead of invalid, and a page that declares color-scheme in its own (likewise
@@ -71,6 +76,60 @@
   box-shadow:
     0 0 0 1px var(--ww-border, light-dark(#ededeb, #2a2a2f)),
     0 2px 6px rgba(24, 24, 27, 0.04);
+}
+
+/* the browser lets a scrolled area with no Tab stop in it take the focus, to scroll it by the arrows:
+   the ring is over the card, as the area's content would cover it */
+[data-ww-scroll]:focus-visible {
+  outline: none;
+}
+
+.root__body:has([data-ww-scroll]:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+  pointer-events: none;
+}
+
+/* the new time of an event changed by the keyboard, for screen readers */
+.root__announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* an event on the timeline without `renderEvent` */
+.root__event {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 1px solid var(--ww-event-border, light-dark(#dadffb, #3b3c70));
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
+  background: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
+}
+
+[data-continues-before] > * > .root__event {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+[data-continues-after] > * > .root__event {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .root__body_readonly {

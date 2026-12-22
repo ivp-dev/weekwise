@@ -11,18 +11,25 @@ export type MonthViewEventPreviewProps = {
   bar: MonthBar<unknown, CalendarDate>;
   /** It cannot be there: a drag over a day it cannot land on. */
   blocked?: boolean;
+  /** The page's classes for the event. */
+  className?: string;
   children?: ReactNode;
 };
 
 /** An event while it is resized or dragged: one bar per week its new range covers. */
-export default function MonthViewEventPreview({ bar, blocked = false, children }: MonthViewEventPreviewProps) {
+export default function MonthViewEventPreview({
+  bar,
+  blocked = false,
+  className,
+  children,
+}: MonthViewEventPreviewProps) {
   return (
     <div
       aria-hidden="true"
       data-key={String(bar.key)}
       data-continues-before={bar.isStart ? undefined : ""}
       data-continues-after={bar.isEnd ? undefined : ""}
-      className={cx(styles.root__event, styles.root__event_isResizing, {
+      className={cx(className, styles.root__event, styles.root__event_isResizing, {
         [styles.root__event_span]: (bar.span > 1 || !bar.isStart || !bar.isEnd) && !bar.allDay,
         [styles.root__event_allDay]: bar.allDay,
         [styles.root__event_continuesBefore]: !bar.isStart,

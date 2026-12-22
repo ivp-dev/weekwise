@@ -213,4 +213,7 @@ a `[popover]` takes no column.
 | Drag an event onto a drop target of the page (shared `dragAndDrop` store) | the target gets `WEEKWISE_EVENT_TYPE` JSON: `{ key, start, end, allDay, grab? }` (`grab`: minutes from the start to where it was grabbed on the timeline) |
 | Double-click an event, or <kbd>Enter</kbd> on it | `onEventEdit` |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> on a focused event | `onEventDelete` |
+| Arrow keys on a focused event | moves the focus to another event |
+| <kbd>Alt</kbd> + arrows on a focused event | `onEventChange`: moves it by a day or a `timeStep`, in the month view by a day or a week |
+| <kbd>Alt</kbd> + <kbd>Shift</kbd> + arrows on a focused event | `onEventChange`: moves its end by the same |
 | <kbd>Esc</kbd> during a drag | cancels it |

@@ -7,6 +7,7 @@
 export const THEME_PROPERTIES = [
   "--ww-accent",
   "--ww-accent-soft",
+  "--ww-focus",
   "--ww-now",
   "--ww-border",
   "--ww-border-soft",

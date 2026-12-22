@@ -1,5 +1,8 @@
 import {
+  EVENT_SLOT_ATTRIBUTE,
+  getAllDaySlot,
   arrangeAllDayRow,
+  getKeptEvent,
   canCoverDates,
   getExternalAllDayDrop,
   getExternalDropDays,
@@ -54,6 +57,8 @@ type Shown = {
   eventMap: EventMap<unknown, CalendarDate>;
   /** The event whose edge is dragged. */
   resizingKey?: EventKey;
+  /** The event a drag shows where it would go. */
+  movingKey?: EventKey;
   /** The event of the row dragged onto the timeline: the timeline shows it there. */
   draggingKey?: EventKey;
   /** An event of the timeline drawn where it would go. */
@@ -117,6 +122,9 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   // what a dragged event was last drawn as, so a move within the same day draws nothing again
   let drawn = "";
 
+  let bars: readonly MonthBar[] = [];
+  const countLanes = (bars: readonly MonthBar[]) => bars.reduce((count, bar) => Math.max(count, bar.lane + 1), 0);
+
   /** (Re)draws the label, the bars, "+N more" and the draft from `next`. */
   const draw = (next: Shown) => {
     shown = next;
@@ -134,11 +142,16 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
       });
 
     const full = arrangeAllDayRow(next.eventMap, dateUtils, days, Number.POSITIVE_INFINITY);
-    const laneCount = full.bars.reduce((count, bar) => Math.max(count, bar.lane + 1), 0);
+    const laneCount = countLanes(full.bars);
     const collapsible = laneCount > ALL_DAY_COLLAPSED_LANES;
     const collapsed = collapsible && !ctx.allDayExpanded;
-    const layout = collapsed ? arrangeAllDayRow(next.eventMap, dateUtils, days, ALL_DAY_COLLAPSED_LANES) : full;
-    const lanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Math.max(laneCount, 1);
+    // what is changed is in sight, and in its lane
+    const kept = getKeptEvent(0, next.resizingKey, next.movingKey ?? ctx.heldEventKey, ctx.pinnedLanes);
+    const maxLanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Number.POSITIVE_INFINITY;
+    const layout = arrangeAllDayRow(next.eventMap, dateUtils, days, maxLanes, kept);
+    bars = layout.bars;
+    const lanes = collapsed ? ALL_DAY_COLLAPSED_LANES : Math.max(countLanes(layout.bars), 1);
+    row.classList.toggle("ww-allday--resizing", next.resizingKey !== undefined);
     const hasHidden = collapsed && layout.hidden.some((count) => count > 0);
     row.style.gridTemplateRows = `repeat(${lanes}, var(--_ww-all-day-lane))${hasHidden ? " var(--_ww-all-day-more)" : ""}`;
 
@@ -171,7 +184,14 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
             class: ctx.eventClass(barClass(bar, next), bar),
             style: { "--ww-column": bar.column + 2, "--ww-span": bar.span, "--ww-row": bar.lane + 1 },
             // where an event of the timeline would go: not the event itself
-            ...(preview ? { "aria-hidden": "true" } : { role: "button", tabindex: 0, "data-key": String(bar.key) }),
+            ...(preview
+              ? { "aria-hidden": "true" }
+              : {
+                  role: "button",
+                  tabindex: 0,
+                  "data-key": String(bar.key),
+                  [EVENT_SLOT_ATTRIBUTE]: getAllDaySlot(bar),
+                }),
           },
           h(
             "span",
@@ -265,6 +285,8 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     session = trackPointer(down, 2, {
       onStart: () => {
         held = element;
+        const lane = bars.find((bar) => bar.key === event.key)?.lane;
+        if (lane !== undefined) ctx.pinLanes({ key: event.key, lane, weeks: [] });
         document.documentElement.classList.add("ww-cursor-ew-resize");
       },
       onMove: (e) => {
@@ -310,7 +332,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     if (drawn !== key) {
       draw(
         change
-          ? { eventMap: withChange(event, change), previewKey: own ? undefined : event.key }
+          ? { eventMap: withChange(event, change), movingKey: event.key, previewKey: own ? undefined : event.key }
           : { eventMap: ctx.eventMap }
       );
     }

@@ -178,6 +178,42 @@ describe("the row of all-day events", () => {
     expect(onEventChange).toHaveBeenCalledWith(offsite, day(15), day(19), { allDay: true });
   });
 
+  it("keeps an event in sight where the row is full, while its start is moved and after", async () => {
+    mockLayout();
+    // on Tuesday two others take the lanes of the collapsed row
+    let items: Item[] = [
+      { id: "a", title: "A", start: day(13), end: day(15), allDay: true },
+      { id: "b", title: "B", start: day(14), end: day(18), allDay: true },
+      offsite,
+    ];
+    mount(items, {
+      onEventChange: (item, start, end) => {
+        items = items.map((it) => (it.id === item.id ? { ...it, start, end } : it));
+        calendar?.update({ items });
+      },
+    });
+    const place = () => {
+      const { style } = $('.ww-allday__event[data-key="offsite"]');
+      return ["--ww-column", "--ww-span", "--ww-row"].map((name) => style.getPropertyValue(name));
+    };
+    const isStretched = () => [
+      $(".ww-allday").classList.contains("ww-allday--resizing"),
+      bar("offsite").classList.contains("ww-allday__event--resizing"),
+    ];
+    expect(place()).toEqual(["4", "3", "1"]);
+    pointer("pointerdown", $('.ww-allday__event[data-key="offsite"] .ww-allday__resize--start'), 210, -50);
+    pointer("pointermove", document, 180, -50);
+    pointer("pointermove", document, 150, -50);
+    // in its lane, marked, with the others dimmed
+    expect(place()).toEqual(["3", "4", "1"]);
+    expect(isStretched()).toEqual([true, true]);
+    pointer("pointerup", document, 150, -50);
+    await Promise.resolve();
+    expect($$('.ww-allday__event[data-key="offsite"]')).toHaveLength(1);
+    expect(place()).toEqual(["3", "4", "1"]);
+    expect(isStretched()).toEqual([false, false]);
+  });
+
   it("stretches an event under way by its end with a time frame, its start not into the past", async () => {
     mockLayout();
     const onEventChange = vi.fn();

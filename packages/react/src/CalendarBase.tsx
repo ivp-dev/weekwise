@@ -1,5 +1,5 @@
 import type { CalendarDate, CalendarView, IsOwnPart } from "@weekwise/core";
-import { forwardRef, useMemo, useRef } from "react";
+import { forwardRef, useMemo, useRef, useState } from "react";
 import type { ComponentType, ForwardedRef, ReactElement } from "react";
 
 import { useCalendarDateUtils } from "./date-localization";
@@ -15,10 +15,19 @@ import {
   formatTimelineRange,
   getTimelineRange,
   resolveEventChange,
+  ROW_HEIGHTS,
   TOUCH_HOLD_DELAY,
   WEEKWISE_EVENT_TYPE,
 } from "@weekwise/core";
-import { useCalendarSize, useCurrentRef, useEventCallback, useMergedRefs } from "./hooks";
+import {
+  useCalendarSize,
+  useCurrentRef,
+  useEventCallback,
+  useEventNavigation,
+  useFocusedEvent,
+  useKeyboardEditing,
+  useMergedRefs,
+} from "./hooks";
 
 import CalendarContext from "./contexts/CalendarContext";
 import ThemeSourceContext from "./contexts/ThemeSourceContext";
@@ -30,7 +39,14 @@ import useNavigation from "./hooks/useNavigation";
 // the toolbar only: the views come from `views`, so that a bundle has only those given
 import CalendarToolbar from "./components/calendar-toolbar";
 
-import type { CalendarBaseProps, CalendarContextValue, EventChangeInfo, EventKey, EventMap } from "./Calendar.types";
+import type {
+  CalendarBaseProps,
+  CalendarContextValue,
+  EventChangeInfo,
+  EventKey,
+  EventMap,
+  EventRenderer,
+} from "./Calendar.types";
 
 import type { ViewDefinition } from "./views/types";
 
@@ -53,7 +69,9 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const props = publicProps as CalendarBaseProps<TValue, CalendarDate>;
   const {
     disabled = false,
-    renderEvent: eventRenderer,
+    renderEvent,
+    eventClassName,
+    rowHeight: rowHeightProp,
     views: viewsProp,
     renderDateNavigator,
     hideMinMaxTime = false,
@@ -116,6 +134,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const timeStep = getViewTimeStep({ day: viewsProp.day?.options, week: viewsProp.week?.options }, view, timeStepProp);
 
   const size = useCalendarSize(rootRef, isOwnPart);
+  const rowHeight = rowHeightProp ?? ROW_HEIGHTS[size];
 
   // pointer input: the page's cursors show while dragging, and every browser auto-scrolls alike;
   // and a touch drags an event after a long press, so a swipe still scrolls the calendar. A store
@@ -150,9 +169,13 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     selectedDate,
   });
 
+  // the event last changed: not collapsed into "+N more", away from where the user has put it
+  const [heldKey, setHeldKey] = useState<EventKey>();
+
   const handleOnEventChange = useEventCallback((eventKey: EventKey, date: CalendarDate, info: EventChangeInfo) => {
     const item = eventMap.get(eventKey);
     if (item) {
+      setHeldKey(eventKey);
       const { start, end, allDay } = resolveEventChange(dateUtils, date, info, item.allDay);
       onEventChange?.(item.value, start, end, item.occurrence ? { allDay, occurrence: item.occurrence } : { allDay });
     }
@@ -207,15 +230,26 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     }
   });
 
+  const formatTime = (from: CalendarDate, to: CalendarDate) =>
+    pointerPreviewFormat ? pointerPreviewFormat(from, to) : formatTimelineRange(dateUtils, from, to);
   const pointerPreviewRendererRef = useCurrentRef((date: CalendarDate, start: number, duration: number) => {
     const [from, to] = getTimelineRange(dateUtils, date, start, duration, {
       hourMin,
       hideMinMaxTime,
     });
-    return pointerPreviewFormat ? pointerPreviewFormat(from, to) : formatTimelineRange(dateUtils, from, to);
+    return formatTime(from, to);
   });
 
-  const eventRendererRef = useCurrentRef(eventRenderer);
+  // without `renderEvent`, the event's key, as in @weekwise/dom
+  const renderEventKey: EventRenderer<TValue, CalendarDate> = (item, view, { allDay, occurrence }) => {
+    const key = occurrence
+      ? `${occurrence.seriesKey}:${occurrence.index}`
+      : String(eventKeyResolver ? eventKeyResolver(item) : (items ?? []).indexOf(item) + 1);
+    // a bar has its colors; on the timeline the content is the card
+    return view === "month" || allDay ? key : <div className={styles.root__event}>{key}</div>;
+  };
+  const eventRendererRef = useCurrentRef(renderEvent ?? renderEventKey);
+  const eventClassNameRef = useCurrentRef(eventClassName);
   const externalDropRendererRef = useCurrentRef(renderExternalDrop);
 
   const rootProps = { ...restProps, ref: handleRootRef };
@@ -229,6 +263,30 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const allDayRow = eventAllDayResolver !== undefined;
   // a time frame keeps changes inside it, and out of the past
   const preventOutBoundsChanges = Boolean(timeFrame);
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEventNavigation(bodyRef, eventMap);
+  const { focusedEventKey, showFocus, listeners: focusListeners } = useFocusedEvent();
+  const { announcement, handleEventKey } = useKeyboardEditing({
+    rootRef,
+    dateUtils,
+    eventMap,
+    limits: {
+      bounds: { hourMin, hourMax, hideMinMaxTime },
+      preventOutBoundsChanges,
+      allowAcrossMidnight,
+      canEditDay: (date) => !getIsDayDisabled?.(date),
+    },
+    timeStep,
+    view,
+    viewValue,
+    startWeek,
+    onEventChange: handleOnEventChange,
+    changeViewValue,
+    showFocus,
+    formatTime,
+  });
+
   const contextValue = useMemo(
     () =>
       ({
@@ -258,7 +316,12 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         onEventChange: handleOnEventChange,
         onEventDelete: handleOnEventDelete,
         onEventEdit: handleOnEventEdit,
+        onEventKey: handleEventKey,
+        heldEventKey: heldKey,
+        focusedEventKey,
         eventRenderer: eventRendererRef,
+        eventClassName: eventClassNameRef,
+        rowHeight,
         pointerPreviewRenderer: pointerPreviewRendererRef,
         eventDragType,
         eventDragItems,
@@ -296,7 +359,12 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       handleOnEventChange,
       handleOnEventDelete,
       handleOnEventEdit,
+      handleEventKey,
+      heldKey,
+      focusedEventKey,
       eventRendererRef,
+      eventClassNameRef,
+      rowHeight,
       views,
       eventDragType,
       eventDragItems,
@@ -321,8 +389,11 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
             <div className={styles.root__head}>
               <CalendarToolbar renderDateNavigator={renderDateNavigator} />
             </div>
-            <div className={styles.root__body}>
+            <div {...focusListeners} ref={bodyRef} className={styles.root__body}>
               <ActiveView options={activeView.options} />
+              <div className={styles.root__announcer} aria-live="polite">
+                {announcement}
+              </div>
             </div>
           </ThemeSourceContext.Provider>
         </DragAndDropContext.Provider>

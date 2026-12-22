@@ -1195,7 +1195,8 @@ export function getMonthLaneCount(height: number, maxLanes: number): number {
  * (a drag drawn where it would land) goes before all, so it is never among the events
  * collapsed into "+N more". The event keyed `source` (the one dragged, where it was) comes
  * next, never in parts; with no lane left it is not counted in "+N more" either: it is drawn
- * where it would land.
+ * where it would land. The event `kept` (the one being changed, or last changed) goes before all
+ * where it would be collapsed, and stays in its lane when it has one (see {@link KeptEvent}).
  */
 export function arrangeMonthWeek<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
@@ -1203,24 +1204,58 @@ export function arrangeMonthWeek<TValue, TDate>(
   weekDays: TDate[],
   maxLanes: number,
   first?: EventKey,
-  source?: EventKey
+  source?: EventKey,
+  kept?: KeptEvent
 ): MonthWeekLayout<TValue, TDate> {
-  return arrangeBars(eventMap.values(), dateUtils, weekDays, maxLanes, first, source);
+  return arrangeBars(eventMap.values(), dateUtils, weekDays, maxLanes, first, source, kept);
 }
 
 /**
  * Lays out the row of all-day events above the timeline of `days` (one day or a week) like a
  * week of the month grid: each all-day event is one bar across its days there. Other events
- * are left out: they are on the timeline.
+ * are left out: they are on the timeline. The event `kept` is not collapsed, as there.
  */
 export function arrangeAllDayRow<TValue, TDate>(
   eventMap: EventMap<TValue, TDate>,
   dateUtils: DateAdapter<TDate>,
   days: TDate[],
-  maxLanes: number
+  maxLanes: number,
+  kept?: KeptEvent
 ): MonthWeekLayout<TValue, TDate> {
   const allDay = [...eventMap.values()].filter((event) => event.allDay);
-  return arrangeBars(allDay, dateUtils, days, maxLanes);
+  return arrangeBars(allDay, dateUtils, days, maxLanes, undefined, undefined, kept);
+}
+
+/** An event being changed, or last changed: it is not collapsed into "+N more". */
+export interface KeptEvent {
+  key: EventKey;
+  /** The lane it stays in, the others making way: a bar being stretched does not jump. */
+  lane?: number;
+  /** Changed already: with nothing above it in its lane it goes up, as the others do. */
+  isSettled?: boolean;
+}
+
+/** The lanes of the bars of an event when its resize began: in each week, and of the bar grabbed. */
+export interface PinnedLanes {
+  key: EventKey;
+  lane: number;
+  weeks: readonly (number | undefined)[];
+}
+
+/**
+ * The event to keep in a week (of the month, or the row of all-day events as week 0): the one being
+ * stretched, else the one last changed, in the lanes it was in when it was grabbed.
+ */
+export function getKeptEvent(
+  week: number,
+  resizingKey: EventKey | undefined,
+  changedKey: EventKey | undefined,
+  pinned: PinnedLanes | null
+): KeptEvent | undefined {
+  const key = resizingKey ?? changedKey;
+  if (key === undefined) return undefined;
+  if (pinned?.key !== key) return { key };
+  return { key, lane: pinned.weeks[week] ?? pinned.lane, isSettled: resizingKey === undefined };
 }
 
 /** Bars of `events` across consecutive `weekDays`, in lanes: see {@link arrangeMonthWeek}. */
@@ -1230,7 +1265,8 @@ function arrangeBars<TValue, TDate>(
   weekDays: TDate[],
   maxLanes: number,
   first?: EventKey,
-  source?: EventKey
+  source?: EventKey,
+  kept?: KeptEvent
 ): MonthWeekLayout<TValue, TDate> {
   const dayCount = weekDays.length;
   const hidden = weekDays.map(() => 0);
@@ -1257,10 +1293,34 @@ function arrangeBars<TValue, TDate>(
     });
   }
 
+  const place = (first?: EventKey) => placeBars(items, dateUtils, weekDays, maxLanes, first, source);
+  if (kept?.lane !== undefined && kept.lane < maxLanes) {
+    const pinned = placeBars(items, dateUtils, weekDays, maxLanes, kept.key, source, kept.lane);
+    if (!kept.isSettled || !pinned.hasRoomAbove) return pinned;
+  }
+  const layout = place(first);
+  return kept && layout.collapsed.has(kept.key) ? place(kept.key) : layout;
+}
+
+/** Lanes for the bars of {@link arrangeBars}. */
+function placeBars<TValue, TDate>(
+  items: { bar: Omit<MonthBar<TValue, TDate>, "lane">; days: number }[],
+  dateUtils: DateAdapter<TDate>,
+  weekDays: TDate[],
+  maxLanes: number,
+  first?: EventKey,
+  source?: EventKey,
+  /** The lane of `first`; the first one by default. */
+  firstLane = 0
+): MonthWeekLayout<TValue, TDate> & { collapsed: Set<EventKey>; hasRoomAbove: boolean } {
+  const hidden = weekDays.map(() => 0);
+  // the events in "+N more" on some day
+  const collapsed = new Set<EventKey>();
+
   // `first`, then `source`, then the rest
   const rank = (key: EventKey) =>
     first !== undefined && key === first ? 2 : source !== undefined && key === source ? 1 : 0;
-  items.sort(
+  const sorted = [...items].sort(
     (left, right) =>
       rank(right.bar.key) - rank(left.bar.key) ||
       left.bar.column - right.bar.column ||
@@ -1271,16 +1331,15 @@ function arrangeBars<TValue, TDate>(
       right.bar.duration - left.bar.duration
   );
 
+  const isFree = (taken: boolean[], days: number[]) => days.every((day) => !taken[day]);
   // lanes[lane][day]: whether the lane is taken on that day
   const lanes: boolean[][] = [];
   const bars: MonthBar<TValue, TDate>[] = [];
-  for (const { bar } of items) {
+  for (const { bar } of sorted) {
     const days = Array.from({ length: bar.span }, (_, idx) => bar.column + idx);
-    let lane = lanes.findIndex((taken) => days.every((day) => !taken[day]));
-    if (lane < 0) {
-      lane = lanes.length;
-      lanes.push(weekDays.map(() => false));
-    }
+    let lane = first !== undefined && bar.key === first ? firstLane : lanes.findIndex((taken) => isFree(taken, days));
+    if (lane < 0) lane = lanes.length;
+    while (lanes.length <= lane) lanes.push(weekDays.map(() => false));
     if (lane < maxLanes) {
       for (const day of days) lanes[lane][day] = true;
       bars.push({ ...bar, lane });
@@ -1294,6 +1353,7 @@ function arrangeBars<TValue, TDate>(
         const free = lanes.findIndex((taken, idx) => idx < maxLanes && !taken[day]);
         if (free < 0) {
           hidden[day]++;
+          collapsed.add(bar.key);
           day++;
           continue;
         }
@@ -1310,7 +1370,10 @@ function arrangeBars<TValue, TDate>(
       }
     }
   }
-  return { bars, hidden };
+  const own = bars.find((bar) => bar.key === first);
+  const ownDays = own ? Array.from({ length: own.span }, (_, idx) => own.column + idx) : [];
+  const hasRoomAbove = lanes.slice(0, firstLane).some((taken) => isFree(taken, ownDays));
+  return { bars, hidden, collapsed, hasRoomAbove };
 }
 
 /**

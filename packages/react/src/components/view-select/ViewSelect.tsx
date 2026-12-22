@@ -92,7 +92,8 @@ export default function ViewSelect({ className }: ViewSelectProps) {
         event.preventDefault();
         return close(true);
       case "Tab":
-        return close(false);
+        // from the button on, as the list is at the end of the page
+        return close(true);
     }
   };
 

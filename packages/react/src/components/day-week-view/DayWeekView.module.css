@@ -125,7 +125,18 @@
 
 .root__headerCell_isButton:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+}
+
+/* the ring is a rounded one inside the cell, whose own corners are square */
+.root__headerCell_isButton:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+  pointer-events: none;
 }
 
 .root__headerCellDay {
@@ -290,7 +301,9 @@
 
 .root__hiddenEvents:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 .root__hiddenEventsIcon {
@@ -311,6 +324,11 @@
 
 :where([data-ww-size="narrow"]) .root {
   --_ww-time-column: 40px;
+}
+
+/* the cell is lower: the ring keeps off the name and the number */
+:where([data-ww-size]) .root__headerCell_isButton:focus-visible::after {
+  inset: 1px;
 }
 
 :where([data-ww-size]) .root__headerCell {
@@ -460,7 +478,9 @@
 
 .root__allDayToggle:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 .root__allDayToggleIcon {
@@ -492,6 +512,31 @@
   white-space: nowrap;
   color: var(--ww-all-day-text, #fff);
   background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+  transition: opacity 0.15s;
+}
+
+.root__allDayEvent[data-focused],
+.root__allDayEvent:focus-visible {
+  z-index: 2;
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+}
+
+/* stretched by its edge: over the others, which are dimmed */
+.root__allDayEvent_isResizing,
+.root__allDayEvent_isResizing[data-focused] {
+  z-index: 3;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b)),
+    0 6px 16px rgba(24, 24, 27, 0.28);
+}
+
+/* another event is being stretched */
+.root__allDayEvent_isDimmed {
+  opacity: 0.35;
 }
 
 .root__allDayEventContent {
@@ -560,7 +605,9 @@
 
 .root__allDayMore:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 .root__allDayEvent {

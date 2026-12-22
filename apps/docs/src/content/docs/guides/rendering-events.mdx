@@ -61,8 +61,21 @@ container named `ww-event`: fit its content to the height with a container query
 ## DOM
 
 `renderEvent(item, view, part)` gets the same `part` as in React and returns a string (inserted as text, never as HTML) or any DOM node.
-`eventClassName(item)` adds classes to an event, and since theme variables cascade, a class can
-recolor a single event:
+
+Parts that continue into another day get `.ww-event--continued-before` /
+`.ww-event--continued-after`.
+
+An event is a size container named `ww-event` too. A short one drops the padding around its
+content and centres it; your own content can follow its height with `@container ww-event (...)`.
+
+## Classes by event
+
+`eventClassName(item)` adds classes to an event, in both packages. Theme variables cascade, so a
+class can recolor a single event:
+
+```tsx
+<Calendar {...props} eventClassName={(event) => `event--${event.category}`} />
+```
 
 ```ts
 createCalendar(element, { /* … */ eventClassName: (event) => `event--${event.category}` });
@@ -76,8 +89,6 @@ createCalendar(element, { /* … */ eventClassName: (event) => `event--${event.c
 }
 ```
 
-Parts that continue into another day get `.ww-event--continued-before` /
-`.ww-event--continued-after`.
-
-An event is a size container named `ww-event` too. A short one drops the padding around its
-content and centres it; your own content can follow its height with `@container ww-event (...)`.
+In React the card of an event on the timeline is what `renderEvent` returns: it takes these colors
+when it uses the variables, e.g. `background: var(--ww-event-bg)`. Bars of the month
+take them as they are, and all-day events take `--ww-all-day-bg` and `--ww-all-day-text`.

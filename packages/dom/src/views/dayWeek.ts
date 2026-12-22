@@ -1,4 +1,6 @@
 import {
+  EVENT_SLOT_ATTRIBUTE,
+  getTimelineSlot,
   arrangeEventsByDay,
   getDayTarget,
   getRangePreview,
@@ -185,7 +187,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     rows.map((row) => h("time", { class: "ww-dayweek__time", style: { height: `${rowHeight}px` } }, row.time))
   );
 
-  const renderEvent = (event: MeasuredEventData) => {
+  const renderEvent = (event: MeasuredEventData, dayIndex: number) => {
     const resizable = canResize(event);
     const element = h(
       "div",
@@ -194,6 +196,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         role: "button",
         tabindex: 0,
         "data-key": String(event.key),
+        [EVENT_SLOT_ATTRIBUTE]: getTimelineSlot(dayIndex, event.start),
         style: {
           top: `${event.rect.y}%`,
           left: `${event.rect.x}%`,
@@ -227,7 +230,11 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         "data-past": preventOutBoundsChanges && past,
         "data-disabled": ctx.isDayDisabled(day),
       },
-      h("div", { class: "ww-dayweek__events" }, events.map(renderEvent))
+      h(
+        "div",
+        { class: "ww-dayweek__events" },
+        events.map((event) => renderEvent(event, idx))
+      )
     );
   });
 
@@ -447,6 +454,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     preview.hide();
     autoScroll?.stop();
     session = null;
+    root.classList.remove("ww-dayweek--resizing");
   };
 
   // Draw a new event on an empty part of a day.
@@ -514,6 +522,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     session = trackPointer(down, 1, {
       onStart: () => {
         parts.forEach((part) => part.classList.add("ww-event--hidden"));
+        root.classList.add("ww-dayweek--resizing");
       },
       onMove: (e) => {
         const next = resizeEventRange(

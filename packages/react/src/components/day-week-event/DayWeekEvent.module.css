@@ -17,6 +17,11 @@
   opacity: 0.5;
 }
 
+/* another event is being stretched */
+.root_isDimmed {
+  opacity: 0.35;
+}
+
 .root_isResizing {
   z-index: 3;
   /* the outline follows the event's card: rounded, flat where it goes on past midnight */
@@ -47,25 +52,25 @@
   border-bottom-right-radius: 0;
 }
 
-/* a focused event lies over the events beside it, which would hide its ring */
-.root:has(.root__container:focus-visible) {
-  z-index: 3;
-}
-
 .root__container:focus-visible {
   outline: none;
 }
 
-/* The ring is drawn over the content, which fills the event and would hide it, and inside it, as
+/* On every part of an event across midnight, though one has the focus (`data-focused`).
+   The ring is drawn over the content, which fills the event and would hide it, and inside it, as
    the event clips anything outside. Rounded as the event's card, flat where the event goes on past
-   midnight. */
-.root__container:focus-visible::after {
+   midnight. The event stays under those lying on it, which may be in it whole: over them, it would
+   hide them. */
+.root__container:focus-visible::after,
+.root[data-focused] .root__container::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 1;
   border-radius: 8px;
-  box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
   pointer-events: none;
 }
 

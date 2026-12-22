@@ -20,7 +20,6 @@ import {
   getRangePreview,
   getVisibleDays,
   resolveEventChange,
-  ROW_HEIGHTS,
   splitIntoDays,
   type EventSegment,
   type MeasuredEventData as CoreMeasuredEventData,
@@ -41,10 +40,7 @@ import useTimeColumnWidth from "./useTimeColumnWidth";
 
 import styles from "./DayWeekView.module.css";
 
-export type DayWeekViewProps = HTMLAttributes<HTMLDivElement> & {
-  /** Height of an hour, in pixels. Defaults to the one of the calendar's size. */
-  rowHeight?: number;
-};
+export type DayWeekViewProps = HTMLAttributes<HTMLDivElement>;
 
 export interface DayWeekHeaderCellData {
   day: number;
@@ -88,7 +84,7 @@ const NO_PARTS: EventSegment[] = [];
 /** Width of the time column when `--ww-time-column` is not set, per calendar size. */
 const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
 
-export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayWeekViewProps) {
+export default function DayWeekView(props: DayWeekViewProps) {
   const {
     viewValue,
     hourMin,
@@ -99,6 +95,8 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
     preventOutBoundsChanges,
     allowAcrossMidnight,
     eventRenderer,
+    eventClassName,
+    rowHeight,
     timeStep,
     scrollable,
     size,
@@ -119,7 +117,6 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
   const today = useToday();
   const openDay = useOpenDay(view);
 
-  const rowHeight = rowHeightProp ?? ROW_HEIGHTS[size];
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -301,9 +298,15 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
 
   const viewportContextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
 
-  const renderEvent = (eventData: MeasuredEventData, idx: number) => {
+  const renderEvent = (eventData: MeasuredEventData, idx: number, dayIndex: number) => {
     return (
-      <DayWeekEvent key={eventData.key} data-idx={idx} eventData={eventData}>
+      <DayWeekEvent
+        key={eventData.key}
+        data-idx={idx}
+        eventData={eventData}
+        dayIndex={dayIndex}
+        className={eventClassName.current?.(eventData.value)}
+      >
         {eventRenderer.current?.(eventData.value, view, {
           isStart: eventData.isStart,
           isEnd: eventData.isEnd,
@@ -368,7 +371,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
             </div>
             {allDayRow && <AllDayRow days={days} />}
             <div className={styles.root__main}>
-              <div ref={bodyRef} className={bodyClassName}>
+              <div ref={bodyRef} className={bodyClassName} data-ww-scroll>
                 <div
                   ref={handleViewportRef}
                   className={viewportClassName}
@@ -421,11 +424,16 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                         targetDate={weekDay.targetDate}
                         dayIndex={dayIndex}
                       >
-                        {weekDay.events.map((eventData, idx) => renderEvent(eventData, idx))}
+                        {weekDay.events.map((eventData, idx) => renderEvent(eventData, idx, dayIndex))}
                         {resizeParts
                           .filter((part) => part.dayIndex === dayIndex)
                           .map((part) => (
-                            <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
+                            <DayWeekEventPreview
+                              key="resize"
+                              part={part}
+                              timelineMinutes={timeRows.length * 60}
+                              className={resizingEvent && eventClassName.current?.(resizingEvent.value)}
+                            >
                               {resizingValue !== undefined
                                 ? eventRenderer.current?.(resizingValue, view, {
                                     isStart: part.isStart,
@@ -446,6 +454,7 @@ export default function DayWeekView({ rowHeight: rowHeightProp, ...props }: DayW
                                 part={part}
                                 timelineMinutes={timeRows.length * 60}
                                 blocked={!dropping?.valid}
+                                className={movingEvent && eventClassName.current?.(movingEvent.value)}
                               >
                                 {movingEvent
                                   ? eventRenderer.current?.(movingEvent.value, view, {

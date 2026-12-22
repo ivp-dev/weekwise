@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { EventSegment } from "@weekwise/core";
+import { cx, type EventSegment } from "@weekwise/core";
 
 import styles from "./DayWeekEvent.module.css";
 
@@ -11,16 +11,26 @@ export type DayWeekEventPreviewProps = {
   timelineMinutes: number;
   /** Where the event cannot go: drawn, marked as blocked. */
   blocked?: boolean;
+  /** The page's classes for the event. */
+  className?: string;
   children?: ReactNode;
 };
 
 /** An event while it is resized or moved: one per day its new range covers, across the full width. */
-export default function DayWeekEventPreview({ part, timelineMinutes, blocked, children }: DayWeekEventPreviewProps) {
+export default function DayWeekEventPreview({
+  part,
+  timelineMinutes,
+  blocked,
+  className,
+  children,
+}: DayWeekEventPreviewProps) {
   const percent = (minutes: number) => `${(minutes / timelineMinutes) * 100}%`;
   return (
     <div
       aria-hidden="true"
-      className={`${styles.root} ${styles.root_isResizing} ${styles.root_isPreview}${blocked ? ` ${styles.root_isBlocked}` : ""}`}
+      className={cx(className, styles.root, styles.root_isResizing, styles.root_isPreview, {
+        [styles.root_isBlocked]: blocked,
+      })}
       data-continues-before={part.isStart ? undefined : ""}
       data-continues-after={part.isEnd ? undefined : ""}
       style={{ top: percent(part.start), height: percent(part.duration), left: 0, width: "100%" }}

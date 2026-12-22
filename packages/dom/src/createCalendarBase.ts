@@ -1,7 +1,12 @@
 import {
   buildEventMap,
   createEventDragType,
+  EventNavigator,
+  formatEventRange,
+  getEventKeyChange,
   getViewRange,
+  isEventInRange,
+  isSameEventRange,
   getViewList,
   getViewTimeStep,
   formatTimelineRange,
@@ -27,14 +32,16 @@ import {
   type EventData,
   type EventKey,
   type EventMap,
+  type PinnedLanes,
 } from "@weekwise/core";
 
 import { createDragAndDropApi } from "@weekwise/dnd";
 
 import { h } from "./dom";
 import type { CalendarBaseInstance, CalendarBaseOptions, MonthDayContent } from "./types";
-import type { ViewContext } from "./views/context";
+import { showEventFocus, type ViewContext } from "./views/context";
 import { createDatePickerPanel } from "./views/datePickerPanel";
+import { getEventLimits } from "./views/placement";
 // the toolbar only: the views come from `views`, so that a bundle has only those given
 import { renderDateHeading, renderDateNavigator, renderToolbar } from "./views/toolbar";
 
@@ -72,13 +79,23 @@ export function createCalendarBase<TValue, TDate = Date>(
   let cleanups: (() => void)[] = [];
   // the row of all-day events shows all its lanes: kept across views and re-renders
   let allDayExpanded = false;
+  // the event last changed: not collapsed into "+N more", away from where the user has put it
+  let heldKey: EventKey | undefined;
+  // the lanes it had when its edge was grabbed, in the view it was in
+  let pinned: { view: CalendarView; lanes: PinnedLanes } | null = null;
+  // that event as it was when the key was pressed, until `items` have the change
+  let pending: EventData<TValue, CalendarDate> | null = null;
   let destroyed = false;
 
   const root = h("div", { class: "ww-calendar" });
   // made once: a re-render replaces what is inside them, and the page's column beside them keeps its focus
   const head = h("div", { class: "ww-calendar__head" });
   const body = h("div", { class: "ww-calendar__body" });
+  // stays in the page across re-renders: a live region made anew is not read
+  const announcer = h("div", { class: "ww-calendar__announcer", "aria-live": "polite" });
+  body.append(announcer);
   root.append(head, body);
+  const eventNavigator = new EventNavigator(body, (key) => eventMap.has(key) || eventMap.has(Number(key)));
   container.append(root);
   // events are dragged by the pointer, as in the React calendar: a touch after a long press. A
   // store of the page shares the drags with it.
@@ -173,6 +190,7 @@ export function createCalendarBase<TValue, TDate = Date>(
   function changeEvent(key: EventKey, date: CalendarDate, info: EventChangeInfo) {
     const item = eventMap.get(key);
     if (!item) return;
+    heldKey = key;
     const { start, end, allDay } = resolveEventChange(options.adapter, date, info, item.allDay);
     options.onEventChange?.(
       item.value,
@@ -229,13 +247,29 @@ export function createCalendarBase<TValue, TDate = Date>(
     const bounds = { hourMin, hourMax, hideMinMaxTime };
 
     // the occurrences of recurring events in the dates shown
-    eventMap = buildEventMap(
-      options.items,
-      options,
-      dateUtils,
-      bounds,
-      getViewRange(dateUtils, view, viewValue, startWeek())
-    );
+    const buildEvents = () =>
+      buildEventMap(options.items, options, dateUtils, bounds, getViewRange(dateUtils, view, viewValue, startWeek()));
+    eventMap = buildEvents();
+    // an event moved by the keyboard: once `items` have the change, the calendar shows its new dates
+    let moved = pending ? eventMap.get(pending.key) : undefined;
+    if (pending && moved && isSameEventRange(dateUtils, pending, moved)) moved = undefined;
+    let isPeriodChanged = false;
+    if (moved) {
+      pending = null;
+      if (!isEventInRange(dateUtils, moved, getViewRange(dateUtils, view, viewValue, startWeek()))) {
+        selectedDate = moved.date;
+        viewValue = normalize(view, moved.date);
+        isPeriodChanged = true;
+        eventMap = buildEvents();
+      }
+    }
+    const active = document.activeElement;
+    const focusedKey =
+      active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
+    const isRingShown = active?.hasAttribute("data-focused") ?? false;
+
+    const formatTime = (from: CalendarDate, to: CalendarDate) =>
+      options.pointerPreviewFormat ? options.pointerPreviewFormat(from, to) : formatTimelineRange(dateUtils, from, to);
     const views = options.views;
     const { renderDay, onDayClick } = views.month?.options ?? {};
     const yearOptions = views.year?.options ?? {};
@@ -305,9 +339,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       },
       previewText: (date, top, height) => {
         const [from, to] = getTimelineRange(dateUtils, date, top, height, bounds);
-        return options.pointerPreviewFormat
-          ? options.pointerPreviewFormat(from, to)
-          : formatTimelineRange(dateUtils, from, to);
+        return formatTime(from, to);
       },
       changeEvent,
       createEvent: (date, info) => {
@@ -324,6 +356,27 @@ export function createCalendarBase<TValue, TDate = Date>(
         const event = eventMap.get(key);
         if (event?.occurrence) options.onEventDelete?.(event.value, event.occurrence);
         else if (event) options.onEventDelete?.(event.value);
+      },
+      changeEventByKey: (key, e) => {
+        const event = eventMap.get(key);
+        const { view, timeStep } = ctx;
+        const change = event && getEventKeyChange(dateUtils, event, e, { ...getEventLimits(ctx), view, timeStep });
+        if (change === undefined) return false;
+        // also where the event cannot go: Alt and the left arrow is the browser's "Back"
+        e.preventDefault();
+        // browsers take Alt with an arrow for no use of the keyboard, and show no ring
+        showEventFocus(body, String(key));
+        if (event && change) {
+          pending = event;
+          changeEvent(key, change.date, change.info);
+        }
+        return true;
+      },
+      heldEventKey: heldKey,
+      pinnedLanes: pinned?.view === view ? pinned.lanes : null,
+      pinLanes: (lanes) => {
+        pinned = { view, lanes };
+        ctx.pinnedLanes = lanes;
       },
       setView,
       setViewValue,
@@ -355,21 +408,29 @@ export function createCalendarBase<TValue, TDate = Date>(
     // Keep the scroll position across re-renders: the timeline's for the timeline, the month's for the month.
     const scrolled = root.querySelector<HTMLElement>("[data-ww-scroll]");
     const scrollTop = scrolled?.scrollTop ?? 0;
-    const active = document.activeElement;
-    const focusedKey =
-      active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
 
     root.classList.toggle("ww-calendar--disabled", ctx.disabled);
     const toolbar = putToolbar(ctx);
     watchToolbar(toolbar);
-    body.replaceChildren(renderView(ctx));
+    [...body.children].filter((child) => child !== announcer).forEach((child) => child.remove());
+    body.prepend(renderView(ctx));
+    eventNavigator.update();
     for (const follow of followers) follow(ctx);
 
     const scroller = root.querySelector<HTMLElement>("[data-ww-scroll]");
     if (scroller && scroller.dataset.wwScroll === scrolled?.dataset.wwScroll) scroller.scrollTop = scrollTop;
     if (focusedKey !== undefined) {
-      [...root.querySelectorAll<HTMLElement>("[data-key]")].find((el) => el.dataset.key === focusedKey)?.focus();
+      const parts = [...root.querySelectorAll<HTMLElement>("[data-key]")].filter((el) => el.dataset.key === focusedKey);
+      // the part the focus was on, which the navigator keeps
+      const card = parts.find((el) => el.tabIndex === 0) ?? parts[0];
+      card?.focus({ preventScroll: moved !== undefined });
+      if (card && (moved || isRingShown)) showEventFocus(body, focusedKey);
+      // jsdom has none
+      if (moved) card?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
+    if (moved) announcer.textContent = formatEventRange(dateUtils, moved, formatTime);
+    // last: the page may update the calendar from it
+    if (isPeriodChanged) options.onChangeViewValue?.(viewValue, view);
   }
 
   /**
@@ -444,6 +505,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       dnd.getState().cancelDrag();
       sizeWatcher.disconnect();
       toolbarWatcher?.disconnect();
+      eventNavigator.disconnect();
       for (const cleanup of cleanups.splice(0)) cleanup();
       root.remove();
     },
