@@ -91,7 +91,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     const days = original && !original.allDay ? getEventDataDayCount(dateUtils, original) : 1;
     return (
       canCoverDates(dateUtils, date, info, canEditDay) &&
-      (!ctx.preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, ctx.bounds, wasAllDay)) &&
+      (!ctx.preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, ctx.bounds, wasAllDay, original)) &&
       (ctx.allowAcrossMidnight || keepsToDays(dateUtils, date, info, days, wasAllDay))
     );
   };
