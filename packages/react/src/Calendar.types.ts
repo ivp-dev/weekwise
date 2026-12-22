@@ -32,6 +32,8 @@ import type { TimelineDropActions } from "./hooks/useTimelineDrop";
 import type { CalendarBaseViews } from "./views/types";
 
 export type {
+  AgendaPeriod,
+  AgendaViewOptions,
   CalendarResource,
   CalendarView,
   DayViewOptions,
@@ -156,7 +158,7 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
     startWeek?: WeekDay;
     /**
-     * Days of the week the week and month views leave out, e.g. `[0, 6]` for weekends (0 is
+     * Days of the week the week, month and agenda views leave out, e.g. `[0, 6]` for weekends (0 is
      * Sunday), and the arrows of the day view go over. An event across them keeps its length. To
      * show the days but take no events on them, use `getIsDayDisabled`.
      */
@@ -237,8 +239,8 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     renderEvent?: EventRenderer<TValue, TDate>;
     /**
      * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
-     * `yearView()`: only those given are offered, and only their code is in your bundle. With one
-     * view the switch is hidden. The tabs always go day, week, month, year.
+     * `yearView()`, `agendaView()`: only those given are offered, and only their code is in your bundle. With one
+     * view the switch is hidden. The tabs always go day, week, month, year, agenda.
      */
     views: CalendarBaseViews<TValue, TDate>;
     /**
@@ -253,13 +255,13 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
   };
 
 /**
- * Props of `Calendar`: those of `CalendarBase`, with all four views built in. `TDate` is the
+ * Props of `Calendar`: those of `CalendarBase`, with every view built in. `TDate` is the
  * date type of the adapter: see {@link CalendarBaseProps}.
  */
 export type CalendarProps<TValue, TDate = Date> = Omit<CalendarBaseProps<TValue, TDate>, "views"> & {
   /**
-   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All four
-   * views are offered: to offer only some, use `CalendarBase`.
+   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. Every
+   * view is offered: to offer only some, use `CalendarBase`.
    */
   views?: CalendarViews<TValue, TDate>;
 };

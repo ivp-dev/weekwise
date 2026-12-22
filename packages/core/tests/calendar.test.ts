@@ -1066,7 +1066,7 @@ describe("getViewTimeOptions", () => {
 
 describe("getViewList", () => {
   it("lists the views given in the order of the tabs, the same list for the same views", () => {
-    const list = getViewList((view) => view !== "day" && view !== "year");
+    const list = getViewList((view) => ["month", "week"].includes(view));
     expect(list).toEqual(["week", "month"]);
     expect(getViewList((view) => view === "month" || view === "week")).toBe(list);
     expect(Object.isFrozen(list)).toBe(true);

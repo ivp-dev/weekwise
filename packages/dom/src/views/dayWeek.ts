@@ -64,6 +64,8 @@ import {
   parseKey,
   resourceAttributes,
   resourceOf,
+  onMidnight,
+  onMinute,
   type ViewContext,
 } from "./context";
 
@@ -368,36 +370,12 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     };
     updateNow();
 
-    // Tick on every minute boundary. A chain of timeouts (not setInterval)
-    // re-aligns after throttling or sleep instead of drifting.
-    let tick: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      tick = setTimeout(
-        () => {
-          updateNow();
-          schedule();
-        },
-        60_000 - (Date.now() % 60_000) + 50
-      );
-    };
-    schedule();
-
-    // Catch up immediately when the tab becomes visible again (e.g. after sleep).
-    const handleVisibility = () => document.visibilityState === "visible" && updateNow();
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    ctx.onCleanup(() => {
-      clearTimeout(tick);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    });
+    onMinute(ctx, updateNow);
   }
 
   // At midnight "today" moves: re-render so the highlighted column, the now
   // line and past-day restrictions follow it.
-  // (the next midnight in the adapter's time zone)
-  const midnight = dateUtils.toMillis(dateUtils.addDays(dateUtils.getToday(), 1));
-  const rollover = setTimeout(ctx.refresh, midnight - Date.now() + 1000);
-  ctx.onCleanup(() => clearTimeout(rollover));
+  onMidnight(ctx, ctx.refresh);
 
   // Labels stay on one line ("10:00 PM", larger fonts): widen the time column when the
   // theme's `--ww-time-column` does not hold them. Measured once the view is in the page.

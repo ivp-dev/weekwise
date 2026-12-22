@@ -40,11 +40,23 @@ export interface CalendarMessages {
   allDay: string;
   /** Heading of the column of events that belong to none of the calendar's resources. */
   noResource: string;
+  /** The agenda view in the toolbar. */
+  agenda: string;
+  /** In the agenda: a day, or a whole period, without events. */
+  noEvents: string;
+  /** In the agenda: the time of an event that goes on into the next day, e.g. "from 22:00". */
+  fromTime: (time: string) => string;
+  /** In the agenda: the time of an event that goes on from the day before, e.g. "until 06:00". */
+  untilTime: (time: string) => string;
+  /** In the agenda: which of its days an event of several is listed in, e.g. "day 2 of 4". */
+  dayOf: (day: number, count: number) => string;
+  /** In the agenda: beside a recurring event. */
+  repeats: string;
 }
 
 /**
  * The strings `Intl` cannot produce well: accessible names of the navigation buttons and the
- * hidden events labels. The visible words (`today`, `day`, `week`, `month`, `year`) come from `Intl`.
+ * hidden events labels, the words of the agenda. The visible words (`today`, `day`, `week`, `month`, `year`) come from `Intl`.
  */
 export type CalendarLabels = Pick<
   CalendarMessages,
@@ -65,6 +77,12 @@ export type CalendarLabels = Pick<
   | "later"
   | "allDay"
   | "noResource"
+  | "agenda"
+  | "noEvents"
+  | "fromTime"
+  | "untilTime"
+  | "dayOf"
+  | "repeats"
 >;
 
 /** Every string in English: the fallback for whatever a locale lacks. */
@@ -91,6 +109,12 @@ const english: CalendarMessages = {
   later: (count) => `Later events: ${count}`,
   allDay: "All day",
   noResource: "No resource",
+  agenda: "Agenda",
+  noEvents: "No events",
+  fromTime: (time) => `from ${time}`,
+  untilTime: (time) => `until ${time}`,
+  dayOf: (day, count) => `day ${day} of ${count}`,
+  repeats: "repeats",
 };
 
 /**
@@ -117,6 +141,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `События ниже: ${count}`,
     allDay: "Весь день",
     noResource: "Без ресурса",
+    agenda: "Повестка",
+    noEvents: "Нет событий",
+    fromTime: (time) => `с ${time}`,
+    untilTime: (time) => `до ${time}`,
+    dayOf: (day, count) => `день ${day} из ${count}`,
+    repeats: "повторяется",
   },
   de: {
     previous: "Zurück",
@@ -136,6 +166,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Spätere Termine: ${count}`,
     allDay: "Ganztägig",
     noResource: "Ohne Ressource",
+    agenda: "Agenda",
+    noEvents: "Keine Termine",
+    fromTime: (time) => `ab ${time}`,
+    untilTime: (time) => `bis ${time}`,
+    dayOf: (day, count) => `Tag ${day} von ${count}`,
+    repeats: "wiederholt sich",
   },
   fr: {
     previous: "Précédent",
@@ -155,6 +191,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Événements plus tard: ${count}`,
     allDay: "Toute la journée",
     noResource: "Sans ressource",
+    agenda: "Agenda",
+    noEvents: "Aucun événement",
+    fromTime: (time) => `dès ${time}`,
+    untilTime: (time) => `jusqu’à ${time}`,
+    dayOf: (day, count) => `jour ${day} sur ${count}`,
+    repeats: "périodique",
   },
   es: {
     previous: "Anterior",
@@ -174,6 +216,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Eventos posteriores: ${count}`,
     allDay: "Todo el día",
     noResource: "Sin recurso",
+    agenda: "Agenda",
+    noEvents: "Sin eventos",
+    fromTime: (time) => `desde ${time}`,
+    untilTime: (time) => `hasta ${time}`,
+    dayOf: (day, count) => `día ${day} de ${count}`,
+    repeats: "se repite",
   },
   it: {
     previous: "Precedente",
@@ -193,6 +241,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Eventi successivi: ${count}`,
     allDay: "Tutto il giorno",
     noResource: "Senza risorsa",
+    agenda: "Agenda",
+    noEvents: "Nessun evento",
+    fromTime: (time) => `dalle ${time}`,
+    untilTime: (time) => `fino alle ${time}`,
+    dayOf: (day, count) => `giorno ${day} di ${count}`,
+    repeats: "si ripete",
   },
   nl: {
     previous: "Vorige",
@@ -212,6 +266,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Latere afspraken: ${count}`,
     allDay: "Hele dag",
     noResource: "Zonder resource",
+    agenda: "Agenda",
+    noEvents: "Geen afspraken",
+    fromTime: (time) => `vanaf ${time}`,
+    untilTime: (time) => `tot ${time}`,
+    dayOf: (day, count) => `dag ${day} van ${count}`,
+    repeats: "herhaalt zich",
   },
   zh: {
     previous: "上一页",
@@ -231,6 +291,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `更晚的日程: ${count}`,
     allDay: "全天",
     noResource: "未分配资源",
+    agenda: "日程",
+    noEvents: "没有日程",
+    fromTime: (time) => `${time} 开始`,
+    untilTime: (time) => `${time} 结束`,
+    dayOf: (day, count) => `第 ${day} 天，共 ${count} 天`,
+    repeats: "重复",
   },
   uk: {
     previous: "Назад",
@@ -250,6 +316,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Події нижче: ${count}`,
     allDay: "Увесь день",
     noResource: "Без ресурсу",
+    agenda: "Розклад",
+    noEvents: "Немає подій",
+    fromTime: (time) => `з ${time}`,
+    untilTime: (time) => `до ${time}`,
+    dayOf: (day, count) => `день ${day} з ${count}`,
+    repeats: "повторюється",
   },
   pt: {
     previous: "Anterior",
@@ -269,6 +341,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Eventos posteriores: ${count}`,
     allDay: "Dia inteiro",
     noResource: "Sem recurso",
+    agenda: "Agenda",
+    noEvents: "Sem eventos",
+    fromTime: (time) => `a partir das ${time}`,
+    untilTime: (time) => `até ${time}`,
+    dayOf: (day, count) => `dia ${day} de ${count}`,
+    repeats: "repete-se",
   },
   pl: {
     previous: "Poprzedni",
@@ -288,6 +366,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Późniejsze wydarzenia: ${count}`,
     allDay: "Cały dzień",
     noResource: "Bez zasobu",
+    agenda: "Plan",
+    noEvents: "Brak wydarzeń",
+    fromTime: (time) => `od ${time}`,
+    untilTime: (time) => `do ${time}`,
+    dayOf: (day, count) => `dzień ${day} z ${count}`,
+    repeats: "powtarza się",
   },
   tr: {
     previous: "Önceki",
@@ -307,6 +391,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `Sonraki etkinlikler: ${count}`,
     allDay: "Tüm gün",
     noResource: "Kaynaksız",
+    agenda: "Ajanda",
+    noEvents: "Etkinlik yok",
+    fromTime: (time) => `başlangıç ${time}`,
+    untilTime: (time) => `bitiş ${time}`,
+    dayOf: (day, count) => `${day}. gün / ${count}`,
+    repeats: "yinelenir",
   },
   ja: {
     previous: "前へ",
@@ -326,6 +416,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `後の予定: ${count}`,
     allDay: "終日",
     noResource: "リソースなし",
+    agenda: "予定リスト",
+    noEvents: "予定なし",
+    fromTime: (time) => `${time} から`,
+    untilTime: (time) => `${time} まで`,
+    dayOf: (day, count) => `${count} 日中 ${day} 日目`,
+    repeats: "繰り返し",
   },
   ko: {
     previous: "이전",
@@ -345,6 +441,12 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     later: (count) => `이후 일정: ${count}`,
     allDay: "종일",
     noResource: "리소스 없음",
+    agenda: "일정 목록",
+    noEvents: "일정 없음",
+    fromTime: (time) => `${time}부터`,
+    untilTime: (time) => `${time}까지`,
+    dayOf: (day, count) => `${count}일 중 ${day}일째`,
+    repeats: "반복",
   },
 };
 

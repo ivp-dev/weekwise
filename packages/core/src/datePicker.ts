@@ -4,14 +4,14 @@
  * user actions back; every rule of the picker lives here, so both behave alike.
  *
  * The picker opens at the level of the calendar's view: days for the day and week views, months
- * for the month view, years for the year view. Its title zooms out (days → months → years); a pick
+ * for the month view, years for the year view; for the agenda, those of the period it lists. Its title zooms out (days → months → years); a pick
  * above the view's own level zooms back in, a pick at it commits the date.
  */
 import type { DateAdapter, WeekDay } from "./DateAdapter";
 import { type CalendarView, getMonthGrid, isInViewPeriod, normalizeViewValue } from "./calendar";
 import { formatMonthYear } from "./dates";
 import { intlFormat } from "./internal";
-import type { ShownDays } from "./shownDays";
+import { ALL_DAYS, getViewPeriod, type ShownDays } from "./shownDays";
 import type { CalendarMessages } from "./messages";
 
 /** What one page of the picker shows: the days of a month, the months of a year or a run of years. */
@@ -27,7 +27,7 @@ export const DATE_PICKER_COLUMNS: Readonly<Record<DatePickerLevel, number>> = Ob
   years: 3,
 });
 
-const LEVEL_OF_VIEW: Readonly<Record<CalendarView, DatePickerLevel>> = {
+const LEVEL_OF_VIEW: Readonly<Record<Exclude<CalendarView, "agenda">, DatePickerLevel>> = {
   day: "days",
   week: "days",
   month: "months",
@@ -106,8 +106,14 @@ export interface DatePickerModel<TDate> {
 export type DatePickerPick<TDate> = { type: "commit"; date: TDate } | { type: "zoom"; state: DatePickerState<TDate> };
 
 /** The level the picker opens at in `view`, and where a pick commits. */
-export function getDatePickerLevel(view: CalendarView): DatePickerLevel {
-  return LEVEL_OF_VIEW[view];
+export function getDatePickerLevel(view: CalendarView, shown: ShownDays = ALL_DAYS): DatePickerLevel {
+  return LEVEL_OF_VIEW[getViewPeriod(view, shown).view];
+}
+
+/** Whether the calendar shows a whole week, not some days in a row in its place. */
+function isWholeWeek<TDate>({ view, shown = ALL_DAYS }: DatePickerContext<TDate>): boolean {
+  const period = getViewPeriod(view, shown);
+  return period.view === "week" && period.shown.count === undefined;
 }
 
 /** First day of the page of `level` that holds `date`. */
@@ -128,9 +134,7 @@ export function getDatePickerAnchor<TDate>(ctx: DatePickerContext<TDate>): TDate
   const today = dateUtils.getToday();
   if (isInPeriod(ctx, today)) return today;
   const start = normalizeViewValue(dateUtils, view, ctx.viewValue, ctx.startWeek, ctx.shown);
-  return view === "week" && ctx.shown?.count === undefined
-    ? dateUtils.addDays(dateUtils.getStartOfDay(start), 3)
-    : start;
+  return isWholeWeek(ctx) ? dateUtils.addDays(dateUtils.getStartOfDay(start), 3) : start;
 }
 
 /** Whether `date` is in the period the calendar shows; a view value need not be its period's first day. */
@@ -154,7 +158,7 @@ function unitStart<TDate>(dateUtils: DateAdapter<TDate>, level: DatePickerLevel,
 
 /** The picker as it opens: at the view's level, on the page of the anchor, focused on it. */
 export function openDatePicker<TDate>(ctx: DatePickerContext<TDate>): DatePickerState<TDate> {
-  return stateAt(ctx.dateUtils, getDatePickerLevel(ctx.view), getDatePickerAnchor(ctx));
+  return stateAt(ctx.dateUtils, getDatePickerLevel(ctx.view, ctx.shown), getDatePickerAnchor(ctx));
 }
 
 /** One page back (-1) or forward (1): a month, a year or {@link DATE_PICKER_YEARS} years. */
@@ -196,7 +200,7 @@ export function zoomInDatePicker<TDate>(
   state: DatePickerState<TDate>
 ): DatePickerState<TDate> | null {
   const child = CHILD_LEVEL[state.level];
-  if (!child || state.level === getDatePickerLevel(ctx.view)) return null;
+  if (!child || state.level === getDatePickerLevel(ctx.view, ctx.shown)) return null;
   return stateAt(ctx.dateUtils, child, focusIn(ctx, child, state.focused));
 }
 
@@ -214,7 +218,7 @@ export function pickDatePicker<TDate>(
   state: DatePickerState<TDate>,
   date: TDate
 ): DatePickerPick<TDate> {
-  if (state.level === getDatePickerLevel(ctx.view)) {
+  if (state.level === getDatePickerLevel(ctx.view, ctx.shown)) {
     return { type: "commit", date: unitStart(ctx.dateUtils, state.level, date) };
   }
   const child = CHILD_LEVEL[state.level];
@@ -289,14 +293,14 @@ export function getDatePickerModel<TDate>(
   ctx: DatePickerContext<TDate>,
   state: DatePickerState<TDate>
 ): DatePickerModel<TDate> {
-  const { dateUtils, view, startWeek } = ctx;
+  const { dateUtils, startWeek } = ctx;
   const { level, page, focused } = state;
   const { toMillis, isSameDay, isSameMonth, isSameYear } = dateUtils;
   const today = dateUtils.getToday();
   const anchor = getDatePickerAnchor(ctx);
   const year = intlFormat(dateUtils, { year: "numeric" });
   // a pick is of the whole week, but where some days are shown in a row: they begin at the day picked
-  const isWeekPick = level === "days" && view === "week" && ctx.shown?.count === undefined;
+  const isWeekPick = level === "days" && isWholeWeek(ctx);
 
   const cell = (
     date: TDate,
@@ -323,8 +327,9 @@ export function getDatePickerModel<TDate>(
   if (level === "days") {
     const fullDate = intlFormat(dateUtils, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const grid = getMonthGrid(dateUtils, page, startWeek);
-    // only the day and week views open at the days: a day, or the days of the week view as a band
-    const selected = grid.map((date) => (view === "day" || view === "week") && isInPeriod(ctx, date));
+    // only where the picker opens at the days: a day, or the days of a week as a band
+    const isOwnLevel = getDatePickerLevel(ctx.view, ctx.shown) === level;
+    const selected = grid.map((date) => isOwnLevel && isInPeriod(ctx, date));
     const days = grid.map((date, idx) => {
       const isSelected = selected[idx];
       return cell(date, String(dateUtils.getMonthDay(date)), fullDate.format(toMillis(date)), {

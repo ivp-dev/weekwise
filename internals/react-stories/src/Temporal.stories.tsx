@@ -342,7 +342,7 @@ Playground.args = {
 Playground.argTypes = {
   timeZone: { options: TIME_ZONES, control: { type: "select" } },
   locale: { options: LOCALES, control: { type: "select" } },
-  view: { options: ["day", "week", "month"], control: { type: "radio" } },
+  view: { options: ["day", "week", "month", "year", "agenda"], control: { type: "radio" } },
   timeStep: { options: [5, 10, 15, 30, 60], control: { type: "select" } },
   hourMin: { control: { type: "range", min: 0, max: 23, step: 1 } },
   hourMax: { control: { type: "range", min: 1, max: 24, step: 1 } },

@@ -1,4 +1,5 @@
 import type {
+  AgendaViewOptions,
   CalendarMessages,
   CalendarResource,
   CalendarView,
@@ -92,7 +93,7 @@ export type YearViewOptions<TValue, TDate = Date> = CoreYearViewOptions<TValue, 
 
 /**
  * A view for `createCalendarBase`: its name, its options and how it renders. Made by `dayView()`,
- * `weekView()`, `monthView()` and `yearView()`; `render` is not for you to call.
+ * `weekView()`, `monthView()`, `yearView()` and `agendaView()`; `render` is not for you to call.
  */
 export interface ViewDefinition<TName extends CalendarView, TOptions> {
   readonly name: TName;
@@ -105,16 +106,18 @@ export type DayViewDefinition = ViewDefinition<"day", DayViewOptions>;
 export type WeekViewDefinition = ViewDefinition<"week", WeekViewOptions>;
 export type MonthViewDefinition<TValue, TDate = Date> = ViewDefinition<"month", MonthViewOptions<TValue, TDate>>;
 export type YearViewDefinition<TValue, TDate = Date> = ViewDefinition<"year", YearViewOptions<TValue, TDate>>;
+export type AgendaViewDefinition = ViewDefinition<"agenda", AgendaViewOptions>;
 
 /**
  * The views of `createCalendarBase`: only the views given are offered, so only their code is in
- * your bundle. The tabs always go day, week, month, year.
+ * your bundle. The tabs always go day, week, month, year, agenda.
  */
 export interface CalendarBaseViews<TValue, TDate = Date> {
   day?: DayViewDefinition;
   week?: WeekViewDefinition;
   month?: MonthViewDefinition<TValue, TDate>;
   year?: YearViewDefinition<TValue, TDate>;
+  agenda?: AgendaViewDefinition;
 }
 
 /** Options of `datePicker()` in `renderDateNavigator`. */
@@ -202,8 +205,8 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   renderEvent?: (item: TValue, view: CalendarView, part: EventPart<TDate>) => EventContent;
   /**
    * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
-   * `yearView()`: only those given are offered, and only their code is in your bundle. With one
-   * view the switch is hidden. The tabs always go day, week, month, year.
+   * `yearView()`, `agendaView()`: only those given are offered, and only their code is in your bundle. With one
+   * view the switch is hidden. The tabs always go day, week, month, year, agenda.
    */
   views: CalendarBaseViews<TValue, TDate>;
   /**
@@ -223,7 +226,7 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   /** First day of the week. Defaults to the adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
   /**
-   * Days of the week the week and month views leave out, e.g. `[0, 6]` for weekends (0 is Sunday),
+   * Days of the week the week, month and agenda views leave out, e.g. `[0, 6]` for weekends (0 is Sunday),
    * and the arrows of the day view go over. An event across them keeps its length. To show the days but take
    * no events on them, use `getIsDayDisabled`.
    */
@@ -297,13 +300,13 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
 }
 
 /**
- * Options of {@link createCalendar}: those of `createCalendarBase`, with all four views built
+ * Options of {@link createCalendar}: those of `createCalendarBase`, with every view built
  * in. `TDate` is the adapter's date type: see {@link CalendarBaseOptions}.
  */
 export interface CalendarOptions<TValue, TDate = Date> extends Omit<CalendarBaseOptions<TValue, TDate>, "views"> {
   /**
-   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. All four
-   * views are offered: to offer only some, use `createCalendarBase`.
+   * Options of the views, e.g. `{ week: { timeStep: 30 }, month: { renderDay } }`. Every
+   * view is offered: to offer only some, use `createCalendarBase`.
    */
   views?: CalendarViews<TValue, TDate>;
 }

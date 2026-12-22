@@ -1114,7 +1114,7 @@ describe("compact layout", () => {
     const list = document.querySelector<HTMLElement>(".ww-view-list");
     expect(list?.getAttribute("role")).toBe("listbox");
     const options = [...document.querySelectorAll<HTMLElement>(".ww-view-list__option")];
-    expect(options.map((o) => o.textContent)).toEqual(["Day", "Week", "Month", "Year"]);
+    expect(options.map((o) => o.textContent)).toEqual(["Day", "Week", "Month", "Year", "Agenda"]);
     expect(options[1]?.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(options[1]);
 
@@ -1143,9 +1143,9 @@ describe("views", () => {
 
   it("offers every view, with or without options", () => {
     const instance = mount({ views: { week: { timeStep: 30 } } });
-    expect(tabs()).toEqual(["Day", "Week", "Month", "Year"]);
+    expect(tabs()).toEqual(["Day", "Week", "Month", "Year", "Agenda"]);
     instance.update({ views: undefined });
-    expect(tabs()).toEqual(["Day", "Week", "Month", "Year"]);
+    expect(tabs()).toEqual(["Day", "Week", "Month", "Year", "Agenda"]);
   });
 });
 
@@ -1406,7 +1406,7 @@ describe("year view", () => {
   it("is among the views of createCalendar, with its options", () => {
     const onDayClick = vi.fn();
     mount({ view: "year", views: { year: { onDayClick } } });
-    expect($$(".ww-toolbar__view").map((el) => el.textContent)).toEqual(["Day", "Week", "Month", "Year"]);
+    expect($$(".ww-toolbar__view").map((el) => el.textContent)).toEqual(["Day", "Week", "Month", "Year", "Agenda"]);
     day(new Date(2024, 4, 15)).click();
     expect(onDayClick).toHaveBeenCalledWith(new Date(2024, 4, 15));
   });

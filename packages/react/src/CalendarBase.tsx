@@ -63,7 +63,7 @@ const NO_RESOURCES: readonly CalendarResource[] = [];
 /**
  * The calendar with the views you import: `views={{ week: weekView(), month: monthView() }}`.
  * Only the views given are offered, and only their code is in your bundle; `Calendar` is this
- * calendar with all four. Dates in its props and callbacks are of the adapter's type
+ * calendar with every view. Dates in its props and callbacks are of the adapter's type
  * (`TDate`); inside, they are opaque {@link CalendarDate}s that only the adapter reads or changes.
  */
 function CalendarBaseWithRef<TValue, TDate = Date>(
@@ -119,7 +119,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const dateUtils = useCalendarDateUtils();
   const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
   // the same object for the same days, though `hiddenDays` is a new list each render
-  const shownDays = getShownDays(hiddenDays, viewsProp.week?.options.days);
+  const shownDays = getShownDays(hiddenDays, viewsProp.week?.options.days, viewsProp.agenda?.options.period);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const handleRootRef = useMergedRefs(rootRef, forwardedRef);
   // the same list for the same views, though `views` is a new object each render

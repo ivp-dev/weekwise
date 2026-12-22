@@ -29,6 +29,20 @@ describe("server-side rendering", () => {
     expect(html.length).toBeGreaterThan(0);
   });
 
+  it("renders the agenda without the line of the current time, which is the client's", () => {
+    const now = new Date();
+    const html = renderCalendar(
+      <Calendar
+        view="agenda"
+        items={[now]}
+        eventTimeFrameResolver={(start) => ({ start, end: start })}
+        renderEvent={() => "Standup"}
+      />
+    );
+    expect(html).toContain("Standup");
+    expect(html).not.toContain("root__now");
+  });
+
   it("renders with events without throwing", () => {
     const items = [
       { id: "evt-1", title: "Standup", start: new Date(2024, 4, 15, 9, 0), end: new Date(2024, 4, 15, 9, 30) },

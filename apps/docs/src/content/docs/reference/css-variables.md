@@ -25,12 +25,12 @@ The colours have a light and a dark default, picked by the page's `color-scheme`
 | `--ww-bg-muted` | `#fafaf8` | `#1e1e22` | Days outside the month |
 | `--ww-bg-blocked` | `#fafaf8` | `#1e1e22` | Past and disabled time, under its hatching |
 | `--ww-bg-blocked-stripe` | `#e8e8e4` | `#2c2c32` | The hatching of past and disabled time |
-| `--ww-today-bg` | `#fafaff` | `#1c1c2a` | Today's column |
+| `--ww-today-bg` | `#fafaff` | `#1c1c2a` | Today's column, today in the agenda |
 | `--ww-event-bg` | `#eef0ff` | `#27284a` | Event background |
 | `--ww-event-border` | `#dadffb` | `#3b3c70` | Event border |
 | `--ww-event-text` | `#3730a3` | `#c7d2fe` | Event text |
-| `--ww-event-dot` | `--ww-event-text` | `--ww-event-text` | The dot of month-view events |
-| `--ww-all-day-bg` | `#4f46e5` | `#4338ca` | Bars of all-day events: the row above the timeline, the month view |
+| `--ww-event-dot` | `--ww-event-text` | `--ww-event-text` | The dot of events in the month view and the agenda |
+| `--ww-all-day-bg` | `#4f46e5` | `#4338ca` | Bars of all-day events: the row above the timeline, the month view; their mark in the agenda |
 | `--ww-all-day-text` | `#fff` | `#fff` | Their text |
 | `--ww-spotlight` | `rgba(79, 70, 229, 0.08)` | `rgba(129, 140, 248, 0.14)` | Highlight under a dragged event |
 | `--ww-preview-bg` | `#18181b` | `#f4f4f5` | Drag, resize and create time label |

@@ -1,0 +1,284 @@
+/* the date, the time and the event: the columns are the same in every day */
+.root {
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  align-content: start;
+  background-color: var(--ww-bg, light-dark(#fff, #18181b));
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.root__day {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+}
+
+.root__day[data-is-today] {
+  --_ww-row: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
+  background-color: var(--_ww-row);
+}
+
+/* stays in sight beside the events of a long day */
+.root__date {
+  position: sticky;
+  top: 4px;
+  align-self: start;
+  margin: 0;
+  font: inherit;
+}
+
+.root__dateLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 92px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  font-size: 13px;
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+.root__dateButton:hover {
+  background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
+}
+
+.root__dayNumber {
+  min-width: 24px;
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.root__day[data-is-past] .root__dayNumber {
+  color: inherit;
+}
+
+.root__day[data-is-today] :is(.root__dayNumber, .root__weekday) {
+  color: var(--ww-accent, light-dark(#4f46e5, #818cf8));
+  font-weight: 600;
+}
+
+.root__events {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.root__item,
+.root__event {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.root__event {
+  position: relative;
+  align-items: center;
+  min-height: 34px;
+  border-radius: 8px;
+  cursor: default;
+}
+
+.root__event:hover {
+  --_ww-row: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  background-color: var(--_ww-row);
+}
+
+/* over the line of the current time */
+.root__event > * > .root__note,
+.root__time {
+  position: relative;
+  background-color: var(--_ww-row);
+  box-shadow: 8px 0 0 var(--_ww-row);
+}
+
+.root__time {
+  margin-inline-start: 42px;
+  padding-inline-end: 10px;
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.root__content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+  padding: 3px 8px 3px 0;
+}
+
+.root__content > * {
+  min-width: 0;
+}
+
+/* a coloured dot, then the text, in full */
+.root__event :global(.ww-event-card) {
+  padding: 2px 0 2px 24px;
+  border: 0;
+  background-color: var(--_ww-row, transparent);
+  /* the line of the current time begins a little after the text */
+  box-shadow: 8px 0 0 var(--_ww-row, transparent);
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.root__day[data-is-past] :global(.ww-event-card) {
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+}
+
+.root__event :global(.ww-event-card)::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ww-event-dot, var(--ww-event-text, light-dark(#3730a3, #c7d2fe)));
+}
+
+/* an all-day event: a short bar */
+.root__event[data-all-day] :global(.ww-event-card)::before {
+  left: 6px;
+  width: 14px;
+  border-radius: 3px;
+  background: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
+}
+
+.root__note,
+.root__empty {
+  color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.root__empty {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 7px 10px;
+}
+
+.root__empty_period {
+  grid-column: 1 / -1;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+/* over an event: under its text, whose background hides the line there */
+.root__now {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  margin-top: -1px;
+  padding-inline-start: 42px;
+  box-sizing: border-box;
+  background: var(--ww-now, light-dark(#d93d42, #f0575c)) content-box;
+  pointer-events: none;
+}
+
+/* beside the time of the events, in a column of its own; wider, it goes to the date */
+.root__nowTime {
+  position: absolute;
+  inset-inline-end: calc(100% - 38px);
+  top: -8px;
+  color: var(--ww-now, light-dark(#d93d42, #f0575c));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.root__event:focus-visible {
+  outline: none;
+}
+
+.root__event:is([data-focused], :focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+  pointer-events: none;
+}
+
+.root__dateButton:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
+    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+}
+
+/* on a phone the time is under the event */
+:global([data-ww-size="narrow"]) .root__day {
+  padding: 8px 4px;
+}
+
+:global([data-ww-size="narrow"]) .root__dateLabel {
+  flex-direction: column;
+  gap: 0;
+  min-width: 56px;
+  line-height: 20px;
+}
+
+:global([data-ww-size="narrow"]) .root__dayNumber {
+  min-width: 0;
+  line-height: 24px;
+}
+
+:global([data-ww-size="narrow"]) .root__event {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 44px;
+}
+
+:global([data-ww-size="narrow"]) .root__time {
+  order: 1;
+  align-self: start;
+  margin: 0 8px 3px 24px;
+  line-height: 16px;
+}
+
+:global([data-ww-size="narrow"]) .root__content {
+  padding: 3px 0 0;
+}
+
+/* no room for the time: a dot at the start of the line */
+:global([data-ww-size="narrow"]) .root__now {
+  padding: 0;
+}
+
+:global([data-ww-size="narrow"]) .root__nowTime {
+  inset-inline: -8px auto;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+  font-size: 0;
+}

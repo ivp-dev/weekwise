@@ -8,6 +8,7 @@ import { zhCN } from "date-fns/locale/zh-CN";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 
 import {
+  agendaView,
   createCalendar,
   createCalendarBase,
   dayView,
@@ -36,11 +37,12 @@ type DemoEvent = {
 };
 
 // Query parameters configure the demo for e2e tests: ?view=month&timeFrame&static&disabled&empty&locale=ru,
-// ?year for every view with the year (createCalendarBase), ?allDay for all-day events in a row
+// ?year for every view by createCalendarBase, ?allDay for all-day events in a row
 // above the timeline, ?recurring for Gym every day at 07:00 from three days ago, but tomorrow,
 // ?resources for a column for each of three people and a room, in the week ?resources=byResource for
 // each one's whole week in place of the days split among them,
 // ?days for events around a weekend, ?days=3 for three days in a row in place of the week, ?hideWeekends,
+// ?agenda for a list of events around 15 May 2024, ?agenda=week for a week of it, &emptyDays,
 // ?theme=fjord|paper|midnight for a ready theme
 const params = new URLSearchParams(location.search);
 
@@ -73,37 +75,61 @@ const weekendEvents = (): DemoEvent[] => {
   ];
 };
 
+const agendaEvents = (): DemoEvent[] => {
+  // Wednesday 15 May 2024
+  const may = (day: number, hour = 0, minute = 0) => new Date(2024, 4, day, hour, minute);
+  return [
+    { id: "a1", title: "Dentist", start: may(3, 11), end: may(3, 12) },
+    { id: "a2", title: "Workshop", start: may(8, 14), end: may(8, 16) },
+    { id: "a3", title: "Client call", start: may(15, 9, 30), end: may(15, 10, 30), kind: "meeting" },
+    { id: "a4", title: "Design review", start: may(15, 14), end: may(15, 15) },
+    { id: "a5", title: "Night shift", start: may(16, 22), end: may(17, 6) },
+    { id: "a6", title: "Trip", start: may(20), end: may(24), allDay: true },
+    { id: "a7", title: "Interview", start: may(21, 14), end: may(21, 15, 30) },
+    { id: "a8", title: "Demo", start: may(30, 16), end: may(30, 17) },
+    {
+      id: "a9",
+      title: "Planning",
+      start: may(6, 10),
+      end: may(6, 11),
+      rule: { frequency: "weekly" } satisfies Recurrence,
+    },
+  ];
+};
+
 let events: DemoEvent[] = params.has("empty")
   ? []
-  : params.has("days")
-    ? weekendEvents()
-    : params.has("resources")
-      ? resourceEvents()
-      : [
-          { id: "1", title: "Standup", start: at(0, 9), end: at(0, 9, 30), kind: "meeting" },
-          { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
-          { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
-          { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
-          ...(params.has("allDay")
-            ? [
-                { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
-                { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
-              ]
-            : []),
-          // across midnight: drawn in both days it reaches
-          ...(params.has("night") ? [{ id: "8", title: "Night deploy", start: at(-1, 22), end: at(0, 2) }] : []),
-          ...(params.has("recurring")
-            ? [
-                {
-                  id: "7",
-                  title: "Gym",
-                  start: at(-3, 7),
-                  end: at(-3, 8),
-                  rule: { frequency: "daily", exclude: [at(1, 7)] } satisfies Recurrence,
-                },
-              ]
-            : []),
-        ];
+  : params.has("agenda")
+    ? agendaEvents()
+    : params.has("days")
+      ? weekendEvents()
+      : params.has("resources")
+        ? resourceEvents()
+        : [
+            { id: "1", title: "Standup", start: at(0, 9), end: at(0, 9, 30), kind: "meeting" },
+            { id: "2", title: "Design review", start: at(1, 11), end: at(1, 12, 30) },
+            { id: "3", title: "Lunch", start: at(1, 12), end: at(1, 13) },
+            { id: "4", title: "Focus time", start: at(-1, 14), end: at(-1, 16) },
+            ...(params.has("allDay")
+              ? [
+                  { id: "5", title: "Holiday", start: at(0, 0), end: at(1, 0), allDay: true },
+                  { id: "6", title: "Conference", start: at(1, 0), end: at(3, 0), allDay: true },
+                ]
+              : []),
+            // across midnight: drawn in both days it reaches
+            ...(params.has("night") ? [{ id: "8", title: "Night deploy", start: at(-1, 22), end: at(0, 2) }] : []),
+            ...(params.has("recurring")
+              ? [
+                  {
+                    id: "7",
+                    title: "Gym",
+                    start: at(-3, 7),
+                    end: at(-3, 8),
+                    rule: { frequency: "daily", exclude: [at(1, 7)] } satisfies Recurrence,
+                  },
+                ]
+              : []),
+          ];
 
 /** Callback log, read by e2e tests. */
 const log: unknown[] = [];
@@ -138,13 +164,20 @@ const options: CalendarOptions<DemoEvent> = {
   timeFrame: params.has("timeFrame") ? { hourMin: 8, hourMax: 20 } : undefined,
   eventKeyResolver: (event) => event.id,
   eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
-  eventAllDayResolver: ["allDay", "resources", "days"].some((name) => params.has(name))
+  eventAllDayResolver: ["allDay", "resources", "days", "agenda"].some((name) => params.has(name))
     ? (event) => event.allDay ?? false
     : undefined,
   hiddenDays: params.has("hideWeekends") ? [0, 6] : undefined,
   ...(params.has("days") && {
     viewValue: new Date(2024, 4, 17),
     views: { week: { days: Number(params.get("days")) || undefined } },
+  }),
+  ...(params.has("agenda") && {
+    view: "agenda",
+    viewValue: new Date(2024, 4, 15),
+    views: {
+      agenda: { period: params.get("agenda") === "week" ? "week" : "month", emptyDays: params.has("emptyDays") },
+    },
   }),
   eventRecurrenceResolver: (event) => event.rule,
   ...(params.has("resources") && {
@@ -266,7 +299,7 @@ const container = document.getElementById("calendar")!;
 const calendar = params.has("year")
   ? createCalendarBase<DemoEvent>(container, {
       ...options,
-      views: { day: dayView(), week: weekView(), month: monthView(), year: yearView() },
+      views: { day: dayView(), week: weekView(), month: monthView(), year: yearView(), agenda: agendaView() },
     })
   : createCalendar<DemoEvent>(container, options);
 

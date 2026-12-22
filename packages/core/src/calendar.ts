@@ -16,16 +16,16 @@ import {
 } from "./resources";
 import { getOccurrences, parseRecurrenceRule, type Occurrence, type Recurrence } from "./recurrence";
 import { HOUR_HEIGHTS, type CalendarSize } from "./size";
-import { addShownDays, ALL_DAYS, isDayShown, type ShownDays } from "./shownDays";
+import { addShownDays, ALL_DAYS, getViewPeriod, isDayShown, type ShownDays } from "./shownDays";
 import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
 
 /** An event starting this many minutes after another lies on it instead of beside it. */
 const NEST_AFTER_MINUTES = 30;
 
-export type CalendarView = "day" | "week" | "month" | "year";
+export type CalendarView = "day" | "week" | "month" | "year" | "agenda";
 
 /** Every view, in the order of the view tabs. */
-export const ALL_VIEWS: readonly CalendarView[] = Object.freeze(["day", "week", "month", "year"]);
+export const ALL_VIEWS: readonly CalendarView[] = Object.freeze(["day", "week", "month", "year", "agenda"]);
 
 /** Options of the day and week views. */
 export interface DayWeekViewOptions {
@@ -89,13 +89,25 @@ export interface YearViewOptions<TValue, TDate, TContent> {
   onDayClick?: (date: TDate) => void;
 }
 
+/** What the agenda lists at a time, and its arrows go by. */
+export type AgendaPeriod = "week" | "month";
+
+/** Options of the agenda view. */
+export interface AgendaViewOptions {
+  /** Lists a month at a time or a week. Defaults to `"month"`. */
+  period?: AgendaPeriod;
+  /** Lists the days without events too. Today is listed anyway. */
+  emptyDays?: boolean;
+}
+
 /**
  * The view a clicked date of `fromView` opens in, among the views offered: the day view, else the
  * week view, else the month view, if it shows a shorter period than `fromView`. Undefined when
- * there is none: a date in the day view opens nowhere.
+ * there is none: a date in the day view opens nowhere. A day of the agenda opens in the day view,
+ * else in the week view.
  */
 export function getDayTarget(views: readonly CalendarView[], fromView: CalendarView): CalendarView | undefined {
-  const shorter = ALL_VIEWS.slice(0, ALL_VIEWS.indexOf(fromView));
+  const shorter = ALL_VIEWS.slice(0, ALL_VIEWS.indexOf(fromView === "agenda" ? "month" : fromView));
   return shorter.find((view) => views.includes(view));
 }
 
@@ -124,15 +136,16 @@ export function getYearMonths<TDate>(dateUtils: DateAdapter<TDate>, viewValue: T
   return Array.from({ length: 12 }, (_, idx) => dateUtils.addMonths(start, idx));
 }
 
-/** The options of each view of a calendar that offers every view: day, week, month and year. */
+/** The options of each view of a calendar that offers every view: day, week, month, year and agenda. */
 export interface ViewsOption<TValue, TDate, TContent> {
   day?: DayViewOptions;
   week?: WeekViewOptions;
   month?: MonthViewOptions<TValue, TDate, TContent>;
   year?: YearViewOptions<TValue, TDate, TContent>;
+  agenda?: AgendaViewOptions;
 }
 
-/** One list per set of views (seven at most): the same views give the same list. */
+/** One list per set of views: the same views give the same list. */
 const viewLists = new Map<string, readonly CalendarView[]>([[ALL_VIEWS.join(","), ALL_VIEWS]]);
 
 /**
@@ -159,7 +172,7 @@ export function getViewTimeOptions(
   views: { day?: DayWeekViewOptions; week?: DayWeekViewOptions; month?: { timeStep?: number } },
   size: CalendarSize
 ): Required<DayWeekViewOptions> {
-  const options: DayWeekViewOptions = (view === "year" ? undefined : views[view]) ?? {};
+  const options: DayWeekViewOptions = (view === "year" || view === "agenda" ? undefined : views[view]) ?? {};
   return {
     timeStep: options.timeStep ?? 15,
     hourHeight: options.hourHeight ?? HOUR_HEIGHTS[size],
@@ -303,13 +316,14 @@ export function normalizeViewValue<TDate>(
   startWeek: WeekDay,
   shown: ShownDays = ALL_DAYS
 ): TDate {
-  switch (view) {
+  const period = getViewPeriod(view, shown);
+  switch (period.view) {
     case "year":
       return dateUtils.getStartOfYearPeriod(value);
     case "month":
       return dateUtils.getStartOfMonth(value);
     case "week":
-      return shown.count === undefined
+      return period.shown.count === undefined
         ? dateUtils.getStartOfWeek(value, startWeek)
         : addShownDays(dateUtils, dateUtils.getStartOfDay(value), 0, shown);
     case "day":
@@ -332,11 +346,12 @@ export function isInViewPeriod<TDate>(
   date: TDate,
   shown: ShownDays = ALL_DAYS
 ): boolean {
-  if (view === "day") return dateUtils.isSameDay(date, viewValue);
-  if (view === "month") return dateUtils.isSameMonth(date, viewValue);
-  if (view === "year") return dateUtils.isSameYear(date, viewValue);
+  const period = getViewPeriod(view, shown);
+  if (period.view === "day") return dateUtils.isSameDay(date, viewValue);
+  if (period.view === "month") return dateUtils.isSameMonth(date, viewValue);
+  if (period.view === "year") return dateUtils.isSameYear(date, viewValue);
   const start = dateUtils.getStartOfDay(viewValue);
-  return !dateUtils.isBefore(date, start) && dateUtils.isBefore(date, getWeekEnd(dateUtils, start, shown));
+  return !dateUtils.isBefore(date, start) && dateUtils.isBefore(date, getWeekEnd(dateUtils, start, period.shown));
 }
 
 /**
@@ -360,12 +375,13 @@ export function getViewChangeTarget<TDate>(
   fromShown = shown
 ): TDate {
   const today = dateUtils.getToday();
+  const from = getViewPeriod(fromView, fromShown);
   let anchor = viewValue;
   if (selectedDate !== undefined && isInViewPeriod(dateUtils, fromView, viewValue, selectedDate, fromShown)) {
     anchor = selectedDate;
   } else if (isInViewPeriod(dateUtils, fromView, viewValue, today, fromShown)) {
     anchor = today;
-  } else if (fromView === "week" && fromShown.count === undefined) {
+  } else if (from.view === "week" && from.shown.count === undefined) {
     anchor = dateUtils.addDays(dateUtils.getStartOfDay(viewValue), 3);
   }
   return normalizeViewValue(dateUtils, toView, anchor, startWeek, shown);
@@ -382,12 +398,13 @@ export function shiftByView<TDate>(
   direction: -1 | 0 | 1,
   shown: ShownDays = ALL_DAYS
 ): TDate {
-  if (view === "day") return direction === 0 ? date : addShownDays(dateUtils, date, direction, shown);
-  if (view === "week" && shown.count !== undefined) {
-    return addShownDays(dateUtils, date, direction * shown.count, shown);
+  const period = getViewPeriod(view, shown);
+  if (period.view === "day") return direction === 0 ? date : addShownDays(dateUtils, date, direction, shown);
+  if (period.view === "week" && period.shown.count !== undefined) {
+    return addShownDays(dateUtils, date, direction * period.shown.count, shown);
   }
-  if (view === "week") return dateUtils.addDays(date, 7 * direction);
-  if (view === "year") return dateUtils.addYears(date, direction);
+  if (period.view === "week") return dateUtils.addDays(date, 7 * direction);
+  if (period.view === "year") return dateUtils.addYears(date, direction);
   return dateUtils.addMonths(date, direction);
 }
 
@@ -435,7 +452,8 @@ function defaultTimeFrameResolver<TDate>(dateUtils: DateAdapter<TDate>) {
 
 /**
  * The dates a view shows, from the first day's midnight up to the midnight after the last:
- * the day, the week, the 6-week grid of the month, or the weeks of the year's months.
+ * the day, the week, the 6-week grid of the month, the weeks of the year's months, or the month or
+ * the week of the agenda.
  */
 export function getViewRange<TDate>(
   dateUtils: DateAdapter<TDate>,
@@ -445,6 +463,7 @@ export function getViewRange<TDate>(
   shown: ShownDays = ALL_DAYS
 ): { start: TDate; end: TDate } {
   const value = normalizeViewValue(dateUtils, view, viewValue, startWeek, shown);
+  if (view === "agenda") return { start: value, end: shiftByView(dateUtils, view, value, 1, shown) };
   switch (view) {
     case "year": {
       const start = dateUtils.getStartOfWeek(value, startWeek);
@@ -1296,9 +1315,7 @@ export function groupEventsByDay<TValue, TDate>(
 ): Map<string, DayEventData<TValue, TDate>[]> {
   const map = new Map<string, DayEventData<TValue, TDate>[]>();
   for (const eventData of eventMap.values()) {
-    const start = dateUtils.getHours(eventData.date) * 60 + dateUtils.getMinutes(eventData.date);
-    const end = start + eventData.duration;
-    const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
+    const lastDay = getEventDataDayCount(dateUtils, eventData) - 1;
     const firstDate = dateUtils.getStartOfDay(eventData.date);
     for (let day = 0; day <= lastDay; day++) {
       const key = getDayKey(dateUtils, day === 0 ? firstDate : dateUtils.addDays(firstDate, day));
@@ -1609,6 +1626,7 @@ export function resizeEventDays<TDate>(
  * - week: "13–19 May 2024", "29 Apr – 5 May 2024", "30 Dec 2024 – 5 Jan 2025"
  * - month: "May 2024", "май 2024 г."
  * - year: "2024"
+ * - agenda: as the month's or the week's, whichever it lists
  */
 export function getViewHeading<TDate>(
   dateUtils: DateAdapter<TDate>,
@@ -1618,20 +1636,21 @@ export function getViewHeading<TDate>(
   shown: ShownDays = ALL_DAYS
 ): string {
   const { toMillis } = dateUtils;
+  const period = getViewPeriod(view, shown);
 
-  if (view === "day") {
+  if (period.view === "day") {
     return intlFormat(dateUtils, { day: "numeric", month: "long", year: "numeric" }).format(toMillis(viewValue));
   }
 
-  if (view === "week") {
-    const days = getVisibleDays(dateUtils, view, viewValue, startWeek, shown);
+  if (period.view === "week") {
+    const days = getVisibleDays(dateUtils, "week", viewValue, startWeek, period.shown);
     return intlFormat(dateUtils, { day: "numeric", month: "short", year: "numeric" }).formatRange(
       toMillis(days[0]),
       toMillis(days[days.length - 1])
     );
   }
 
-  if (view === "year") {
+  if (period.view === "year") {
     return intlFormat(dateUtils, { year: "numeric" }).format(toMillis(viewValue));
   }
 

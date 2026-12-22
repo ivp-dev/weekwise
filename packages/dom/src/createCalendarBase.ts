@@ -1,4 +1,5 @@
 import {
+  AgendaScroller,
   buildEventMap,
   createEventDragType,
   EVENT_CARD_CLASS,
@@ -66,8 +67,8 @@ function toCard(content: EventContent): Node {
 
 /**
  * Renders a calendar with the views you import into `container`: only the views given are
- * offered, and only their code is in your bundle. `createCalendar` is this calendar with all
- * three.
+ * offered, and only their code is in your bundle. `createCalendar` is this calendar with
+ * every view.
  *
  * ```ts
  * const calendar = createCalendarBase(document.getElementById("calendar")!, {
@@ -113,6 +114,7 @@ export function createCalendarBase<TValue, TDate = Date>(
   const announcer = h("div", { class: "ww-calendar__announcer", "aria-live": "polite" });
   body.append(announcer);
   root.append(head, body);
+  const agendaScroller = new AgendaScroller();
   const eventNavigator = new EventNavigator(body, (key) => eventMap.has(key) || eventMap.has(Number(key)));
   container.append(root);
   // events are dragged by the pointer, as in the React calendar: a touch after a long press. A
@@ -207,9 +209,9 @@ export function createCalendarBase<TValue, TDate = Date>(
     return options.startWeek ?? options.adapter.weekStartsOn;
   }
 
-  /** The days shown: `hiddenDays`, and the `days` of the week view. */
+  /** The days shown: `hiddenDays`, the `days` of the week view and the `period` of the agenda. */
   function shownDays() {
-    return getShownDays(options.hiddenDays, options.views.week?.options.days);
+    return getShownDays(options.hiddenDays, options.views.week?.options.days, options.views.agenda?.options.period);
   }
 
   function normalize(targetView: CalendarView, date?: CalendarDate) {
@@ -486,6 +488,9 @@ export function createCalendarBase<TValue, TDate = Date>(
       scroller.scrollTop = scrollTop;
       scroller.scrollLeft = scrollLeft;
     }
+    // "Today" gives another day selected, the same as it may be: the agenda goes back to it
+    if (scroller && view === "agenda") agendaScroller.update(scroller, [dateUtils.toMillis(viewValue), selectedDate]);
+    else agendaScroller.reset();
     if (focusedKey !== undefined) {
       const parts = [...root.querySelectorAll<HTMLElement>("[data-key]")].filter((el) => el.dataset.key === focusedKey);
       // the part the focus was on, which the navigator keeps
