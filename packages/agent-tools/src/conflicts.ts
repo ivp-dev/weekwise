@@ -13,6 +13,8 @@ export interface Conflict {
   /** For people: "11-12-2026, 15:00 - 15:30". */
   label: string;
   minutes: number;
+  /** Who is in both events; absent when one of them does not say whose time it takes. */
+  who?: string[];
 }
 
 export interface ConflictsResult {
@@ -63,7 +65,16 @@ function getCheckedRange<TDate>(
 const parseDetectConflicts = (input: DetectConflictsInput) => parseInput(detectConflictsInput, input);
 
 /**
- * Every pair of `events` that overlap in time. A recurring event is checked by its occurrences
+ * Who two events both take the time of; `undefined` when one does not say, and so may take
+ * anyone's.
+ */
+function getShared(a: readonly string[] | undefined, b: readonly string[] | undefined): string[] | undefined {
+  if (!a?.length || !b?.length) return undefined;
+  return [...new Set(a)].filter((name) => b.includes(name));
+}
+
+/**
+ * Every pair of `events` that overlap in time and may take the time of the same person or room. A recurring event is checked by its occurrences
  * in `range`, or in the period the other events take.
  */
 export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: DetectConflictsInput): ConflictsResult {
@@ -77,18 +88,22 @@ export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: Detec
         const start = adapter.toMillis(times.start);
         const end = adapter.toMillis(times.end);
         if (end < start) throw new AgentToolError(`events[${index}] ("${event.id}"): end is earlier than start.`);
-        return { id: event.id, start, end };
+        return { id: event.id, who: event.who, start, end };
       })
     )
     .sort((a, b) => a.start - b.start || a.end - b.end);
 
-  const pairs: { ids: [string, string]; start: number; end: number }[] = [];
+  const pairs: { ids: [string, string]; start: number; end: number; who?: string[] }[] = [];
   timed.forEach((event, index) => {
     // sorted by start: the events after this one that start before it ends overlap it
     for (const other of timed.slice(index + 1)) {
       if (other.start >= event.end) break;
       const end = Math.min(event.end, other.end);
-      if (end > other.start) pairs.push({ ids: [event.id, other.id], start: other.start, end });
+      if (end <= other.start) continue;
+      const shared = getShared(event.who, other.who);
+      // at the same time, but of different people
+      if (shared?.length === 0) continue;
+      pairs.push({ ids: [event.id, other.id], start: other.start, end, ...(shared && { who: shared }) });
     }
   });
 
@@ -97,7 +112,7 @@ export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: Detec
     conflicts: pairs
       .sort((a, b) => a.start - b.start || a.end - b.end)
       .slice(0, MAX_CONFLICTS)
-      .map(({ ids, start, end }) => {
+      .map(({ ids, start, end, who }) => {
         const from = adapter.fromMillis(start);
         const to = adapter.fromMillis(end);
         return {
@@ -106,6 +121,7 @@ export function detectConflicts<TDate>(adapter: DateAdapter<TDate>, input: Detec
           end: adapter.toISO(to),
           label: formatTimelineRange(adapter, from, to),
           minutes: Math.round((end - start) / 60_000),
+          ...(who && { who }),
         };
       }),
     truncated: pairs.length > MAX_CONFLICTS,

@@ -31,8 +31,10 @@ const tools = {
       "Finds times when a meeting of a given length fits around everyone's busy time, optionally only " +
       "within working hours. Use it instead of working out free time yourself: it handles time zones, " +
       "daylight saving and overlapping calendars exactly. Pass the busy periods of all participants " +
-      "in one list; a recurring event is one item with its `rrule`, not each occurrence. Returns " +
-      "meeting-length `slots` (earliest first) and whole free `windows`.",
+      "in one list, with `who` each is of; a recurring event is one item with its `rrule`, not each " +
+      "occurrence. For a recurring meeting pass `repeat`. Returns meeting-length `slots` (earliest first) and " +
+      "whole free `windows`. When no slot suits everyone, `alternatives` are the times the fewest are busy at, " +
+      "or the fewest of the recurring meetings fall on busy time, with who is busy when: offer those.",
     schema: findFreeSlotsInput.extend(zoneSettings),
     run: findFreeSlots,
   },
@@ -41,7 +43,7 @@ const tools = {
     description:
       "Finds every pair of events that overlap in time, with the overlapping period. Use it before " +
       "proposing or saving a change to a schedule. Events that only touch (one ends as the next starts) " +
-      "do not conflict. A recurring event is one item with its `rrule`: its occurrences in `range`, or in " +
+      "do not conflict, nor do events with no one in common in `who`. A recurring event is one item with its `rrule`: its occurrences in `range`, or in " +
       "the period the other events take, are checked. Gives the first 500 pairs by start of the overlap; " +
       "`truncated` says there are more.",
     schema: detectConflictsInput.extend(zoneSettings),

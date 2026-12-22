@@ -12,6 +12,12 @@ export const INPUT_LIMITS = {
   events: 500,
   /** Days find_free_slots searches. */
   rangeDays: 366,
+  /** People and rooms of one call: every slot is checked against each of them. */
+  people: 100,
+  /** Meetings of a recurring one find_free_slots checks. */
+  repeats: 26,
+  /** Days find_free_slots searches for the first of recurring meetings. */
+  repeatRangeDays: 35,
   /** Characters of an id or a label. */
   text: 200,
   /** Years resolve_datetime moves by, and the same span in every other unit. */
@@ -60,6 +66,19 @@ const exclude = z
 /** How an event repeats: `rrule` and its cancelled occurrences, for the events of any tool. */
 export const recurrenceFields = { rrule, exclude };
 
+/** A person or a room, by the name the user knows it by. */
+export const personName = z.string().trim().min(1).max(INPUT_LIMITS.text);
+
+/** Whose time an event takes, for the events of any tool. */
+export const who = z
+  .array(personName)
+  .max(INPUT_LIMITS.people)
+  .optional()
+  .describe(
+    'Whose time it takes: names of people, rooms or equipment, e.g. ["Anna", "Room 2"], each spelled the same way ' +
+      "in every event. Leave it out when it is not known, or takes everyone's."
+  );
+
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected 24-hour "HH:mm", e.g. "09:00".');
 
 const weekDay = z.number().int().min(0).max(6);
@@ -102,11 +121,8 @@ export const findFreeSlotsInput = z.strictObject({
         allDay,
         rrule,
         exclude,
-        id: z
-          .string()
-          .max(INPUT_LIMITS.text)
-          .optional()
-          .describe("Optional label, e.g. the event or person it comes from."),
+        who,
+        id: z.string().max(INPUT_LIMITS.text).optional().describe("Optional label, e.g. the event it comes from."),
       })
     )
     .max(INPUT_LIMITS.busy)
@@ -114,7 +130,19 @@ export const findFreeSlotsInput = z.strictObject({
     .describe(
       "Busy time of every participant, all in one list. Overlaps are fine. A recurring event is one item " +
         "with its first occurrence and `rrule`. Leave out all-day events that do not take anyone's time, " +
-        "e.g. birthdays or reminders."
+        "e.g. birthdays or reminders. Name each person in `who`: when no time suits everyone, `alternatives` " +
+        "then tell who is busy at the best ones."
+    ),
+  repeat: z
+    .strictObject({
+      count: z.number().int().min(2).max(INPUT_LIMITS.repeats).describe("How many meetings to check, e.g. 8."),
+      everyWeeks: z.number().int().min(1).max(4).default(1).describe("1 for every week, 2 for every other week."),
+    })
+    .optional()
+    .describe(
+      "For a recurring meeting, on the same weekday and at the same time: slots are free at every one of its " +
+        `meetings. \`range\` is then where the first may be, at most ${INPUT_LIMITS.repeatRangeDays} days, e.g. next week; ` +
+        "pass the busy time of all the weeks."
     ),
   workingHours: z
     .strictObject({
@@ -158,11 +186,13 @@ export const detectConflictsInput = z.strictObject({
         allDay,
         rrule,
         exclude,
+        who,
       })
     )
     .max(INPUT_LIMITS.events)
     .describe(
-      "Events to check against each other. A recurring event is one item with its first occurrence and `rrule`."
+      "Events to check against each other. A recurring event is one item with its first occurrence and `rrule`. " +
+        "With the events of several people, or rooms, name them in `who`: two events with no one in common do not conflict."
     ),
   range: timeRangeSchema
     .optional()
