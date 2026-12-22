@@ -112,8 +112,9 @@ export type CalendarViews<TValue, TDate = Date> = ViewsOption<TValue, TDate, Rea
 export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
   RefAttributes<HTMLDivElement> & {
     /**
-     * Read-only mode: no event can be created, moved or resized, and nothing dragged from outside
-     * is taken. Navigating and switching views still work. To lock only some days, use `getIsDayDisabled`.
+     * Read-only mode: no event can be created, moved, resized, opened (double click, Enter) or
+     * deleted (Delete), and nothing dragged from outside is taken. Navigating and switching views
+     * still work. To lock only some days, use `getIsDayDisabled`.
      */
     disabled?: boolean;
     hideMinMaxTime?: boolean;

@@ -174,13 +174,18 @@ Edits snap to `timeStep` minutes (15 by default); a day or week view can have it
   closes the past, in every view; `hideMinMaxTime` hides the hours outside. An event across
   midnight starts and ends inside the frame, and the hours between are not checked: with
   8:00–19:00 a shift from 18:00 to 09:00 the next day can be moved, a deploy from 22:00 to 02:00
-  cannot. Stretched past midnight, an event ends no earlier than the frame's start.
+  cannot. Stretched past midnight, an event ends no earlier than the frame's start. An event under
+  way, begun earlier today or an all-day one begun on a past day, may still be stretched by its end.
 - `allowAcrossMidnight: false` keeps events within their day: a resized edge stops at midnight,
   a drop from elsewhere across midnight is refused, and in the month view an event at a time of
   day is not stretched into other days. Events across midnight already in `items` show and move
   as they are.
 - `getIsDayDisabled(date)` blocks creating and dropping on a day.
-- `disabled` turns every interaction off.
+- `disabled` is the read-only mode: no event can be created, moved, resized, opened or deleted, and
+  nothing dragged from outside is taken. Navigating and switching views still work.
+
+Time that takes no events is hatched: disabled days, and with `timeFrame` the hours outside it and
+the past. `--ww-bg-blocked` and `--ww-bg-blocked-stripe` color it.
 
 <Example hint="08:00–18:00 only; weekends are blocked">
   <Demo name="blocked-time" />

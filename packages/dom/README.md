@@ -305,7 +305,7 @@ All variables: `--ww-accent`, `--ww-accent-soft`, `--ww-now`, `--ww-border`,
 `--ww-surface`, `--ww-bg-muted`, `--ww-bg-blocked`, `--ww-bg-blocked-stripe`, `--ww-today-bg`, `--ww-event-bg`,
 `--ww-event-border`, `--ww-event-text`, `--ww-event-dot`, `--ww-all-day-bg`, `--ww-all-day-text`,
 `--ww-spotlight`,
-`--ww-preview-bg`, `--ww-preview-text`, `--ww-time-column`, `--ww-radius`.
+`--ww-preview-bg`, `--ww-preview-text`, `--ww-time-column`, `--ww-sidebar-width`, `--ww-radius`.
 The date picker popover and drag previews, which render in `document.body`, pick them up from the calendar automatically.
 
 **2. Per-event styling.** `eventClassName` adds classes to an event, and since
