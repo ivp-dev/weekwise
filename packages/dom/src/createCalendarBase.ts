@@ -8,7 +8,9 @@ import {
   resolveMessages,
   getNavigationDay,
   getTimelineRange,
-  getCalendarSize,
+  measureCalendarSize,
+  watchCalendarSize,
+  watchTabsFit,
   getViewChangeTarget,
   normalizeViewValue,
   resolveEventChange,
@@ -18,6 +20,8 @@ import {
   transferDay,
   type CalendarDate,
   type CalendarSize,
+  type IsOwnPart,
+  type LayoutWatcher,
   type CalendarView,
   type EventChangeInfo,
   type EventData,
@@ -89,19 +93,33 @@ export function createCalendarBase<TValue, TDate = Date>(
     root.classList.toggle("ww-calendar--compact", next !== "regular");
     root.classList.toggle("ww-calendar--narrow", next === "narrow");
   };
-  applySize(getCalendarSize(root.getBoundingClientRect().width));
-  const resizeObserver =
-    typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(([entry]) => {
-          if (!entry) return;
-          const next = getCalendarSize(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width);
-          if (next === size) return;
-          applySize(next);
-          // rows of another height
-          render();
-        });
-  resizeObserver?.observe(root);
+  // the calendar's own width: less the page's columns in its element (see `getCalendarWidth`),
+  // which may come and go, and change their width with their content (another language, say)
+  const isOwnPart: IsOwnPart = (child) => child === head || child === body;
+  applySize(measureCalendarSize(root, isOwnPart));
+  const sizeWatcher = watchCalendarSize(root, isOwnPart, (next) => {
+    if (next === size) return;
+    applySize(next);
+    // rows of another height
+    render();
+  });
+  sizeWatcher.update();
+  // The view tabs give way to the view list where they do not fit in the toolbar's line, whatever
+  // the layout size: how wide they and the heading are depends on the language and the period.
+  // The toolbar is made anew on each render, and its watcher with it.
+  let toolbarWatcher: LayoutWatcher | null = null;
+  const watchToolbar = (toolbar: Element) => {
+    toolbarWatcher?.disconnect();
+    toolbarWatcher = watchTabsFit(
+      toolbar,
+      () => {
+        const tabs = toolbar.querySelector(":scope > .ww-toolbar__views");
+        return tabs && { tabs, select: toolbar.querySelector(":scope > .ww-toolbar__view-select") };
+      },
+      (fit) => toolbar.classList.toggle("ww-toolbar--views-collapsed", !fit)
+    );
+    toolbarWatcher.update();
+  };
 
   // The page's date navigator (`renderDateNavigator` option): made once, kept across re-renders.
   // Its parts follow the calendar.
@@ -341,7 +359,9 @@ export function createCalendarBase<TValue, TDate = Date>(
       active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
 
     root.classList.toggle("ww-calendar--disabled", ctx.disabled);
-    head.replaceChildren(renderToolbar(ctx, dateNavigator?.nodes));
+    const toolbar = renderToolbar(ctx, dateNavigator?.nodes);
+    head.replaceChildren(toolbar);
+    watchToolbar(toolbar);
     body.replaceChildren(renderView(ctx));
     for (const follow of followers) follow(ctx);
 
@@ -404,7 +424,8 @@ export function createCalendarBase<TValue, TDate = Date>(
       if (destroyed) return;
       destroyed = true;
       dnd.getState().cancelDrag();
-      resizeObserver?.disconnect();
+      sizeWatcher.disconnect();
+      toolbarWatcher?.disconnect();
       for (const cleanup of cleanups.splice(0)) cleanup();
       root.remove();
     },

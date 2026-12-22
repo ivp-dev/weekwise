@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
+import { createPortal } from "react-dom";
 
 import storyStyles from "./Calendar.stories.module.css";
 import "@weekwise/react/themes/fjord.css";
@@ -43,9 +44,15 @@ import dayjsZhCN from "dayjs/locale/zh-cn";
 import { DateFnsAdapter } from "@weekwise/adapter-date-fns";
 import { DayjsAdapter, type DayjsLocale } from "@weekwise/adapter-dayjs";
 import { LuxonAdapter } from "@weekwise/adapter-luxon";
-import type { DateAdapter } from "@weekwise/core";
+import { getCalendarSize, getCalendarWidth, type DateAdapter } from "@weekwise/core";
 
-import { DateLocalizationProvider, type CalendarView, type EventPart } from "@weekwise/react";
+import {
+  DateLocalizationProvider,
+  DateNavigator,
+  DatePicker,
+  type CalendarView,
+  type EventPart,
+} from "@weekwise/react";
 import {
   type Story,
   action,
@@ -239,6 +246,110 @@ export const Localization = () => {
       <DateLocalizationProvider adapter={ADAPTERS[library][language]}>
         <EditableCalendar defaultViewValue={new Date(2024, 4, 15)} initialEvents={events} />
       </DateLocalizationProvider>
+    </div>
+  );
+};
+
+/** A page's column in the calendar's element: the calendar's own width leaves it out. */
+const isOwnPart = (child: Element) => child.tagName !== "ASIDE";
+
+/** The calendar's own width, the layout it takes and the one that width calls for, as it changes. */
+function SizeReadout({ calendar }: { calendar: HTMLElement | null }) {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    if (!calendar) return undefined;
+    const read = () => {
+      const width = Math.round(getCalendarWidth(calendar, isOwnPart));
+      const size = calendar.getAttribute("data-ww-size") ?? "regular";
+      const element = Math.round(calendar.getBoundingClientRect().width);
+      setText(
+        `element ${element}px · own width ${width}px · layout "${size}"` +
+          (size === getCalendarSize(width) ? "" : ` (expected "${getCalendarSize(width)}")`)
+      );
+    };
+    const resize = new ResizeObserver(read);
+    resize.observe(calendar);
+    const mutation = new MutationObserver(read);
+    mutation.observe(calendar, { attributes: true, attributeFilter: ["data-ww-size"], childList: true });
+    read();
+    return () => {
+      resize.disconnect();
+      mutation.disconnect();
+    };
+  }, [calendar]);
+  return <div style={{ margin: "0 0 8px", fontFamily: "ui-monospace, monospace", fontSize: 13 }}>{text}</div>;
+}
+
+/**
+ * The month picker in a column of the page's, beside the toolbar and the body; the page hides it in
+ * a container of 640px or less, and the calendar then has the whole width.
+ */
+function SidebarColumn({ calendar }: { calendar: HTMLElement | null }) {
+  return (
+    <>
+      <DateNavigator picker={false} />
+      {calendar &&
+        createPortal(
+          <aside className={storyStyles.responsiveSidebar}>
+            <DatePicker compact />
+          </aside>,
+          calendar
+        )}
+    </>
+  );
+}
+
+/**
+ * The calendar in a container of any width: regular above 900px of its own, compact up to 900px,
+ * narrow up to 520px. Its own width leaves out a page's column in it (the sidebar). Wherever the
+ * view tabs do not fit in the toolbar's line, whatever the layout, the view list takes their place:
+ * how wide they and the heading are depends on the language and the period. Drag the slider or the
+ * container's corner, and try another language.
+ */
+export const Responsive = () => {
+  const [width, setWidth] = useState(1000);
+  const [language, setLanguage] = useState<LanguageName>("English (US)");
+  const [sidebar, setSidebar] = useState(false);
+  const [calendar, setCalendar] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, marginBottom: 12 }}>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          Width
+          <input type="range" min={280} max={1400} value={width} onChange={(e) => setWidth(Number(e.target.value))} />
+          <span style={{ minWidth: 56, fontVariantNumeric: "tabular-nums" }}>{width}px</span>
+        </label>
+        <label style={{ display: "inline-flex", gap: 8 }}>
+          Language
+          <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageName)}>
+            {Object.keys(LANGUAGES).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: "inline-flex", gap: 8 }}>
+          <input type="checkbox" checked={sidebar} onChange={(e) => setSidebar(e.target.checked)} />
+          Sidebar
+        </label>
+      </div>
+      <SizeReadout calendar={calendar} />
+      {/* the slider's width until the corner is dragged; the slider moved sets it again */}
+      <div
+        className={storyStyles.responsiveFrame}
+        style={{ width, maxWidth: "100%", height: 640, resize: "horizontal", overflow: "hidden" }}
+      >
+        <DateLocalizationProvider adapter={ADAPTERS["date-fns"][language]}>
+          <EditableCalendar
+            ref={setCalendar}
+            style={{ height: "100%" }}
+            scrollable
+            defaultViewValue={new Date(2024, 4, 15)}
+            initialEvents={events}
+            {...(sidebar && { renderDateNavigator: () => <SidebarColumn calendar={calendar} /> })}
+          />
+        </DateLocalizationProvider>
+      </div>
     </div>
   );
 };

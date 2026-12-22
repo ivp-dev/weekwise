@@ -1,4 +1,4 @@
-import type { CalendarDate, CalendarView } from "@weekwise/core";
+import type { CalendarDate, CalendarView, IsOwnPart } from "@weekwise/core";
 import { forwardRef, useMemo, useRef } from "react";
 import type { ComponentType, ForwardedRef, ReactElement } from "react";
 
@@ -35,6 +35,10 @@ import type { CalendarBaseProps, CalendarContextValue, EventChangeInfo, EventKey
 import type { ViewDefinition } from "./views/types";
 
 import styles from "./Calendar.module.css";
+
+/** The calendar's own children of its element: other ones of the page's are columns beside them. */
+const isOwnPart: IsOwnPart = (child) =>
+  child.classList.contains(styles.root__head) || child.classList.contains(styles.root__body);
 
 /**
  * The calendar with the views you import: `views={{ week: weekView(), month: monthView() }}`.
@@ -111,7 +115,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
 
   const timeStep = getViewTimeStep({ day: viewsProp.day?.options, week: viewsProp.week?.options }, view, timeStepProp);
 
-  const size = useCalendarSize(rootRef);
+  const size = useCalendarSize(rootRef, isOwnPart);
 
   // pointer input: the page's cursors show while dragging, and every browser auto-scrolls alike;
   // and a touch drags an event after a long press, so a swipe still scrolls the calendar. A store
