@@ -21,6 +21,7 @@ import {
   type Recurrence,
 } from "@weekwise/core";
 import {
+  agendaView,
   createCalendarBase,
   dayView,
   isWholeDays,
@@ -29,6 +30,7 @@ import {
   yearView,
   type CalendarBaseInstance,
   type CalendarView,
+  type WeekDay,
 } from "@weekwise/dom";
 
 import { formatChoiceMessage, formatDaysChoiceMessage, type CalendarViewData } from "./data";
@@ -38,8 +40,11 @@ import "./view.css";
 
 interface Item {
   id: string;
-  /** Busy time is shown but cannot be moved; candidates are what the user picks from. */
-  kind: "busy" | "candidate";
+  /**
+   * Busy time is shown but cannot be moved; candidates are what the user picks from. An event is
+   * one to look at, where there is nothing to pick.
+   */
+  kind: "busy" | "candidate" | "event";
   title: string;
   start: Temporal.ZonedDateTime;
   end: Temporal.ZonedDateTime;
@@ -48,6 +53,8 @@ interface Item {
    * days proposed when days are picked.
    */
   allDay: boolean;
+  /** Whose time it takes, with people shown; everyone's without it. */
+  who?: string[];
   /** How busy time repeats: `start` and `end` are then its first occurrence. */
   rule?: Recurrence<Temporal.ZonedDateTime>;
   /** The rule from where the calendar shows the first occurrence, its start kept within the hours. */
@@ -116,6 +123,9 @@ function render(data: CalendarViewData): void {
   const t = getViewStrings(data.locale);
   // whole days are picked, not a time: proposals are bars in the row above the hours
   const pickDays = data.pick === "days";
+  // nothing to pick: the calendar only shows the events
+  const readOnly = data.pick === "none";
+  const { people = [] } = data;
 
   const { from, to } = data.hours;
   /** Busy time shown within the visible hours, so that a busy day or morning keeps its title in view. */
@@ -136,14 +146,22 @@ function render(data: CalendarViewData): void {
       const end = adapter.parseISO(event.end);
       // midnight to midnight is a whole day too, flagged or not
       const allDay = event.allDay || isWholeDays(adapter, start, end);
-      const item: Item = { id: event.id, kind: "busy", title: event.title, start, end, allDay };
+      const item: Item = {
+        id: event.id,
+        kind: readOnly ? "event" : "busy",
+        title: event.title,
+        start,
+        end,
+        allDay,
+        who: event.who,
+      };
       if (event.rrule === undefined) return item;
       const rule: Recurrence<Temporal.ZonedDateTime> = {
         ...parseRecurrenceRule(adapter, event.rrule),
         exclude: (event.exclude ?? []).map((date) => adapter.parseISO(date)),
       };
       // a time kept within the hours starts later: its cancelled starts and its end move with it
-      const shownRule = allDay ? rule : moveRecurrence(adapter, rule, start, clampToHours(item).start);
+      const shownRule = allDay || readOnly ? rule : moveRecurrence(adapter, rule, start, clampToHours(item).start);
       return { ...item, rule, shownRule };
     }),
     ...data.proposals.map((proposal): Item => ({
@@ -165,18 +183,19 @@ function render(data: CalendarViewData): void {
   /** The month and year views open a day; the day and week views pick a time. */
   const showHint = (view: CalendarView) => {
     const text = pickDays ? t.daysHint : view === "month" || view === "year" ? t.monthHint : t.hint;
-    hint.textContent = `${text} ${data.timeZone}`;
+    hint.textContent = readOnly ? data.timeZone : `${text} ${data.timeZone}`;
   };
   showHint(data.view);
   header.append(hint);
 
-  const stage = element("div", "wwa-calendar");
+  const stage = element("div", readOnly ? "wwa-calendar wwa-calendar--shown" : "wwa-calendar");
   const footer = element("footer", "wwa-footer");
   const choice = element("p", "wwa-choice");
   const confirm = element("button", "wwa-confirm", t.confirm);
   confirm.type = "button";
   footer.append(choice, confirm);
-  root.append(header, stage, footer);
+  root.append(header, stage);
+  if (!readOnly) root.append(footer);
 
   const dayFormat = new Intl.DateTimeFormat(data.locale, {
     weekday: "short",
@@ -248,6 +267,9 @@ function render(data: CalendarViewData): void {
   /** The busy events a proposed time overlaps, each once. */
   const conflicts = (candidate: Item) => [...new Set(busyIn(candidate.start, candidate.end).map(({ item }) => item))];
 
+  /** "Planning", or "Planning (Anna, Ben)" where several people are shown. */
+  const titleOf = (item: Item) => (item.who ? `${item.title} (${item.who.join(", ")})` : item.title);
+
   const refresh = () => {
     calendar?.update({ items });
     const current = selected();
@@ -270,7 +292,7 @@ function render(data: CalendarViewData): void {
       )
     );
     if (overlap.length > 0) {
-      choice.append(element("span", "wwa-warning", ` · ${t.overlaps(overlap.map((item) => item.title).join(", "))}`));
+      choice.append(element("span", "wwa-warning", ` · ${t.overlaps(overlap.map(titleOf).join(", "))}`));
     }
     confirm.disabled = sent;
   };
@@ -296,8 +318,11 @@ function render(data: CalendarViewData): void {
     const dayFrom = adapter.setHours(date, from);
     const dayTo = to === 24 ? adapter.addDays(date, 1) : adapter.setHours(date, to);
     // busy over all the hours shown, or whole days: the day has no time to offer
+    const isEveryones = ({ item }: Busy) => people.every((name) => item.who?.includes(name) ?? true);
     const busyAllDay = busy.some(
-      (time) => time.item.allDay || (!adapter.isAfter(time.start, dayFrom) && !adapter.isBefore(time.end, dayTo))
+      (time) =>
+        isEveryones(time) &&
+        (time.item.allDay || (!adapter.isAfter(time.start, dayFrom) && !adapter.isBefore(time.end, dayTo)))
     );
     const chosen = proposals.find((item) => item.id === selectedId);
     if (proposals.length === 0 && busy.length === 0) return null;
@@ -307,7 +332,11 @@ function render(data: CalendarViewData): void {
     if (chosen)
       content.append(element("span", "wwa-day-chosen", t.chosenAt(adapter.format(chosen.start, "timeShort"))));
     if (busyAllDay) content.append(element("span", "wwa-day-busy", t.busyAllDay));
-    else if (busy.length > 0) {
+    else if (people.length > 1 && busy.length > 0) {
+      // the hours of one say little of the others': who is busy that day
+      const names = people.filter((name) => busy.some(({ item }) => item.who?.includes(name) ?? true));
+      content.append(element("span", "wwa-day-busy", t.busyPeople(names.join(", "))));
+    } else if (busy.length > 0) {
       const first = busy.reduce((earliest, time) => (adapter.isBefore(time.start, earliest.start) ? time : earliest));
       const range = `${adapter.format(first.start, "timeShort")}–${adapter.format(first.end, "timeShort")}`;
       const more = busy.length > 1 ? ` +${busy.length - 1}` : "";
@@ -336,8 +365,15 @@ function render(data: CalendarViewData): void {
     if (!month || !scroller) return;
     scroller.scrollTop += month.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   };
+  /** Scrolls the whole day of a calendar to look at down to the hours asked for: it begins at midnight. */
+  const scrollToHours = () => {
+    const scroller = stage.querySelector<HTMLElement>("[data-ww-scroll]");
+    const day = stage.querySelector<HTMLElement>(".ww-dayweek__drawer");
+    if (scroller && day) scroller.scrollTop = (day.offsetHeight / 24) * from;
+  };
   const onChangeView = (view: CalendarView) => {
     showHint(view);
+    if (readOnly && (view === "day" || view === "week")) requestAnimationFrame(scrollToHours);
     // after the year is drawn
     if (view === "year") requestAnimationFrame(scrollYearToChoice);
   };
@@ -350,10 +386,18 @@ function render(data: CalendarViewData): void {
 
   /** The colors of an event: the user's busy time, a time proposed or the one chosen. */
   const kindOf = (item: Item) =>
-    item.kind === "busy" ? "wwa-busy" : item.id === selectedId ? "wwa-candidate wwa-selected" : "wwa-candidate";
+    item.kind === "event"
+      ? "wwa-event-shown"
+      : item.kind === "busy"
+        ? "wwa-busy"
+        : item.id === selectedId
+          ? "wwa-candidate wwa-selected"
+          : "wwa-candidate";
 
   // only the hours the agent chose: the rest of the day is not what the user picks from
   const timeOptions = { timeStep: data.timeStep, hideMinMaxTime: true };
+  const weekOptions = { ...timeOptions, days: data.days };
+  const dayOptions = { ...timeOptions, resources: people.length > 0 };
   calendar = createCalendarBase<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
     items,
@@ -362,12 +406,19 @@ function render(data: CalendarViewData): void {
       item.kind === "busy" && !item.allDay ? clampToHours(item) : { start: item.start, end: item.end },
     // busy whole days go to the row above the hours: the hours stay clear to pick a time in
     eventAllDayResolver: (item) => item.allDay,
+    // a column for each in the day view; a time picked is a time of all of them
+    resources: people.map((name) => ({ id: name, title: name })),
+    eventResourceResolver: (item) => item.who ?? people,
+    hiddenDays: data.hiddenDays as WeekDay[] | undefined,
     // a recurring busy event is in every week the user opens
     eventRecurrenceResolver: (item) => item.shownRule,
-    renderEvent: (item, _view, part) => {
+    renderEvent: (item, view, part) => {
       const card = element("div", `ww-event-card ${kindOf(item)}`);
-      if (part.allDay) {
-        card.append(element("span", "wwa-event-detail", item.title));
+      // the day view has the name above the column
+      const title = view === "day" ? item.title : titleOf(item);
+      // the agenda has the time beside the event, and the month no room for it
+      if (part.allDay || view === "agenda" || view === "month") {
+        card.append(element("span", "wwa-event-detail", title));
         return card;
       }
       const { start, end } = timesOf(item, part.occurrence);
@@ -375,6 +426,8 @@ function render(data: CalendarViewData): void {
       const minutes = adapter.getDifferenceInMinutes(end, start);
       const lines = minutes < 60 ? " wwa-event--one-line" : minutes < 120 ? " wwa-event--two-lines" : "";
       const content = element("span", `wwa-event${lines}`);
+      // to look at: what it is first, where a time to pick has its time first
+      if (item.kind === "event") content.append(element("span", "wwa-event-title", title));
       if (isWholeDays(adapter, start, end)) content.append(element("span", "wwa-event-time", t.allDay));
       else {
         // start and end on one line; a narrow day puts the end under the start
@@ -386,28 +439,38 @@ function render(data: CalendarViewData): void {
         content.append(range);
       }
       // below the time: what the busy time is, or how long a proposed time lasts
-      if (item.kind === "busy") content.append(element("span", "wwa-event-detail", item.title));
-      else if (minutes >= 90 && !isWholeDays(adapter, start, end))
+      if (item.kind === "busy") content.append(element("span", "wwa-event-detail", title));
+      else if (item.kind === "candidate" && minutes >= 90 && !isWholeDays(adapter, start, end))
         content.append(element("span", "wwa-event-detail", formatDuration(minutes)));
       card.append(content);
       return card;
     },
     view: data.view,
     viewValue: adapter.parseISO(data.date),
-    timeFrame: { hourMin: data.hours.from, hourMax: data.hours.to },
+    // nothing to pick: no time is off the calendar, nor hatched as past
+    timeFrame: readOnly ? undefined : { hourMin: data.hours.from, hourMax: data.hours.to },
+    disabled: readOnly,
     // times are picked in a day or a week; the month and the year show where they are
-    views: {
-      day: dayView(timeOptions),
-      week: weekView(timeOptions),
-      // days are picked in the month too, as bars; times only in a day or a week
-      month: pickDays
-        ? monthView({ timeStep: data.timeStep })
-        : monthView({ renderDay: renderMonthDay, onDayClick: openDay }),
-      year: yearView({ renderDay: renderYearDay, onDayClick: openDay }),
-    },
+    views: readOnly
+      ? {
+          day: dayView({ resources: people.length > 0 }),
+          week: weekView({ days: data.days }),
+          month: monthView(),
+          year: yearView(),
+          agenda: agendaView({ period: "week" }),
+        }
+      : {
+          day: dayView(dayOptions),
+          week: weekView(weekOptions),
+          // days are picked in the month too, as bars; times only in a day or a week
+          month: pickDays
+            ? monthView({ timeStep: data.timeStep })
+            : monthView({ renderDay: renderMonthDay, onDayClick: openDay }),
+          year: yearView({ renderDay: renderYearDay, onDayClick: openDay }),
+        },
     onChangeView,
     // days off: no time to draw or drop there
-    getIsDayDisabled: (date) => !data.workingDays.includes(adapter.getWeekDay(date)),
+    getIsDayDisabled: (date) => !readOnly && !data.workingDays.includes(adapter.getWeekDay(date)),
     scrollable: true,
     onEventChange: (item, start, end, { allDay }) => {
       // busy time is the user's real calendar: it stays where it is; a time picked is a time,
@@ -481,4 +544,5 @@ function render(data: CalendarViewData): void {
   });
 
   refresh();
+  if (readOnly) requestAnimationFrame(scrollToHours);
 }

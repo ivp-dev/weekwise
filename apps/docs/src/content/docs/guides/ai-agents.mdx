@@ -27,10 +27,10 @@ time in, right in the conversation.
 
 | Tool | |
 | --- | --- |
-| `find_free_slots` | Times a meeting of a given length fits around everyone's busy time, optionally within working hours and days. |
-| `detect_conflicts` | Every pair of events that overlap, with the overlapping period. |
+| `find_free_slots` | Times a meeting of a given length fits around everyone's busy time, optionally within working hours and days. For a recurring meeting, times free every week; with no time for everyone, the best ones and who is busy. |
+| `detect_conflicts` | Every pair of events that overlap, with the overlapping period. Events of different people do not conflict. |
 | `resolve_datetime` | An exact ISO date-time from the parts of a request: a date or now, `+2 weeks`, the next Friday, at 15:00. |
-| `show_calendar` | An interactive calendar in the conversation, where the user picks a time or days. MCP server only. |
+| `show_calendar` | An interactive calendar in the conversation, where the user picks a time or days, or looks at their events. MCP server only. |
 
 Results have ISO 8601 times with the offset of the time zone (`2026-12-11T15:00:00+01:00`) and a
 `label` to show people. The tools work offline and connect to no calendar account: the assistant
@@ -108,6 +108,13 @@ in:
 
 > I choose Wed 9 December – Thu 10 December (all day: 2026-12-09 – 2026-12-11, the end exclusive; 2 days, Europe/Berlin).
 
+With the events of several people or rooms, named in `who`, the day view has a column for each, so the
+user sees who is free when; a proposed time is in every column, and the warning tells whose event it
+overlaps.
+
+To answer "what is on my calendar this week?" the assistant passes `pick: "none"`: the calendar only shows the
+events, in every view and as a list, the agenda, with nothing to confirm and no message after.
+
 The calendar speaks the conversation's language, follows the client's light or dark theme, and
 shows only the hours and days the assistant asked for. Some clients put the message in the chat
 input for the user to send rather than sending it themselves. Clients without MCP Apps are not
@@ -117,12 +124,15 @@ client.
 
 | Input | |
 | --- | --- |
-| `events` | The user's events in the period, shown as busy time. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. A recurring one is its first occurrence with `rrule` and `exclude`: it shows in every week the user opens. |
+| `events` | The user's events in the period, shown as busy time. All-day ones (`allDay: true`, with days `"YYYY-MM-DD"`) are shown in a row above the hours. A recurring one is its first occurrence with `rrule` and `exclude`: it shows in every week the user opens. `who` names the people or rooms it is of. |
+| `people` | The people or rooms the day view shows side by side, in this order; defaults to those the events name. |
 | `proposals` | Times the assistant proposes, or days (`allDay: true`); the first starts selected. |
-| `pick` | `"time"`, or `"days"` for whole days; defaults to what the proposals are. |
+| `pick` | `"time"`, `"days"` for whole days, or `"none"` to only show the events; defaults to what the proposals are. |
 | `title` | Heading above the calendar. |
-| `view`, `date` | `"week"` (default) or `"day"`, and `"month"` when days are picked, around a `"YYYY-MM-DD"` day. |
-| `hours` | Visible hours, `{ from: 7, to: 21 }` by default: times stay within them. |
+| `view`, `date` | `"week"` or `"day"`, `"month"` when no time is picked, and `"agenda"` with `pick: "none"`, around a `"YYYY-MM-DD"` day. Defaults to the day with several people, else the week. |
+| `days` | Days in a row from `date` in place of the week, 2 to 14. |
+| `hideDaysOff` | Leaves the days that are not in `workingDays` out, Monday–Friday by default. |
+| `hours` | Visible hours, `{ from: 7, to: 21 }` by default: times stay within them. With `pick: "none"` the day opens at them. |
 | `workingDays` | Days the user can pick, `0` = Sunday … `6` = Saturday. |
 | `timeStep` | Minutes the times snap to, 15 by default. |
 | `timeZone`, `locale` | The zone of the times and the language of the calendar. |
@@ -193,3 +203,32 @@ Google Calendar and Outlook store it, and `exclude`, the starts of cancelled occ
 `find_free_slots` and `detect_conflicts` count each occurrence in the range they check;
 `detect_conflicts` takes a `range` for that, or checks the period of the events that do not
 recur. RRULE parts the tools cannot read, such as `BYHOUR`, are an error that names them.
+
+### Several people
+
+Say whose time an event takes in `who`: names of people, rooms or equipment, spelled the same way in
+every event. `detect_conflicts` then pairs only events with someone in common, and tells who. An event
+without `who` may be anyone's: it conflicts with every other.
+
+When no time suits everyone, `find_free_slots` returns `alternatives`: the times the fewest are busy at,
+with who is.
+
+```ts
+findFreeSlots(adapter, {
+  range: { start: "2026-12-07T09:00", end: "2026-12-07T11:00" },
+  duration: 60,
+  step: 60,
+  busy: [
+    { start: "2026-12-07T09:00", end: "2026-12-07T11:00", who: ["Anna"] },
+    { start: "2026-12-07T09:00", end: "2026-12-07T10:00", who: ["Ben"] },
+  ],
+}).alternatives[0];
+// → { start: "2026-12-07T10:00:00+01:00", …, conflicts: [{ start: "2026-12-07T10:00:00+01:00", …, who: ["Anna"] }] }
+```
+
+### A meeting every week
+
+With `repeat: { count: 8 }` the slots are free at each of the eight weekly meetings, `everyWeeks: 2` for
+every other week. `range` is where the first may be, up to 35 days, and `busy` the busy time of all the weeks. The
+result has the `rrule` to create the event with. When no time is free every week, the `alternatives` are those
+with the fewest meetings on busy time; `conflicts` lists which.

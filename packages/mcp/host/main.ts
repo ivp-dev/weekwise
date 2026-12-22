@@ -11,7 +11,8 @@ import type { CalendarViewData } from "../src/calendar/data";
 import { getCalendarViewHtml } from "../src/calendar/html";
 
 // ?theme=dark&locale=ru: the host's theme and the language the model asked for (and ?temporal=none below);
-// ?pick=days: days proposed for an offsite instead of times, ?view=month to open on the month
+// ?pick=days: days proposed for an offsite instead of times, ?view=month to open on the month;
+// ?people: the events of several people, ?people&days three days of them; ?pick=none: only the events
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "dark" ? "dark" : "light";
 
@@ -133,6 +134,48 @@ const recurringData: CalendarViewData = {
   ],
 };
 
+const berlin = (day: number, from: string, to: string) => ({
+  start: `2026-12-${String(day).padStart(2, "0")}T${from}:00+01:00`,
+  end: `2026-12-${String(day).padStart(2, "0")}T${to}:00+01:00`,
+  allDay: false,
+});
+
+/** What show_calendar returns for several people: Clara is free all Tuesday, the standup is everyone's. */
+const peopleData: CalendarViewData = {
+  ...data,
+  view: params.has("days") ? "week" : "day",
+  ...(params.has("days") && { days: 3, hiddenDays: [0, 6], date: "2026-12-10" }),
+  people: ["Anna", "Ben", "Clara"],
+  events: [
+    { id: "standup", title: "Standup", ...berlin(8, "09:00", "09:30") },
+    { id: "planning", title: "Planning", ...berlin(8, "10:00", "12:00"), who: ["Anna", "Ben"] },
+    { id: "call", title: "Client call", ...berlin(8, "14:30", "15:30"), who: ["Ben"] },
+    { id: "review", title: "Review", ...berlin(11, "10:00", "11:00"), who: ["Anna"] },
+  ],
+};
+
+/** What show_calendar returns with nothing to pick; ?pick=none&view=agenda to open on another view. */
+const shownData: CalendarViewData = {
+  ...data,
+  title: "Your week",
+  pick: "none",
+  view: (["day", "week", "month", "agenda"] as const).find((view) => view === params.get("view")) ?? "week",
+  events: [
+    ...data.events,
+    { id: "run", title: "Run", ...berlin(8, "06:30", "07:15") },
+    {
+      id: "focus",
+      title: "Focus",
+      ...berlin(7, "13:00", "14:00"),
+      rrule: "FREQ=WEEKLY;BYDAY=MO,TH,FR",
+      exclude: [],
+    },
+  ],
+  proposals: [],
+};
+
+const pages: Record<string, CalendarViewData> = { days: daysData, none: shownData };
+
 const chat = document.getElementById("chat");
 if (!chat) throw new Error("The host page needs #chat.");
 
@@ -170,7 +213,8 @@ bridge.oninitialized = () => {
   void bridge.sendToolResult({
     content: [{ type: "text", text: "Showing the calendar." }],
     structuredContent: {
-      ...(params.get("pick") === "days" ? daysData : params.has("recurring") ? recurringData : data),
+      ...(pages[params.get("pick") ?? ""] ??
+        (params.has("recurring") ? recurringData : params.has("people") ? peopleData : data)),
     },
   });
 };

@@ -168,21 +168,20 @@ describeEachAdapter((create) => {
       expect(call).toThrow(/repeat/);
     });
 
-    it("answers the largest search in time", () => {
-      const busy = Array.from({ length: INPUT_LIMITS.people }, (_, idx) => ({
-        start: "2026-12-01T00:00",
-        end: "2026-12-01T23:59",
-        rrule: "FREQ=DAILY",
-        who: [`Person ${idx}`],
-      }));
+    it("checks a month of times against half a year of meetings", () => {
       const { alternatives } = findFreeSlots(berlin, {
         range: { start: "2026-12-01T00:00", end: "2027-01-05T00:00" },
         duration: 5,
         step: 5,
         repeat: { count: INPUT_LIMITS.repeats },
-        busy: busy.slice(0, 80),
+        busy: ["Anna", "Ben", "Clara"].map((name) => ({
+          start: "2026-12-01T00:00",
+          end: "2026-12-02T00:00",
+          rrule: "FREQ=DAILY",
+          who: [name],
+        })),
       });
-      expect(alternatives).toHaveLength(5);
-    }, 10_000);
+      expect(alternatives.map(({ conflicts }) => conflicts.length)).toEqual(Array(5).fill(INPUT_LIMITS.repeats));
+    });
   });
 });

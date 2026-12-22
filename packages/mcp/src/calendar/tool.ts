@@ -22,7 +22,9 @@ import {
   parseEventRecurrence,
   parseEventTimes,
   parseInput,
+  personName,
   recurrenceFields,
+  who,
   zoneSettings,
   type ZoneSettings,
 } from "@weekwise/agent-tools";
@@ -75,6 +77,9 @@ const dateTime = z
   .max(64)
   .describe("ISO 8601; without an offset it is a wall-clock time in `timeZone`.");
 
+/** Columns of people in the day view: more do not fit a conversation. */
+const MAX_PEOPLE = 12;
+
 const showCalendarInput = z.strictObject({
   title: z
     .string()
@@ -97,6 +102,7 @@ const showCalendarInput = z.strictObject({
               "the hours."
           ),
         ...recurrenceFields,
+        who,
       })
     )
     .max(INPUT_LIMITS.events)
@@ -104,7 +110,16 @@ const showCalendarInput = z.strictObject({
     .describe(
       "The user's existing events in the shown period: shown as busy, not movable. A recurring event is one " +
         "item with its first occurrence and `rrule`: it shows in every week the user opens. Leave out all-day " +
-        "events that do not take the user's time, e.g. birthdays or reminders."
+        "events that do not take the user's time, e.g. birthdays or reminders. With the events of several people, " +
+        "or rooms, name them in `who`: the day view then has a column for each."
+    ),
+  people: z
+    .array(personName)
+    .max(MAX_PEOPLE)
+    .optional()
+    .describe(
+      "People or rooms to show side by side in the day view, in this order, spelled as in the events' `who`: also " +
+        "those without events. Defaults to everyone named in the events."
     ),
   proposals: z
     .array(
@@ -124,16 +139,34 @@ const showCalendarInput = z.strictObject({
     .default([])
     .describe("Times you propose, e.g. from find_free_slots, or days. The first one starts selected."),
   pick: z
-    .enum(["time", "days"])
+    .enum(["time", "days", "none"])
     .optional()
     .describe(
       'What the user picks: a time ("time"), or whole days ("days"), e.g. when to hold a two-day offsite or ' +
-        'which day to take off. Defaults to "days" when the proposals are days, else "time".'
+        'which day to take off. "none" only shows the events, e.g. for "what is on my calendar this week?". ' +
+        'Defaults to "days" when the proposals are days, else "time".'
     ),
   view: z
-    .enum(["day", "week", "month"])
-    .default("week")
-    .describe('View shown first; "month" only with `pick: "days"`.'),
+    .enum(["day", "week", "month", "agenda"])
+    .optional()
+    .describe(
+      'View shown first: "month" only with `pick: "days"` or "none", "agenda", a list of the events of a week, only ' +
+        'with "none". Defaults to "day" with the events of several people, else "week".'
+    ),
+  days: z
+    .number()
+    .int()
+    .min(2)
+    .max(14)
+    .optional()
+    .describe('Days in a row to show from `date` in place of the week, e.g. 3 for "the next three days".'),
+  hideDaysOff: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Leaves the days that are not in `workingDays` out of the calendar, which gives the others more room. " +
+        "`workingDays` then defaults to Monday–Friday."
+    ),
   timeStep: z
     .union([z.literal(5), z.literal(10), z.literal(15), z.literal(20), z.literal(30), z.literal(60)])
     .default(15)
@@ -147,7 +180,7 @@ const showCalendarInput = z.strictObject({
     .strictObject({ from: z.number().int().min(0).max(23), to: z.number().int().min(1).max(24) })
     .refine((hours) => hours.from < hours.to, "hours.to must be later than hours.from.")
     .default({ from: 7, to: 21 })
-    .describe("Visible hours of the day."),
+    .describe('Visible hours of the day. With `pick: "none"` it opens at `from`, and every hour can be scrolled to.'),
   workingDays: z
     .array(z.number().int().min(0).max(6))
     .min(1)
@@ -163,6 +196,47 @@ type ShowCalendarInput = z.input<typeof showCalendarInput>;
 
 /** Label of days: "24 December 2026", or "24 December 2026 – 25 December 2026" for several. */
 const formatDays = (first: string, last: string) => (first === last ? first : `${first} – ${last}`);
+
+type ShowCalendarOptions = z.output<typeof showCalendarInput>;
+
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+const MONDAY_TO_FRIDAY = [1, 2, 3, 4, 5];
+
+/** What the user picks, checked against what is proposed and the view asked for. */
+function getPick({ pick: asked, proposals, view }: ShowCalendarOptions): CalendarViewData["pick"] {
+  const proposedDays = proposals.filter((proposal) => proposal.allDay).length;
+  if (proposedDays > 0 && proposedDays < proposals.length) {
+    throw new AgentToolError("proposals: either every proposal is days (`allDay: true`) or none is.");
+  }
+  const pick = asked ?? (proposedDays > 0 ? "days" : "time");
+  if (pick === "none" && proposals.length > 0) {
+    throw new AgentToolError('`pick: "none"` only shows the events: leave out `proposals`, or have the user pick.');
+  }
+  if (pick === "time" && proposedDays > 0) {
+    throw new AgentToolError('proposals are days (`allDay: true`): pass `pick: "days"`, or propose times.');
+  }
+  if (pick === "time" && view === "month") {
+    throw new AgentToolError('view "month" shows only with `pick: "days"`: times are picked in "day" or "week".');
+  }
+  if (pick !== "none" && view === "agenda") {
+    throw new AgentToolError('view "agenda" shows only with `pick: "none"`: nothing can be picked in a list.');
+  }
+  return pick;
+}
+
+/** The people of the columns: those asked for, or everyone the events name. */
+function getPeople({ people, events }: ShowCalendarOptions): string[] {
+  const named = [...new Set(events.flatMap((event) => event.who ?? []))];
+  if (!people?.length) {
+    if (named.length > MAX_PEOPLE) {
+      throw new AgentToolError(
+        `events name ${named.length} people in \`who\`: name at most ${MAX_PEOPLE} in \`people\`.`
+      );
+    }
+    return named;
+  }
+  return [...new Set(people)];
+}
 
 /** Validates the input and puts every time into ISO 8601 with the zone's offset. */
 export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSettings) {
@@ -184,22 +258,25 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
     return { from, to, start: adapter.toISO(from), end: adapter.toISO(to) };
   };
 
-  const proposedDays = options.proposals.filter((proposal) => proposal.allDay).length;
-  if (proposedDays > 0 && proposedDays < options.proposals.length) {
-    throw new AgentToolError("proposals: either every proposal is days (`allDay: true`) or none is.");
+  const pick = getPick(options);
+  const people = getPeople(options);
+  // the day has the columns of the people, but the days asked for are the week's
+  const view = options.view ?? (people.length > 1 && options.days === undefined ? "day" : "week");
+  if (options.days !== undefined && view !== "week") {
+    throw new AgentToolError(`days are shown in the view "week": leave out \`view\`, or \`days\` for the "${view}".`);
   }
-  const pick = options.pick ?? (proposedDays > 0 ? "days" : "time");
-  if (pick === "time" && proposedDays > 0) {
-    throw new AgentToolError('proposals are days (`allDay: true`): pass `pick: "days"`, or propose times.');
-  }
-  if (pick === "time" && options.view === "month") {
-    throw new AgentToolError('view "month" shows only with `pick: "days"`: times are picked in "day" or "week".');
-  }
+  const workingDays = [
+    ...new Set(options.workingDays ?? (options.hideDaysOff ? MONDAY_TO_FRIDAY : EVERY_DAY)),
+  ].toSorted((a, b) => a - b);
+  const hiddenDays = options.hideDaysOff ? EVERY_DAY.filter((day) => !workingDays.includes(day)) : [];
 
-  const events = options.events.map((event, index) => {
+  const events = options.events.flatMap((event, index) => {
     const field = `events[${index}]`;
     const { start, end } = range(event, field);
     const rule = parseEventRecurrence(adapter, event, field);
+    const own = event.who?.filter((name) => people.includes(name)) ?? [];
+    // with `people`, the events of others are not shown
+    if (event.who?.length && own.length === 0) return [];
     return {
       id: event.id ?? `event-${index + 1}`,
       title: event.title,
@@ -211,11 +288,17 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
         rrule: event.rrule,
         exclude: (rule.exclude ?? []).map((date) => adapter.toISO(date)),
       }),
+      ...(own.length > 0 && { who: own }),
     };
   });
   const proposals = options.proposals.map((proposal, index) => {
     // days whatever the proposal says when days are picked: a time counts by its days
     const { from, to, start, end } = range({ ...proposal, allDay: pick === "days" }, `proposals[${index}]`);
+    if (hiddenDays.includes(adapter.getWeekDay(from))) {
+      throw new AgentToolError(
+        `proposals[${index}] starts on a day \`hideDaysOff\` hides: propose another, or add its day to \`workingDays\`.`
+      );
+    }
     const label =
       pick === "days"
         ? formatDays(adapter.format(from, "dateLong"), adapter.format(adapter.addDays(to, -1), "dateLong"))
@@ -232,11 +315,14 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
     timeZone: getTimeZone(adapter),
     locale: adapter.locale,
     pick,
-    view: options.view,
+    view,
     timeStep: options.timeStep,
     date,
     hours: options.hours,
-    workingDays: [...new Set(options.workingDays ?? [0, 1, 2, 3, 4, 5, 6])].toSorted((a, b) => a - b),
+    workingDays,
+    ...(options.days !== undefined && { days: options.days }),
+    ...(hiddenDays.length > 0 && { hiddenDays }),
+    ...(people.length > 0 && { people }),
     events,
     proposals,
   };
@@ -311,7 +397,9 @@ export function registerCalendarApp(server: McpServer, defaults: ZoneSettings): 
         "choose or confirm a time themselves, e.g. after find_free_slots, instead of drawing a calendar, table or " +
         "widget of your own: this one is interactive and returns exact times. Pass `locale` in the language of the " +
         "conversation. Do not book anything until the choice arrives. To have the user pick whole days instead, " +
-        'e.g. for an offsite or a day off, propose days (`allDay: true`) or pass `pick: "days"`.',
+        'e.g. for an offsite or a day off, propose days (`allDay: true`) or pass `pick: "days"`. ' +
+        "To compare several people or rooms, name them in the events' `who`: the day view shows them side by side. " +
+        'To only show the user their events, with nothing to choose, pass `pick: "none"`; no message follows then.',
       inputSchema: fromJsonSchema(inputSchema, passThroughValidator),
       annotations: READ_ONLY_TOOL,
       _meta: { ui: { resourceUri: CALENDAR_VIEW_URI } },
@@ -319,9 +407,11 @@ export function registerCalendarApp(server: McpServer, defaults: ZoneSettings): 
     (input): CallToolResult => {
       try {
         const data = buildCalendarViewData(input as ShowCalendarInput, defaults);
+        const showing = `Showing the user a ${data.view} calendar (${data.timeZone}) with ${data.events.length} event(s)`;
         const summary =
-          `Showing the user a ${data.view} calendar (${data.timeZone}) with ${data.events.length} event(s) ` +
-          `and ${data.proposals.length} proposed time(s). The user confirms a time in it; it arrives as their next message.`;
+          data.pick === "none"
+            ? `${showing}. There is nothing to confirm in it: no message follows.`
+            : `${showing} and ${data.proposals.length} proposed time(s). The user confirms a time in it; it arrives as their next message.`;
         return { ...textResult(summary), structuredContent: { ...data } };
       } catch (error) {
         return agentToolErrorResult(error);
