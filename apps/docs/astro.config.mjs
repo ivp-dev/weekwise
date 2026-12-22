@@ -33,6 +33,8 @@ export default defineConfig({
       // Starlight's reset is layered too: the calendar's layer goes after it, or the reset wins
       head: [
         { tag: "style", content: "@layer starlight, weekwise;" },
+        // for search engines and services that take no SVG; /favicon.ico is there for those that ask only for it
+        { tag: "link", attrs: { rel: "icon", type: "image/png", sizes: "96x96", href: "/favicon-96x96.png" } },
         { tag: "link", attrs: { rel: "apple-touch-icon", href: "/apple-touch-icon.png" } },
       ],
       social: [{ icon: "github", label: "GitHub", href: repo }],
