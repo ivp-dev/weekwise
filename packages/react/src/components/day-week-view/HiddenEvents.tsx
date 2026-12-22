@@ -15,7 +15,7 @@ export type HiddenEventsProps = {
   scrollerRef: RefObject<HTMLDivElement | null>;
   /** Events of each day column. */
   columns: readonly MeasuredEventData[][];
-  rowHeight: number;
+  hourHeight: number;
 };
 
 type ScrollState = { top: number; height: number };
@@ -24,13 +24,13 @@ type ScrollState = { top: number; height: number };
  * Buttons at the top and bottom of each day column of a scrolled timeline, to the events
  * above or below what is in view.
  */
-export default function HiddenEvents({ scrollerRef, columns, rowHeight }: HiddenEventsProps) {
+export default function HiddenEvents({ scrollerRef, columns, hourHeight }: HiddenEventsProps) {
   const { hourMin, hideMinMaxTime, size } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const messages = useMessages();
   const { addGlobalListener, removeGlobalListener } = useGlobalListeners();
   const [scroll, setScroll] = useState<ScrollState | null>(null);
-  const pxPerMinute = rowHeight / 60;
+  const pxPerMinute = hourHeight / 60;
 
   const measure = useEventCallback(() => {
     const scroller = scrollerRef.current;
@@ -54,7 +54,7 @@ export default function HiddenEvents({ scrollerRef, columns, rowHeight }: Hidden
   }, [addGlobalListener, measure, removeGlobalListener, resizeObserver, scrollerRef]);
 
   // the timeline's height changes with the rows: what is out of view changes too
-  useEffect(measure, [measure, rowHeight, columns]);
+  useEffect(measure, [measure, hourHeight, columns]);
 
   const hidden = useMemo(
     () =>

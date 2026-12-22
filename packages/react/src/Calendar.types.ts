@@ -117,7 +117,6 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * still work. To lock only some days, use `getIsDayDisabled`.
      */
     disabled?: boolean;
-    hideMinMaxTime?: boolean;
     timeFrame?: { hourMin?: number; hourMax?: number };
     /**
      * Whether the user may take an event across midnight, by resizing it or dropping one from
@@ -132,12 +131,8 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
     defaultViewValue?: TDate;
     /** First day of the week. Defaults to the date adapter's locale (`weekStartsOn`). */
     startWeek?: WeekDay;
-    /** Minutes per timeline step (defaults to `15`); `views={{ day: { timeStep } }}` sets it for one view. */
-    timeStep?: number;
     items?: TValue[];
     scrollable?: boolean;
-    /** Height of one hour row in pixels. Defaults to `60`, `44` in a compact calendar, `40` in a narrow one. */
-    rowHeight?: number;
     getIsDayDisabled?: (date: TDate) => boolean;
     eventTimeFrameResolver?: (item: TValue) => { start: TDate; end: TDate };
     eventKeyResolver?: (item: TValue) => EventKey;
@@ -271,8 +266,8 @@ export type CalendarState<TValue> = {
   /** The event focused by the keyboard, as in `data-key`: all its parts show the focus ring. */
   focusedEventKey: string | undefined;
   eventRenderer: RefObject<EventRenderer<TValue, CalendarDate>>;
-  /** Height of one hour row in pixels. */
-  rowHeight: number;
+  /** Height of an hour of the timeline, in pixels. */
+  hourHeight: number;
   getIsDayDisabled?: (date: CalendarDate) => boolean;
   pointerPreviewRenderer: RefObject<PointerPreviewRenderer>;
   /** The drag type of this calendar's own events: their payload, which only it moves. */
@@ -352,7 +347,7 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "heldEventKey"
   | "focusedEventKey"
   | "eventRenderer"
-  | "rowHeight"
+  | "hourHeight"
   | "hideMinMaxTime"
   | "preventOutBoundsChanges"
   | "allowAcrossMidnight"

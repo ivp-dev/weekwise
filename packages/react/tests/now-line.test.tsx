@@ -21,7 +21,11 @@ describe("now line", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2024, 4, 15, 22, 0));
     renderWithLocalization(
-      <Calendar timeFrame={{ hourMin: 8, hourMax: 20 }} hideMinMaxTime renderEvent={() => null} />
+      <Calendar
+        timeFrame={{ hourMin: 8, hourMax: 20 }}
+        views={{ week: { hideMinMaxTime: true } }}
+        renderEvent={() => null}
+      />
     );
     expect(nowLine()).toBeNull();
   });

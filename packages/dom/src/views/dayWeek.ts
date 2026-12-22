@@ -65,10 +65,10 @@ const EVENT_SELECTOR = ".ww-event[data-key]";
 
 /** Day (1 column) and week (7 columns) timeline view. */
 export function renderDayWeekView(ctx: ViewContext): HTMLElement {
-  const { dateUtils, timeStep, rowHeight, bounds, preventOutBoundsChanges } = ctx;
+  const { dateUtils, timeStep, hourHeight, bounds, preventOutBoundsChanges } = ctx;
   const rows = buildTimeRows(dateUtils, timeStep, bounds, preventOutBoundsChanges);
   const totalMinutes = rows.length * 60;
-  const pxPerMinute = rowHeight / 60;
+  const pxPerMinute = hourHeight / 60;
   const days = getVisibleDays(dateUtils, ctx.view, ctx.viewValue);
   const groups = arrangeEventsByDay(ctx.eventMap, dateUtils, totalMinutes, days, bounds);
   const todayIndex = days.findIndex((day) => dateUtils.isToday(day));
@@ -167,13 +167,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     rows.map((row, rowIdx) =>
       h(
         "div",
-        { class: "ww-dayweek__row", style: { height: `${rowHeight}px` } },
+        { class: "ww-dayweek__row", style: { height: `${hourHeight}px` } },
         row.steps.map(([, , outOfBounds], stepIdx) =>
           outOfBounds
             ? h("div", {
                 class: "ww-dayweek__step ww-dayweek__step--out",
                 // the hatching runs on from the top of the timeline
-                style: { "--ww-y": `${rowIdx * rowHeight + (stepIdx * rowHeight) / row.steps.length}px` },
+                style: { "--ww-y": `${rowIdx * hourHeight + (stepIdx * hourHeight) / row.steps.length}px` },
               })
             : h("div", { class: "ww-dayweek__step" })
         )
@@ -184,7 +184,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const times = h(
     "div",
     { class: "ww-dayweek__times" },
-    rows.map((row) => h("time", { class: "ww-dayweek__time", style: { height: `${rowHeight}px` } }, row.time))
+    rows.map((row) => h("time", { class: "ww-dayweek__time", style: { height: `${hourHeight}px` } }, row.time))
   );
 
   const renderEvent = (event: MeasuredEventData, dayIndex: number) => {
@@ -243,7 +243,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const nowLine = h("div", { class: "ww-now-line", "aria-hidden": "true" });
   const viewport = h(
     "div",
-    { class: "ww-dayweek__viewport", style: { height: `${rows.length * rowHeight}px` } },
+    { class: "ww-dayweek__viewport", style: { height: `${rows.length * hourHeight}px` } },
     grid,
     times,
     columns,
@@ -797,7 +797,7 @@ function eventClasses(base: string, part: { isStart: boolean; isEnd: boolean }) 
  * to the events above or below what is in view.
  */
 function renderHiddenEvents(ctx: ViewContext, scroller: HTMLElement, columns: MeasuredEventData[][]): HTMLElement {
-  const pxPerMinute = ctx.rowHeight / 60;
+  const pxPerMinute = ctx.hourHeight / 60;
   const cells = columns.map(() => h("div", { class: "ww-dayweek__hidden-column" }));
   // what each cell shows, so a scroll that changes nothing keeps its buttons (and hover)
   const shown = cells.map(() => "");

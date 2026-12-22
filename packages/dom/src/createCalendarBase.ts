@@ -9,7 +9,7 @@ import {
   isEventInRange,
   isSameEventRange,
   getViewList,
-  getViewTimeStep,
+  getViewTimeOptions,
   formatTimelineRange,
   resolveMessages,
   getNavigationDay,
@@ -21,7 +21,6 @@ import {
   normalizeViewValue,
   resolveEventChange,
   resolveView,
-  ROW_HEIGHTS,
   TOUCH_HOLD_DELAY,
   transferDay,
   type CalendarDate,
@@ -251,7 +250,12 @@ export function createCalendarBase<TValue, TDate = Date>(
     const dateUtils = options.adapter;
     const hourMin = options.timeFrame?.hourMin ?? 0;
     const hourMax = options.timeFrame?.hourMax ?? 24;
-    const hideMinMaxTime = options.hideMinMaxTime ?? false;
+    const views = options.views;
+    const { timeStep, hourHeight, hideMinMaxTime } = getViewTimeOptions(
+      view,
+      { day: views.day?.options, week: views.week?.options, month: views.month?.options },
+      size
+    );
     const bounds = { hourMin, hourMax, hideMinMaxTime };
 
     // the occurrences of recurring events in the dates shown
@@ -278,7 +282,6 @@ export function createCalendarBase<TValue, TDate = Date>(
 
     const formatTime = (from: CalendarDate, to: CalendarDate) =>
       options.pointerPreviewFormat ? options.pointerPreviewFormat(from, to) : formatTimelineRange(dateUtils, from, to);
-    const views = options.views;
     const { renderDay, onDayClick } = views.month?.options ?? {};
     const yearOptions = views.year?.options ?? {};
     /** The user's content of a day as a node, or null for none. */
@@ -295,9 +298,9 @@ export function createCalendarBase<TValue, TDate = Date>(
       selectedDate,
       startWeek: startWeek(),
       messages: resolveMessages(dateUtils.locale, options.messages),
-      timeStep: getViewTimeStep({ day: views.day?.options, week: views.week?.options }, view, options.timeStep ?? 15),
+      timeStep,
       size,
-      rowHeight: options.rowHeight ?? ROW_HEIGHTS[size],
+      hourHeight,
       bounds,
       preventOutBoundsChanges: Boolean(options.timeFrame),
       allowAcrossMidnight: options.allowAcrossMidnight ?? true,

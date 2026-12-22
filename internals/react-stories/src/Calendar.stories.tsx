@@ -80,7 +80,7 @@ export const Week = () => (
 /**
  * What `renderEvent` may return: text, shown in the calendar's card (blue); an element with the class
  * `ww-event-card`, the calendar's card with attributes and colors of its own (green); or any other
- * element, which is the whole card (dark). `rowHeight` makes the hours lower.
+ * element, which is the whole card (dark). `hourHeight` makes the hours lower.
  */
 export const EventCards = () => (
   <Demo>
@@ -101,7 +101,7 @@ export const EventCards = () => (
           </div>
         );
       }}
-      rowHeight={36}
+      views={{ day: { hourHeight: 36 }, week: { hourHeight: 36 } }}
     />
   </Demo>
 );
@@ -401,6 +401,7 @@ function event(id: string, title: string, start: Date, end: Date, color: EventCo
 type PlaygroundArgs = {
   view: CalendarView;
   timeStep: number;
+  hourHeight: number;
   startWeek: number;
   hourMin: number;
   hourMax: number;
@@ -411,12 +412,27 @@ type PlaygroundArgs = {
 };
 
 /** Every prop as a control. Changing the view or the first day of the week remounts the calendar. */
-export const Playground: Story<PlaygroundArgs> = ({ view, startWeek, hourMin, hourMax, disableWeekends, ...args }) => (
+export const Playground: Story<PlaygroundArgs> = ({
+  view,
+  startWeek,
+  hourMin,
+  hourMax,
+  disableWeekends,
+  timeStep,
+  hourHeight,
+  hideMinMaxTime,
+  ...args
+}) => (
   <Demo>
     <EditableCalendar
       key={`${view}-${startWeek}`}
       {...args}
       defaultView={view}
+      views={{
+        day: { timeStep, hourHeight, hideMinMaxTime },
+        week: { timeStep, hourHeight, hideMinMaxTime },
+        month: { timeStep },
+      }}
       startWeek={startWeek as 0 | 1 | 2 | 3 | 4 | 5 | 6}
       timeFrame={{ hourMin, hourMax }}
       getIsDayDisabled={disableWeekends ? isWeekend : undefined}
@@ -429,6 +445,7 @@ export const Playground: Story<PlaygroundArgs> = ({ view, startWeek, hourMin, ho
 Playground.args = {
   view: "week",
   timeStep: 15,
+  hourHeight: 60,
   startWeek: 1,
   hourMin: 0,
   hourMax: 24,
@@ -441,6 +458,7 @@ Playground.args = {
 Playground.argTypes = {
   view: { options: ["day", "week", "month"], control: { type: "radio" } },
   timeStep: { options: [5, 10, 15, 30, 60], control: { type: "select" } },
+  hourHeight: { control: { type: "range", min: 30, max: 120, step: 2 } },
   startWeek: { options: [0, 1, 2, 3, 4, 5, 6], control: { type: "select" } },
   hourMin: { control: { type: "range", min: 0, max: 23, step: 1 } },
   hourMax: { control: { type: "range", min: 1, max: 24, step: 1 } },
@@ -483,7 +501,7 @@ export const HideMinMaxTime = () => (
       defaultViewValue={MAY_15}
       initialEvents={events}
       timeFrame={{ hourMin: 8, hourMax: 19 }}
-      hideMinMaxTime
+      views={{ day: { hideMinMaxTime: true }, week: { hideMinMaxTime: true } }}
     />
   </Demo>
 );
@@ -522,7 +540,11 @@ export const TimeStep = () => {
         </select>
       </label>
       <Demo>
-        <EditableCalendar defaultViewValue={MAY_15} initialEvents={events} timeStep={timeStep} />
+        <EditableCalendar
+          defaultViewValue={MAY_15}
+          initialEvents={events}
+          views={{ day: { timeStep }, week: { timeStep }, month: { timeStep } }}
+        />
       </Demo>
     </div>
   );

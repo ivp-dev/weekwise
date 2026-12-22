@@ -13,8 +13,8 @@ export const COMPACT_MAX_WIDTH = 900;
 /** Widest container, in pixels, that gets the narrow layout. */
 export const NARROW_MAX_WIDTH = 520;
 
-/** Default height of an hour row of the day/week timeline, per size. */
-export const ROW_HEIGHTS: Readonly<Record<CalendarSize, number>> = {
+/** Default height of an hour of the day/week timeline, per size. */
+export const HOUR_HEIGHTS: Readonly<Record<CalendarSize, number>> = {
   regular: 60,
   compact: 44,
   narrow: 40,

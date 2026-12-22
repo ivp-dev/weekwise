@@ -95,7 +95,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
     preventOutBoundsChanges,
     allowAcrossMidnight,
     eventRenderer,
-    rowHeight,
+    hourHeight,
     timeStep,
     scrollable,
     size,
@@ -226,7 +226,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
   // a single-day event moved: the drag overlay shows the time at the step it is over
   const getOverlayPreview = useCallback(
     (target: DayWeekViewDropTargetData, transform: { top: number; height: number }) => {
-      const minutes = (px: number) => Math.round(px / (rowHeight / 60) / timeStep) * timeStep;
+      const minutes = (px: number) => Math.round(px / (hourHeight / 60) / timeStep) * timeStep;
       const offset = hideMinMaxTime ? hourMin * 60 : 0;
       return resolveEventChange(dateUtils, target.date, {
         from: offset + minutes(transform.top),
@@ -234,7 +234,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
         allDay: false,
       });
     },
-    [dateUtils, hideMinMaxTime, hourMin, rowHeight, timeStep]
+    [dateUtils, hideMinMaxTime, hourMin, hourHeight, timeStep]
   );
 
   const resizingEvent = resizing ? eventMap.get(resizing.key) : undefined;
@@ -286,13 +286,13 @@ export default function DayWeekView(props: DayWeekViewProps) {
     () => ({
       viewportRef,
       getTimeFrame,
-      pxPerMinute: rowHeight / 60,
+      pxPerMinute: hourHeight / 60,
       resize,
       resizing,
       timelineDrop,
       externalParts,
     }),
-    [viewportRef, getTimeFrame, rowHeight, resize, resizing, timelineDrop, externalParts]
+    [viewportRef, getTimeFrame, hourHeight, resize, resizing, timelineDrop, externalParts]
   );
 
   const viewportContextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
@@ -368,7 +368,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
                 <div
                   ref={handleViewportRef}
                   className={viewportClassName}
-                  style={{ height: timeRows.length * rowHeight }}
+                  style={{ height: timeRows.length * hourHeight }}
                 >
                   <div className={columnClassName}>
                     {timeRows.map(({ time, value, steps }, idx) => (
@@ -377,8 +377,8 @@ export default function DayWeekView(props: DayWeekViewProps) {
                         className={rowClassName}
                         style={
                           {
-                            height: rowHeight,
-                            ["--translateY"]: idx * rowHeight,
+                            height: hourHeight,
+                            ["--translateY"]: idx * hourHeight,
                             ["--calendar-rows-count"]: steps.length,
                           } as CSSVarStyle
                         }
@@ -395,7 +395,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
                             style={
                               overTime
                                 ? ({
-                                    "--ww-y": `${idx * rowHeight + (stepIdx * rowHeight) / steps.length}px`,
+                                    "--ww-y": `${idx * hourHeight + (stepIdx * hourHeight) / steps.length}px`,
                                   } as CSSVarStyle)
                                 : undefined
                             }
@@ -461,11 +461,11 @@ export default function DayWeekView(props: DayWeekViewProps) {
                   ))}
                 </div>
               </div>
-              {scrollable && <HiddenEvents scrollerRef={bodyRef} columns={eventColumns} rowHeight={rowHeight} />}
+              {scrollable && <HiddenEvents scrollerRef={bodyRef} columns={eventColumns} hourHeight={hourHeight} />}
             </div>
           </div>
 
-          <DragOverlay pxPerMinute={rowHeight / 60} drawsEvents="acrossDays" getPreview={getOverlayPreview} />
+          <DragOverlay pxPerMinute={hourHeight / 60} drawsEvents="acrossDays" getPreview={getOverlayPreview} />
           {dropping?.valid && (
             <PointerPopover coordinates={{ x: dropping.x, y: dropping.y }}>
               {(() => {

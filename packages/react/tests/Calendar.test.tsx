@@ -278,7 +278,7 @@ describe("Calendar", () => {
   it("hides time rows outside the provided time frame", () => {
     const { container } = renderWithLocalization(
       <Calendar
-        hideMinMaxTime
+        views={{ week: { hideMinMaxTime: true } }}
         timeFrame={{ hourMin: 9, hourMax: 17 }}
         defaultViewValue={FIXED_DATE}
         renderEvent={() => null}

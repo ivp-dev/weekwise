@@ -403,7 +403,16 @@ describe("events dragged out", () => {
     other.dataset.far = "";
     document.body.append(other);
     const onExternalDrop = vi.fn();
-    mount({ items: [], rowHeight: 60, dragAndDrop: store, acceptExternalDrop: () => true, onExternalDrop }, other);
+    mount(
+      {
+        items: [],
+        views: { week: { hourHeight: 60 } },
+        dragAndDrop: store,
+        acceptExternalDrop: () => true,
+        onExternalDrop,
+      },
+      other
+    );
     // the other calendar's days sit from x 2000, 100px each; 1px = 1 minute from y 2000
     vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
       const el = this as HTMLElement;
@@ -439,7 +448,14 @@ describe("events dragged out", () => {
       document.body.append(other);
       const onExternalDrop = vi.fn();
       mount(
-        { items: [], rowHeight: 60, dragAndDrop: store, acceptExternalDrop: () => true, onExternalDrop, ...options },
+        {
+          items: [],
+          views: { week: { hourHeight: 60 } },
+          dragAndDrop: store,
+          acceptExternalDrop: () => true,
+          onExternalDrop,
+          ...options,
+        },
         other
       );
       // the other calendar's days sit from x 2000, 100px each; 1px = 1 minute from y 2000

@@ -61,9 +61,9 @@ it("shows the key of an occurrence without renderEvent", () => {
   expect(event("standup:1")?.textContent).toBe("standup:1");
 });
 
-it("takes the height of an hour from rowHeight", () => {
-  const heights = (rowHeight?: number) => {
-    const event = renderCalendar({ rowHeight });
+it("takes the height of an hour from the view", () => {
+  const heights = (hourHeight?: number) => {
+    const event = renderCalendar({ views: { week: { hourHeight } } });
     const heightOf = (element: Element | null | undefined): string =>
       element instanceof HTMLElement ? element.style.height || heightOf(element.parentElement) : "";
     return heightOf(event("standup")?.parentElement);
