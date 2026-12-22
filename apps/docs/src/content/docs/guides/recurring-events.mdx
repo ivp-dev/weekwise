@@ -13,7 +13,7 @@ the last Friday of each month. The calendar shows each occurrence in the dates o
 event of its own. You keep one item for the series, and you decide what a change to one
 occurrence changes.
 
-<Example hint="Drag or resize an occurrence; the select says whether it changes alone, with the following ones or the whole series">
+<Example hint="drag or resize an occurrence, or focus it and press Delete; the select says what changes">
   <Demo name="recurring" />
 </Example>
 
@@ -141,5 +141,5 @@ function onEventChange(event, start, end, { occurrence }) {
 Tuesdays and Thursdays. `splitRecurrence` shares `count` and `exclude` between the two series.
 
 Deleting works the same way: `excludeOccurrence` for this event, `splitRecurrence`'s `before` for
-this and following events. The DOM package calls `onEventDelete` and `onEventEdit` from the
-keyboard (Delete and Enter) with the occurrence that has the focus.
+this and following events. Both packages call `onEventDelete` from the keyboard (Delete or
+Backspace) with the occurrence that has the focus, and `onEventEdit` on Enter or a double click.

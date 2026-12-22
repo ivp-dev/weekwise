@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import { Calendar, useDateUtils, type EventPart } from "@weekwise/react";
@@ -83,13 +83,24 @@ export type DemoCalendarProps = Omit<
   "items" | "renderEvent" | "eventTimeFrameResolver" | "eventKeyResolver"
 > & {
   initialEvents?: DemoEvent[];
+  /** Which of its events it shows; all of them without it. */
+  isShown?: (item: DemoEvent) => boolean;
+  /** Gets the calendar's element: a state setter, or another function that stays the same. */
+  onElement?: (element: HTMLDivElement | null) => void;
 };
 
 /** A calendar that keeps its own events: drag, resize and draw new ones. */
-export function DemoCalendar({ initialEvents, ...props }: DemoCalendarProps) {
+export function DemoCalendar({ initialEvents, isShown, onElement, ...props }: DemoCalendarProps) {
   const [items, setItems] = useState(() => initialEvents ?? sampleEvents());
   const nextId = useRef(items.length + 1);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const setRoot = useCallback(
+    (element: HTMLDivElement | null) => {
+      rootRef.current = element;
+      onElement?.(element);
+    },
+    [onElement]
+  );
 
   useEffect(() => {
     if (rootRef.current) {
@@ -100,8 +111,8 @@ export function DemoCalendar({ initialEvents, ...props }: DemoCalendarProps) {
   return (
     <Calendar
       {...props}
-      ref={rootRef}
-      items={items}
+      ref={setRoot}
+      items={isShown ? items.filter(isShown) : items}
       eventKeyResolver={(item) => item.id}
       eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
       onEventChange={(item, start, end, { allDay }) => {

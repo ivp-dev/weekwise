@@ -21,11 +21,11 @@ const calendar = createCalendar<Event>(element, options);
 | `eventTimeFrameResolver` | `(item) => { start: Date; end: Date }` | Resolves an item to its time span. |
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
 | `eventAllDayResolver` | `(item) => boolean` | Tells an all-day event: it shows in a row above the timeline. Without it there is no row. |
-| `eventRecurrenceResolver` | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see Recurring events). Each occurrence on screen is an event of its own. |
+| `eventRecurrenceResolver` | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see [Recurring events](/guides/recurring-events/)). Each occurrence on screen is an event of its own. |
 | `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
-| `renderDateNavigator` | `({ dateNavigator, datePicker }) => Node \| string \| null` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see Date navigator). |
+| `renderDateNavigator` | `({ dateNavigator, datePicker }) => Node \| string \| null` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see [Date navigator](#date-navigator)). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
 | `viewValue` | `Date` | Visible date (defaults to today). |
 | `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
@@ -170,6 +170,8 @@ calendar.element.prepend(column);
 A sidebar that slides in: return a button of yours with `dateNavigator()` (a `DocumentFragment`),
 and put `datePicker({ compact: true, onPick: close })` in a drawer of yours (e.g. a `<dialog>`) in
 the calendar's element.
+
+See the [sidebar example](/examples/sidebar/) for both, live.
 
 | Option of `dateNavigator()` | Value                                                                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------- |

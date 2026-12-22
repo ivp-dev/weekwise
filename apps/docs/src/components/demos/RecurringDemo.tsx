@@ -88,7 +88,7 @@ export default function RecurringDemo() {
     setItems((prev) =>
       prev.flatMap((event) => {
         if (event.id !== item.id) return [event];
-        if (scope === "all" || occurrence.index === 0) {
+        if (scope === "all" || (scope === "following" && occurrence.index === 0)) {
           if (!change) return [];
           const shift = change.start.getTime() - occurrence.start.getTime();
           const length = change.end.getTime() - change.start.getTime();
@@ -127,6 +127,10 @@ export default function RecurringDemo() {
         onEventChange={(item, start, end, { allDay, occurrence }) => {
           if (occurrence) changeSeries(item, occurrence, { start, end });
           else setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, start, end, allDay } : e)));
+        }}
+        onEventDelete={(item, occurrence) => {
+          if (occurrence) changeSeries(item, occurrence, null);
+          else setItems((prev) => prev.filter((e) => e.id !== item.id));
         }}
         renderEvent={(item, view, part) => <EventCard item={item} view={view} part={part} />}
       />

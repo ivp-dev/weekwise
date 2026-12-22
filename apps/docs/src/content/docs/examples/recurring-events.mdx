@@ -1,0 +1,126 @@
+---
+title: Recurring events
+description: A standup every weekday, and a change to one occurrence, the following ones or all.
+sidebar:
+  order: 6
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import Example from "../../../components/Example.astro";
+import Demo from "../../../components/Demo.astro";
+
+One item stands for a whole series: `eventRecurrenceResolver` says how it repeats, and the calendar
+shows each occurrence as an event of its own. A callback says which occurrence the user changed, and
+your app decides what else changes with it.
+
+<Example hint="drag or resize an occurrence, or focus it and press Delete; the select says what changes">
+  <Demo name="recurring" />
+</Example>
+
+## The events
+
+A rule is an object, or RRULE text as Google Calendar and iCalendar files store it:
+
+```ts
+const events = [
+  {
+    id: "standup",
+    title: "Standup",
+    start: new Date(2027, 0, 4, 9),
+    end: new Date(2027, 0, 4, 9, 30),
+    rule: { frequency: "weekly", weekDays: [1, 2, 3, 4, 5] },
+  },
+  {
+    id: "one-on-one",
+    title: "1:1",
+    start: new Date(2027, 0, 5, 14),
+    end: new Date(2027, 0, 5, 15),
+    rule: "FREQ=WEEKLY;INTERVAL=2",
+  },
+];
+```
+
+<Tabs syncKey="framework">
+  <TabItem label="React">
+
+```tsx
+<Calendar
+  {...props}
+  items={events}
+  eventRecurrenceResolver={(event) => event.rule}
+  renderEvent={(event, view, part) => (
+    <span>
+      {part.occurrence && "↻ "}
+      {event.title}
+    </span>
+  )}
+/>
+```
+
+  </TabItem>
+  <TabItem label="Vanilla DOM">
+
+```ts
+const calendar = createCalendar(element, {
+  ...options,
+  items: events,
+  eventRecurrenceResolver: (event) => event.rule,
+  renderEvent: (event, view, part) => `${part.occurrence ? "↻ " : ""}${event.title}`,
+});
+```
+
+  </TabItem>
+</Tabs>
+
+## Deleting one occurrence
+
+`excludeOccurrence` takes one occurrence out of the series, and `splitRecurrence` ends the series
+before it. The helpers take a rule object: `part.occurrence` and the callbacks' `occurrence` carry it
+as `recurrence`, read from the text if the item has RRULE text.
+
+<Tabs syncKey="framework">
+  <TabItem label="React">
+
+```tsx
+import { excludeOccurrence } from "@weekwise/react";
+
+<Calendar
+  {...props}
+  onEventDelete={(event, occurrence) => {
+    setEvents((events) =>
+      occurrence
+        ? // this occurrence only
+          events.map((e) =>
+            e.id === event.id ? { ...e, rule: excludeOccurrence(occurrence.recurrence, occurrence.start) } : e
+          )
+        : events.filter((e) => e.id !== event.id)
+    );
+  }}
+/>;
+```
+
+  </TabItem>
+  <TabItem label="Vanilla DOM">
+
+```ts
+import { createCalendar, excludeOccurrence } from "@weekwise/dom";
+
+const calendar = createCalendar(element, {
+  ...options,
+  onEventDelete(event, occurrence) {
+    events = occurrence
+      ? // this occurrence only
+        events.map((e) =>
+          e.id === event.id ? { ...e, rule: excludeOccurrence(occurrence.recurrence, occurrence.start) } : e
+        )
+      : events.filter((e) => e.id !== event.id);
+    calendar.update({ items: events });
+  },
+});
+```
+
+  </TabItem>
+</Tabs>
+
+All the rules, and moving an occurrence alone, with the following ones or with the whole series, are
+in the [Recurring events](/guides/recurring-events/) guide.
