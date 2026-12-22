@@ -209,6 +209,31 @@ describe("drops from elsewhere", () => {
     expect(await textOf(drop, "text/plain")).toBe("Call Bob");
   });
 
+  it("lets a drag from another app through the month's bars to the days while it is over them", () => {
+    mount({
+      view: "month",
+      acceptExternalDrop: (types) => types.has("text/plain"),
+      onExternalDrop: () => {},
+      renderExternalDrop: () => "Drop",
+      getIsDayDisabled: (day) => day.getDate() === 14,
+    });
+    const fire = (index: number, type: string) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: dataTransfer({ "text/plain": "Call Bob" }) });
+      $(`.ww-month__day[data-index='${index}']`).dispatchEvent(event);
+    };
+    // the 16th takes it, the 14th refuses it: both draw it, and the bar must not take the pointer
+    for (const index of [17, 15]) {
+      fire(index, "dragenter");
+      fire(index, "dragover");
+      expect($(".ww-month__event[data-external]").textContent).toBe("Drop");
+      expect($(".ww-month").classList.contains("ww-month--drag")).toBe(true);
+      fire(index, "dragleave");
+      expect(container.querySelector(".ww-month__event[data-external]")).toBeNull();
+      expect($(".ww-month").classList.contains("ww-month--drag")).toBe(false);
+    }
+  });
+
   it("leaves a drag it does not accept to the page", () => {
     const onExternalDrop = vi.fn();
     mount({ view: "month", acceptExternalDrop: (types) => types.has(TASK), onExternalDrop });

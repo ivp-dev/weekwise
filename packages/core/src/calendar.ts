@@ -955,6 +955,7 @@ export function canCoverDays(
  * last day, an end at midnight being the day before's 24:00. The hours between are not checked.
  * Given the event as it was (`original`), an edge the change leaves where it was is not checked
  * either, as on the timeline: an event under way, its start before now, may be stretched by its end.
+ * So may an all-day event under way, begun on a past day; its start does not move into the past.
  */
 export function fitsTimeFrameDates<TDate>(
   dateUtils: DateAdapter<TDate>,
@@ -965,7 +966,14 @@ export function fitsTimeFrameDates<TDate>(
   original?: Pick<EventData<unknown, TDate>, "date" | "duration">
 ): boolean {
   const { start, end, allDay } = resolveEventChange(dateUtils, date, info, wasAllDay);
-  if (isPastDay(dateUtils, start)) return false;
+  // to the minute, as a change is made: the event's own dates may have seconds
+  const stays = (at: TDate, was: TDate | undefined) =>
+    was !== undefined && Math.abs(dateUtils.toMillis(at) - dateUtils.toMillis(was)) < 60_000;
+  const wasEnd = original && dateUtils.addMinutes(original.date, original.duration);
+  if (isPastDay(dateUtils, start)) {
+    const isUnderWay = wasEnd !== undefined && dateUtils.isBefore(dateUtils.getToday(), wasEnd);
+    return allDay && wasAllDay && isUnderWay && stays(start, original && dateUtils.getStartOfDay(original.date));
+  }
   if (allDay) return true;
   const offset = bounds.hideMinMaxTime ? bounds.hourMin * 60 : 0;
   const minuteOf = (at: TDate) => dateUtils.getHours(at) * 60 + dateUtils.getMinutes(at);
@@ -975,9 +983,6 @@ export function fitsTimeFrameDates<TDate>(
   };
   const endsAtMidnight = minuteOf(end) === 0 && dateUtils.isBefore(start, end);
   const endDay = endsAtMidnight ? dateUtils.addDays(dateUtils.getStartOfDay(end), -1) : end;
-  const stays = (at: TDate, was: TDate | undefined) =>
-    was !== undefined && dateUtils.toMillis(at) === dateUtils.toMillis(was);
-  const wasEnd = original && dateUtils.addMinutes(original.date, original.duration);
   return (
     (stays(start, original?.date) || inFrame(start, minuteOf(start))) &&
     (stays(end, wasEnd) || inFrame(endDay, endsAtMidnight ? DAY_MINUTES : minuteOf(end)))

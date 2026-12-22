@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -8,7 +8,7 @@ import Calendar from "../src/Calendar";
 import { DateNavigator, DatePicker } from "../src";
 import type { CalendarView } from "../src/Calendar.types";
 
-import { renderWithLocalization } from "./test-utils";
+import { LocalizationWrapper, renderWithLocalization } from "./test-utils";
 
 // Wednesday 15 May 2024; the week (Monday start) is 13…19 May
 const VALUE = new Date(2024, 4, 15);
@@ -123,5 +123,38 @@ describe("renderDateNavigator", () => {
     const { pressed } = setup(() => <SidebarNavigator />);
     fireEvent.click(screen.getByRole("button", { name: "Month" }));
     expect(pressed()).toEqual(["May"]);
+  });
+
+  it("stays on the month it was paged to when the page gives the same date anew", () => {
+    const calendar = (items: unknown[]) => (
+      <LocalizationWrapper>
+        <Calendar
+          view="week"
+          viewValue={new Date(VALUE)}
+          items={items}
+          renderEvent={() => null}
+          renderDateNavigator={() => <DatePicker />}
+        />
+      </LocalizationWrapper>
+    );
+    const { rerender } = render(calendar([]));
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(screen.getByText("June 2024")).toBeTruthy();
+    rerender(calendar([]));
+    expect(screen.getByText("June 2024")).toBeTruthy();
+  });
+
+  it("marks the new day past midnight", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2024, 4, 15, 23, 59));
+      setup(() => <DatePicker />, "day");
+      const marked = () => document.querySelector('button[aria-current="date"]')?.textContent;
+      expect(marked()).toBe("15");
+      act(() => void vi.advanceTimersByTime(2 * 60_000));
+      expect(marked()).toBe("16");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

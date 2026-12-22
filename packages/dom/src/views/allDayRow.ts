@@ -29,6 +29,7 @@ import {
   parseKey,
   type ViewContext,
 } from "./context";
+import { createMonthPlacement } from "./placement";
 
 type EventData = CoreEventData<unknown, CalendarDate>;
 type MonthBar = CoreMonthBar<unknown, CalendarDate>;
@@ -77,6 +78,8 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   // a time frame keeps events out of the past, as on the timeline
   const canDrop = (day: CalendarDate | undefined): day is CalendarDate =>
     canCreate(day) && !(ctx.preventOutBoundsChanges && isPastDay(dateUtils, day));
+
+  const placement = createMonthPlacement(ctx);
 
   const label = h("div", { class: "ww-allday__label" });
   const cells = days.map((day, idx) =>
@@ -266,10 +269,12 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
       },
       onMove: (e) => {
         const day = days[dayIndexAt(e.clientX)];
-        const allowed = canCreate(day);
+        const next = placement.canStartOn(day) ? resizeEventDays(dateUtils, event, edge, day) : null;
+        const allowed = placement.canStartOn(day) && (!next || placement.fits(next.date, next.info, event));
         setDragCursor(allowed ? null : "not-allowed");
+        // where it cannot go, the event keeps the last days it could have
         if (!allowed) return;
-        change = resizeEventDays(dateUtils, event, edge, day);
+        change = next;
         draw({ eventMap: withChange(event, change), resizingKey: event.key });
       },
       onEnd: () => {

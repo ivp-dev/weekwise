@@ -294,6 +294,29 @@ describe("timeline", () => {
     expect(fits(9 * 60, 10 * 60 + 30, original)).toBe(false);
   });
 
+  it("takes an edge for unmoved though the event's dates have seconds (fitsTimeFrameDates)", () => {
+    const frame = { hourMin: 8, hourMax: 19, hideMinMaxTime: false };
+    // begun at 08:30:27, under way at 09:05; a change is made to the minute
+    const original = { date: new Date(2024, 4, 15, 8, 30, 27), duration: 90 };
+    const info = { from: 8 * 60 + 30, duration: 27 * 60 };
+    expect(fitsTimeFrameDates(dateUtils, new Date(2024, 4, 15), info, frame, false, original)).toBe(true);
+  });
+
+  it("stretches an all-day event under way by its end only (fitsTimeFrameDates)", () => {
+    const frame = { hourMin: 8, hourMax: 19, hideMinMaxTime: false };
+    const DAY = 24 * 60;
+    const fits = (day: number, days: number, was: { date: Date; duration: number }) =>
+      fitsTimeFrameDates(dateUtils, new Date(2024, 4, day), { from: 0, duration: days * DAY }, frame, true, was);
+    // Tuesday 14 to Thursday 16, today being Wednesday
+    const trip = { date: new Date(2024, 4, 14), duration: 3 * DAY };
+    expect(fits(14, 5, trip)).toBe(true);
+    // its start does not move into the past, nor the whole event
+    expect(fits(13, 4, trip)).toBe(false);
+    expect(fits(13, 3, trip)).toBe(false);
+    // over since Tuesday: it is past
+    expect(fits(14, 3, { date: new Date(2024, 4, 14), duration: DAY })).toBe(false);
+  });
+
   it("lets an event be resized where some of it lies in the time frame (canResizeInTimeFrame)", () => {
     const frame = { hourMin: 8, hourMax: 19, hideMinMaxTime: false };
     const canResize = (day: number, hour: number, hours: number, bounds = frame) =>

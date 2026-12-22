@@ -16,6 +16,8 @@ class DropTarget {
   // moving between descendants of the target is not a new enter
   private readonly _enterLeave = new EnterLeaveCounter();
   private _isEntered = false;
+  // asked about the drag, and maybe showing it as refused: told when it leaves, entered or not
+  private _isAsked = false;
 
   constructor(context: DragAndDropContext, element: HTMLElement, options: RegisterDropTargetOptions) {
     this._context = context;
@@ -26,6 +28,7 @@ class DropTarget {
   reset = () => {
     this._enterLeave.reset();
     this._isEntered = false;
+    this._isAsked = false;
   };
 
   /** A drag from elsewhere, which the store did not start. */
@@ -47,6 +50,7 @@ class DropTarget {
       return;
     }
 
+    this._isAsked = true;
     const allowedOperations = getAllowedOperations(e);
     const dropOperation = resolveDropOperation(this._options, e, allowedOperations, null);
     const foreign = this._isForeign;
@@ -66,8 +70,9 @@ class DropTarget {
   dragleave = (e: DragEvent) => {
     e.preventDefault();
 
-    if (this._enterLeave.leave(e.target) && this._isEntered) {
+    if (this._enterLeave.leave(e.target) && this._isAsked) {
       this._isEntered = false;
+      this._isAsked = false;
       this._options.onDropExit?.({ type: "dropexit", ...pointOf(e) });
     }
 

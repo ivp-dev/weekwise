@@ -183,10 +183,14 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       return undefined;
     }
 
-    /** Whether the event drawn at `transform` lies in the day's time frame, all of it. */
-    const fitsTimeFrame = ({ top, height }: { top: number; height: number }) => {
-      const [frameTop, frameBottom] = getTimeFrame(targetDate).map((x) => x * pxPerMinute);
-      return top >= frameTop && top + height <= frameBottom;
+    /**
+     * Whether the event drawn at `transform` lies in the day's time frame, all of it: by the
+     * minutes it would be dropped at, as measured pixels may be off by a fraction.
+     */
+    const fitsTimeFrame = (transform: { top: number; height: number }) => {
+      const [frameTop, frameBottom] = getTimeFrame(targetDate);
+      const top = toTimelineMinutes(transform.top, pxPerMinute, timeStep);
+      return top >= frameTop && top + toTimelineMinutes(transform.height, pxPerMinute, timeStep) <= frameBottom;
     };
 
     const dropTargetData: DayWeekViewDropTargetData = { date: targetDate, allDay: false };
