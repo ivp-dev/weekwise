@@ -11,7 +11,7 @@ import {
   canCoverDates,
   canResizeInTimeFrame,
   getViewList,
-  getViewTimeStep,
+  getViewTimeOptions,
   resolveView,
   arrangeEventsByDay,
   getChangedEventPreview,
@@ -1051,13 +1051,16 @@ describe("resolveView", () => {
   });
 });
 
-describe("getViewTimeStep", () => {
-  it("takes the view's own step, else the calendar's", () => {
-    const views = { day: { timeStep: 60 }, week: {} };
-    expect(getViewTimeStep(views, "day", 15)).toBe(60);
-    expect(getViewTimeStep(views, "week", 15)).toBe(15);
-    expect(getViewTimeStep(views, "month", 15)).toBe(15);
-    expect(getViewTimeStep(views, "year", 15)).toBe(15);
+describe("getViewTimeOptions", () => {
+  it("takes the view's own options, else the defaults", () => {
+    const views = { day: { timeStep: 60, hourHeight: 36, hideMinMaxTime: true }, week: {}, month: { timeStep: 30 } };
+    const defaults = { timeStep: 15, hourHeight: 60, hideMinMaxTime: false };
+    expect(getViewTimeOptions("day", views, "narrow")).toEqual(views.day);
+    expect(getViewTimeOptions("week", views, "regular")).toEqual(defaults);
+    expect(getViewTimeOptions("week", views, "compact")).toEqual({ ...defaults, hourHeight: 44 });
+    expect(getViewTimeOptions("month", views, "regular")).toEqual({ ...defaults, timeStep: 30 });
+    expect(getViewTimeOptions("year", views, "regular")).toEqual(defaults);
+    expect(getViewTimeOptions("week", {}, "regular")).toEqual(defaults);
   });
 });
 

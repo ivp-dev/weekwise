@@ -56,7 +56,7 @@ describe("MonthView", () => {
       <Calendar
         view="month"
         defaultViewValue={FIXED_DATE}
-        timeStep={30}
+        views={{ month: { timeStep: 30 } }}
         onEventCreate={onEventCreate}
         renderEvent={() => null}
       />

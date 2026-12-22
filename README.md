@@ -176,7 +176,7 @@ The view (`"day" | "week" | "month"`) and the visible date can be controlled
 | <kbd>Alt</kbd> + <kbd>Shift</kbd> + arrows on a focused event | moves its end by the same |
 | <kbd>Esc</kbd> during a drag | cancels it |
 
-Edits snap to `timeStep` minutes (15 by default). `timeFrame: { hourMin, hourMax }` limits
+Edits snap to `timeStep` minutes, an option of each view (15 by default). `timeFrame: { hourMin, hourMax }` limits
 the visible hours and keeps edits inside them, `getIsDayDisabled(date)` blocks creating and
 dropping on a day, and `disabled` turns every interaction off.
 

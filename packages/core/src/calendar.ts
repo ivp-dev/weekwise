@@ -7,6 +7,7 @@ import type { DateAdapter, WeekDay } from "./DateAdapter";
 import { formatMonthYear, formatTimeOfDay, fromDayMinutes, getDayKey, isPastDay, toDayMinutes } from "./dates";
 import { addMinutesFromStart, DAY_MINUTES, intlFormat } from "./internal";
 import { getOccurrences, parseRecurrenceRule, type Occurrence, type Recurrence } from "./recurrence";
+import { HOUR_HEIGHTS, type CalendarSize } from "./size";
 import arrangeRects, { type LayoutRect } from "./utils/arrangeRects";
 
 /** An event starting this many minutes after another lies on it instead of beside it. */
@@ -19,8 +20,12 @@ export const ALL_VIEWS: readonly CalendarView[] = Object.freeze(["day", "week", 
 
 /** Options of the day and week views. */
 export interface DayWeekViewOptions {
-  /** Minutes per timeline step in this view; defaults to the calendar's `timeStep`. */
+  /** Minutes that drawing, moving and resizing an event snap to. Defaults to `15`. */
   timeStep?: number;
+  /** Height of an hour in pixels. Defaults to `60`, `44` in a compact calendar, `40` in a narrow one. */
+  hourHeight?: number;
+  /** Hides the hours outside the calendar's `timeFrame`. */
+  hideMinMaxTime?: boolean;
 }
 
 /** Options of the month view. `TContent` is what the UI package draws: a React node, a DOM node… */
@@ -36,6 +41,8 @@ export interface MonthViewOptions<TValue, TDate, TContent> {
    * open the day. With it the day cells are buttons.
    */
   onDayClick?: (date: TDate) => void;
+  /** Minutes that the start of an event created by a double click is rounded up to. Defaults to `15`. */
+  timeStep?: number;
 }
 
 /** Options of the year view. `TContent` is what the UI package draws: a React node, a DOM node… */
@@ -117,13 +124,18 @@ function internViews(names: CalendarView[]): readonly CalendarView[] {
   return list;
 }
 
-/** Minutes per timeline step in a view: the view's own `timeStep`, else the calendar's. */
-export function getViewTimeStep(
-  views: { day?: DayWeekViewOptions; week?: DayWeekViewOptions },
+/** The options of a view about time, with their defaults; a view without hours has none hidden. */
+export function getViewTimeOptions(
   view: CalendarView,
-  timeStep: number
-): number {
-  return (view === "day" || view === "week" ? views[view]?.timeStep : undefined) ?? timeStep;
+  views: { day?: DayWeekViewOptions; week?: DayWeekViewOptions; month?: { timeStep?: number } },
+  size: CalendarSize
+): Required<DayWeekViewOptions> {
+  const options: DayWeekViewOptions = (view === "year" ? undefined : views[view]) ?? {};
+  return {
+    timeStep: options.timeStep ?? 15,
+    hourHeight: options.hourHeight ?? HOUR_HEIGHTS[size],
+    hideMinMaxTime: options.hideMinMaxTime ?? false,
+  };
 }
 
 /**

@@ -56,7 +56,7 @@ const button = (name: string) =>
 const heading = () => $(".ww-navigator__toggle").textContent.replace(/\s+/g, " ");
 
 // ---------------------------------------------------------------- layout mocks
-// jsdom has no layout: 1px = 1 minute vertically (rowHeight 60), day columns are 100px wide,
+// jsdom has no layout: 1px = 1 minute vertically (an hour is 60px), day columns are 100px wide,
 // the calendar wide enough for the regular layout.
 function mockLayout() {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -265,15 +265,15 @@ describe("now line", () => {
     expect($(".ww-now-line").dataset.now).toBe("10:00");
   });
 
-  it("scales with rowHeight and hidden hours", () => {
-    mount({ rowHeight: 120, timeFrame: { hourMin: 8, hourMax: 20 }, hideMinMaxTime: true });
+  it("scales with hourHeight and hidden hours", () => {
+    mount({ timeFrame: { hourMin: 8, hourMax: 20 }, views: { week: { hourHeight: 120, hideMinMaxTime: true } } });
     // 2 hours after the hidden hourMin, 2px per minute
     expect(offsetOf(".ww-now-line")).toBe("240px");
     expect($(".ww-now-line").dataset.now).toBe("10:00");
   });
 
   it("is hidden when the current time is outside the rendered hours", () => {
-    mount({ timeFrame: { hourMin: 12, hourMax: 20 }, hideMinMaxTime: true });
+    mount({ timeFrame: { hourMin: 12, hourMax: 20 }, views: { week: { hideMinMaxTime: true } } });
     expect($(".ww-now-line").hasAttribute("data-off-limits")).toBe(true);
     expect($(".ww-dayweek__drawer[data-today]").hasAttribute("data-off-limits")).toBe(true);
   });
@@ -481,7 +481,7 @@ describe("keyboard and double click", () => {
   it("starts an event created by double-clicking a month day at the next time step", () => {
     vi.setSystemTime(new Date(2024, 4, 16, 9, 54));
     const onEventCreate = vi.fn();
-    mount({ view: "month", onEventCreate, timeStep: 30 });
+    mount({ view: "month", onEventCreate, views: { month: { timeStep: 30 } } });
     const day = $$(".ww-month__day").find((el) => el.textContent?.startsWith("20"));
     day?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(onEventCreate).toHaveBeenCalledWith(new Date(2024, 4, 20, 10, 0), new Date(2024, 4, 20, 11, 0), TIMED);
@@ -1095,9 +1095,9 @@ describe("compact layout", () => {
     expect(viewportHeight()).toBe(`${24 * 44}px`);
   });
 
-  it("keeps an explicit rowHeight", () => {
+  it("keeps an explicit hourHeight", () => {
     mockWidth(760);
-    mount({ rowHeight: 50 });
+    mount({ views: { week: { hourHeight: 50 } } });
     expect(viewportHeight()).toBe(`${24 * 50}px`);
   });
 

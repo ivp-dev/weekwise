@@ -35,7 +35,7 @@ export interface ViewContext {
   timeStep: number;
   /** Layout for the width of the calendar's container. */
   size: CalendarSize;
-  rowHeight: number;
+  hourHeight: number;
   bounds: TimeBounds;
   /** True when a `timeFrame` is set: edits must stay inside it and not go into the past. */
   preventOutBoundsChanges: boolean;

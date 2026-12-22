@@ -20,9 +20,7 @@ import "@weekwise/react/styles.css";
 | `viewValue`                 | `Date`                                        | Controlled visible date.                                            |
 | `defaultViewValue`          | `Date`                                        | Initial visible date (defaults to today).                           |
 | `startWeek`                 | `0 \| 1 \| ... \| 6`                          | First day of the week (defaults to the adapter's locale).           |
-| `timeStep`                  | `number`                                      | Minutes per timeline step (defaults to `15`); a view may have its own (see Views). |
 | `timeFrame`                 | `{ hourMin?: number; hourMax?: number }`      | Visible hour range. When set, edits stay inside it and cannot go into the past, in every view. An event across midnight starts and ends inside it; the hours between are not checked. |
-| `hideMinMaxTime`            | `boolean`                                     | Hides time outside the `timeFrame`.                                 |
 | `allowAcrossMidnight` | `boolean` | Whether the user may take an event across midnight (default `true`). With `false` a resized edge stays in the event's days, a drop from elsewhere across midnight is refused, and in the month view an event at a time of day is not stretched into other days; events across midnight in `items` show and move as they are. |
 | `items`                     | `TValue[]`                                    | Event data.                                                         |
 | `eventTimeFrameResolver`    | `(item) => { start: Date; end: Date }`        | Resolves an item to its time span.                                  |
@@ -45,7 +43,6 @@ import "@weekwise/react/styles.css";
 | `onChangeViewValue`         | `(viewValue, currentView) => void`            | Called when the visible date changes.                               |
 | `pointerPreviewFormat`      | `(from, to) => ReactNode`                     | Customizes the drag/resize preview label.                           |
 | `renderEvent`               | `(item, view, part) => ReactNode`             | Renders an event's card; defaults to its key. An element is the whole card, with the calendar's look if it has the class `ww-event-card`; text is shown in the calendar's card. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says whether the card continues from / into another day, to flatten its edges there, whether the event is all-day, which occurrence of a recurring event it is, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
-| `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). |
 | `views`                     | `{ day?, week?, month? }`                     | Options of the views (see Views).                                                      |
 | `renderDateNavigator` | `() => ReactNode` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see [Date navigator](#date-navigator)). |
 
@@ -72,10 +69,13 @@ of events per day:
 
 | Key     | Value                                                                                                     |
 | ------- | --------------------------------------------------------------------------------------------------------- |
-| `day`   | `{ timeStep }`: minutes per timeline step in this view, over the calendar's `timeStep`. |
-| `week`  | `{ timeStep }`, as for `day`.                                                                  |
-| `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
+| `day`   | `{ timeStep, hourHeight, hideMinMaxTime }`. `timeStep`: minutes that drawing, moving and resizing an event snap to (defaults to `15`). `hourHeight`: height of an hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). `hideMinMaxTime`: hides the hours outside `timeFrame`. |
+| `week`  | The same as for `day`.                                                                  |
+| `month` | `{ renderDay, onDayClick, timeStep }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. `timeStep`: minutes that the start of an event created by a double click is rounded up to (defaults to `15`). |
 | `year`  | `{ renderDay, onDayClick }`: see Year view. |
+
+`timeStep`, `hideMinMaxTime` and `rowHeight`, now `hourHeight`, were options of the calendar itself before:
+give them to each view that needs them.
 
 Every view is offered: day, week, month and year. To offer only some, use `CalendarBase` (see Choosing views).
 

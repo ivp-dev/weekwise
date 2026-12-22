@@ -309,14 +309,22 @@ type PlaygroundArgs = {
 };
 
 /** Zone, locale and view as controls. */
-export const Playground: Story<PlaygroundArgs> = ({ timeZone, locale, view, hourMin, hourMax, ...args }) => (
+export const Playground: Story<PlaygroundArgs> = ({
+  timeZone,
+  locale,
+  view,
+  hourMin,
+  hourMax,
+  timeStep,
+  hideMinMaxTime,
+}) => (
   <div style={pageStyle}>
     <TemporalCalendar
       key={view}
       adapter={{ timeZone, locale }}
       defaultView={view}
       timeFrame={{ hourMin, hourMax }}
-      {...args}
+      views={{ day: { timeStep, hideMinMaxTime }, week: { timeStep, hideMinMaxTime }, month: { timeStep } }}
     />
   </div>
 );

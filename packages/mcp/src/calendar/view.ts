@@ -352,6 +352,8 @@ function render(data: CalendarViewData): void {
   const kindOf = (item: Item) =>
     item.kind === "busy" ? "wwa-busy" : item.id === selectedId ? "wwa-candidate wwa-selected" : "wwa-candidate";
 
+  // only the hours the agent chose: the rest of the day is not what the user picks from
+  const timeOptions = { timeStep: data.timeStep, hideMinMaxTime: true };
   calendar = createCalendarBase<Item, Temporal.ZonedDateTime>(stage, {
     adapter,
     items,
@@ -391,17 +393,16 @@ function render(data: CalendarViewData): void {
       return card;
     },
     view: data.view,
-    timeStep: data.timeStep,
     viewValue: adapter.parseISO(data.date),
     timeFrame: { hourMin: data.hours.from, hourMax: data.hours.to },
-    // only the hours the agent chose: the rest of the day is not what the user picks from
-    hideMinMaxTime: true,
     // times are picked in a day or a week; the month and the year show where they are
     views: {
-      day: dayView(),
-      week: weekView(),
+      day: dayView(timeOptions),
+      week: weekView(timeOptions),
       // days are picked in the month too, as bars; times only in a day or a week
-      month: pickDays ? monthView() : monthView({ renderDay: renderMonthDay, onDayClick: openDay }),
+      month: pickDays
+        ? monthView({ timeStep: data.timeStep })
+        : monthView({ renderDay: renderMonthDay, onDayClick: openDay }),
       year: yearView({ renderDay: renderYearDay, onDayClick: openDay }),
     },
     onChangeView,

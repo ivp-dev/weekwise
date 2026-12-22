@@ -199,12 +199,8 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   viewValue?: TDate;
   /** First day of the week. Defaults to the adapter's locale (`weekStartsOn`). */
   startWeek?: WeekDay;
-  /** Minutes per timeline step (defaults to `15`); `views: { day: { timeStep } }` sets it for one view. */
-  timeStep?: number;
   /** Visible hour range. When set, changes are constrained to the range. */
   timeFrame?: { hourMin?: number; hourMax?: number };
-  /** Hides time outside the `timeFrame`. */
-  hideMinMaxTime?: boolean;
   /**
    * Whether the user may take an event across midnight, by resizing it or dropping one from
    * elsewhere. Defaults to `true`. With `false` a resized edge stays in the days the event covers,
@@ -220,8 +216,6 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
   disabled?: boolean;
   /** Makes the timeline scroll inside the calendar instead of growing. */
   scrollable?: boolean;
-  /** Height of one hour row in pixels. Defaults to `60`, `44` in a compact calendar, `40` in a narrow one. */
-  rowHeight?: number;
   /** Disables a day for event creation and drop. */
   getIsDayDisabled?: (date: TDate) => boolean;
   /** Customizes the drag/resize/create preview label. */

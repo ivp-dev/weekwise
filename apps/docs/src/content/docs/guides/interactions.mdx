@@ -200,12 +200,12 @@ today. `onChangeViewValue` still gets the first day of the period shown.
 
 ## Limiting edits
 
-Edits snap to `timeStep` minutes (15 by default); a day or week view can have its own,
+Edits snap to `timeStep` minutes, 15 by default. It is an option of each view:
 `views: { week: { timeStep: 30 } }`.
 
 - `timeFrame: { hourMin, hourMax }` limits the visible hours and keeps edits inside them, and
-  closes the past, in every view; `hideMinMaxTime` hides the hours outside. An event across
-  midnight starts and ends inside the frame, and the hours between are not checked: with
+  closes the past, in every view; `hideMinMaxTime`, an option of the day and week views, hides the
+  hours outside. An event across midnight starts and ends inside the frame, and the hours between are not checked: with
   8:00–19:00 a shift from 18:00 to 09:00 the next day can be moved, a deploy from 22:00 to 02:00
   cannot. Stretched past midnight, an event ends no earlier than the frame's start. An event under
   way, begun earlier today or an all-day one begun on a past day, may still be stretched by its end.
@@ -227,7 +227,7 @@ the past. `--ww-bg-blocked` and `--ww-bg-blocked-stripe` color it.
 ```tsx
 <Calendar
   timeFrame={{ hourMin: 8, hourMax: 18 }}
-  hideMinMaxTime
+  views={{ day: { hideMinMaxTime: true }, week: { hideMinMaxTime: true } }}
   getIsDayDisabled={(date) => date.getDay() === 0 || date.getDay() === 6}
   {...rest}
 />

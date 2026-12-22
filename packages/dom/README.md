@@ -86,11 +86,8 @@ event snaps back.
 | `viewValue` | `Date` | Visible date (defaults to today). |
 | `startWeek` | `0 \| 1 \| … \| 6` | First day of the week (defaults to the adapter's locale). |
 | `messages` | `Partial<CalendarMessages>` | Interface strings over the built-in translation (see Localization). |
-| `timeStep` | `number` | Minutes per timeline step (defaults to `15`); a view may have its own (see Views). |
 | `timeFrame` | `{ hourMin?: number; hourMax?: number }` | Visible hour range. When set, edits stay inside it and cannot go into the past, in every view. An event across midnight starts and ends inside it; the hours between are not checked. |
-| `hideMinMaxTime` | `boolean` | Hides hours outside `timeFrame`. |
 | `allowAcrossMidnight` | `boolean` | Whether the user may take an event across midnight (default `true`). With `false` a resized edge stays in the event's days, a drop from elsewhere across midnight is refused, and in the month view an event at a time of day is not stretched into other days; events across midnight in `items` show and move as they are. |
-| `rowHeight` | `number` | Height of one hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). |
 | `scrollable` | `boolean` | Scrolls the timeline inside the calendar. |
 | `disabled` | `boolean` | Disables all interactions. |
 | `getIsDayDisabled` | `(date) => boolean` | Disables creating and dropping events on a day. |
@@ -128,9 +125,9 @@ const calendar = createCalendar<Event>(element, {
 
 | Key     | Value                                                                                                     |
 | ------- | --------------------------------------------------------------------------------------------------------- |
-| `day`   | `{ timeStep }`: minutes per timeline step in this view, over the calendar's `timeStep`. |
-| `week`  | `{ timeStep }`, as for `day`.                                                                  |
-| `month` | `{ renderDay, onDayClick }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. |
+| `day`   | `{ timeStep, hourHeight, hideMinMaxTime }`. `timeStep`: minutes that drawing, moving and resizing an event snap to (defaults to `15`). `hourHeight`: height of an hour in pixels (defaults to `60`, `44` in a compact calendar, `40` in a narrow one). `hideMinMaxTime`: hides the hours outside `timeFrame`. |
+| `week`  | The same as for `day`.                                                                  |
+| `month` | `{ renderDay, onDayClick, timeStep }`. `renderDay(date, items)`: content of a day in place of its event bars, e.g. a count; gets the events that touch the day. `onDayClick(date)`: a day was clicked, or Enter or Space was pressed on it; with it the day cells are buttons. `timeStep`: minutes that the start of an event created by a double click is rounded up to (defaults to `15`). |
 | `year`  | `{ renderDay, onDayClick }`: see Year view. |
 
 Every view is offered: day, week, month and year. To offer only some, use `createCalendarBase` (see Choosing views).

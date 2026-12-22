@@ -9,13 +9,12 @@ import {
   getEventDragData,
   getViewList,
   getViewRange,
-  getViewTimeStep,
+  getViewTimeOptions,
   cx,
   readEventDragData,
   formatTimelineRange,
   getTimelineRange,
   resolveEventChange,
-  ROW_HEIGHTS,
   TOUCH_HOLD_DELAY,
   WEEKWISE_EVENT_TYPE,
 } from "@weekwise/core";
@@ -71,14 +70,11 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const {
     disabled = false,
     renderEvent,
-    rowHeight: rowHeightProp,
     views: viewsProp,
     renderDateNavigator,
-    hideMinMaxTime = false,
     timeFrame,
     allowAcrossMidnight = true,
     startWeek: startWeekProp,
-    timeStep: timeStepProp = 15,
     items,
     onEventCreate,
     onEventChange,
@@ -131,10 +127,12 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     startWeek,
   });
 
-  const timeStep = getViewTimeStep({ day: viewsProp.day?.options, week: viewsProp.week?.options }, view, timeStepProp);
-
   const size = useCalendarSize(rootRef, isOwnPart);
-  const rowHeight = rowHeightProp ?? ROW_HEIGHTS[size];
+  const { timeStep, hourHeight, hideMinMaxTime } = getViewTimeOptions(
+    view,
+    { day: viewsProp.day?.options, week: viewsProp.week?.options, month: viewsProp.month?.options },
+    size
+  );
 
   // pointer input: the page's cursors show while dragging, and every browser auto-scrolls alike;
   // and a touch drags an event after a long press, so a swipe still scrolls the calendar. A store
@@ -322,7 +320,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         heldEventKey: heldKey,
         focusedEventKey,
         eventRenderer: eventRendererRef,
-        rowHeight,
+        hourHeight,
         pointerPreviewRenderer: pointerPreviewRendererRef,
         eventDragType,
         eventDragItems,
@@ -364,7 +362,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       heldKey,
       focusedEventKey,
       eventRendererRef,
-      rowHeight,
+      hourHeight,
       views,
       eventDragType,
       eventDragItems,

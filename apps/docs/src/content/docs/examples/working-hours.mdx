@@ -18,7 +18,7 @@ weekends.
 ```tsx
 <Calendar
   timeFrame={{ hourMin: 8, hourMax: 18 }}
-  hideMinMaxTime
+  views={{ day: { hideMinMaxTime: true }, week: { hideMinMaxTime: true } }}
   getIsDayDisabled={(date) => date.getDay() === 0 || date.getDay() === 6}
   {...props}
 />
