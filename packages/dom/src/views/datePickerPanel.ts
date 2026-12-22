@@ -43,6 +43,7 @@ export function createDatePickerPanel({ compact = false, onPick }: DatePickerOpt
         next.startWeek,
         next.shownDays.count,
         next.shownDays.hidden,
+        next.shownDays.agendaPeriod,
         messages.previousMonth,
       ].join();
       const today = dateUtils.toMillis(dateUtils.getToday());

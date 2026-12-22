@@ -148,6 +148,12 @@ describe("navigation", () => {
     expect(go("week", on(22), 1, THREE, on(24))).toEqual(on(25));
   });
 
+  it("goes on from the days shown for a hidden one, as a controlled value may be", () => {
+    // Saturday 26: Monday 28 to Wednesday 30 are shown
+    expect(go("week", on(26), 1)).toEqual(on(31));
+    expect(go("week", on(26), -1)).toEqual(on(23));
+  });
+
   it("goes over hidden days in the day view", () => {
     expect(go("day", on(25), 1)).toEqual(on(28));
     expect(go("day", on(28), -1)).toEqual(on(25));
@@ -170,6 +176,11 @@ describe("the heading and the name of the view", () => {
     const heading = (value: Date, shown = NO_WEEKENDS) => getViewHeading(dateUtils, "week", value, MONDAY, shown);
     expect(heading(on(21))).toMatch(/21\s*–\s*25/);
     expect(heading(on(25), THREE_WORKING)).toMatch(/25\s*–\s*29/);
+  });
+
+  it("names them in English for a locale `Intl` does not know", () => {
+    const messages = resolveMessages("x-pseudo");
+    expect(getViewName("x-pseudo", messages, "week", THREE)).toBe("3 days");
   });
 
   it("names some days by their number, but for a word of the page's", () => {

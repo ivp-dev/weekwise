@@ -82,6 +82,10 @@ describe("getEventKeyChange", () => {
     expect(press(event(at(16, 9), at(16, 9, 15)), "Alt+Shift+ArrowUp")).toBeNull();
   });
 
+  it("lengthens an event shorter than a step to one, off the steps too", () => {
+    expect(press(event(at(16, 10, 5), at(16, 10, 10)), "Alt+Shift+ArrowDown")).toEqual([at(16, 10, 5), at(16, 10, 20)]);
+  });
+
   it("goes from between two steps to the nearest one", () => {
     const odd = event(at(16, 9, 10), at(16, 9, 40));
     expect(press(odd, "Alt+ArrowDown")).toEqual([at(16, 9, 15), at(16, 9, 45)]);

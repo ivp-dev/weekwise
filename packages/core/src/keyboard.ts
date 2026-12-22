@@ -14,7 +14,7 @@ import {
   resizeEventDays,
   resolveEventChange,
 } from "./calendar";
-import type { CalendarView, EventChangeInfo, EventData, TimeBounds } from "./calendar";
+import type { CalendarView, EventChangeInfo, EventData, EventKey, EventMap, TimeBounds } from "./calendar";
 import { formatDayRange, fromDayMinutes } from "./dates";
 import { DAY_MINUTES } from "./internal";
 import {
@@ -129,8 +129,10 @@ export function getEventKeyChange<TDate>(
     const goesOver = isResize ? y < 0 : isWithinDay;
     const tries = goesOver ? Math.ceil(DAY_MINUTES / timeStep) : 1;
     for (let step = 1; step <= tries; step++) {
-      const next = snapped + y * step * timeStep;
+      let next = snapped + y * step * timeStep;
       if (isResize) {
+        // a step at least, as by the pointer: one shorter than that, off the steps, grows to it
+        if (y > 0) next = Math.max(next, start + timeStep);
         if (next < start + timeStep) return null;
       } else if (isWithinDay && (next < 0 || next + event.duration > DAY_MINUTES)) {
         // as under the pointer, an event within a day stays in it
@@ -164,7 +166,7 @@ export function getEventKeyChange<TDate>(
 
   const days = x !== 0 ? x : view === "month" ? y * 7 : 0;
   if (days === 0) return null;
-  const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
+  const lastDay = getEventDataDayCount(dateUtils, event) - 1;
   const { shown = ALL_DAYS } = options;
   const isShown = (day: number) => isDayShown(dateUtils, dateUtils.addDays(origin, day), shown);
   for (let step = 1; step <= Math.floor(MAX_SKIPPED_DAYS / Math.abs(days)); step++) {
@@ -225,4 +227,47 @@ export function formatEventRange<TDate, TContent>(
   const from = dateUtils.getHours(event.date) * 60 + dateUtils.getMinutes(event.date);
   const { start, end } = resolveEventChange(dateUtils, event.date, { from, duration: event.duration }, event.allDay);
   return event.allDay ? formatDayRange(dateUtils, start, dateUtils.addDays(end, -1)) : formatTime(start, end);
+}
+
+/** A change a key asked the page for, until its `items` have it. */
+export interface PendingChange<TDate> {
+  /** The event as it was. */
+  event: EventData<unknown, TDate>;
+  /** Where the key takes it. */
+  target: { start: TDate; end: TDate };
+  /** What the calendar showed. */
+  view: CalendarView;
+  viewValue: TDate;
+}
+
+/**
+ * The event of a change, once `items` have it: the calendar goes to its new dates and keeps the focus
+ * on it. `"pending"` until then; `null` when there is nothing to follow any more: the event is gone,
+ * or the user has gone on to other dates, and what changes the event later is not the key.
+ *
+ * `eventMap` has the occurrences of a recurring event only in the dates shown, which the changed one
+ * may have left: `buildEvents` gives those of other dates.
+ */
+export function followChange<TDate>(
+  dateUtils: DateAdapter<TDate>,
+  { event, target, view, viewValue }: PendingChange<TDate>,
+  shown: { view: CalendarView; viewValue: TDate; eventMap: EventMap<unknown, TDate> },
+  buildEvents: (range: { start: TDate; end: TDate }) => EventMap<unknown, TDate>
+): EventData<unknown, TDate> | "pending" | null {
+  const { addDays, getStartOfDay, toMillis } = dateUtils;
+  let found = shown.eventMap.get(event.key);
+  if (!found && event.occurrence) {
+    const range = { start: addDays(getStartOfDay(target.start), -1), end: addDays(getStartOfDay(target.end), 2) };
+    found = buildEvents(range).get(event.key);
+  }
+  if (!found) return null;
+  if (!isSameEventRange(dateUtils, event, found)) return found;
+  return view === shown.view && toMillis(viewValue) === toMillis(shown.viewValue) ? "pending" : null;
+}
+
+/** Whether the focus is in the calendar `root`, but not on the event `key`: the user has gone on. */
+export function isFocusElsewhere(root: HTMLElement, key: EventKey): boolean {
+  const active = root.ownerDocument.activeElement;
+  if (!active || active === root || !root.contains(active)) return false;
+  return active.closest<HTMLElement>("[data-key]")?.dataset.key !== String(key);
 }

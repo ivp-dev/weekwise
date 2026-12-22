@@ -5,6 +5,7 @@ import { enUS } from "date-fns/locale/en-US";
 import { ru } from "date-fns/locale/ru";
 import { zhCN } from "date-fns/locale/zh-CN";
 
+import { LuxonAdapter } from "@weekwise/adapter-luxon";
 import { DateFnsAdapter } from "../../adapters/date-fns/src";
 import {
   ALL_VIEWS,
@@ -1018,6 +1019,33 @@ describe("resizing an event by days", () => {
     ]);
   });
 
+  it("counts the days by the calendar as the clocks go back", () => {
+    const berlin = new LuxonAdapter({ timeZone: "Europe/Berlin" });
+    const on = (day: number) => berlin.parseISO(`2024-10-${day}T00:00`);
+    // Saturday and Sunday 26 and 27 October: 49 hours
+    const weekend = { date: on(26), duration: berlin.getDifferenceInMinutes(on(28), on(26)) };
+    expect(resizeEventDays(berlin, weekend, "end", on(27))).toBeNull();
+    expect(resizeEventDays(berlin, weekend, "start", on(26))).toBeNull();
+    const ends = (day: number, edge: "start" | "end" = "end") => {
+      const change = resizeEventDays(berlin, weekend, edge, on(day));
+      if (!change) return null;
+      const { start, end } = resolveEventChange(berlin, change.date, change.info, true);
+      return [start, end].map((date) => berlin.toISO(date).slice(0, 10));
+    };
+    expect(ends(28)).toEqual(["2024-10-26", "2024-10-29"]);
+    expect(ends(26)).toEqual(["2024-10-26", "2024-10-27"]);
+    expect(ends(27, "start")).toEqual(["2024-10-27", "2024-10-28"]);
+
+    // at a time of day, the time stays
+    const shift = {
+      date: berlin.parseISO("2024-10-26T22:00"),
+      duration: berlin.getDifferenceInMinutes(berlin.parseISO("2024-10-27T06:00"), berlin.parseISO("2024-10-26T22:00")),
+    };
+    const longer = resizeEventDays(berlin, shift, "end", on(28));
+    if (!longer) throw new Error("The end did not move");
+    expect(berlin.toISO(resolveEventChange(berlin, longer.date, longer.info).end)).toBe("2024-10-28T06:00:00+01:00");
+  });
+
   it("returns null when nothing changes", () => {
     expect(resizeEventDays(dateUtils, conf, "end", new Date(2024, 4, 16))).toBeNull();
   });
@@ -1059,6 +1087,11 @@ describe("getViewTimeOptions", () => {
     expect(getViewTimeOptions("week", views, "regular")).toEqual(defaults);
     expect(getViewTimeOptions("week", views, "compact")).toEqual({ ...defaults, hourHeight: 44 });
     expect(getViewTimeOptions("month", views, "regular")).toEqual({ ...defaults, timeStep: 30 });
+    // the agenda has no step of its own
+    expect(getViewTimeOptions("agenda", { day: { timeStep: 20 }, week: { timeStep: 30 } }, "regular").timeStep).toBe(
+      20
+    );
+    expect(getViewTimeOptions("agenda", { week: { timeStep: 30 } }, "regular").timeStep).toBe(30);
     expect(getViewTimeOptions("year", views, "regular")).toEqual(defaults);
     expect(getViewTimeOptions("week", {}, "regular")).toEqual(defaults);
   });

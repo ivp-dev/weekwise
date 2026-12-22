@@ -133,7 +133,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
   const headRef = useRef<HTMLDivElement>(null);
   const allDayRef = useRef<HTMLDivElement>(null);
   // the columns of many resources scroll sideways, their headings with them
-  useLinkedScroll(resourceOrder !== undefined, bodyRef, headRef, allDayRef);
+  useLinkedScroll(resourceOrder !== undefined, bodyRef, headRef, allDayRow ? allDayRef : undefined);
   // the columns by index: resizing an event picks its day among them
   const columns = useRefList<HTMLDivElement>();
 

@@ -55,6 +55,15 @@ afterEach(() => {
 });
 
 describe("the agenda view", () => {
+  it("offers the periods it lists in a date picker always shown", () => {
+    // Monday 1 July 2024: the month and its first week begin at the same day
+    mount({ viewValue: new Date(2024, 6, 1), renderDateNavigator: ({ datePicker }) => datePicker() });
+    const days = () => container.querySelector(".ww-date-picker-panel .ww-popover__days");
+    expect(days()).toBeNull();
+    calendar.update({ views: { agenda: { period: "week" } } });
+    expect(days()).not.toBeNull();
+  });
+
   it("lists the events of the month by day, with the line of the current time", () => {
     mount();
     expect(textOf(".ww-navigator__label")).toEqual(["May 2024"]);

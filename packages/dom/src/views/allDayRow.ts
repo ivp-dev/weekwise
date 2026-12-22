@@ -149,6 +149,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
         }
         element.style.display = "none";
         element.removeAttribute("data-key");
+        element.removeAttribute(EVENT_SLOT_ATTRIBUTE);
       });
 
     const full = arrangeAllDayRow(next.eventMap, dateUtils, days, Number.POSITIVE_INFINITY, undefined, columns);

@@ -130,6 +130,54 @@ describe("editing events by the keyboard", () => {
     expect(parts().some((part) => part.hasAttribute("data-focused"))).toBe(false);
   });
 
+  it("does not take a later change for the one the page refused", () => {
+    const onChangeViewValue = vi.fn();
+    mount([STANDUP], { onEventChange, onChangeViewValue });
+    const later = { ...STANDUP, start: at(16, 9), end: at(16, 9, 30) };
+
+    focusCard("standup");
+    press("ArrowRight");
+    calendar.next();
+    onChangeViewValue.mockClear();
+    calendar.update({ items: [later] });
+    expect(onChangeViewValue).not.toHaveBeenCalled();
+    expect(announced()).toBe("");
+
+    // nor once the focus is on another event
+    calendar.update({ items: [STANDUP, OFFSITE], viewValue: at(15) });
+    focusCard("standup");
+    press("ArrowRight");
+    focusCard("offsite");
+    calendar.update({ items: [later, OFFSITE] });
+    expect(focusedKey()).toBe("offsite");
+    expect(announced()).toBe("");
+  });
+
+  it("follows an occurrence out of the dates shown", () => {
+    const weekly = { ...STANDUP, start: at(8, 9), end: at(8, 9, 30) };
+    const other = { ...OFFSITE, id: "call", start: at(15, 12), end: at(15, 13), allDay: false };
+    let shown = [weekly, other];
+    mount(shown, {
+      view: "day",
+      eventRecurrenceResolver: (item) => (item.id === "standup" ? "FREQ=WEEKLY" : null),
+      onEventChange: (item, start, _end, { occurrence }) => {
+        // the whole series
+        const by = start.getTime() - (occurrence?.start ?? item.start).getTime();
+        const move = (date: Date) => new Date(date.getTime() + by);
+        shown = shown.map((it) => (it.id === item.id ? { ...it, start: move(it.start), end: move(it.end) } : it));
+        calendar.update({ items: shown });
+      },
+    });
+    focusCard("standup:1");
+    press("ArrowRight");
+    expect(calendar.viewValue.getDate()).toBe(16);
+    expect(focusedKey()).toBe("standup:1");
+    expect(announced()).toBe("16/05/2024, 09:00 - 09:30");
+    press("ArrowRight");
+    expect(calendar.viewValue.getDate()).toBe(17);
+    expect(focusedKey()).toBe("standup:1");
+  });
+
   it("changes nothing in a disabled calendar", () => {
     mount([STANDUP], { disabled: true });
     focusCard("standup");

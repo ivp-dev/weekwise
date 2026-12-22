@@ -297,10 +297,11 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   const bodyRef = useRef<HTMLDivElement>(null);
   useEventNavigation(bodyRef, eventMap);
   const { focusedEventKey, showFocus, listeners: focusListeners } = useFocusedEvent();
-  const { announcement, handleEventKey } = useKeyboardEditing({
+  const { announcement, handleEventKey, handleEventChange } = useKeyboardEditing({
     rootRef,
     dateUtils,
     eventMap,
+    buildEvents: (range) => buildEventMap(items, resolversRef.current, dateUtils, { hourMin, hideMinMaxTime }, range),
     limits: {
       bounds: { hourMin, hourMax, hideMinMaxTime },
       preventOutBoundsChanges,
@@ -351,7 +352,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         viewValue,
         selectedDate,
         onEventCreate: handleOnEventCreate,
-        onEventChange: handleOnEventChange,
+        onEventChange: handleEventChange,
         onEventDelete: handleOnEventDelete,
         onEventEdit: handleOnEventEdit,
         onEventKey: handleEventKey,
@@ -398,7 +399,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       viewValue,
       selectedDate,
       handleOnEventCreate,
-      handleOnEventChange,
+      handleEventChange,
       handleOnEventDelete,
       handleOnEventEdit,
       handleEventKey,
