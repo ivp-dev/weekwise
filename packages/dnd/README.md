@@ -280,7 +280,8 @@ tracking = trackPointer(down, 4, {
 
 `update({ pointer, activeRect?, containers })` takes the scrollable ancestors innermost first, as
 `getScrollableAncestors` of `@weekwise/core` returns them. They are measured once, and again when
-they resize.
+they resize. A container's edges are inside its CSS `scroll-padding`, given in pixels: with a sticky
+header, set `scroll-padding-top` to its height, and the content scrolls before the pointer is over it.
 
 ## Notes
 

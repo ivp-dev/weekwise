@@ -1387,6 +1387,11 @@
   .ww-month {
     flex: 1;
     min-width: 0;
+    /* the names of the days, over the weeks scrolled under them: auto-scroll starts below */
+    --_ww-month-head-height: 41px;
+    /* weeks taller than the calendar scroll under their names, the scrollbar beside both */
+    overflow-y: auto;
+    scroll-padding-top: var(--_ww-month-head-height);
     display: flex;
     flex-direction: column;
     -webkit-user-select: none;
@@ -1394,13 +1399,21 @@
   }
 
   .ww-month__head {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: var(--_ww-month-head-height);
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+    background-color: var(--ww-bg, light-dark(#fff, #18181b));
   }
 
   .ww-month__weekday {
-    padding: 12px 14px;
+    padding: 0 14px;
     font-size: 12px;
     font-weight: 600;
     line-height: 16px;
@@ -1410,7 +1423,7 @@
   }
 
   .ww-month__body {
-    flex: 1;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
   }

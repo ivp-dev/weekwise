@@ -352,8 +352,9 @@ export function createCalendarBase<TValue, TDate = Date>(
       },
     };
 
-    // Keep the timeline scroll position across re-renders.
-    const scrollTop = root.querySelector("[data-ww-scroll]")?.scrollTop ?? 0;
+    // Keep the scroll position across re-renders: the timeline's for the timeline, the month's for the month.
+    const scrolled = root.querySelector<HTMLElement>("[data-ww-scroll]");
+    const scrollTop = scrolled?.scrollTop ?? 0;
     const active = document.activeElement;
     const focusedKey =
       active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
@@ -364,8 +365,8 @@ export function createCalendarBase<TValue, TDate = Date>(
     body.replaceChildren(renderView(ctx));
     for (const follow of followers) follow(ctx);
 
-    const scroller = root.querySelector("[data-ww-scroll]");
-    if (scroller) scroller.scrollTop = scrollTop;
+    const scroller = root.querySelector<HTMLElement>("[data-ww-scroll]");
+    if (scroller && scroller.dataset.wwScroll === scrolled?.dataset.wwScroll) scroller.scrollTop = scrollTop;
     if (focusedKey !== undefined) {
       [...root.querySelectorAll<HTMLElement>("[data-key]")].find((el) => el.dataset.key === focusedKey)?.focus();
     }

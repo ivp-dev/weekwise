@@ -69,6 +69,30 @@ function measure(container: Element): ClientRect {
   return new Rect(getClientRect(container), container);
 }
 
+type Insets = Record<"top" | "right" | "bottom" | "left", number>;
+
+/** A container's `scroll-padding`, in pixels: what its sticky header, say, covers of it. */
+function scrollPaddingOf(container: Element): Insets {
+  const style = getWindow(container).getComputedStyle(container);
+  // `auto` and percentages count as none
+  const pixels = (value: string) => (value.endsWith("px") ? parseFloat(value) : 0);
+  return {
+    top: pixels(style.scrollPaddingTop),
+    right: pixels(style.scrollPaddingRight),
+    bottom: pixels(style.scrollPaddingBottom),
+    left: pixels(style.scrollPaddingLeft),
+  };
+}
+
+/** The part of a container where its content is seen: where its edges are for a move. */
+function inset(rect: ClientRect, padding: Insets): ClientRect {
+  const top = rect.top + padding.top;
+  const left = rect.left + padding.left;
+  const right = rect.right - padding.right;
+  const bottom = rect.bottom - padding.bottom;
+  return { top, left, right, bottom, width: right - left, height: bottom - top };
+}
+
 const sameElements = (a: readonly Element[], b: readonly Element[]) =>
   a.length === b.length && a.every((element, index) => element === b[index]);
 
@@ -76,7 +100,8 @@ const sameElements = (a: readonly Element[], b: readonly Element[]) =>
  * Scrolls the containers of a moved element while the move is held near their edges, faster
  * closer to them, in the manner of dnd-kit. A container scrolls only toward a side the move has
  * gone since it started: a press that starts near an edge does not scroll away under it. The
- * containers are measured once and again when they resize.
+ * containers are measured once and again when they resize. A container's edges are inside its
+ * `scroll-padding`: under a sticky header, not above it.
  */
 export function createAutoScroller(options: AutoScrollerOptions = {}): AutoScroller {
   const { acceleration, activator = "pointer", canScroll, interval = 5, order = "treeOrder", threshold } = options;
@@ -88,7 +113,12 @@ export function createAutoScroller(options: AutoScrollerOptions = {}): AutoScrol
   let timer: ReturnType<typeof setInterval> | null = null;
 
   // the containers in `order`, and their rects
-  let measured: { containers: readonly Element[]; ordered: Element[]; rects: ClientRect[] } | null = null;
+  let measured: {
+    containers: readonly Element[];
+    ordered: Element[];
+    rects: ClientRect[];
+    paddings: Insets[];
+  } | null = null;
   let resizeObserver: ResizeObserver | null = null;
 
   const halt = () => {
@@ -100,10 +130,11 @@ export function createAutoScroller(options: AutoScrollerOptions = {}): AutoScrol
     if (measured && sameElements(measured.containers, containers)) return measured;
     resizeObserver?.disconnect();
     const ordered = order === "treeOrder" ? [...containers].reverse() : [...containers];
-    const next = { containers, ordered, rects: ordered.map(measure) };
+    const next = { containers, ordered, rects: ordered.map(measure), paddings: ordered.map(scrollPaddingOf) };
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(() => {
         next.rects = next.ordered.map(measure);
+        next.paddings = next.ordered.map(scrollPaddingOf);
       });
       ordered.forEach((container) => resizeObserver?.observe(container));
     }
@@ -135,14 +166,15 @@ export function createAutoScroller(options: AutoScrollerOptions = {}): AutoScrol
       if (!rect || !at || !containers.length) return;
       track(at);
 
-      const { ordered, rects } = measureContainers(containers);
+      const { ordered, rects, paddings } = measureContainers(containers);
       for (const [index, container] of ordered.entries()) {
         const containerRect = rects[index];
-        if (!containerRect || canScroll?.(container) === false) continue;
+        const padding = paddings[index];
+        if (!containerRect || !padding || canScroll?.(container) === false) continue;
 
         const { direction, speed } = getScrollDirectionAndSpeed(
           container,
-          containerRect,
+          inset(containerRect, padding),
           rect,
           acceleration,
           threshold

@@ -22,7 +22,7 @@ import {
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useCalendarDateUtils } from "../../date-localization";
-import { useCurrentRef, useEventCallback, useRefList, useToday } from "../../hooks";
+import { useCurrentRef, useEventCallback, useIsomorphicLayoutEffect, useRefList, useToday } from "../../hooks";
 import { hasContent } from "../../utils/content";
 import type { ExternalDrag } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -33,10 +33,11 @@ import DragOverlay from "../drag-overlay";
 import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
 import type { MonthViewDragItem } from "./MonthViewEvent";
 import MonthViewWeek from "./MonthViewWeek";
+import useMonthAutoScroll from "./useMonthAutoScroll";
 import useMonthDrop from "./useMonthDrop";
 import useMonthLanes from "./useMonthLanes";
 import useMonthPlacement from "./useMonthPlacement";
-import useMonthResize from "./useMonthResize";
+import useMonthResize, { type MonthResizeActions } from "./useMonthResize";
 
 import styles from "./MonthView.module.css";
 
@@ -71,6 +72,7 @@ export default function MonthView(props: MonthViewProps) {
   // re-render at midnight so the highlighted day follows the date
   useToday();
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   // the day cells by index in the grid: resizing an event picks its day among them
   const cells = useRefList<HTMLDivElement>();
@@ -80,6 +82,14 @@ export default function MonthView(props: MonthViewProps) {
   const weekdayNames = useMemo(() => getWeekdayNames(dateUtils, startWeek), [dateUtils, startWeek]);
 
   const placement = useMonthPlacement();
+  // a drag from elsewhere over the days, or this calendar's own event wherever it is
+  const isDragOverRef = useRef(false);
+  const autoScroll = useMonthAutoScroll(
+    rootRef,
+    ({ draggable }) =>
+      isDragOverRef.current ||
+      [...draggable.dragTargets.values()].some((items) => items.some((item) => item[eventDragType] !== undefined))
+  );
   const resize = useMonthResize({
     days,
     viewportRef,
@@ -90,6 +100,23 @@ export default function MonthView(props: MonthViewProps) {
     placement,
     onEventChange,
   });
+
+  // held near the top or bottom, an edge scrolls the weeks and goes on with them
+  const { actions: resizeActions } = resize;
+  const scrolledResizeActions = useMemo<MonthResizeActions>(
+    () => ({
+      start: resizeActions.start,
+      move: (x, y) => {
+        autoScroll.follow({ x, y }, () => resizeActions.move(x, y));
+        resizeActions.move(x, y);
+      },
+      end: (commit) => {
+        autoScroll.stop();
+        resizeActions.end(commit);
+      },
+    }),
+    [autoScroll, resizeActions]
+  );
 
   const lanes = useMonthLanes(viewportRef, MAX_LANES);
 
@@ -118,6 +145,9 @@ export default function MonthView(props: MonthViewProps) {
   // a drag over a day: drawn there whole, the calendar's own event as one from elsewhere, by
   // `renderExternalDrop`
   const { state: dropState, actions: drop } = useMonthDrop(placement);
+  useIsomorphicLayoutEffect(() => {
+    isDragOverRef.current = dropState !== null;
+  }, [dropState]);
   const external = useMemo(() => {
     if (!dropState?.types) return undefined;
     const event = getDraggedFromElsewhere();
@@ -209,6 +239,7 @@ export default function MonthView(props: MonthViewProps) {
     <CalendarViewportContext.Provider value={contextValue}>
       <div
         {...rootProps}
+        ref={rootRef}
         className={cx(className, styles.root, {
           [styles.root_isResizing]: resize.resizingKey !== undefined,
           // the dragged event is drawn on another day: its own bar dims
@@ -239,7 +270,7 @@ export default function MonthView(props: MonthViewProps) {
                 lanes={lanes}
                 resizingKey={resize.resizingKey}
                 draggingKey={draggingKey}
-                resize={resize.actions}
+                resize={scrolledResizeActions}
                 renderDayContent={renderDayContent}
                 onDayClick={onDayClick ? handleDayClick : undefined}
                 drop={drop}

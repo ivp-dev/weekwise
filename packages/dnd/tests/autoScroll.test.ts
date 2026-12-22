@@ -59,6 +59,28 @@ describe("createAutoScroller", () => {
     expect(element.scrollTop).toBe(100);
   });
 
+  it("has its edges inside the container's scroll-padding: under a sticky header", () => {
+    const scroller = createAutoScroller();
+    const element = container();
+    const padding = vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      scrollPaddingTop: "40px",
+      scrollPaddingRight: "auto",
+      scrollPaddingBottom: "auto",
+      scrollPaddingLeft: "auto",
+    } as CSSStyleDeclaration);
+
+    scroller.update({ pointer: { x: 50, y: 100 }, containers: [element] });
+    scroller.update({ pointer: { x: 50, y: 60 }, containers: [element] });
+    vi.advanceTimersByTime(50);
+    expect(element.scrollTop).toBe(100);
+    // not at the header yet
+    scroller.update({ pointer: { x: 50, y: 44 }, containers: [element] });
+    vi.advanceTimersByTime(50);
+    expect(element.scrollTop).toBeLessThan(100);
+    scroller.stop();
+    padding.mockRestore();
+  });
+
   it("forgets the move on stop", () => {
     const scroller = createAutoScroller();
     const element = container();
