@@ -80,21 +80,22 @@ export default function HiddenEvents({ scrollerRef, columns, hourHeight }: Hidde
   const renderButton = (events: MeasuredEventData[], direction: "above" | "below") => {
     const [nearest] = events;
     if (!nearest) return null;
+    const count = direction === "above" ? messages.earlier(events.length) : messages.later(events.length);
     // a narrow column has room for a count only
-    const label =
+    const time =
       events.length === 1 && size !== "narrow"
         ? formatNowOffset(dateUtils, nearest.start, { hourMin, hideMinMaxTime })
-        : events.length;
+        : null;
     return (
       <button
         type="button"
         className={styles.root__hiddenEvents}
         data-direction={direction}
-        aria-label={direction === "above" ? messages.earlier(events.length) : messages.later(events.length)}
+        aria-label={time ? `${count}, ${time}` : count}
         onClick={() => reveal(nearest)}
       >
         <ChevronIcon aria-hidden="true" className={styles.root__hiddenEventsIcon} />
-        {label}
+        {time ?? events.length}
       </button>
     );
   };

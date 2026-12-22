@@ -73,14 +73,14 @@ function setup(renderDateNavigator?: () => ReactNode, view: CalendarView = "week
 describe("renderDateNavigator", () => {
   it("is the heading with the date picker in a popover by default", () => {
     setup();
-    expect(screen.getByRole("button", { name: "Choose date" }).textContent).toMatch(/^13\s–\s19 May 2024$/);
+    expect(screen.getByRole("button", { name: /^Choose date/ }).textContent).toMatch(/^13\s–\s19 May 2024$/);
   });
 
   it("puts the page's content in place of it: the heading alone, and the date picker in a column", () => {
     const onPick = vi.fn();
     const { root, panel, pressed, lastValue } = setup(() => <SidebarNavigator onPick={onPick} />);
     // the heading, without the popover's button
-    expect(screen.queryByRole("button", { name: "Choose date" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Choose date/ })).toBeNull();
     expect(screen.getByText("13 – 19 May 2024")).toBeTruthy();
     // the column in the calendar's element, which carries its theme
     expect(panel().parentElement).toBe(root());

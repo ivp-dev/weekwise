@@ -205,7 +205,7 @@ describe("Calendar", () => {
       </DateLocalizationProvider>
     );
 
-    const heading = screen.getByRole("button", { name: "Choose date" });
+    const heading = screen.getByRole("button", { name: /^Choose date/ });
     expect(heading.textContent).toContain("June 2024");
   });
 
@@ -224,7 +224,7 @@ describe("Calendar", () => {
       </DateLocalizationProvider>
     );
 
-    const heading = screen.getByRole("button", { name: "Choose date" });
+    const heading = screen.getByRole("button", { name: /^Choose date/ });
     expect(heading.textContent).toContain("20");
     expect(heading.textContent).toContain("26");
   });

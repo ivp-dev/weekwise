@@ -86,15 +86,15 @@ export function inheritTheme(source: Element, target: HTMLElement) {
   }
 }
 
+const DRAG_CURSORS = ["grabbing", "not-allowed", "ew-resize", "ns-resize"] as const;
+
 /**
- * Cursor for the whole page during a drag: `grabbing`, `not-allowed` over a place the
- * event cannot be dropped, `null` when the drag ends. Set on the root element so it
- * holds over the ghost, the toolbar and outside the calendar too.
+ * Cursor for the whole page during a drag or a resize: `not-allowed` over a place the event
+ * cannot go, `null` when it ends. Set on the root element so it holds over the ghost, the
+ * toolbar and outside the calendar too, and off the edge being dragged, which goes by steps.
  */
-export function setDragCursor(cursor: "grabbing" | "not-allowed" | null) {
-  const root = document.documentElement;
-  root.classList.toggle("ww-cursor-grabbing", cursor === "grabbing");
-  root.classList.toggle("ww-cursor-not-allowed", cursor === "not-allowed");
+export function setDragCursor(cursor: (typeof DRAG_CURSORS)[number] | null) {
+  for (const name of DRAG_CURSORS) document.documentElement.classList.toggle(`ww-cursor-${name}`, cursor === name);
 }
 
 /** Floating label that follows the pointer during drag, resize and create. */

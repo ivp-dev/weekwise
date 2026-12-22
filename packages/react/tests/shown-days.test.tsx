@@ -26,7 +26,7 @@ function CalendarOf(props: Partial<Parameters<typeof Calendar<Item>>[0]>) {
 
 const dates = () =>
   screen
-    .getAllByRole("button", { name: /^\S+ \S+ 2024$/ })
+    .getAllByRole("button", { name: /(^|, )\S+ \S+ 2024$/ })
     .map((day) => Number(/\d+/.exec(day.textContent ?? "")?.[0]));
 
 beforeEach(() => {

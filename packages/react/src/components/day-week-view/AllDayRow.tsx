@@ -232,13 +232,7 @@ export default function AllDayRow({ days, elementRef }: AllDayRowProps) {
   const barKey = createBarKeys();
 
   return (
-    <div
-      {...drawListeners}
-      ref={handleRowRef}
-      className={cx(styles.root__allDay, { [styles.root__allDay_isResizing]: resize.resizingKey !== undefined })}
-      style={rowStyle}
-      data-all-day-row=""
-    >
+    <div {...drawListeners} ref={handleRowRef} className={styles.root__allDay} style={rowStyle} data-all-day-row="">
       <div className={styles.root__allDayLabel} onPointerDown={(e) => e.stopPropagation()}>
         {collapsible ? (
           <button

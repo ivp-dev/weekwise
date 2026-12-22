@@ -6,6 +6,7 @@ import {
   getAgendaNotes,
   getAgendaNow,
   getAgendaSlot,
+  getDayLabel,
   getDayTarget,
   type AgendaDay as CoreAgendaDay,
   type AgendaEvent as CoreAgendaEvent,
@@ -29,15 +30,12 @@ export function renderAgendaView(ctx: ViewContext, options: AgendaViewOptions): 
   const dayTarget = getDayTarget(ctx.views, "agenda");
 
   const heading = ({ date, isToday }: AgendaDay) => {
+    const word = isToday ? messages.today : dateUtils.weekDayShortName(dateUtils.getWeekDay(date));
     const content = [
       h("span", { class: "ww-agenda__day-number" }, dateUtils.getMonthDay(date)),
-      h(
-        "span",
-        { class: "ww-agenda__weekday" },
-        isToday ? messages.today : dateUtils.weekDayShortName(dateUtils.getWeekDay(date))
-      ),
+      " ",
+      h("span", { class: "ww-agenda__weekday" }, word),
     ];
-    const label = dateUtils.format(date, "dateLong");
     return h(
       "h3",
       { class: "ww-agenda__date", "aria-current": isToday ? "date" : null },
@@ -47,7 +45,7 @@ export function renderAgendaView(ctx: ViewContext, options: AgendaViewOptions): 
             {
               type: "button",
               class: "ww-agenda__date-button",
-              "aria-label": label,
+              "aria-label": getDayLabel(dateUtils, date, [word]),
               onclick: () => ctx.openView(dayTarget, date),
             },
             content

@@ -121,8 +121,8 @@ test("disables the days off", async ({ page }) => {
 test("sums up each month day and opens a clicked day in the week", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");
-  await view.getByRole("tab", { name: "Month" }).click();
-  await expect(view.getByRole("tab", { name: "Month" })).toHaveAttribute("aria-selected", "true");
+  await view.getByRole("button", { name: "Month" }).click();
+  await expect(view.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
   await expect(view.locator(".wwa-hint")).toContainText("Click a day");
 
   // a day is a button named by its date, with onDayClick
@@ -136,7 +136,7 @@ test("sums up each month day and opens a clicked day in the week", async ({ page
 
   // the 17th: a Thursday, the week after the proposals
   await day(17).click();
-  await expect(view.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
+  await expect(view.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
   await expect(view.locator(".ww-toolbar")).toContainText("14");
   await expect(view.locator(".ww-event .wwa-candidate")).toHaveCount(0);
   await expect(view.locator(".wwa-hint")).toContainText("Drag, resize");
@@ -174,7 +174,7 @@ test("lays a proposal starting later on the chosen time, opaque in the dark them
 test("marks the days with proposals in the year and opens a clicked day in the week", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");
-  await view.getByRole("tab", { name: "Year" }).click();
+  await view.getByRole("button", { name: "Year" }).click();
   await expect(view.locator(".wwa-hint")).toContainText("Click a day");
 
   const day = (n: number) => view.getByRole("button", { name: `${n} December 2026`, exact: true });
@@ -187,7 +187,7 @@ test("marks the days with proposals in the year and opens a clicked day in the w
   await expect(day(10).locator(".ww-year__dot")).toHaveCount(0);
 
   await day(9).click();
-  await expect(view.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
+  await expect(view.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
   await expect(view.locator(".ww-event .wwa-candidate")).toHaveCount(2);
 });
 
@@ -244,7 +244,7 @@ test("shows recurring busy time in every week, with its own times, and warns ove
 test("sums up the occurrences on each month day", async ({ page }) => {
   await page.goto("/?recurring");
   const view = page.frameLocator("iframe");
-  await view.getByRole("tab", { name: "Month" }).click();
+  await view.getByRole("button", { name: "Month" }).click();
   const day = (n: number) => view.getByRole("button", { name: `${n} December 2026`, exact: true });
   await expect(day(15)).toContainText("busy 07:30–08:30");
   await expect(day(16)).not.toContainText("busy");

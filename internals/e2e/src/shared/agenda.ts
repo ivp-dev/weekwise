@@ -56,16 +56,40 @@ export function testAgenda({ open }: AgendaPage) {
     expect(boxes[0].width).toBeCloseTo(boxes[1].width, 0);
   });
 
+  test("keeps a card of the user's own over the line of the current time and the background of the time", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(2024, 4, 17, 3, 0));
+    await open(page);
+    const row = rows(page, "Night shift").last();
+    // what renderEvent gives instead of the default card has none of its styles
+    await row.locator(".ww-event-card").evaluate((element: HTMLElement) => {
+      element.className = "own-card";
+      element.style.cssText = "width: 120px; height: 24px; background: rgb(0, 128, 128)";
+    });
+    await row.hover();
+    const box = await boxOf(row.locator(".own-card"));
+    // a little inside the card: the pixels at its edges are shared with what is beside it
+    const clip = { x: Math.ceil(box.x) + 2, y: Math.ceil(box.y) + 2, width: 110, height: 18 };
+    const covered = await page.screenshot({ clip });
+    // the same picture without the line and the time: nothing of them was over the card
+    await row.evaluate((element) => {
+      for (const child of element.querySelectorAll<HTMLElement>(":scope > :not(:has(.own-card))"))
+        child.style.visibility = "hidden";
+    });
+    expect((await page.screenshot({ clip })).equals(covered)).toBe(true);
+  });
+
   test("goes to another month at its top, and back to today by the button", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect.poll(() => datesOf(page)).toEqual([3, 10, 17, 24]);
     expect(await list(page).evaluate((element) => element.scrollTop)).toBe(0);
 
-    await page.getByRole("button", { name: "Today" }).click();
+    await page.getByRole("button", { name: "Today", exact: true }).click();
     await expect.poll(() => topOf(page, "15 May")).toBeLessThan(20);
     await list(page).evaluate((element) => element.scrollTo(0, 0));
-    await page.getByRole("button", { name: "Today" }).click();
+    await page.getByRole("button", { name: "Today", exact: true }).click();
     await expect.poll(() => topOf(page, "15 May")).toBeLessThan(20);
   });
 

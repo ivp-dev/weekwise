@@ -62,11 +62,11 @@ export default function DateNavigator({
     () => setOpen(null)
   );
 
-  const heading = useMemo(
-    () =>
-      renderHeading ? renderHeading(viewValue, view) : getViewHeading(dateUtils, view, viewValue, startWeek, shownDays),
-    [dateUtils, renderHeading, shownDays, startWeek, view, viewValue]
+  const period = useMemo(
+    () => getViewHeading(dateUtils, view, viewValue, startWeek, shownDays),
+    [dateUtils, shownDays, startWeek, view, viewValue]
   );
+  const heading = renderHeading ? renderHeading(viewValue, view) : period;
 
   const handleToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
@@ -112,7 +112,7 @@ export default function DateNavigator({
     <div ref={rootRef} className={styles.root}>
       <button
         type={type}
-        aria-label={messages.chooseDate}
+        aria-label={`${messages.chooseDate}: ${typeof heading === "string" ? heading : period}`}
         aria-expanded={Boolean(open)}
         aria-haspopup="dialog"
         {...buttonProps}

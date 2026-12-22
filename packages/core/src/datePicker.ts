@@ -354,16 +354,23 @@ export function getDatePickerModel<TDate>(
 
   if (level === "months") {
     const short = intlFormat(dateUtils, { month: "short" });
+    // with the month as it is shown: see `labels.ts`
+    const shortWithYear = intlFormat(dateUtils, { month: "short", year: "numeric" });
     const months = Array.from({ length: 12 }, (_, idx) => {
       const date = dateUtils.addMonths(page, idx);
       const isSelected = isSameMonth(date, anchor);
-      return cell(date, capitalize(short.format(toMillis(date)), dateUtils.locale), formatMonthYear(dateUtils, date), {
-        isToday: isSameMonth(date, today),
-        isSelected,
-        isFocused: isSameMonth(date, focused),
-        isRangeStart: isSelected,
-        isRangeEnd: isSelected,
-      });
+      return cell(
+        date,
+        capitalize(short.format(toMillis(date)), dateUtils.locale),
+        shortWithYear.format(toMillis(date)),
+        {
+          isToday: isSameMonth(date, today),
+          isSelected,
+          isFocused: isSameMonth(date, focused),
+          isRangeStart: isSelected,
+          isRangeEnd: isSelected,
+        }
+      );
     });
     return {
       level,

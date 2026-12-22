@@ -13,9 +13,9 @@ async function boxOf(locator: Locator) {
 }
 
 const cards = (page: Page, title: string) => page.locator("[data-key]", { hasText: title });
-/** The days' headings or, in the month, their numbers: buttons named by the whole date. */
-const days = (page: Page) => page.getByRole("button", { name: /^\d{1,2} \p{L}+ 2024$/u });
-const day = (page: Page, date: string) => page.getByRole("button", { name: `${date} 2024`, exact: true });
+/** The days' headings or, in the month, their numbers: buttons whose name ends with the whole date. */
+const days = (page: Page) => page.getByRole("button", { name: /(^|, )\d{1,2} \p{L}+ 2024$/u });
+const day = (page: Page, date: string) => page.getByRole("button", { name: new RegExp(`(^|, )${date} 2024$`) });
 const datesOf = async (page: Page) => (await days(page).allTextContents()).map((text) => Number(/\d+/.exec(text)?.[0]));
 
 /** Drags from a point of `from` sideways to the middle of the day `date`, `down` pixels below. */
@@ -139,7 +139,7 @@ export function testDays({ open }: DaysPage) {
 
   test("begins the days at the one picked in the date picker", async ({ page }) => {
     await open(page, { days: 3, hideWeekends: true });
-    await page.getByRole("button", { name: "Choose date" }).click();
+    await page.getByRole("button", { name: /^Choose date/ }).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: /23 May 2024/ })

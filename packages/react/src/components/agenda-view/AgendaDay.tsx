@@ -2,6 +2,7 @@ import {
   AGENDA_START_ATTRIBUTE,
   cx,
   getAgendaNow,
+  getDayLabel,
   type AgendaDay as AgendaDayData,
   type CalendarDate,
 } from "@weekwise/core";
@@ -27,12 +28,11 @@ export default function AgendaDay({ day }: AgendaDayProps) {
   const hasNow = useMinute(isToday) !== null;
   const now = isToday && hasNow ? getAgendaNow(dateUtils, events) : null;
 
+  const word = isToday ? messages.today : dateUtils.weekDayShortName(dateUtils.getWeekDay(date));
   const heading = (
     <>
-      <span className={styles.root__dayNumber}>{dateUtils.getMonthDay(date)}</span>
-      <span className={styles.root__weekday}>
-        {isToday ? messages.today : dateUtils.weekDayShortName(dateUtils.getWeekDay(date))}
-      </span>
+      <span className={styles.root__dayNumber}>{dateUtils.getMonthDay(date)}</span>{" "}
+      <span className={styles.root__weekday}>{word}</span>
     </>
   );
 
@@ -48,7 +48,7 @@ export default function AgendaDay({ day }: AgendaDayProps) {
           <button
             type="button"
             className={cx(styles.root__dateLabel, styles.root__dateButton)}
-            aria-label={dateUtils.format(date, "dateLong")}
+            aria-label={getDayLabel(dateUtils, date, [word])}
             onClick={() => openDay(date)}
           >
             {heading}

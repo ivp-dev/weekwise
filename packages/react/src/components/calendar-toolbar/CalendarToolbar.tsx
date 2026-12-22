@@ -36,7 +36,7 @@ export default function CalendarToolbar({
 
   const viewTabProps = (tab: CalendarView): ButtonHTMLAttributes<HTMLButtonElement> => ({
     type: "button",
-    ["aria-selected"]: view === tab,
+    "aria-pressed": view === tab,
     onClick: () => changeView(tab),
     className: cx(styles.root__viewTab, { [styles.root__viewTab_isActive]: view === tab }),
     children: getName(tab),
@@ -66,7 +66,7 @@ export default function CalendarToolbar({
       {/* a single view needs no switch */}
       {views.length > 1 && (
         <>
-          <div ref={tabsRef} className={styles.root__viewList}>
+          <div ref={tabsRef} className={styles.root__viewList} role="group" aria-label={messages.chooseView}>
             {views.map((tab) => (
               <button key={tab} {...viewTabProps(tab)} />
             ))}

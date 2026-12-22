@@ -2,6 +2,7 @@ import {
   EVENT_SLOT_ATTRIBUTE,
   getTimelineSlot,
   arrangeEventsByDay,
+  getDayLabel,
   getDayTarget,
   getRangePreview,
   buildTimeRows,
@@ -151,12 +152,15 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   /** The heading of a day; over its resources, it stays in sight while they scroll. */
   const renderDayHeading = (idx: number, place?: { column: number; span: number }) => {
     const day = days[idx];
+    const weekDay = dateUtils.weekDayShortName(dateUtils.getWeekDay(day));
     const content = [
       h("span", { class: "ww-dayweek__day-number" }, dateUtils.getMonthDay(day)),
+      " ",
       h(
         "span",
         { class: "ww-dayweek__day-label" },
-        h("span", { class: "ww-dayweek__day-name" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day))),
+        h("span", { class: "ww-dayweek__day-name" }, weekDay),
+        " ",
         idx === todayIndex && h("span", { class: "ww-dayweek__day-today" }, ctx.messages.today)
       ),
     ];
@@ -169,7 +173,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         ...(place && { style: { "grid-column": `${place.column + 2} / span ${place.span}` } }),
         ...(dayTarget && {
           type: "button",
-          "aria-label": dateUtils.format(day, "dateLong"),
+          "aria-label": getDayLabel(dateUtils, day, [weekDay, idx === todayIndex && ctx.messages.today]),
           "aria-current": idx === todayIndex ? "date" : undefined,
           onclick: () => ctx.openView(dayTarget, day),
         }),
@@ -311,7 +315,17 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     todayIndex >= 0 && nowLine
   );
 
-  const body = h("div", { class: "ww-dayweek__body", "data-ww-scroll": true }, viewport);
+  const hasEvents = groups.some(({ events }) => events.length > 0);
+  const body = h(
+    "div",
+    {
+      class: "ww-dayweek__body",
+      "data-ww-scroll": true,
+      // without events in it to go to, the keys scroll the timeline itself
+      ...(ctx.scrollable && !hasEvents && { tabindex: 0 }),
+    },
+    viewport
+  );
   const hiddenEvents = ctx.scrollable
     ? renderHiddenEvents(
         ctx,
@@ -581,6 +595,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       onStart: () => {
         parts.forEach((part) => part.classList.add("ww-event--hidden"));
         root.classList.add("ww-dayweek--resizing");
+        setDragCursor("ns-resize");
       },
       onMove: (e) => {
         const next = resizeEventRange(
@@ -593,7 +608,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         // Where the edge cannot go, the last valid range stays.
         if (next) range = next;
         ghosts.draw(range, event.resources);
-        setDragCursor(next ? null : "not-allowed");
+        setDragCursor(next ? "ns-resize" : "not-allowed");
         previewRange(e.clientX, e.clientY, range);
         autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
       },
@@ -880,13 +895,17 @@ function renderHiddenEvents(ctx: ViewContext, scroller: HTMLElement, columns: Me
   const button = (events: MeasuredEventData[], direction: "above" | "below") => {
     const [nearest] = events;
     if (!nearest) return null;
+    const count = direction === "above" ? ctx.messages.earlier(events.length) : ctx.messages.later(events.length);
+    // a narrow column has room for a count only
+    const time =
+      events.length === 1 && ctx.size !== "narrow" ? formatNowOffset(ctx.dateUtils, nearest.start, ctx.bounds) : null;
     return h(
       "button",
       {
         type: "button",
         class: "ww-hidden-events",
         "data-direction": direction,
-        "aria-label": direction === "above" ? ctx.messages.earlier(events.length) : ctx.messages.later(events.length),
+        "aria-label": time ? `${count}, ${time}` : count,
         onclick: () =>
           scroller.scrollTo({
             top: getRevealScrollTop(nearest, pxPerMinute, scroller.scrollTop, scroller.clientHeight),
@@ -894,10 +913,7 @@ function renderHiddenEvents(ctx: ViewContext, scroller: HTMLElement, columns: Me
           }),
       },
       chevron("ww-icon ww-hidden-events__icon"),
-      // a narrow column has room for a count only
-      events.length === 1 && ctx.size !== "narrow"
-        ? formatNowOffset(ctx.dateUtils, nearest.start, ctx.bounds)
-        : events.length
+      time ?? events.length
     );
   };
 

@@ -1493,8 +1493,9 @@
   }
 
   :is(.ww-event, .ww-allday__event, .ww-month__event, .ww-agenda__event):is([data-focused], :focus-visible)::after,
+  .ww-event:is(.ww-event--resizing, .ww-event--ghost)::after,
   .ww-allday__event--resizing::after,
-  .ww-month__event--resizing:not(.ww-month__event--blocked)::after,
+  .ww-month__event--resizing::after,
   .ww-month__event--dragging::after {
     content: "";
     position: absolute;
@@ -1668,9 +1669,6 @@
   .ww-event--resizing,
   .ww-event--ghost {
     z-index: 3;
-    outline: 1.5px dashed var(--ww-accent, light-dark(#4f46e5, #818cf8));
-    /* inside the card: at the top or bottom of the timeline nothing hides it */
-    outline-offset: -1.5px;
   }
 
   .ww-event--ghost {
@@ -1684,9 +1682,13 @@
   .ww-event--blocked,
   .ww-month__event--blocked {
     filter: grayscale(1);
-    outline: 1.5px dashed var(--ww-now, light-dark(#d93d42, #f0575c));
-    /* inside the card: at the top or bottom of the timeline nothing hides it */
-    outline-offset: -1.5px;
+  }
+
+  .ww-event.ww-event--blocked::after,
+  .ww-month__event--blocked::after {
+    box-shadow:
+      inset 0 0 0 2px var(--ww-now, light-dark(#d93d42, #f0575c)),
+      inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
   }
 
   .ww-cursor-grabbing,
@@ -1697,6 +1699,11 @@
   .ww-cursor-ew-resize,
   .ww-cursor-ew-resize * {
     cursor: ew-resize !important;
+  }
+
+  .ww-cursor-ns-resize,
+  .ww-cursor-ns-resize * {
+    cursor: ns-resize !important;
   }
 
   .ww-cursor-not-allowed,
@@ -1825,20 +1832,6 @@
     background-size: 8px 8px;
   }
 
-  .ww-month__day--over {
-    background-color: var(--ww-accent-soft, light-dark(#eef0ff, #27284a));
-  }
-
-  /* the drop target's frame: above the bars, which would cover a border of the cell */
-  .ww-month__day--over::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    box-shadow: inset 0 0 0 2px var(--ww-accent, light-dark(#4f46e5, #818cf8));
-  }
-
   .ww-month__day-number {
     flex-shrink: 0;
     align-self: flex-start;
@@ -1896,7 +1889,13 @@
     outline: none;
   }
 
-  /* the ring is a rounded one inside the cell, whose own corners are square */
+  /* a drag is over the day: it lands there */
+  .ww-month__day.ww-month__day--over {
+    background-color: var(--ww-surface, light-dark(#f4f4f2, #0f0f11));
+  }
+
+  /* the ring is a rounded one inside the cell, whose own corners are square; above the bars */
+  .ww-month__day--over::after,
   .ww-month__day[role="button"]:focus-visible::after {
     content: "";
     position: absolute;
@@ -2270,7 +2269,9 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* positioned: a card of your own too is over the line of the current time and the background of the time */
   .ww-agenda__content {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

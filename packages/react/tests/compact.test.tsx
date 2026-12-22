@@ -115,9 +115,9 @@ describe("hidden events", () => {
     const scrollTo = vi.fn();
     if (scroller) scroller.scrollTo = scrollTo;
 
-    const above = screen.getByRole("button", { name: "Earlier events: 1" });
+    const above = screen.getByRole("button", { name: /^Earlier events: 1, / });
     expect(above).toHaveTextContent("09:00");
-    expect(screen.getByRole("button", { name: "Later events: 1" })).toHaveTextContent("18:00");
+    expect(screen.getByRole("button", { name: "Later events: 1, 18:00" })).toHaveTextContent("18:00");
 
     act(() => above.click());
     expect(scrollTo).toHaveBeenCalledWith({ top: 9 * 60 - 8, behavior: "smooth" });

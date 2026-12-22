@@ -20,13 +20,13 @@ test("switches between day, week and month views", async ({ page }) => {
   await openStory(page, "calendar--empty-week");
 
   await page.getByRole("button", { name: "Day", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Month", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Week", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("renders events in the week view", async ({ page }) => {
@@ -40,7 +40,7 @@ test("renders events in the week view", async ({ page }) => {
 test("navigates to the next week via the forward button", async ({ page }) => {
   await openStory(page, "calendar--empty-week");
 
-  const heading = page.getByRole("button", { name: "Choose date" });
+  const heading = page.getByRole("button", { name: /^Choose date/ });
   const before = await heading.textContent();
 
   await page.getByRole("button", { name: "Next" }).click();
@@ -51,7 +51,7 @@ test("navigates to the next week via the forward button", async ({ page }) => {
 test("opens the date navigator and picks a day", async ({ page }) => {
   await openStory(page, "calendar--week");
 
-  await page.getByRole("button", { name: "Choose date" }).click();
+  await page.getByRole("button", { name: /^Choose date/ }).click();
 
   const dialog = page.getByRole("dialog", { name: "Choose date" });
   await expect(dialog).toBeVisible();
@@ -67,7 +67,7 @@ test("opens the date navigator and picks a day", async ({ page }) => {
 test("zooms the date picker out to the months and years and back in", async ({ page }) => {
   await openStory(page, "calendar--week");
 
-  await page.getByRole("button", { name: "Choose date" }).click();
+  await page.getByRole("button", { name: /^Choose date/ }).click();
   const dialog = page.getByRole("dialog", { name: "Choose date" });
 
   await dialog.getByRole("button", { name: "May 2024, Choose month" }).click();
@@ -75,7 +75,7 @@ test("zooms the date picker out to the months and years and back in", async ({ p
   await expect(dialog.getByText("2016 – 2027")).toBeVisible();
 
   await dialog.getByRole("button", { name: "2025", exact: true }).click();
-  await dialog.getByRole("button", { name: "February 2025" }).click();
+  await dialog.getByRole("button", { name: "Feb 2025" }).click();
   await expect(dialog.getByText("February 2025")).toBeVisible();
 
   // Escape goes back towards the view's level, then closes

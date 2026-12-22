@@ -181,7 +181,7 @@ for (const view of ["Week", "Month"]) {
     test(`dims the other events while ${allDay ? "an all-day" : "a timed"} one is moved: ${view}`, async ({ page }) => {
       await openAllDay(page);
       await page
-        .getByRole("tab", { name: view })
+        .getByRole("button", { name: view })
         .or(page.getByRole("button", { name: view, exact: true }))
         .first()
         .click();

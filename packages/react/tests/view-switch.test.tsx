@@ -21,7 +21,7 @@ it("keeps today in view when switching week → month → week across months", (
 
   act(() => screen.getByRole("button", { name: "Month" }).click());
   expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2026, 11, 1), "month");
-  expect(screen.getByRole("button", { name: "Choose date" }).textContent).toContain("December 2026");
+  expect(screen.getByRole("button", { name: /^Choose date/ }).textContent).toContain("December 2026");
 
   act(() => screen.getByRole("button", { name: "Week" }).click());
   expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2026, 10, 30), "week");
@@ -82,7 +82,7 @@ describe("the selected day", () => {
 
     tab("Month");
     act(() => screen.getByRole("button", { name: dateLong(new Date(2026, 11, 22)) }).click());
-    expect(screen.getByRole("button", { name: "Day" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Day" })).toHaveAttribute("aria-pressed", "true");
     expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2026, 11, 22), "day");
   });
 
@@ -90,8 +90,8 @@ describe("the selected day", () => {
     const onChangeViewValue = renderAll();
 
     tab("Week");
-    act(() => screen.getByRole("button", { name: dateLong(new Date(2026, 11, 5)) }).click());
-    expect(screen.getByRole("button", { name: "Day" })).toHaveAttribute("aria-selected", "true");
+    act(() => screen.getByRole("button", { name: `5 Sat, ${dateLong(new Date(2026, 11, 5))}` }).click());
+    expect(screen.getByRole("button", { name: "Day" })).toHaveAttribute("aria-pressed", "true");
     expect(onChangeViewValue).toHaveBeenLastCalledWith(new Date(2026, 11, 5), "day");
   });
 });

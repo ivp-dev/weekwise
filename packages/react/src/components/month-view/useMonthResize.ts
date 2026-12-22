@@ -12,7 +12,7 @@ import {
   type PinnedLanes,
 } from "@weekwise/core";
 
-import { useEventCallback, useItemsLayout, useStateRef } from "../../hooks";
+import { useDocumentCursor, useEventCallback, useItemsLayout, useStateRef } from "../../hooks";
 import type { MonthPlacement } from "./useMonthPlacement";
 
 export type MonthResizeEdge = "start" | "end";
@@ -98,6 +98,9 @@ export default function useMonthResize<TValue>(params: UseMonthResizeParams<TVal
     const [date] = getEventTimeFrameFromInfo(dateUtils, session.result.date, session.result.info);
     return new Map(eventMap).set(session.key, { ...event, date, duration: session.result.info.duration });
   }, [dateUtils, eventMap, session]);
+
+  // on the whole page: the pointer leaves the edge, which goes by days
+  useDocumentCursor(session ? "ew-resize" : null);
 
   return {
     /** Key of the event being resized, if any. */

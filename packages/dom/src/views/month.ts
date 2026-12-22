@@ -349,7 +349,6 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     let result: ReturnType<typeof resizeEventDays<CalendarDate>> = null;
 
     const cleanup = () => {
-      document.documentElement.classList.remove("ww-cursor-ew-resize");
       setDragCursor(null);
       autoScroll.stop();
       release();
@@ -362,7 +361,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         const grabbed = weeks.findIndex((week) => week.contains(element));
         const lanes = drawnLanes.map((week) => week.get(key));
         ctx.pinLanes({ key, lane: lanes[grabbed] ?? 0, weeks: lanes });
-        document.documentElement.classList.add("ww-cursor-ew-resize");
+        setDragCursor("ew-resize");
       },
       onMove: (e) => {
         autoScroll.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [root] });
@@ -371,7 +370,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         if (!target) return;
         const next = canStartOn(target) ? resizeEventDays(dateUtils, event, edge, target) : null;
         const blocked = !canStartOn(target) || (next !== null && !fits(next.date, next.info, event));
-        setDragCursor(blocked ? "not-allowed" : null);
+        setDragCursor(blocked ? "not-allowed" : "ew-resize");
         // where it cannot go, the event keeps the last range it could have
         if (blocked) return;
         result = next;

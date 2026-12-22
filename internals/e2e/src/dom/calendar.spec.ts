@@ -27,7 +27,7 @@ test("renders the week view with toolbar controls and events", async ({ page }) 
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
   for (const name of ["Day", "Week", "Month"]) {
-    await expect(page.getByRole("tab", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
   await expect(page.locator(".ww-dayweek__day-header")).toHaveCount(7);
   await expect(page.locator(".ww-event", { hasText: "Standup" })).toBeVisible();
@@ -35,17 +35,17 @@ test("renders the week view with toolbar controls and events", async ({ page }) 
 
 test("switches between day, week and month views", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tab", { name: "Day" }).click();
+  await page.getByRole("button", { name: "Day", exact: true }).click();
   await expect(page.locator(".ww-dayweek__day-header")).toHaveCount(1);
-  await page.getByRole("tab", { name: "Month" }).click();
+  await page.getByRole("button", { name: "Month" }).click();
   await expect(page.locator(".ww-month__day")).toHaveCount(42);
-  await expect(page.getByRole("tab", { name: "Month" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
   expect((await log(page)).filter((e) => e.type === "view").map((e) => e.view)).toEqual(["day", "month"]);
 });
 
 test("navigates with the toolbar and the date picker", async ({ page }) => {
   await page.goto("/?view=month");
-  const toggle = page.getByRole("button", { name: "Choose date" });
+  const toggle = page.getByRole("button", { name: /^Choose date/ });
   const before = await toggle.textContent();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(toggle).not.toHaveText(before!);
@@ -221,6 +221,6 @@ test("shows the year and opens a clicked day in the day view", async ({ page }) 
   await today.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("tab", { name: "Day", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".ww-event", { hasText: "Design review" })).toBeVisible();
 });

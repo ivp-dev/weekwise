@@ -807,11 +807,6 @@
   right: 0;
 }
 
-.root__allDay_isResizing,
-.root__allDay_isResizing * {
-  cursor: ew-resize !important;
-}
-
 /* a new all-day event drawn along the row */
 .root__allDayDraft {
   grid-row: 1;

@@ -43,15 +43,14 @@ export function renderToolbar(ctx: ViewContext, dateNavigator?: readonly Node[])
     ctx.views.length > 1 &&
       h(
         "div",
-        { class: "ww-toolbar__views", role: "tablist" },
+        { class: "ww-toolbar__views", role: "group", "aria-label": ctx.messages.chooseView },
         ctx.views.map((view) =>
           h(
             "button",
             {
               type: "button",
-              role: "tab",
               class: view === ctx.view ? "ww-toolbar__view ww-toolbar__view--active" : "ww-toolbar__view",
-              "aria-selected": String(view === ctx.view),
+              "aria-pressed": String(view === ctx.view),
               onclick: () => ctx.setView(view),
             },
             nameOf(ctx, view)
@@ -266,12 +265,13 @@ export function renderDateNavigator(ctx: ViewContext): HTMLElement {
     onClose: () => close(true),
   });
 
+  const heading = getViewHeading(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek, ctx.shownDays);
   const toggle = h(
     "button",
     {
       type: "button",
       class: "ww-navigator__toggle",
-      "aria-label": messages.chooseDate,
+      "aria-label": `${messages.chooseDate}: ${heading}`,
       "aria-expanded": "false",
       "aria-haspopup": "dialog",
       onclick: () => (popover ? close(false) : open()),
@@ -286,11 +286,7 @@ export function renderDateNavigator(ctx: ViewContext): HTMLElement {
         }
       },
     },
-    h(
-      "span",
-      { class: "ww-navigator__label" },
-      getViewHeading(dateUtils, ctx.view, ctx.viewValue, ctx.startWeek, ctx.shownDays)
-    ),
+    h("span", { class: "ww-navigator__label" }, heading),
     chevron("ww-icon ww-navigator__icon")
   );
 

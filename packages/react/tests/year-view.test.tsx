@@ -48,7 +48,7 @@ describe("YearView", () => {
   it("shows the twelve months of the year, a dot on each day with events", () => {
     const { container } = renderYear({ week: weekView(), year: yearView() });
 
-    expect(screen.getByRole("button", { name: "Year" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Year" })).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelectorAll("section")).toHaveLength(12);
     expect(screen.getByRole("region", { name: "January" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "December" })).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe("YearView", () => {
     act(() => day(new Date(2024, 4, 15)).click());
 
     expect(onChangeView).toHaveBeenLastCalledWith("week");
-    expect(screen.getByRole("button", { name: "Week" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(/13\s*–\s*19 May 2024/)).toBeInTheDocument();
   });
 
@@ -77,7 +77,7 @@ describe("YearView", () => {
 
     act(() => screen.getByRole("button", { name: "March" }).click());
 
-    expect(screen.getByRole("button", { name: "Month" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("March 2024")).toBeInTheDocument();
   });
 
@@ -93,7 +93,7 @@ describe("YearView", () => {
 
     expect(onDayClick).toHaveBeenCalledWith(new Date(2024, 4, 15));
     // the calendar stays on the year
-    expect(screen.getByRole("button", { name: "Year" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Year" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("keeps one day in the tab order and moves between days with the arrow keys", () => {
@@ -123,7 +123,7 @@ describe("YearView", () => {
         views={{ year: { onDayClick } }}
       />
     );
-    expect(screen.getByRole("button", { name: "Year" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Year" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(day(new Date(2024, 4, 15)));
     expect(onDayClick).toHaveBeenCalledWith(new Date(2024, 4, 15));
   });
