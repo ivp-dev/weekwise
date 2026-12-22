@@ -2,7 +2,14 @@ import { useEffect, useRef } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 
 import { useDragAndDrop } from "@weekwise/dnd/react";
-import { cx, EVENT_SLOT_ATTRIBUTE, getAllDaySlot, type CalendarDate, type MonthBar } from "@weekwise/core";
+import {
+  cx,
+  EVENT_SLOT_ATTRIBUTE,
+  getAllDaySlot,
+  getResourceAttribute,
+  type CalendarDate,
+  type MonthBar,
+} from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekViewContext } from "../../contexts/DayWeekViewContext";
@@ -24,8 +31,6 @@ export type AllDayDragItem = DayWeekDragItem & {
 
 export type AllDayEventProps = {
   bar: MonthBar<unknown, CalendarDate>;
-  /** The days of the row. */
-  days: CalendarDate[];
   /** Stretching the event by its edges, run by the row. */
   resize: MonthResizeActions;
   /** Some event is being resized: no bar is draggable meanwhile. */
@@ -46,8 +51,10 @@ export type AllDayEventProps = {
  * into other days, or onto the timeline, where it becomes an hour from the row it is dropped on.
  */
 export default function AllDayEvent(props: AllDayEventProps) {
-  const { bar, days, resize, isAnyResizing, isResizing, isDimmed, isPreview = false, className, children } = props;
-  const shortcuts = useEventShortcuts(bar.key);
+  const { bar, resize, isAnyResizing, isResizing, isDimmed, isPreview = false, className, children } = props;
+  const { columns } = useCalendarContext();
+  const resource = columns[bar.column]?.resource;
+  const shortcuts = useEventShortcuts(bar.key, resource);
 
   const { disabled, timeStep, preventOutBoundsChanges, eventDragItems, focusedEventKey } = useCalendarContext();
   const { viewportRef, pxPerMinute, getTimeFrame } = useDayWeekViewContext();
@@ -120,7 +127,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
   }, [syncTransform, transform]);
 
   const getDragItems = useEventCallback(() => {
-    const day = grabbedDayRef.current ?? days[bar.column] ?? bar.date;
+    const day = grabbedDayRef.current ?? columns[bar.column]?.date ?? bar.date;
     const item: AllDayDragItem = {
       key: bar.key,
       value: bar.value,
@@ -131,6 +138,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
       isEnd: bar.isEnd,
       date: dateUtils.toMillis(bar.date),
       day: dateUtils.toMillis(day),
+      resource,
     };
     return eventDragItems(bar.key, JSON.stringify(item));
   });
@@ -162,7 +170,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     const offset = Math.floor(((e.clientX - rect.left) / rect.width) * bar.span);
-    grabbedDayRef.current = days[bar.column + Math.min(Math.max(offset, 0), bar.span - 1)] ?? null;
+    grabbedDayRef.current = columns[bar.column + Math.min(Math.max(offset, 0), bar.span - 1)]?.date ?? null;
   };
 
   const resizeListeners = (edge: MonthResizeEdge) => ({
@@ -194,6 +202,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
       })}
       style={{ gridColumn: `${bar.column + 2} / span ${bar.span}`, gridRow: bar.lane + 1 }}
       data-key={String(bar.key)}
+      data-resource={getResourceAttribute(resource)}
       data-focused={focusedEventKey === String(bar.key) ? "" : undefined}
       data-continues-before={bar.isStart ? undefined : ""}
       data-continues-after={bar.isEnd ? undefined : ""}

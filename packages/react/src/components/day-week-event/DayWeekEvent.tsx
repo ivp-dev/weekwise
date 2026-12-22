@@ -4,7 +4,15 @@ import type { HTMLAttributes } from "react";
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useEventCallback, useMove } from "../../hooks";
 import type { MoveEndEvent } from "../../hooks/useMove.types";
-import { cx, EVENT_SLOT_ATTRIBUTE, getTimelineSlot, mergeCallbacks, omit, toDayMinutes } from "@weekwise/core";
+import {
+  cx,
+  EVENT_SLOT_ATTRIBUTE,
+  getResourceAttribute,
+  getTimelineSlot,
+  mergeCallbacks,
+  omit,
+  toDayMinutes,
+} from "@weekwise/core";
 
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useDayWeekDrawerContext } from "../../contexts/DayWeekDrawerContext";
@@ -27,16 +35,17 @@ import styles from "./DayWeekEvent.module.css";
 
 export type DayWeekEventProps = HTMLAttributes<HTMLDivElement> & {
   eventData: MeasuredEventData;
-  /** Index of the day the card is on. */
-  dayIndex: number;
+  /** Index of the column the card is in. */
+  column: number;
 };
 
 export type DayWeekEventTransformContext = "bottom" | "top" | "overlay";
 
 export default function DayWeekEvent(props: DayWeekEventProps) {
-  const { eventData, dayIndex, children, ...rootProps } = props;
+  const { eventData, column, children, ...rootProps } = props;
 
-  const { eventMap, eventDragItems, focusedEventKey, ...options } = useCalendarContext();
+  const { eventMap, eventDragItems, focusedEventKey, columns, ...options } = useCalendarContext();
+  const resource = columns[column]?.resource;
   const dateUtils = useCalendarDateUtils();
   const { timeStep, disabled, hideMinMaxTime, hourMin, hourMax } = options;
   // the timeline starts at `hourMin` when the hours outside the time frame are hidden
@@ -50,7 +59,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
   const { drawerRef } = useDayWeekDrawerContext();
   // The whole event's start: a part shown today may belong to an event from yesterday.
   const canResize = useCanResizeEvent(eventMap.get(eventData.key) ?? eventData) && !disabled;
-  const shortcuts = useEventShortcuts(eventData.key);
+  const shortcuts = useEventShortcuts(eventData.key, resource);
 
   const { attributes, isDragging, overElement, overData, register, setOverlayTransform } = useDragAndDrop(
     ({ registerDragSource, draggable, droppable, setTransform, isActive }) => {
@@ -190,7 +199,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
       return undefined;
     }
 
-    const item: DayWeekDragItem = { ...omit(eventData, "rect"), date: dateUtils.toMillis(eventData.date) };
+    const item: DayWeekDragItem = { ...omit(eventData, "rect"), date: dateUtils.toMillis(eventData.date), resource };
     const payload = JSON.stringify(item);
 
     return register(rootRef.current, {
@@ -216,7 +225,19 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         return ["move"];
       },
     });
-  }, [actions, dateUtils, disabled, drawerRef, eventData, eventDragItems, eventMap, offset, pxPerMinute, register]);
+  }, [
+    actions,
+    dateUtils,
+    disabled,
+    drawerRef,
+    eventData,
+    eventDragItems,
+    eventMap,
+    offset,
+    pxPerMinute,
+    register,
+    resource,
+  ]);
 
   const rootClassName = cx(rootProps.className, styles.root, {
     [styles.root_isDragging]: isDragginOverlay || isDraggedEvent,
@@ -246,6 +267,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         onPointerDown={handlePointerDown}
         onDoubleClick={shortcuts.onDoubleClick}
         data-key={String(eventData.key)}
+        data-resource={getResourceAttribute(resource)}
         data-focused={focusedEventKey === String(eventData.key) ? "" : undefined}
         data-continues-before={eventData.isStart ? undefined : ""}
         data-continues-after={eventData.isEnd ? undefined : ""}
@@ -258,7 +280,7 @@ export default function DayWeekEvent(props: DayWeekEventProps) {
         <div
           role="button"
           tabIndex={0}
-          {...{ [EVENT_SLOT_ATTRIBUTE]: getTimelineSlot(dayIndex, eventData.start) }}
+          {...{ [EVENT_SLOT_ATTRIBUTE]: getTimelineSlot(column, eventData.start) }}
           className={styles.root__container}
           onKeyDown={shortcuts.onKeyDown}
         >

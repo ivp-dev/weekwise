@@ -1,0 +1,114 @@
+---
+title: Resources
+description: A column for each person, room or machine in the day and week views, with events moved between them.
+sidebar:
+  order: 7
+---
+
+import Example from "../../../components/Example.astro";
+import Demo from "../../../components/Demo.astro";
+
+A resource is what an event belongs to: a doctor, a room, a machine. The day view can show a
+column for each, side by side, and the week view can split its days between them. Dragging an event
+into another column gives it to that resource.
+
+<Example hint="Drag an event into another column; switch to the week to change the order of the columns">
+  <Demo name="resources" />
+</Example>
+
+## Turning them on
+
+`resources` lists them in the order of their columns, `eventResourceResolver(item)` tells which one
+an event belongs to, and the views that split into columns say so in their options:
+
+```tsx
+const RESOURCES = [
+  { id: "anna", title: "Anna" },
+  { id: "boris", title: "Boris" },
+  { id: "room-2", title: "Room 2" },
+];
+
+<Calendar
+  {...props}
+  resources={RESOURCES}
+  eventResourceResolver={(event) => event.resourceId}
+  views={{ day: { resources: true }, week: { resources: "byDay" } }}
+/>
+```
+
+In React keep the list outside the component, or in `useMemo`: a new array on each render makes the
+calendar work its columns out again.
+
+In the DOM package the options are the same:
+
+```ts
+createCalendar(element, {
+  ...options,
+  resources: RESOURCES,
+  eventResourceResolver: (event) => event.resourceId,
+  views: { day: { resources: true }, week: { resources: "byDay" } },
+});
+```
+
+| View option | Columns |
+| --- | --- |
+| `day: { resources: true }` | one for each resource |
+| `week: { resources: "byDay" }` | the days, each split between the resources: to compare them on a day |
+| `week: { resources: "byResource" }` | the resources, each with its whole week: to see the week of one |
+
+A view without the option keeps a column a day, with the events of every resource. The month and
+year views always show every event.
+
+## Events of several resources
+
+An event may take a person and a room at once. Return a list of ids, and it has a card in the column
+of each:
+
+```tsx
+eventResourceResolver={(event) => event.resourceIds} // ["anna", "room-2"]
+```
+
+It is one event still: moved or resized in one column, it changes in all of them. Dragged from one
+column into another, it changes only that resource and keeps the others.
+
+An event that belongs to nothing on the list goes to a last column, "No resource", which is there
+only while there are such events. Its name is the `noResource` key of `messages`: see
+[Localization](/guides/localization/).
+
+## Saving changes
+
+With `resources` the callbacks say what the event belongs to, always as a list. It is the whole new
+list, whether it changed or not, so you can store it as it is:
+
+```tsx
+<Calendar
+  {...props}
+  onEventChange={(event, start, end, { resources = [] }) => save({ ...event, start, end, resourceIds: resources })}
+  onEventCreate={(start, end, { resources = [] }) => create({ title: "New event", start, end, resourceIds: resources })}
+  onExternalDrop={({ start, end, resources = [], items }) => {/* … */}}
+/>
+```
+
+If an event has only one, take the first: `resourceId: resources[0]`. The list is empty for an event
+of the "No resource" column, and for one created where there are no columns, as in the month view.
+
+To refuse a change, e.g. a room that is taken, leave `items` as they are: the event goes back.
+
+## By the keyboard
+
+In the day view <kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd> moves the focused event to the next
+resource it is not in yet. In the week view the same keys move it by a day, and it keeps its
+resources. See [Interactions](/guides/interactions/#by-the-keyboard).
+
+## Many columns
+
+A column gets no narrower than `--ww-resource-column-width` (`120px`, `96px` in a compact calendar).
+When they do not fit, the timeline scrolls sideways, and the hours stay in sight:
+
+```css
+.my-calendar {
+  --ww-resource-column-width: 160px;
+}
+```
+
+Each card has the id of its column's resource in `data-resource`, empty in the "No resource" column.

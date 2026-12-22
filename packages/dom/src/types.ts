@@ -1,5 +1,6 @@
 import type {
   CalendarMessages,
+  CalendarResource,
   CalendarView,
   DateAdapter,
   EventKey,
@@ -8,7 +9,9 @@ import type {
   Recurrence,
   MonthViewOptions as CoreMonthViewOptions,
   YearViewOptions as CoreYearViewOptions,
-  DayWeekViewOptions,
+  DayViewOptions,
+  ResourceKey,
+  WeekViewOptions,
   ViewsOption,
   WeekDay,
   WeekwiseEventDragData,
@@ -45,8 +48,14 @@ export type EventPart<TDate = Date> = {
  * time of day. An all-day event's `start` and `end` are midnights. `occurrence` is set when the
  * user changed one occurrence of a recurring event (see `eventRecurrenceResolver`): the item is
  * the series, and what changes, this occurrence, the following ones or all, is yours to decide.
+ * `resources`, in a calendar with `resources`, is everything the event belongs to now, whether that
+ * changed or not: moved from one column to another, it has the one in place of the other.
  */
-export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: EventOccurrence<TDate> };
+export type EventChangeKind<TDate = Date> = {
+  allDay: boolean;
+  occurrence?: EventOccurrence<TDate>;
+  resources?: ResourceKey[];
+};
 
 /**
  * Something dropped on the calendar from elsewhere: where it landed, and its data. On the
@@ -55,9 +64,16 @@ export type EventChangeKind<TDate = Date> = { allDay: boolean; occurrence?: Even
  * move would: on the timeline it keeps its length and the point it was grabbed at stays under the
  * pointer, one across midnight reaching into the days after (refused where a time frame leaves
  * out the hours it passes); in the row it keeps its days, and on a day of the month its time of
- * day too. Read `items` with `getText(type)` (or `getFile()` for a file).
+ * day too. `resources`, in a calendar with `resources`, is what the column it landed in is of.
+ * Read `items` with `getText(type)` (or `getFile()` for a file).
  */
-export type ExternalDrop<TDate = Date> = { start: TDate; end: TDate; allDay: boolean; items: DropItem[] };
+export type ExternalDrop<TDate = Date> = {
+  start: TDate;
+  end: TDate;
+  allDay: boolean;
+  resources?: ResourceKey[];
+  items: DropItem[];
+};
 
 /**
  * A drag from elsewhere over the calendar, for `renderExternalDrop`: its types, and the event of
@@ -85,8 +101,8 @@ export interface ViewDefinition<TName extends CalendarView, TOptions> {
   readonly render: (ctx: ViewContext) => HTMLElement;
 }
 
-export type DayViewDefinition = ViewDefinition<"day", DayWeekViewOptions>;
-export type WeekViewDefinition = ViewDefinition<"week", DayWeekViewOptions>;
+export type DayViewDefinition = ViewDefinition<"day", DayViewOptions>;
+export type WeekViewDefinition = ViewDefinition<"week", WeekViewOptions>;
 export type MonthViewDefinition<TValue, TDate = Date> = ViewDefinition<"month", MonthViewOptions<TValue, TDate>>;
 export type YearViewDefinition<TValue, TDate = Date> = ViewDefinition<"year", YearViewOptions<TValue, TDate>>;
 
@@ -170,6 +186,13 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * event of its own, and the callbacks get the occurrence the user acted on.
    */
   eventRecurrenceResolver?: (item: TValue) => Recurrence<TDate> | string | null | undefined;
+  /**
+   * What events belong to: people, rooms, machines. The day and week views show a column for each
+   * with their `resources` option, e.g. `views: { day: { resources: true }, week: { resources: "byDay" } }`.
+   */
+  resources?: readonly CalendarResource[];
+  /** What an item belongs to: the id of one of `resources`, or of several. */
+  eventResourceResolver?: (item: TValue) => ResourceKey | readonly ResourceKey[] | null | undefined;
   /**
    * Renders an event's card, or a part's of it (see {@link EventPart}): an element is the whole
    * card, with a look of its own, or the calendar's with the class `ww-event-card`; text is shown in

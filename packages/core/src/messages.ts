@@ -35,6 +35,8 @@ export interface CalendarMessages {
   later: (count: number) => string;
   /** Label of the row of all-day events above the timeline. */
   allDay: string;
+  /** Heading of the column of events that belong to none of the calendar's resources. */
+  noResource: string;
 }
 
 /**
@@ -59,6 +61,7 @@ export type CalendarLabels = Pick<
   | "earlier"
   | "later"
   | "allDay"
+  | "noResource"
 >;
 
 /** Every string in English: the fallback for whatever a locale lacks. */
@@ -84,6 +87,7 @@ const english: CalendarMessages = {
   earlier: (count) => `Earlier events: ${count}`,
   later: (count) => `Later events: ${count}`,
   allDay: "All day",
+  noResource: "No resource",
 };
 
 /**
@@ -109,6 +113,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `События выше: ${count}`,
     later: (count) => `События ниже: ${count}`,
     allDay: "Весь день",
+    noResource: "Без ресурса",
   },
   de: {
     previous: "Zurück",
@@ -127,6 +132,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Frühere Termine: ${count}`,
     later: (count) => `Spätere Termine: ${count}`,
     allDay: "Ganztägig",
+    noResource: "Ohne Ressource",
   },
   fr: {
     previous: "Précédent",
@@ -145,6 +151,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Événements plus tôt: ${count}`,
     later: (count) => `Événements plus tard: ${count}`,
     allDay: "Toute la journée",
+    noResource: "Sans ressource",
   },
   es: {
     previous: "Anterior",
@@ -163,6 +170,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eventos anteriores: ${count}`,
     later: (count) => `Eventos posteriores: ${count}`,
     allDay: "Todo el día",
+    noResource: "Sin recurso",
   },
   it: {
     previous: "Precedente",
@@ -181,6 +189,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eventi precedenti: ${count}`,
     later: (count) => `Eventi successivi: ${count}`,
     allDay: "Tutto il giorno",
+    noResource: "Senza risorsa",
   },
   nl: {
     previous: "Vorige",
@@ -199,6 +208,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eerdere afspraken: ${count}`,
     later: (count) => `Latere afspraken: ${count}`,
     allDay: "Hele dag",
+    noResource: "Zonder resource",
   },
   zh: {
     previous: "上一页",
@@ -217,6 +227,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `更早的日程: ${count}`,
     later: (count) => `更晚的日程: ${count}`,
     allDay: "全天",
+    noResource: "未分配资源",
   },
   uk: {
     previous: "Назад",
@@ -235,6 +246,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Події вище: ${count}`,
     later: (count) => `Події нижче: ${count}`,
     allDay: "Увесь день",
+    noResource: "Без ресурсу",
   },
   pt: {
     previous: "Anterior",
@@ -253,6 +265,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Eventos anteriores: ${count}`,
     later: (count) => `Eventos posteriores: ${count}`,
     allDay: "Dia inteiro",
+    noResource: "Sem recurso",
   },
   pl: {
     previous: "Poprzedni",
@@ -271,6 +284,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Wcześniejsze wydarzenia: ${count}`,
     later: (count) => `Późniejsze wydarzenia: ${count}`,
     allDay: "Cały dzień",
+    noResource: "Bez zasobu",
   },
   tr: {
     previous: "Önceki",
@@ -289,6 +303,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `Önceki etkinlikler: ${count}`,
     later: (count) => `Sonraki etkinlikler: ${count}`,
     allDay: "Tüm gün",
+    noResource: "Kaynaksız",
   },
   ja: {
     previous: "前へ",
@@ -307,6 +322,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `前の予定: ${count}`,
     later: (count) => `後の予定: ${count}`,
     allDay: "終日",
+    noResource: "リソースなし",
   },
   ko: {
     previous: "이전",
@@ -325,6 +341,7 @@ export const builtInMessages: Readonly<Record<string, CalendarLabels>> = {
     earlier: (count) => `이전 일정: ${count}`,
     later: (count) => `이후 일정: ${count}`,
     allDay: "종일",
+    noResource: "리소스 없음",
   },
 };
 

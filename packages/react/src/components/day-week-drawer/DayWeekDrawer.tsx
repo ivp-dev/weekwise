@@ -19,7 +19,9 @@ import {
   getClientRect,
   Rect,
   formatNowOffset,
+  getColumnEventResources,
   getTimeStepEqualizerModifier,
+  moveEventResource,
   TOUCH_HOLD_DELAY,
 } from "@weekwise/core";
 
@@ -35,12 +37,12 @@ export type DayWeekDrawerProps = HTMLAttributes<HTMLDivElement> & {
    * Associated to the drawer date
    */
   targetDate: CalendarDate;
-  /** Index of the day among the visible days. */
-  dayIndex: number;
+  /** Index of its column in the timeline. */
+  column: number;
 };
 
 export default function DayWeekDrawer(props: DayWeekDrawerProps) {
-  const { targetDate, dayIndex, children, ...rootProps } = props;
+  const { targetDate, column, children, ...rootProps } = props;
 
   const {
     onEventChange,
@@ -50,10 +52,12 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     eventMap,
     eventDragType,
     acceptsExternalDrop,
+    columns,
     ...options
   } = useCalendarContext();
   const { viewportRef, getTimeFrame, pxPerMinute, timelineDrop, externalParts } = useDayWeekViewContext();
   const { hideMinMaxTime, preventOutBoundsChanges, timeStep, hourMin, disabled } = options;
+  const resource = columns[column]?.resource;
   const dateUtils = useCalendarDateUtils();
   const { isBefore, isToday } = dateUtils;
   // Transforms are in pixels and an hour row is shorter than 60px in a compact calendar:
@@ -159,21 +163,21 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
   };
   const showExternal = useEventCallback((point: Coordinates, types: IDragTypes) => {
     const minute = minuteAt(point);
-    return minute !== null && timelineDrop.showExternal(dayIndex, point, minute, types);
+    return minute !== null && timelineDrop.showExternal(column, point, minute, types);
   });
   // an event within one day, drawn under the pointer: whether all of it is in the time frame, from
   // the pointer itself (the overlay is placed after the move)
   const fitsUnderPointer = useEventCallback((point: Coordinates) => {
     const minute = minuteAt(point);
-    return minute === null ? undefined : timelineDrop.fitsUnderPointer(dayIndex, minute);
+    return minute === null ? undefined : timelineDrop.fitsUnderPointer(column, minute);
   });
   const showMove = useEventCallback((point: Coordinates) => {
     const minute = minuteAt(point);
-    return minute === null ? undefined : timelineDrop.showMove(dayIndex, point, minute);
+    return minute === null ? undefined : timelineDrop.showMove(column, point, minute);
   });
   const clearDrop = useEventCallback(() => {
     dropRectRef.current = null;
-    timelineDrop.hide(dayIndex);
+    timelineDrop.hide(column);
   });
 
   useEffect(() => {
@@ -193,13 +197,13 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
       return top >= frameTop && top + toTimelineMinutes(transform.height, pxPerMinute, timeStep) <= frameBottom;
     };
 
-    const dropTargetData: DayWeekViewDropTargetData = { date: targetDate, allDay: false };
+    const dropTargetData: DayWeekViewDropTargetData = { date: targetDate, allDay: false, column };
     return register(dropTargetElement, {
       data: dropTargetData,
       onDrop: async (e) => {
         dropRectRef.current = null;
         // a drop from elsewhere, or an event across midnight: where the view showed it
-        if (timelineDrop.drop(dayIndex, e.items)) {
+        if (timelineDrop.drop(column, e.items)) {
           actions.stop({ x: e.x, y: e.y });
           return;
         }
@@ -219,10 +223,18 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         const height = toTimelineMinutes(transform.height, pxPerMinute, timeStep);
         const offset = hideMinMaxTime ? hourMin * 60 : 0;
         const event = eventMap.get(eventData.key);
+        // to another resource's column: that one in place of the one it was taken from
+        const moved = moveEventResource(event?.resources, eventData.resource, resource);
+        const resources = moved && { resources: moved };
 
         // An all-day event dropped on the timeline: an event at the row it was dropped on.
         if (event?.allDay) {
-          onEventChange(eventData.key, targetDate, { from: offset + top, duration: height, allDay: false });
+          onEventChange(eventData.key, targetDate, {
+            from: offset + top,
+            duration: height,
+            allDay: false,
+            ...resources,
+          });
           actions.stop({ x: e.x, y: e.y });
           return;
         }
@@ -231,11 +243,13 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
           onEventChange(eventData.key, targetDate, {
             from: top + hourMin * 60,
             duration: height,
+            ...resources,
           });
         } else {
           onEventChange(eventData.key, targetDate, {
             from: top,
             duration: height,
+            ...resources,
           });
         }
 
@@ -274,7 +288,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     acceptsExternalDrop,
     actions,
     clearDrop,
-    dayIndex,
+    column,
     disabled,
     eventDragType,
     eventMap,
@@ -288,6 +302,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
     preventOutBoundsChanges,
     pxPerMinute,
     register,
+    resource,
     showExternal,
     showMove,
     targetDate,
@@ -352,17 +367,12 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         return;
       }
 
-      if (hideMinMaxTime) {
-        onEventCreate(targetDate, {
-          from: toMinutes(transform.top) + hourMin * 60,
-          duration: toMinutes(transform.height),
-        });
-      } else {
-        onEventCreate(targetDate, {
-          from: toMinutes(transform.top),
-          duration: toMinutes(transform.height),
-        });
-      }
+      const resources = getColumnEventResources(resource);
+      onEventCreate(targetDate, {
+        from: toMinutes(transform.top) + (hideMinMaxTime ? hourMin * 60 : 0),
+        duration: toMinutes(transform.height),
+        ...(resources && { resources }),
+      });
     },
     // Escape: no new event
     onMoveCancel: () => actions.stop({ x: 0, y: 0 }),
@@ -373,6 +383,9 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
   const handleRootRef = useMergedRefs<HTMLDivElement>(rootRef, moveRef);
 
   const timeOffsetTitle = formatNowOffset(dateUtils, timeOffset, { hourMin, hideMinMaxTime });
+
+  // one line across the timeline: with resources, a day has several columns
+  const isNowLineHere = columns.findIndex(({ dayIndex }) => dayIndex === columns[column]?.dayIndex) === column;
 
   const renderPreview = () => {
     return pointerPreviewRenderer.current?.(targetDate, toMinutes(transform.top), toMinutes(transform.height));
@@ -398,7 +411,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         } as CSSVarStyle
       }
     >
-      {todayOrPast.isToday && !offLimits && (
+      {isNowLineHere && todayOrPast.isToday && !offLimits && (
         // the viewport is mounted before its days; Portal renders after hydration only
         // oxlint-disable-next-line react/refs
         <Portal container={viewportRef.current}>
@@ -414,7 +427,7 @@ export default function DayWeekDrawer(props: DayWeekDrawerProps) {
         <DayWeekDrawerContext.Provider value={drawerContextValue}>{children}</DayWeekDrawerContext.Provider>
       </div>
       {externalParts
-        .filter((part) => part.dayIndex === dayIndex)
+        .filter((part) => part.column === column)
         .map((part) => (
           <div
             key="external"

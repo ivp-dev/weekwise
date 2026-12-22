@@ -12,12 +12,14 @@ The calendar is controlled: moving, resizing or creating an event does not chang
 calls a callback and waits for new `items`; if you don't apply the change, the event snaps back.
 This is the place for validation, server calls and undo. The last argument of both callbacks,
 `{ allDay }`, says whether the event is all-day after the change: see
-[All-day events](/guides/all-day-events/).
+[All-day events](/guides/all-day-events/). In a calendar with columns of
+[resources](/guides/resources/) it has `resources` too, what the event belongs to now.
 
 | Gesture | Result |
 | --- | --- |
 | Drag on an empty part of a day | `onEventCreate(start, end, { allDay })` |
 | Drag an event | `onEventChange(item, start, end, { allDay })`: new day and/or time; the timeline scrolls near its edges. In the month view the event is drawn where it would land, across every day it covers, grey where it cannot go |
+| Drag an event into the column of another resource | `onEventChange(…, { allDay, resources })`: see [Resources](/guides/resources/) |
 | Drag the top or bottom edge (day, week) | `onEventChange`: new start or end, into other days too |
 | Drag the left or right edge (month) | `onEventChange`: the event covers more or fewer days |
 | Double-click an empty month day | `onEventCreate`: one hour, from the next `timeStep` after now |
@@ -57,7 +59,7 @@ The arrows with <kbd>Alt</kbd> move the focused event, and with <kbd>Alt</kbd> +
 
 | Keys | Day and week views | Month view | Row of all-day events |
 | --- | --- | --- | --- |
-| <kbd>←</kbd> <kbd>→</kbd> | a day | a day | a day |
+| <kbd>←</kbd> <kbd>→</kbd> | a day; in a day split into [resources](/guides/resources/#by-the-keyboard), the next resource | a day | as in the timeline below it |
 | <kbd>↑</kbd> <kbd>↓</kbd> | a `timeStep` | a week | nothing |
 
 Each press calls `onEventChange`, under the same limits as a drag. A move goes over the days and

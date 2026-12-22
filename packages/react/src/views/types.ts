@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import type { CalendarView, DayWeekViewOptions } from "@weekwise/core";
+import type { CalendarView, DayViewOptions, WeekViewOptions } from "@weekwise/core";
 
 import type { MonthViewOptions, YearViewOptions } from "../Calendar.types";
 
@@ -18,8 +18,8 @@ export interface ViewDefinition<TName extends CalendarView, TOptions> {
   readonly component: ComponentType<{ options: never }>;
 }
 
-export type DayViewDefinition = ViewDefinition<"day", DayWeekViewOptions>;
-export type WeekViewDefinition = ViewDefinition<"week", DayWeekViewOptions>;
+export type DayViewDefinition = ViewDefinition<"day", DayViewOptions>;
+export type WeekViewDefinition = ViewDefinition<"week", WeekViewOptions>;
 export type MonthViewDefinition<TValue, TDate = Date> = ViewDefinition<"month", MonthViewOptions<TValue, TDate>>;
 export type YearViewDefinition<TValue, TDate = Date> = ViewDefinition<"year", YearViewOptions<TValue, TDate>>;
 

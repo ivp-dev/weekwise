@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
-import { useMergedRefs, useRefList, useScrollBarSize, useToday } from "../../hooks";
+import { useLinkedScroll, useMergedRefs, useRefList, useScrollBarSize, useToday } from "../../hooks";
 import useEventResize from "../../hooks/useEventResize";
 import useTimelineDrop from "../../hooks/useTimelineDrop";
 import useOpenDay from "../../hooks/useOpenDay";
@@ -18,10 +18,12 @@ import {
   cx,
   getTimeFrame as getDayTimeFrame,
   getRangePreview,
+  getTimelineColumnGroups,
   getVisibleDays,
   resolveEventChange,
-  splitIntoDays,
-  type EventSegment,
+  splitIntoColumns,
+  type ColumnResource,
+  type ColumnSegment,
   type MeasuredEventData as CoreMeasuredEventData,
   type TimeRowData,
 } from "@weekwise/core";
@@ -44,7 +46,6 @@ export type DayWeekViewProps = HTMLAttributes<HTMLDivElement>;
 
 export interface DayWeekHeaderCellData {
   day: number;
-  events: MeasuredEventData[];
   weekDayName: string;
   weekDayNumber: number;
   isToday: boolean;
@@ -59,7 +60,11 @@ export type MeasuredEventData = CoreMeasuredEventData<unknown, CalendarDate>;
  * What a day/week event carries while dragged. Dragged items travel as JSON, so the date
  * is a timestamp: not every date type survives JSON.
  */
-export type DayWeekDragItem = Omit<MeasuredEventData, "rect" | "date"> & { date: number };
+export type DayWeekDragItem = Omit<MeasuredEventData, "rect" | "date"> & {
+  date: number;
+  /** The resource of the column it was taken from, in a view with them. */
+  resource?: ColumnResource;
+};
 
 export type { TimeRowData };
 
@@ -77,9 +82,11 @@ export interface DayWeekViewDropTargetData {
   date: CalendarDate;
   /** A day of the row of all-day events (`true`), or of the timeline: what a dropped event becomes. */
   allDay: boolean;
+  /** Index of its column in the timeline. */
+  column: number;
 }
 
-const NO_PARTS: EventSegment[] = [];
+const NO_PARTS: ColumnSegment[] = [];
 
 /** Width of the time column when `--ww-time-column` is not set, per calendar size. */
 const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
@@ -107,7 +114,11 @@ export default function DayWeekView(props: DayWeekViewProps) {
     externalDropDuration,
     getDraggedFromElsewhere,
     externalDropRenderer,
+    getDraggedPayload,
     onExternalDrop,
+    resources,
+    resourceOrder,
+    columns: timeline,
   } = useCalendarContext();
 
   const dateUtils = useCalendarDateUtils();
@@ -119,7 +130,11 @@ export default function DayWeekView(props: DayWeekViewProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  // the day columns by day index: resizing an event picks its day among them
+  const headRef = useRef<HTMLDivElement>(null);
+  const allDayRef = useRef<HTMLDivElement>(null);
+  // the columns of many resources scroll sideways, their headings with them
+  useLinkedScroll(resourceOrder !== undefined, bodyRef, headRef, allDayRef);
+  // the columns by index: resizing an event picks its day among them
   const columns = useRefList<HTMLDivElement>();
 
   const timeRows = useMemo(
@@ -137,8 +152,8 @@ export default function DayWeekView(props: DayWeekViewProps) {
 
   // Laid out in minutes (rects are percentages of the timeline).
   const eventGroups = useMemo<EventArrangedGroup[]>(
-    () => arrangeEventsByDay(eventMap, dateUtils, timeRows.length * 60, days, bounds),
-    [eventMap, dateUtils, timeRows.length, days, bounds]
+    () => arrangeEventsByDay(eventMap, dateUtils, timeRows.length * 60, days, bounds, timeline),
+    [eventMap, dateUtils, timeRows.length, days, bounds, timeline]
   );
 
   const eventColumns = useMemo(() => eventGroups.map(({ events }) => events), [eventGroups]);
@@ -150,6 +165,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
   } = useEventResize({
     days,
     viewportRef,
+    columns: timeline,
     columnsRef: columns.elements,
     dateUtils,
     bounds,
@@ -162,13 +178,14 @@ export default function DayWeekView(props: DayWeekViewProps) {
     onEventChange,
   });
 
-  // The resized event, one part per day its new range covers.
+  // The resized event, one part per column its new range covers.
+  const resizingResources = resizing ? eventMap.get(resizing.key)?.resources : undefined;
   const resizeParts = useMemo(
-    () => (resizing ? splitIntoDays(resizing.range[0], resizing.range[1], days.length, bounds) : []),
-    [resizing, days.length, bounds]
+    () => (resizing ? splitIntoColumns(resizing.range, days.length, bounds, timeline, resizingResources) : []),
+    [resizing, days.length, bounds, timeline, resizingResources]
   );
-  // A drag from elsewhere, or an event across midnight moved, over the timeline: where it would
-  // land, one part per day it reaches.
+  // A drag from elsewhere, or an event moved across midnight or in several columns, over the
+  // timeline: where it would land, one part per column it reaches.
   const {
     state: dropping,
     actions: timelineDrop,
@@ -182,15 +199,17 @@ export default function DayWeekView(props: DayWeekViewProps) {
     allowAcrossMidnight,
     disabled,
     getIsDayDisabled,
+    columns: timeline,
     eventMap,
     externalDropDuration,
     getDraggedFromElsewhere,
+    getDraggedPayload,
     onEventChange,
     onExternalDrop,
   });
   const dropParts = useMemo(
-    () => (dropping ? splitIntoDays(dropping.range[0], dropping.range[1], days.length, bounds) : []),
-    [dropping, days.length, bounds]
+    () => (dropping ? splitIntoColumns(dropping.range, days.length, bounds, timeline, dropping.resources) : []),
+    [dropping, days.length, bounds, timeline]
   );
   const movingEvent = dropping?.key !== undefined ? eventMap.get(dropping.key) : undefined;
 
@@ -247,13 +266,11 @@ export default function DayWeekView(props: DayWeekViewProps) {
 
   const weekDays = useMemo(
     () =>
-      days.map<DayWeekHeaderCellData>((date, idx) => {
+      days.map<DayWeekHeaderCellData>((date) => {
         const weekDayNumber = getWeekDay(date);
         const dayIsToday = isToday(date);
-        const eventsByDay = eventGroups[idx]?.events ?? [];
         return {
           attributes: dayIsToday ? { ["data-is-today"]: true } : undefined,
-          events: eventsByDay,
           day: getMonthDay(date),
           isToday: dayIsToday,
           targetDate: date,
@@ -263,7 +280,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
       }),
     // `today` marks another day when the date rolls over at midnight
     // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps
-    [today, days, eventGroups, getMonthDay, getWeekDay, isToday, weekDayShortName]
+    [today, days, getMonthDay, getWeekDay, isToday, weekDayShortName]
   );
 
   const scrollbarSize = useScrollBarSize();
@@ -297,9 +314,9 @@ export default function DayWeekView(props: DayWeekViewProps) {
 
   const viewportContextValue = useMemo(() => ({ viewportRef }), [viewportRef]);
 
-  const renderEvent = (eventData: MeasuredEventData, idx: number, dayIndex: number) => {
+  const renderEvent = (eventData: MeasuredEventData, idx: number, column: number) => {
     return (
-      <DayWeekEvent key={eventData.key} data-idx={idx} eventData={eventData} dayIndex={dayIndex}>
+      <DayWeekEvent key={eventData.key} data-idx={idx} eventData={eventData} column={column}>
         {eventRenderer.current?.(eventData.value, view, {
           isStart: eventData.isStart,
           isEnd: eventData.isEnd,
@@ -310,6 +327,68 @@ export default function DayWeekView(props: DayWeekViewProps) {
     );
   };
 
+  const titleOf = (resource: ColumnResource) =>
+    resources.find(({ id }) => id === resource)?.title ?? messages.noResource;
+
+  /** The heading of a day; over its resources, it stays in sight while they scroll. */
+  const renderDayHeading = (dayIndex: number, key: string, place?: { column: number; span: number }) => {
+    const weekDay = weekDays[dayIndex];
+    if (!weekDay) return null;
+    const label = (
+      <>
+        <span className={headerCellDayClassName}>{weekDay.day}</span>
+        <span className={styles.root__headerCellLabel}>
+          <span className={styles.root__headerCellName}>{weekDay.weekDayName}</span>
+          {weekDay.isToday && <span className={styles.root__headerCellToday}>{messages.today}</span>}
+        </span>
+      </>
+    );
+    const content = place ? <span className={styles.root__groupLabel}>{label}</span> : label;
+    const cellProps = {
+      ...weekDay.attributes,
+      style: place && { gridColumn: `${place.column + 2} / span ${place.span}` },
+    };
+    const className = cx(headerCellClassName, { [styles.root__headerCell_isGroup]: place !== undefined });
+    // a day of the week opens in the day view
+    return openDay ? (
+      <button
+        key={key}
+        type="button"
+        className={cx(className, styles.root__headerCell_isButton)}
+        aria-label={dateUtils.format(weekDay.targetDate, "dateLong")}
+        aria-current={weekDay.isToday ? "date" : undefined}
+        onClick={() => openDay(weekDay.targetDate)}
+        {...cellProps}
+      >
+        {content}
+      </button>
+    ) : (
+      <div key={key} className={className} {...cellProps}>
+        {content}
+      </div>
+    );
+  };
+
+  const renderResourceHeading = (key: string, column: number, span: number) => {
+    const { resource, dayIndex } = timeline[column];
+    const isGroup = resourceOrder === "byResource";
+    return (
+      <div
+        key={key}
+        className={cx(styles.root__resource, { [styles.root__resource_isGroup]: isGroup })}
+        title={titleOf(resource)}
+        style={{ gridColumn: `${column + 2} / span ${span}` }}
+        {...(isGroup ? undefined : weekDays[dayIndex]?.attributes)}
+      >
+        <span className={styles.root__resourceTitle}>{titleOf(resource)}</span>
+      </div>
+    );
+  };
+
+  // with resources, two rows: the days over their resources, or the resources over their days
+  const columnGroups = resourceOrder ? getTimelineColumnGroups(timeline, resourceOrder) : [];
+  const isGroupEnd = (idx: number) => columnGroups.some(({ column }) => column === idx + 1);
+
   return (
     <DayWeekViewContext.Provider value={contextValue}>
       <CalendarViewportContext.Provider value={viewportContextValue}>
@@ -319,59 +398,38 @@ export default function DayWeekView(props: DayWeekViewProps) {
             ref={rootRef}
             className={cx(rootProps.className, styles.root, {
               [styles.root_scrollable]: scrollable,
+              [styles.root_hasResources]: resourceOrder !== undefined,
             })}
             style={
               {
                 ...rootProps.style,
-                ["--calendar-column-count"]: weekDays.length,
+                ["--calendar-column-count"]: timeline.length,
                 ["--scrollbar-width"]: scrollbarSize.width,
                 ["--scrollbar-height"]: scrollbarSize.height,
                 ...(timeColumnWidth !== undefined && { ["--ww-time-column"]: `${timeColumnWidth}px` }),
               } as CSSVarStyle
             }
           >
-            <div className={headClassName}>
-              <div className={headerCellClassName} />
-              {weekDays.map((weekDay) => {
-                const content = (
-                  <>
-                    <span className={headerCellDayClassName}>{weekDay.day}</span>
-                    <span className={styles.root__headerCellLabel}>
-                      <span className={styles.root__headerCellName}>{weekDay.weekDayName}</span>
-                      {weekDay.isToday && <span className={styles.root__headerCellToday}>{messages.today}</span>}
-                    </span>
-                  </>
-                );
-                // a day of the week opens in the day view
-                return openDay ? (
-                  <button
-                    key={weekDay.weekDayNumber}
-                    type="button"
-                    className={cx(headerCellClassName, styles.root__headerCell_isButton)}
-                    aria-label={dateUtils.format(weekDay.targetDate, "dateLong")}
-                    aria-current={weekDay.isToday ? "date" : undefined}
-                    onClick={() => openDay(weekDay.targetDate)}
-                    {...weekDay.attributes}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <div key={weekDay.weekDayNumber} className={headerCellClassName} {...weekDay.attributes}>
-                    {content}
-                  </div>
-                );
-              })}
+            <div ref={headRef} className={headClassName}>
+              <div className={cx(headerCellClassName, styles.root__corner)} />
+              {resourceOrder === "byDay"
+                ? columnGroups.map((group) => renderDayHeading(group.dayIndex, `day/${group.key}`, group))
+                : columnGroups.map(({ key, column, span }) => renderResourceHeading(`of/${key}`, column, span))}
+              {timeline.map(({ key, dayIndex }, column) =>
+                resourceOrder === "byDay" ? renderResourceHeading(key, column, 1) : renderDayHeading(dayIndex, key)
+              )}
             </div>
-            {allDayRow && <AllDayRow days={days} />}
+            {allDayRow && <AllDayRow days={days} elementRef={allDayRef} />}
             <div className={styles.root__main}>
               <div ref={bodyRef} className={bodyClassName} data-ww-scroll>
                 <div
                   ref={handleViewportRef}
                   className={viewportClassName}
+                  data-ww-resources={resourceOrder}
                   style={{ height: timeRows.length * hourHeight }}
                 >
                   <div className={columnClassName}>
-                    {timeRows.map(({ time, value, steps }, idx) => (
+                    {timeRows.map(({ value, steps }, idx) => (
                       <div
                         key={value}
                         className={rowClassName}
@@ -383,9 +441,6 @@ export default function DayWeekView(props: DayWeekViewProps) {
                           } as CSSVarStyle
                         }
                       >
-                        <time ref={timeLabelElements.refAt(idx)} className={timeClassName}>
-                          {time}
-                        </time>
                         {steps.map(([step, , overTime], stepIdx) => (
                           <div
                             key={step}
@@ -404,22 +459,27 @@ export default function DayWeekView(props: DayWeekViewProps) {
                       </div>
                     ))}
                   </div>
-                  {weekDays.map((weekDay, dayIndex) => (
+                  {timeline.map(({ key, date, dayIndex, resource }, column) => (
                     <div
-                      key={weekDay.weekDayNumber}
-                      ref={columns.refAt(dayIndex)}
-                      className={columnClassName}
+                      key={key}
+                      ref={columns.refAt(column)}
+                      className={cx(columnClassName, { [styles.root__column_isGroupEnd]: isGroupEnd(column) })}
                       data-day-index={dayIndex}
-                      {...weekDay.attributes}
+                      {...weekDays[dayIndex]?.attributes}
                     >
                       <DayWeekDrawer
-                        id={`${weekDay.weekDayNumber}`}
-                        targetDate={weekDay.targetDate}
-                        dayIndex={dayIndex}
+                        id={key}
+                        targetDate={date}
+                        column={column}
+                        // the headings do not tell a screen reader whose column an event is in
+                        {...(resource !== undefined && {
+                          role: "group",
+                          "aria-label": `${titleOf(resource)}, ${dateUtils.format(date, "dateLong")}`,
+                        })}
                       >
-                        {weekDay.events.map((eventData, idx) => renderEvent(eventData, idx, dayIndex))}
+                        {eventColumns[column]?.map((eventData, idx) => renderEvent(eventData, idx, column))}
                         {resizeParts
-                          .filter((part) => part.dayIndex === dayIndex)
+                          .filter((part) => part.column === column)
                           .map((part) => (
                             <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
                               {resizingValue !== undefined
@@ -435,7 +495,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
                           ))}
                         {(movingEvent || drawsExternal) &&
                           dropParts
-                            .filter((part) => part.dayIndex === dayIndex)
+                            .filter((part) => part.column === column)
                             .map((part) => (
                               <DayWeekEventPreview
                                 key="move"
@@ -459,13 +519,26 @@ export default function DayWeekView(props: DayWeekViewProps) {
                       </DayWeekDrawer>
                     </div>
                   ))}
+                  {/* beside the columns that scroll sideways, over them */}
+                  <div className={styles.root__times}>
+                    {timeRows.map(({ time, value }, idx) => (
+                      <time
+                        key={value}
+                        ref={timeLabelElements.refAt(idx)}
+                        className={timeClassName}
+                        style={{ height: hourHeight }}
+                      >
+                        {time}
+                      </time>
+                    ))}
+                  </div>
                 </div>
               </div>
               {scrollable && <HiddenEvents scrollerRef={bodyRef} columns={eventColumns} hourHeight={hourHeight} />}
             </div>
           </div>
 
-          <DragOverlay pxPerMinute={hourHeight / 60} drawsEvents="acrossDays" getPreview={getOverlayPreview} />
+          <DragOverlay pxPerMinute={hourHeight / 60} drawsEvents="severalColumns" getPreview={getOverlayPreview} />
           {dropping?.valid && (
             <PointerPopover coordinates={{ x: dropping.x, y: dropping.y }}>
               {(() => {

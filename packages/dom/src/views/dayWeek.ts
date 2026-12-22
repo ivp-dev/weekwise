@@ -7,6 +7,8 @@ import {
   buildTimeRows,
   canResizeInTimeFrame,
   formatNowOffset,
+  getColumnEventResources,
+  getTimelineColumnGroups,
   getHiddenEvents,
   getRevealScrollTop,
   fromDayMinutes,
@@ -16,17 +18,22 @@ import {
   placeExternalDrop,
   isMultiDayRange,
   isPastDay,
+  linkHorizontalScroll,
+  moveEventResource,
+  shallowEqual,
   placeEventRange,
   resizeEventRange,
-  splitIntoDays,
+  splitIntoColumns,
   timelineToChangeInfo,
   toDayMinutes,
   TOUCH_HOLD_DELAY,
   type CalendarDate,
+  type ColumnResource,
   type EventData as CoreEventData,
   type MeasuredEventData as CoreMeasuredEventData,
   type EventPreview,
   type EventSegment,
+  type ResourceKey,
   type ResizeOptions,
 } from "@weekwise/core";
 
@@ -55,6 +62,8 @@ import {
   draggedEvent,
   eventDragItems,
   parseKey,
+  resourceAttributes,
+  resourceOf,
   type ViewContext,
 } from "./context";
 
@@ -63,14 +72,15 @@ const TIME_COLUMN_WIDTH = { regular: 64, compact: 44, narrow: 40 } as const;
 /** An event's part on the timeline: the store's drag source, one per day the event is shown in. */
 const EVENT_SELECTOR = ".ww-event[data-key]";
 
-/** Day (1 column) and week (7 columns) timeline view. */
+/** Day and week timeline view: a column a day or, with resources, one for each of them a day. */
 export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const { dateUtils, timeStep, hourHeight, bounds, preventOutBoundsChanges } = ctx;
   const rows = buildTimeRows(dateUtils, timeStep, bounds, preventOutBoundsChanges);
   const totalMinutes = rows.length * 60;
   const pxPerMinute = hourHeight / 60;
   const days = getVisibleDays(dateUtils, ctx.view, ctx.viewValue);
-  const groups = arrangeEventsByDay(ctx.eventMap, dateUtils, totalMinutes, days, bounds);
+  const { columns: timeline, resourceOrder } = ctx;
+  const groups = arrangeEventsByDay(ctx.eventMap, dateUtils, totalMinutes, days, bounds, timeline);
   const todayIndex = days.findIndex((day) => dateUtils.isToday(day));
 
   const snapDown = (m: number) => Math.floor(m / timeStep) * timeStep;
@@ -109,11 +119,12 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   };
 
   /** Reports a range as a change: the start's day, minutes into it and the duration. */
-  const changeRange = (event: EventData, [start, end]: [number, number]) => {
+  const changeRange = (event: EventData, [start, end]: [number, number], resources?: readonly ResourceKey[]) => {
     const dayIndex = Math.floor(start / DAY);
     ctx.changeEvent(event.key, fromDayMinutes(dateUtils, days[0], dayIndex * DAY), {
       from: start - dayIndex * DAY,
       duration: end - start,
+      ...(resources && { resources }),
     });
   };
 
@@ -132,33 +143,73 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
 
   // ---------------------------------------------------------------- markup
   const dayTarget = getDayTarget(ctx.views, ctx.view);
+  const titleOf = (resource: ColumnResource) =>
+    ctx.resources.find(({ id }) => id === resource)?.title ?? ctx.messages.noResource;
+
+  /** The heading of a day; over its resources, it stays in sight while they scroll. */
+  const renderDayHeading = (idx: number, place?: { column: number; span: number }) => {
+    const day = days[idx];
+    const content = [
+      h("span", { class: "ww-dayweek__day-number" }, dateUtils.getMonthDay(day)),
+      h(
+        "span",
+        { class: "ww-dayweek__day-label" },
+        h("span", { class: "ww-dayweek__day-name" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day))),
+        idx === todayIndex && h("span", { class: "ww-dayweek__day-today" }, ctx.messages.today)
+      ),
+    ];
+    return h(
+      // a day of the week opens in the day view
+      dayTarget ? "button" : "div",
+      {
+        class: place ? "ww-dayweek__day-header ww-dayweek__day-header--group" : "ww-dayweek__day-header",
+        "data-today": idx === todayIndex,
+        ...(place && { style: { "grid-column": `${place.column + 2} / span ${place.span}` } }),
+        ...(dayTarget && {
+          type: "button",
+          "aria-label": dateUtils.format(day, "dateLong"),
+          "aria-current": idx === todayIndex ? "date" : undefined,
+          onclick: () => ctx.openView(dayTarget, day),
+        }),
+      },
+      place ? h("span", { class: "ww-dayweek__group-label" }, content) : content
+    );
+  };
+
+  const renderResourceHeading = ({
+    column,
+    span,
+    resource,
+  }: {
+    column: number;
+    span: number;
+    resource: ColumnResource;
+  }) =>
+    h(
+      "div",
+      {
+        class: "ww-dayweek__resource",
+        "data-group": resourceOrder === "byResource",
+        "data-today": resourceOrder === "byDay" && timeline[column].dayIndex === todayIndex,
+        title: titleOf(resource),
+        style: { "grid-column": `${column + 2} / span ${span}` },
+      },
+      h("span", { class: "ww-dayweek__resource-title" }, titleOf(resource))
+    );
+
+  // with resources, two rows: the days over their resources, or the resources over their days
+  const columnGroups = resourceOrder ? getTimelineColumnGroups(timeline, resourceOrder) : [];
+  const isGroupStart = (idx: number) => idx > 0 && columnGroups.some(({ column }) => column === idx);
   const head = h(
     "div",
     { class: "ww-dayweek__head" },
     h("div", { class: "ww-dayweek__corner" }),
-    days.map((day, idx) =>
-      h(
-        // a day of the week opens in the day view
-        dayTarget ? "button" : "div",
-        {
-          class: "ww-dayweek__day-header",
-          "data-today": idx === todayIndex,
-          ...(dayTarget && {
-            type: "button",
-            "aria-label": dateUtils.format(day, "dateLong"),
-            "aria-current": idx === todayIndex ? "date" : undefined,
-            onclick: () => ctx.openView(dayTarget, day),
-          }),
-        },
-        h("span", { class: "ww-dayweek__day-number" }, dateUtils.getMonthDay(day)),
-        h(
-          "span",
-          { class: "ww-dayweek__day-label" },
-          h("span", { class: "ww-dayweek__day-name" }, dateUtils.weekDayShortName(dateUtils.getWeekDay(day))),
-          idx === todayIndex && h("span", { class: "ww-dayweek__day-today" }, ctx.messages.today)
-        )
-      )
-    )
+    resourceOrder === "byDay"
+      ? [
+          ...columnGroups.map((group) => renderDayHeading(group.dayIndex, group)),
+          ...timeline.map(({ resource }, column) => renderResourceHeading({ column, span: 1, resource })),
+        ]
+      : [...columnGroups.map(renderResourceHeading), ...timeline.map(({ dayIndex }) => renderDayHeading(dayIndex))]
   );
 
   const grid = h(
@@ -187,7 +238,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     rows.map((row) => h("time", { class: "ww-dayweek__time", style: { height: `${hourHeight}px` } }, row.time))
   );
 
-  const renderEvent = (event: MeasuredEventData, dayIndex: number) => {
+  const renderEvent = (event: MeasuredEventData, column: number) => {
     const resizable = canResize(event);
     const element = h(
       "div",
@@ -196,7 +247,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         role: "button",
         tabindex: 0,
         "data-key": String(event.key),
-        [EVENT_SLOT_ATTRIBUTE]: getTimelineSlot(dayIndex, event.start),
+        ...resourceAttributes(timeline[column].resource),
+        [EVENT_SLOT_ATTRIBUTE]: getTimelineSlot(column, event.start),
         style: {
           top: `${event.rect.y}%`,
           left: `${event.rect.x}%`,
@@ -218,7 +270,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     return element;
   };
 
-  const drawers = days.map((day, idx) => {
+  const drawers = timeline.map(({ date: day, dayIndex, resource }, idx) => {
     const events = groups[idx].events;
     const past = isPastDay(dateUtils, day);
     return h(
@@ -226,7 +278,12 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       {
         class: "ww-dayweek__drawer",
         "data-index": idx,
-        "data-today": idx === todayIndex,
+        "data-today": dayIndex === todayIndex,
+        // the headings do not tell a screen reader whose column an event is in
+        ...(resource !== undefined && {
+          role: "group",
+          "aria-label": `${titleOf(resource)}, ${dateUtils.format(day, "dateLong")}`,
+        }),
         "data-past": preventOutBoundsChanges && past,
         "data-disabled": ctx.isDayDisabled(day),
       },
@@ -238,7 +295,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     );
   });
 
-  const columns = drawers.map((drawer) => h("div", { class: "ww-dayweek__column" }, drawer));
+  const columns = drawers.map((drawer, idx) =>
+    h("div", { class: "ww-dayweek__column", "data-group-start": isGroupStart(idx) }, drawer)
+  );
 
   const nowLine = h("div", { class: "ww-now-line", "aria-hidden": "true" });
   const viewport = h(
@@ -265,31 +324,47 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const root = h(
     "div",
     {
-      class: ctx.scrollable ? "ww-dayweek ww-dayweek--scrollable" : "ww-dayweek",
-      style: { "--ww-columns": days.length },
+      class: ["ww-dayweek", ctx.scrollable && "ww-dayweek--scrollable", resourceOrder && "ww-dayweek--resources"]
+        .filter(Boolean)
+        .join(" "),
+      style: { "--ww-columns": timeline.length },
     },
     head,
     allDayRow?.element,
     main
   );
 
+  // the columns of many resources scroll sideways, their headings with them
+  if (resourceOrder) {
+    ctx.onCleanup(
+      linkHorizontalScroll([body, head, allDayRow?.element, hiddenEvents].filter((x): x is HTMLElement => Boolean(x)))
+    );
+  }
+
   // ------------------------------------------------------------ now line
   if (todayIndex >= 0) {
-    const drawer = drawers[todayIndex];
-    const marker = h("div", { class: "ww-now-marker", "aria-hidden": "true" });
-    const elapsed = preventOutBoundsChanges && h("div", { class: "ww-dayweek__elapsed" });
-    drawer.prepend(...[elapsed, marker].filter((x): x is HTMLDivElement => Boolean(x)));
+    // today's columns: one, or one for each resource
+    const marked = drawers
+      .filter((_, idx) => timeline[idx].dayIndex === todayIndex)
+      .map((drawer) => {
+        const marker = h("div", { class: "ww-now-marker", "aria-hidden": "true" });
+        const elapsed = preventOutBoundsChanges ? h("div", { class: "ww-dayweek__elapsed" }) : null;
+        drawer.prepend(...[elapsed, marker].filter((x) => x !== null));
+        return { drawer, marker, elapsed };
+      });
 
     const updateNow = () => {
       const [offset, offLimits] = getNowOffset(dateUtils, bounds);
       const px = `${offset * pxPerMinute}px`;
       // Outside the rendered hours: hide the line instead of pinning it to an edge.
-      drawer.toggleAttribute("data-off-limits", offLimits);
       nowLine.toggleAttribute("data-off-limits", offLimits);
       nowLine.style.setProperty("--ww-now-offset", px);
       nowLine.dataset.now = formatNowOffset(dateUtils, offset, bounds);
-      marker.style.setProperty("--ww-now-offset", px);
-      if (elapsed) elapsed.style.height = px;
+      for (const { drawer, marker, elapsed } of marked) {
+        drawer.toggleAttribute("data-off-limits", offLimits);
+        marker.style.setProperty("--ww-now-offset", px);
+        if (elapsed) elapsed.style.height = px;
+      }
     };
     updateNow();
 
@@ -368,7 +443,12 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     return best;
   };
 
-  const autoScroll = ctx.scrollable ? createAutoScroller({ onScroll: () => session?.refresh() }) : null;
+  /** The day of the column at the pointer. */
+  const dayIndexAt = (clientX: number) => timeline[columnIndexAt(clientX)].dayIndex;
+
+  // columns of resources scroll sideways, whether the timeline scrolls or not
+  const autoScroll =
+    ctx.scrollable || resourceOrder ? createAutoScroller({ onScroll: () => session?.refresh() }) : null;
   let session: ReturnType<typeof trackPointer> | null = null;
   ctx.onCleanup(() => {
     session?.abort();
@@ -381,10 +461,14 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       (element) => element.dataset.key === String(event.key)
     );
 
+  /** The parts a range is drawn in: a column of each of `resources` on each day it covers. */
+  const placesOf = (range: [number, number], resources: readonly ResourceKey[] | undefined) =>
+    splitIntoColumns(range, days.length, bounds, timeline, resources);
+
   /**
-   * Stand-ins of an event while it is moved or resized, or of a drag from elsewhere: one per day
-   * the range covers, across the full width of each day, so a range across midnight shows in
-   * every day. `render` draws the card of each, with where the range would be.
+   * Stand-ins of an event while it is moved or resized, or of a drag from elsewhere: one per column
+   * the range covers (see `placesOf`), across the full width of each. `render` draws the card of
+   * each, with where the range would be.
    */
   const createGhosts = (
     className: string,
@@ -399,19 +483,19 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       shown = "";
     };
     return {
-      draw(range: [number, number], blocked = false) {
-        const segments = splitIntoDays(range[0], range[1], days.length, bounds);
+      draw(range: [number, number], resources: readonly ResourceKey[] | undefined, blocked = false) {
+        const places = placesOf(range, resources);
         // Re-create only when the days change; otherwise move the existing ones.
-        if (segments.length !== elements.length) {
+        if (places.length !== elements.length) {
           remove();
-          elements = segments.map(() => h("div", { "aria-hidden": "true" }, h("div", { class: "ww-event__content" })));
+          elements = places.map(() => h("div", { "aria-hidden": "true" }, h("div", { class: "ww-event__content" })));
         }
         // the content shows where the event would be: re-drawn when that changes
         const key = `${range[0]}:${range[1]}`;
         const changed = key !== shown;
         shown = key;
         const where = getRangePreview(dateUtils, days[0], range);
-        segments.forEach((segment, idx) => {
+        places.forEach((segment, idx) => {
           const element = elements[idx];
           element.className = eventClasses(`ww-event ${className}`, segment);
           element.classList.toggle("ww-event--blocked", blocked);
@@ -424,7 +508,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           if (changed) {
             element.firstElementChild?.replaceChildren(render(segment, where) ?? "");
           }
-          const container = drawers[segment.dayIndex].querySelector<HTMLElement>(".ww-dayweek__events");
+          const container = drawers[segment.column].querySelector<HTMLElement>(".ww-dayweek__events");
           if (container && element.parentElement !== container) container.append(element);
         });
       },
@@ -452,8 +536,8 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   };
 
   // Draw a new event on an empty part of a day.
-  const startCreate = (down: PointerEvent, dayIndex: number) => {
-    const date = days[dayIndex];
+  const startCreate = (down: PointerEvent, column: number) => {
+    const { date, resource } = timeline[column];
     if (!canEditDay(date)) return;
     const [frameTop, frameBottom] = frameOf(date);
     const startMinute = minuteAt(down.clientY);
@@ -469,7 +553,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
       Math.max(Math.min(5, timeStep), 1),
       {
         onStart: () => {
-          drawers[dayIndex].append(spotlight);
+          drawers[column].append(spotlight);
         },
         onMove: (e) => {
           const minute = minuteAt(e.clientY);
@@ -492,7 +576,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         onEnd: () => {
           spotlight.remove();
           finish();
-          if (end > top) ctx.createEvent(date, timelineToChangeInfo(top, end - top, bounds));
+          if (end <= top) return;
+          const resources = getColumnEventResources(resource);
+          ctx.createEvent(date, { ...timelineToChangeInfo(top, end - top, bounds), ...(resources && { resources }) });
         },
         onCancel: () => {
           spotlight.remove();
@@ -522,13 +608,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         const next = resizeEventRange(
           { start: original[0], end: original[1] },
           edge,
-          columnIndexAt(e.clientX),
+          dayIndexAt(e.clientX),
           snap(minuteAt(e.clientY)),
           placement
         );
         // Where the edge cannot go, the last valid range stays.
         if (next) range = next;
-        ghosts.draw(range);
+        ghosts.draw(range, event.resources);
         setDragCursor(next ? null : "not-allowed");
         previewRange(e.clientX, e.clientY, range);
         autoScroll?.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [body] });
@@ -579,23 +665,26 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   const showMove = (event: EventData, x: number, y: number) => {
     if (!moving) return null;
     const { multiDay, grabOffset, original } = moving;
+    const column = timeline[columnIndexAt(x)];
     // a one-day event stays in the pointer's day, one across midnight keeps its days
     const { range, valid } = placeEventRange(
       event.duration,
       grabOffset,
       multiDay,
-      columnIndexAt(x),
+      column.dayIndex,
       minuteAt(y),
       placement,
       true
     );
 
     // The ghost follows the pointer; over a day or time the event cannot move to, it is blocked.
+    const resources = moveEventResource(event.resources, ctx.grabbedResource, column.resource);
+    const isResourceMoved = resources !== undefined && !shallowEqual(resources, event.resources);
     ghosts ??= eventGhosts(event, "ww-event--ghost");
-    ghosts.draw(range, !valid);
+    ghosts.draw(range, resources ?? event.resources, !valid);
     if (valid) previewRange(x, y, range);
     else preview.hide();
-    drop = valid && range[0] !== original[0] ? () => changeRange(event, range) : null;
+    drop = valid && (range[0] !== original[0] || isResourceMoved) ? () => changeRange(event, range, resources) : null;
     return valid ? range : null;
   };
 
@@ -604,19 +693,20 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
    * its time frame does not take all of it.
    */
   const showHour = (event: EventData, x: number, y: number) => {
-    const index = columnIndexAt(x);
-    const date = days[index];
+    const { dayIndex: index, date, resource } = timeline[columnIndexAt(x)];
     const [frameTop, frameBottom] = frameOf(date);
     const duration = Math.max(60, timeStep);
-    const timeline = (bounds.hideMinMaxTime ? bounds.hourMax - bounds.hourMin : 24) * 60;
-    const top = clamp(snapDown(minuteAt(y)), 0, timeline - duration);
+    const timelineMinutes = (bounds.hideMinMaxTime ? bounds.hourMax - bounds.hourMin : 24) * 60;
+    const top = clamp(snapDown(minuteAt(y)), 0, timelineMinutes - duration);
     const valid = canEditDay(date) && top >= frameTop && top + duration <= frameBottom;
     const range: [number, number] = [index * DAY + offset + top, index * DAY + offset + top + duration];
+    const resources = moveEventResource(event.resources, ctx.grabbedResource, resource);
     ghosts ??= eventGhosts(event, "ww-event--ghost");
-    ghosts.draw(range, !valid);
+    ghosts.draw(range, resources ?? event.resources, !valid);
     if (valid) previewRange(x, y, range);
     else preview.hide();
-    drop = valid ? () => ctx.changeEvent(event.key, date, { from: offset + top, duration, allDay: false }) : null;
+    const info = { from: offset + top, duration, allDay: false, ...(resources && { resources }) };
+    drop = valid ? () => ctx.changeEvent(event.key, date, info) : null;
     return valid ? range : null;
   };
 
@@ -628,11 +718,13 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
    */
   const showExternal = (x: number, y: number, types: IDragTypes) => {
     const data = draggedFromElsewhere(ctx);
+    const column = timeline[columnIndexAt(x)];
+    const resources = getColumnEventResources(column.resource);
     const { range, valid } = placeExternalDrop(
       dateUtils,
       data,
       ctx.externalDropDuration,
-      columnIndexAt(x),
+      column.dayIndex,
       minuteAt(y),
       placement
     );
@@ -663,19 +755,19 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         });
       }
     }
-    ghosts?.draw(range, !valid);
+    ghosts?.draw(range, resources, !valid);
     // highlighted only where it can land: elsewhere the cursor tells it cannot
-    const segments = ghosts || !valid ? [] : splitIntoDays(range[0], range[1], days.length, bounds);
+    const places = ghosts || !valid ? [] : placesOf(range, resources);
     // re-created only when the days change
-    if (segments.length !== externalSpots.length) {
+    if (places.length !== externalSpots.length) {
       externalSpots.forEach((spot) => spot.remove());
-      externalSpots = segments.map(() => h("div", { class: "ww-dayweek__spotlight" }));
+      externalSpots = places.map(() => h("div", { class: "ww-dayweek__spotlight" }));
     }
-    segments.forEach((segment, idx) => {
+    places.forEach((segment, idx) => {
       const spot = externalSpots[idx];
       spot.style.top = `${segment.start * pxPerMinute}px`;
       spot.style.height = `${segment.duration * pxPerMinute}px`;
-      if (spot.parentElement !== drawers[segment.dayIndex]) drawers[segment.dayIndex].append(spot);
+      if (spot.parentElement !== drawers[segment.column]) drawers[segment.column].append(spot);
     });
     if (!valid) {
       preview.hide();
@@ -685,13 +777,16 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     previewRange(x, y, range);
     const dayIndex = Math.floor(range[0] / DAY);
     const date = fromDayMinutes(dateUtils, days[0], dayIndex * DAY);
-    drop = (items) => ctx.dropExternal(date, { from: range[0] - dayIndex * DAY, duration: range[1] - range[0] }, items);
+    const info = { from: range[0] - dayIndex * DAY, duration: range[1] - range[0], ...(resources && { resources }) };
+    drop = (items) => ctx.dropExternal(date, info, items);
     return true;
   };
 
   /** Minutes from the start of `event` to the point of its `part` element grabbed at `y`. */
-  const grabOffsetOf = (event: EventData, part: HTMLElement, y: number) =>
-    drawers.findIndex((drawer) => drawer.contains(part)) * DAY + offset + minuteAt(y) - rangeOf(event)[0];
+  const grabOffsetOf = (event: EventData, part: HTMLElement, y: number) => {
+    const dayIndex = timeline.find((_, idx) => drawers[idx].contains(part))?.dayIndex ?? 0;
+    return dayIndex * DAY + offset + minuteAt(y) - rangeOf(event)[0];
+  };
 
   if (!ctx.disabled) {
     ctx.onCleanup(
@@ -703,6 +798,7 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
           const event = ctx.eventMap.get(parseKey(source, ctx));
           if (!event) return;
           const original = rangeOf(event);
+          ctx.grabbedResource = resourceOf(source, ctx);
           moving = {
             event,
             original,

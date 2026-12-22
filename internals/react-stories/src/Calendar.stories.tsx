@@ -62,6 +62,8 @@ import {
   events,
   allDayEvents,
   recurringEvents,
+  resources,
+  resourceEvents,
   type SeriesScope,
   formatTime,
   occurrenceTimes,
@@ -119,6 +121,34 @@ export const AllDay = () => (
     />
   </Demo>
 );
+
+/**
+ * Resources: the day and the week split into a column for each of three people and a room. An
+ * event dragged to another column is that one's, at the time it is dropped at; "Planning" is of
+ * three of them, and only the one it is dragged from changes. "Call back" is nobody's yet.
+ */
+export const Resources = () => {
+  const [byResource, setByResource] = useState(false);
+  return (
+    <Demo>
+      <label style={{ display: "inline-flex", gap: 8, alignItems: "center", marginBottom: 12, fontSize: 14 }}>
+        <input type="checkbox" checked={byResource} onChange={(e) => setByResource(e.target.checked)} />
+        The whole week of each
+      </label>
+      <EditableCalendar
+        scrollable
+        style={{ height: "calc(100vh - 72px)", minHeight: 480 }}
+        defaultView="day"
+        defaultViewValue={new Date(2024, 4, 15)}
+        initialEvents={resourceEvents}
+        resources={resources}
+        eventResourceResolver={(event) => event.resources}
+        eventAllDayResolver={(event) => event.allDay ?? false}
+        views={{ day: { resources: true }, week: { resources: byResource ? "byResource" : "byDay" } }}
+      />
+    </Demo>
+  );
+};
 
 /**
  * Recurring events: every weekday, every other week, ten days but one, the last Friday of each

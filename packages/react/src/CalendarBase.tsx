@@ -1,4 +1,4 @@
-import type { CalendarDate, CalendarView, IsOwnPart } from "@weekwise/core";
+import type { CalendarDate, CalendarResource, CalendarView, IsOwnPart } from "@weekwise/core";
 import { forwardRef, useMemo, useRef, useState } from "react";
 import type { ComponentType, ForwardedRef, ReactElement } from "react";
 
@@ -10,6 +10,9 @@ import {
   getViewList,
   getViewRange,
   getViewTimeOptions,
+  getResourceOrder,
+  getTimelineColumns,
+  getVisibleDays,
   cx,
   readEventDragData,
   formatTimelineRange,
@@ -56,6 +59,8 @@ import styles from "./Calendar.module.css";
 const isOwnPart: IsOwnPart = (child) =>
   child.classList.contains(styles.root__head) || child.classList.contains(styles.root__body);
 
+const NO_RESOURCES: readonly CalendarResource[] = [];
+
 /**
  * The calendar with the views you import: `views={{ week: weekView(), month: monthView() }}`.
  * Only the views given are offered, and only their code is in your bundle; `Calendar` is this
@@ -89,6 +94,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     eventKeyResolver,
     eventAllDayResolver,
     eventRecurrenceResolver,
+    resources,
+    eventResourceResolver,
     getIsDayDisabled,
     pointerPreviewFormat,
     scrollable = false,
@@ -107,6 +114,7 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     eventKeyResolver,
     eventAllDayResolver,
     eventRecurrenceResolver,
+    eventResourceResolver,
   });
   const dateUtils = useCalendarDateUtils();
   const startWeek = startWeekProp ?? dateUtils.weekStartsOn;
@@ -158,6 +166,19 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     [dateUtils, hideMinMaxTime, hourMin, items, resolversRef, view, viewValue, startWeek]
   );
 
+  const resourceOrder = getResourceOrder(
+    view,
+    { day: viewsProp.day?.options, week: viewsProp.week?.options },
+    resources
+  );
+  const columns = useMemo(
+    () =>
+      view === "day" || view === "week"
+        ? getTimelineColumns(dateUtils, getVisibleDays(dateUtils, view, viewValue), resourceOrder, resources, eventMap)
+        : [],
+    [dateUtils, eventMap, resourceOrder, resources, view, viewValue]
+  );
+
   const { goBackward, goForward, goToday } = useNavigation({
     changeViewValue,
     dateUtils,
@@ -170,23 +191,30 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
   // the event last changed: not collapsed into "+N more", away from where the user has put it
   const [heldKey, setHeldKey] = useState<EventKey>();
 
+  /** What a change, a new event or a drop belongs to, in a calendar with resources. */
+  const withResources = (own: EventChangeInfo["resources"] = []) => resources && { resources: [...own] };
+
   const handleOnEventChange = useEventCallback((eventKey: EventKey, date: CalendarDate, info: EventChangeInfo) => {
     const item = eventMap.get(eventKey);
     if (item) {
       setHeldKey(eventKey);
       const { start, end, allDay } = resolveEventChange(dateUtils, date, info, item.allDay);
-      onEventChange?.(item.value, start, end, item.occurrence ? { allDay, occurrence: item.occurrence } : { allDay });
+      onEventChange?.(item.value, start, end, {
+        allDay,
+        ...(item.occurrence && { occurrence: item.occurrence }),
+        ...withResources(info.resources ?? item.resources),
+      });
     }
   });
 
   const handleOnEventCreate = useEventCallback((date: CalendarDate, info: EventChangeInfo) => {
     const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
-    onEventCreate?.(start, end, { allDay });
+    onEventCreate?.(start, end, { allDay, ...withResources(info.resources) });
   });
 
   const handleExternalDrop = useEventCallback((date: CalendarDate, info: EventChangeInfo, items: DropItem[]) => {
     const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
-    onExternalDrop?.({ start, end, allDay, items });
+    onExternalDrop?.({ start, end, allDay, ...withResources(info.resources), items });
   });
 
   const acceptsExternalDrop = useEventCallback(
@@ -281,6 +309,8 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
     view,
     viewValue,
     startWeek,
+    columns,
+    resources,
     onEventChange: handleOnEventChange,
     changeViewValue,
     showFocus,
@@ -298,6 +328,9 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
         changeViewValue,
         eventMap,
         allDayRow,
+        resources: resources ?? NO_RESOURCES,
+        resourceOrder,
+        columns,
         goBackward,
         goForward,
         goToday,
@@ -341,6 +374,9 @@ function CalendarBaseWithRef<TValue, TDate = Date>(
       changeViewValue,
       eventMap,
       allDayRow,
+      resources,
+      resourceOrder,
+      columns,
       goBackward,
       goForward,
       goToday,

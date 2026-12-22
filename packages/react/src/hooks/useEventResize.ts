@@ -10,6 +10,7 @@ import {
   type EventKey,
   type EventMap,
   type TimeBounds,
+  type TimelineColumn,
 } from "@weekwise/core";
 
 import useCurrentRef from "./useCurrentRef";
@@ -51,7 +52,9 @@ export interface EventResizeActions {
 interface UseEventResizeParams {
   days: CalendarDate[];
   viewportRef: RefObject<HTMLElement | null>;
-  /** The day columns by day index, where the pointer picks the day. */
+  /** The columns of the timeline: a day each, or a resource's day. */
+  columns: readonly TimelineColumn<CalendarDate>[];
+  /** Their elements, where the pointer picks the day. */
   columnsRef: { readonly current: readonly (HTMLElement | null)[] };
   dateUtils: DateAdapter<CalendarDate>;
   bounds: TimeBounds;
@@ -96,7 +99,7 @@ export default function useEventResize(params: UseEventResizeParams) {
       );
 
       // The column under the pointer, or the nearest one.
-      const dayIndex = Math.max(layout.nearestIndex(x, y, "x"), 0);
+      const dayIndex = paramsRef.current.columns[layout.nearestIndex(x, y, "x")]?.dayIndex ?? 0;
 
       const next = resizeEventRange(
         { start: current.original[0], end: current.original[1] },
@@ -108,7 +111,7 @@ export default function useEventResize(params: UseEventResizeParams) {
       if (next) current.range = next;
       setState({ key: current.key, range: current.range, x, y, blocked: !next });
     },
-    [getOptions, layout, timeStep, timelineMinutes]
+    [getOptions, layout, paramsRef, timeStep, timelineMinutes]
   );
 
   // Auto-scroll moves the timeline under a still pointer: the layout follows, the time under the

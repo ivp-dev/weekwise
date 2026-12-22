@@ -686,7 +686,10 @@
   .ww-dayweek__head,
   .ww-dayweek__viewport {
     display: grid;
-    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
+    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(
+        var(--ww-columns, 1),
+        minmax(var(--_ww-column-min, 0px), 1fr)
+      );
   }
 
   .ww-dayweek__head {
@@ -708,7 +711,10 @@
     z-index: 9;
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
+    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(
+        var(--ww-columns, 1),
+        minmax(var(--_ww-column-min, 0px), 1fr)
+      );
     grid-template-rows: var(--_ww-all-day-lane);
     row-gap: 2px;
     padding: var(--_ww-all-day-padding) 0;
@@ -990,6 +996,143 @@
     font-weight: 700;
   }
 
+  /* columns of resources: two rows of headings, and no column narrower than a card needs: many of
+     them scroll sideways beside the times */
+  .ww-dayweek--resources {
+    --_ww-column-min: var(--ww-resource-column-width, 120px);
+  }
+
+  .ww-calendar--compact .ww-dayweek--resources {
+    --_ww-column-min: var(--ww-resource-column-width, 96px);
+  }
+
+  .ww-dayweek--resources :is(.ww-dayweek__head, .ww-allday, .ww-dayweek__hidden) {
+    overflow-x: hidden;
+  }
+
+  /* scrolled under the times, not over them */
+  .ww-dayweek--resources .ww-dayweek__hidden {
+    clip-path: inset(0 0 0 var(--ww-time-column, var(--_ww-time-column)));
+  }
+
+  .ww-dayweek--resources .ww-dayweek__body {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    /* a focused card is scrolled to beside the times, not under them */
+    scroll-padding-left: var(--ww-time-column, var(--_ww-time-column));
+  }
+
+  .ww-dayweek--resources .ww-dayweek__viewport {
+    min-width: calc(var(--ww-time-column, var(--_ww-time-column)) + var(--ww-columns) * var(--_ww-column-min));
+  }
+
+  .ww-dayweek--resources :is(.ww-dayweek__corner, .ww-allday__label, .ww-dayweek__times) {
+    position: sticky;
+    left: 0;
+    z-index: 7;
+    background-color: var(--ww-bg, light-dark(#fff, #18181b));
+  }
+
+  .ww-dayweek--resources .ww-dayweek__corner {
+    grid-row: 1 / span 2;
+  }
+
+  /* what is behind the times has no lines there */
+  .ww-dayweek--resources .ww-dayweek__time {
+    border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+  }
+
+  .ww-dayweek--resources .ww-dayweek__times {
+    box-shadow: 1px 0 0 var(--ww-border, light-dark(#ededeb, #2a2a2f));
+  }
+
+  .ww-dayweek--resources .ww-now-line {
+    z-index: 8;
+  }
+
+  .ww-dayweek--resources .ww-now-line::before {
+    position: sticky;
+    display: block;
+    width: max-content;
+    left: 4px;
+    top: auto;
+    transform: translateY(calc(-50% + 0.5px));
+  }
+
+  /* a heading over several columns: what it says stays in sight while they scroll */
+  .ww-dayweek__day-header--group,
+  .ww-dayweek__resource[data-group] {
+    overflow: clip;
+    justify-content: flex-start;
+  }
+
+  .ww-dayweek__group-label,
+  .ww-dayweek__resource[data-group] .ww-dayweek__resource-title {
+    position: sticky;
+    left: calc(var(--ww-time-column, var(--_ww-time-column)) + 10px);
+  }
+
+  .ww-dayweek__group-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .ww-dayweek__day-header.ww-dayweek__day-header--group {
+    min-height: 48px;
+    padding: 6px 10px 2px;
+  }
+
+  .ww-dayweek__resource {
+    min-width: 0;
+    padding: 2px 10px 8px;
+    box-sizing: border-box;
+    border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--ww-muted, light-dark(#63636b, #a1a1aa));
+  }
+
+  .ww-dayweek__resource[data-today] {
+    background-color: var(--ww-today-bg, light-dark(#fafaff, #1c1c2a));
+  }
+
+  .ww-dayweek__resource[data-group] {
+    display: flex;
+    padding: 8px 10px 4px;
+    font-size: 15px;
+    color: inherit;
+  }
+
+  .ww-dayweek__resource-title {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ww-calendar--compact .ww-dayweek__group-label {
+    gap: 4px;
+  }
+
+  .ww-calendar--compact .ww-dayweek__day-header.ww-dayweek__day-header--group {
+    min-height: 34px;
+    align-items: flex-start;
+  }
+
+  .ww-calendar--compact .ww-dayweek__resource {
+    padding-bottom: 6px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  /* where a day, or a resource, begins */
+  .ww-dayweek__column[data-group-start] {
+    border-left-color: var(--ww-control-border, light-dark(#e4e4e1, #35353b));
+  }
+
   /* the scrolled timeline and the buttons over it */
   .ww-dayweek__main {
     position: relative;
@@ -1020,7 +1163,10 @@
     inset: 0;
     z-index: 9;
     display: grid;
-    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(var(--ww-columns, 1), minmax(0, 1fr));
+    grid-template-columns: var(--ww-time-column, var(--_ww-time-column)) repeat(
+        var(--ww-columns, 1),
+        minmax(var(--_ww-column-min, 0px), 1fr)
+      );
     /* the timeline's scrollbar takes the same room */
     scrollbar-gutter: stable;
     overflow-y: hidden;

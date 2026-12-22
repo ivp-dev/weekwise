@@ -1,5 +1,5 @@
 /** Demo data shared by the React and DOM examples. */
-import type { Recurrence } from "@weekwise/react";
+import type { Recurrence, ResourceKey } from "@weekwise/react";
 
 /** A colour for the light theme and one for the dark, chosen by the page's color-scheme. */
 const ld = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
@@ -48,6 +48,8 @@ export type DemoEvent = {
   allDay?: boolean;
   /** How it repeats, if it does. */
   rule?: Recurrence;
+  /** What it belongs to, in a demo with resources. */
+  resources?: ResourceKey[];
 };
 
 /** Midnight `dayOffset` days from today: all-day events start and end there. */
