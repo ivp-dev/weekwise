@@ -36,8 +36,8 @@ export interface FreeSlotsResult {
    */
   windows: Slot[];
   /**
-   * When there are no slots: the times with the fewest meetings on busy time, then with the fewest
-   * people busy, at most MAX_ALTERNATIVES.
+   * When there are no slots: the times with the fewest meetings nobody can come to, then with the
+   * fewest on busy time, then with the fewest people busy, at most MAX_ALTERNATIVES.
    */
   alternatives: AlternativeSlot[];
   /** With `repeat`: how a meeting in one of the slots repeats, as the RRULE of iCalendar. */
@@ -250,28 +250,28 @@ export function findFreeSlots<TDate>(adapter: DateAdapter<TDate>, input: FindFre
 
   /** The times to offer when none suits everyone. */
   const findAlternatives = (): AlternativeSlot[] => {
-    type Candidate = { start: number; conflicts: { start: number; who: string[] }[]; people: number };
+    /** `lost` meetings nobody can come to, as busy time of no one in particular is everyone's. */
+    type Candidate = { start: number; conflicts: { start: number; who: string[] }[]; lost: number; people: number };
     const best: Candidate[] = [];
     const isBetter = (a: Candidate, b: Candidate) =>
-      a.conflicts.length < b.conflicts.length || (a.conflicts.length === b.conflicts.length && a.people < b.people);
+      (a.lost - b.lost || a.conflicts.length - b.conflicts.length || a.people - b.people) < 0;
     const people = [...busyByPerson].flatMap(([name, intervals]) => (name === undefined ? [] : [{ name, intervals }]));
     const everyone = busyByPerson.get(undefined) ?? [];
 
     for (const start of working.flatMap((window) => [...startsIn(window)])) {
-      const candidate: Candidate = { start, conflicts: [], people: 0 };
-      let lost = 0;
+      const candidate: Candidate = { start, conflicts: [], lost: 0, people: 0 };
       for (const shift of meetings) {
         const own = shift(start);
         if (!overlaps(busy, own, own + duration)) continue;
         const names = people
           .filter(({ intervals }) => overlaps(intervals, own, own + duration))
           .map(({ name }) => name);
-        if (overlaps(everyone, own, own + duration)) lost++;
+        if (overlaps(everyone, own, own + duration)) candidate.lost++;
         candidate.conflicts.push({ start: own, who: names });
         candidate.people += names.length;
       }
-      // busy time of no one in particular is everyone's: there is no meeting to offer
-      if (lost === meetings.length) continue;
+      // there is no meeting to offer
+      if (candidate.lost === meetings.length) continue;
       const place = best.findIndex((other) => isBetter(candidate, other));
       if (place >= 0) best.splice(place, 0, candidate);
       else best.push(candidate);

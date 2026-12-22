@@ -239,6 +239,19 @@ describe("show_calendar", () => {
       ]);
     });
 
+    it("opens the week where days are picked, or where the day has no room for everyone", async () => {
+      const offsite = await call({
+        events: [{ title: "Planning", ...at("10:00", "12:00"), who: ["Anna", "Ben"] }],
+        proposals: [{ start: "2026-12-08", end: "2026-12-10", allDay: true }],
+      });
+      expect(offsite.structuredContent).toMatchObject({ pick: "days", view: "week", people: ["Anna", "Ben"] });
+
+      const events = Array.from({ length: 13 }, (_, idx) => ({ ...at("10:00", "11:00"), who: [`Person ${idx}`] }));
+      const team = await call({ events, pick: "none", view: "agenda" });
+      expect((team.structuredContent as { events: unknown[] }).events).toHaveLength(13);
+      expect((await call({ events })).structuredContent).toMatchObject({ view: "week" });
+    });
+
     it("shows some days in a row, without the days off", async () => {
       const { structuredContent } = await call({ date: "2026-12-10", days: 3, hideDaysOff: true });
       expect(structuredContent).toMatchObject({
@@ -265,7 +278,10 @@ describe("show_calendar", () => {
           /proposals\[0\] starts on a day `hideDaysOff` hides/,
         ],
         [
-          { events: Array.from({ length: 13 }, (_, idx) => ({ ...at("10:00", "11:00"), who: [`Person ${idx}`] })) },
+          {
+            view: "day",
+            events: Array.from({ length: 13 }, (_, idx) => ({ ...at("10:00", "11:00"), who: [`Person ${idx}`] })),
+          },
           /13 people/,
         ],
       ];

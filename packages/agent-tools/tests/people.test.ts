@@ -138,6 +138,19 @@ describeEachAdapter((create) => {
       ]);
     });
 
+    it("offers a meeting one person misses before one nobody can come to", () => {
+      const { alternatives } = findFreeSlots(berlin, {
+        ...weekly,
+        repeat: { count: 2 },
+        workingHours: { start: "09:00", end: "11:00" },
+        busy: [
+          { start: "2026-12-14T09:00", end: "2026-12-14T10:00" },
+          { start: "2026-12-14T10:00", end: "2026-12-14T11:00", who: ["Anna"] },
+        ],
+      });
+      expect(alternatives.map(({ start }) => start.slice(11, 16))).toEqual(["10:00", "09:00"]);
+    });
+
     it("keeps the time on the clock as the clocks change", () => {
       // Berlin's clocks go forward on Sunday 28 March 2027: 09:00 is an hour earlier in UTC after it
       const { slots, alternatives } = findFreeSlots(berlin, {
