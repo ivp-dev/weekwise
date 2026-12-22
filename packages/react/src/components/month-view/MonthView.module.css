@@ -325,7 +325,7 @@ button.root__dayNumber:focus-visible {
   visibility: hidden;
 }
 
-/* another event is being stretched */
+/* another event is being stretched or moved */
 .root__event_isDimmed {
   opacity: 0.35;
 }

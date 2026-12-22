@@ -97,6 +97,9 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   );
   const row = h("div", { class: "ww-allday", "data-all-day-row": true }, label, cells);
 
+  /** The event of the row being dragged, and the day it was grabbed by. */
+  let moving: { event: EventData; grabbed: CalendarDate } | null = null;
+
   /** `base` plus the classes of a bar: continued from / into other days, and its gesture. */
   const barClass = (bar: MonthBar, shown: Shown) =>
     [
@@ -104,6 +107,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
       !bar.isStart && "ww-allday__event--continued-before",
       !bar.isEnd && "ww-allday__event--continued-after",
       bar.key === shown.resizingKey && "ww-allday__event--resizing",
+      bar.key === moving?.event.key && "ww-allday__event--moving",
       bar.key === shown.draggingKey && "ww-allday__event--dragging",
       bar.key === shown.previewKey && "ww-allday__event--preview",
     ]
@@ -311,8 +315,6 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   // timeline, where it becomes an hour: a bar is a drag source of the calendar's store, the row
   // one of its drop targets.
   const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
-  /** The event of the row being dragged, and the day it was grabbed by. */
-  let moving: { event: EventData; grabbed: CalendarDate } | null = null;
   // what a drop on the row does
   let drop: ((items: DropItem[]) => void) | null = null;
 
@@ -368,6 +370,9 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
           if (!event) return;
           moving = { event, grabbed: days[dayIndexAt(x)] ?? event.date };
           held = source;
+          row.querySelectorAll<HTMLElement>(EVENT_SELECTOR).forEach((bar) => {
+            if (bar.dataset.key === source.dataset.key) bar.classList.add("ww-allday__event--moving");
+          });
           setDragCursor("grabbing");
         },
         onDragMove: () => setDragCursor(dragCursorOf(ctx)),

@@ -21,6 +21,7 @@ import {
 import { useCalendarContext } from "../../contexts/CalendarContext";
 import { useCalendarDateUtils, useMessages } from "../../date-localization";
 import { useEventCallback, useItemsLayout, useMergedRefs, useMove, useRefList, useStateRef } from "../../hooks";
+import useDraggedEventKey from "../../hooks/useDraggedEventKey";
 import ChevronIcon from "../../icons/chevron";
 import type { CSSVarStyle } from "../../utils/css";
 import { textItemsOf } from "../../utils/drag";
@@ -87,6 +88,10 @@ export default function AllDayRow({ days }: AllDayRowProps) {
     placement: monthPlacement,
     onEventChange,
   });
+
+  // the event stretched in the row, or moved anywhere in the view: the others are dimmed
+  const draggedKey = useDraggedEventKey();
+  const changedKey = resize.resizingKey ?? draggedKey;
 
   // an event dragged over a day of the row: the row draws it where it would go
   const dragged = useDragAndDrop(({ draggable, droppable }) => {
@@ -247,6 +252,7 @@ export default function AllDayRow({ days }: AllDayRowProps) {
           resize={resize.actions}
           isAnyResizing={resize.resizingKey !== undefined}
           isResizing={resize.resizingKey === bar.key}
+          isDimmed={changedKey !== undefined && changedKey !== bar.key}
           isPreview={preview?.fromTimeline === true && preview.key === bar.key}
         >
           {eventRenderer.current?.(bar.value, view, {

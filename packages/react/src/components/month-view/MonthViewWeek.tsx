@@ -95,6 +95,8 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
   const messages = useMessages();
 
   const isResizing = resizingKey !== undefined;
+  // the event stretched or moved stands out: the others are dimmed
+  const changedKey = resizingKey ?? draggingKey;
   const renderEvent = (
     bar: MonthBar<unknown, CalendarDate>,
     // resized: where it would be
@@ -121,6 +123,7 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       isResizeSource={isResizeSource}
       isAnyResizing={isResizing}
       isDragging={bar.key === draggingKey}
+      isDimmed={changedKey !== undefined && bar.key !== changedKey}
     >
       {renderEvent(bar)}
     </MonthViewEvent>

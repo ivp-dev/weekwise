@@ -822,7 +822,8 @@
     box-shadow: 0 6px 16px rgba(24, 24, 27, 0.28);
   }
 
-  /* another event is being stretched */
+  /* another event is being stretched or moved; what is drawn where it would go has no key */
+  .ww-calendar--moving .ww-allday__event[data-key]:not(.ww-allday__event--moving),
   .ww-allday--resizing .ww-allday__event:not(.ww-allday__event--resizing) {
     opacity: 0.35;
   }
@@ -1511,7 +1512,8 @@
     opacity: 0.5;
   }
 
-  /* another event is being stretched */
+  /* another event is being stretched or moved; what is drawn where it would go has no key */
+  .ww-calendar--moving .ww-event[data-key]:not(.ww-event--dragging),
   .ww-dayweek--resizing .ww-event:not(.ww-event--resizing) {
     opacity: 0.35;
   }
@@ -1804,7 +1806,8 @@
     z-index: 2;
   }
 
-  /* another event is being stretched */
+  /* another event is being stretched or moved; what is drawn where it would go has no key */
+  .ww-calendar--moving .ww-month__event[data-key]:not(.ww-month__event--dragging),
   .ww-month--resizing .ww-month__event:not(.ww-month__event--resizing) {
     opacity: 0.35;
   }

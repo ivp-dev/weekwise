@@ -24,6 +24,7 @@ import {
 import { useDragAndDrop } from "@weekwise/dnd/react";
 import { useCalendarDateUtils } from "../../date-localization";
 import { useCurrentRef, useEventCallback, useIsomorphicLayoutEffect, useRefList, useToday } from "../../hooks";
+import useDraggedEventKey from "../../hooks/useDraggedEventKey";
 import { hasContent } from "../../utils/content";
 import type { ExternalDrag } from "../../Calendar.types";
 import { useCalendarContext } from "../../contexts/CalendarContext";
@@ -32,7 +33,6 @@ import CalendarViewportContext from "../../contexts/CalendarViewportContext";
 import DragOverlay from "../drag-overlay";
 
 import { cssVariables, MAX_LANES, splitIntoWeeks } from "./MonthView.utils";
-import type { MonthViewDragItem } from "./MonthViewEvent";
 import MonthViewWeek from "./MonthViewWeek";
 import useMonthAutoScroll from "./useMonthAutoScroll";
 import useMonthDrop from "./useMonthDrop";
@@ -232,12 +232,7 @@ export default function MonthView(props: MonthViewProps) {
   // meanwhile, and however the drag reports its start (a native drag tells its source before it is
   // a drag); none once it ends, dropped or cancelled.
   const isAnyDragging = useDragAndDrop(({ draggable }) => draggable.isDragging);
-  const draggingKey = useDragAndDrop(({ draggable }) => {
-    if (!draggable.isDragging) return undefined;
-    const [items] = draggable.dragTargets.values();
-    const payload = items?.find((item) => item[eventDragType] !== undefined)?.[eventDragType];
-    return payload === undefined ? undefined : (JSON.parse(payload) as Pick<MonthViewDragItem, "key">).key;
-  });
+  const draggingKey = useDraggedEventKey();
 
   const contextValue = useMemo(() => ({ viewportRef }), []);
 

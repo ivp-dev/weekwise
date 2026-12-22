@@ -163,3 +163,46 @@ for (const days of [-1, 1]) {
     await expect(other).toHaveCSS("opacity", "1");
   });
 }
+
+/** The opacity of every event drawn, by its key: the least of its parts. */
+const opacities = (page: Page) =>
+  page.evaluate(() => {
+    const byKey: Record<string, number> = {};
+    for (const element of document.querySelectorAll<HTMLElement>("[data-key]:not([aria-hidden])")) {
+      const key = element.dataset.key ?? "";
+      byKey[key] = Math.min(byKey[key] ?? 1, Number(getComputedStyle(element).opacity));
+    }
+    return byKey;
+  });
+
+for (const view of ["Week", "Month"]) {
+  for (const allDay of [true, false]) {
+    test(`dims the other events while ${allDay ? "an all-day" : "a timed"} one is moved: ${view}`, async ({ page }) => {
+      await openAllDay(page);
+      // timed events are under "+N more" in the month of that story
+      if (view === "Month" && !allDay) await page.goto("/?story=calendar--week");
+      await page.getByRole("button", { name: view, exact: true }).click();
+      const event = page.locator("[data-key]", { hasText: allDay ? "Code freeze" : "Lunch" }).first();
+      const key = await event.getAttribute("data-key");
+      if (key === null) throw new Error("No key");
+      await event.scrollIntoViewIfNeeded();
+      const box = await boxOf(event);
+      const from = { x: box.x + Math.min(box.width / 2, 40), y: box.y + box.height / 2 };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      // within its day, then on another one
+      for (const x of [from.x + 12, from.x + (from.x > 800 ? -190 : 190)]) {
+        await page.mouse.move(x, from.y, { steps: 5 });
+        await expect
+          .poll(async () => {
+            const { [key]: moved, ...others } = await opacities(page);
+            return moved > 0.35 && Object.values(others).length > 0 && Object.values(others).every((o) => o === 0.35);
+          })
+          .toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await expect.poll(async () => Object.values(await opacities(page)).every((o) => o === 1)).toBe(true);
+      await page.mouse.up();
+    });
+  }
+}

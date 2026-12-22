@@ -17,7 +17,7 @@
   opacity: 0.5;
 }
 
-/* another event is being stretched */
+/* another event is being stretched or moved */
 .root_isDimmed {
   opacity: 0.35;
 }
