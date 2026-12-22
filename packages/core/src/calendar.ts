@@ -173,8 +173,10 @@ export function getViewTimeOptions(
   size: CalendarSize
 ): Required<DayWeekViewOptions> {
   const options: DayWeekViewOptions = (view === "year" || view === "agenda" ? undefined : views[view]) ?? {};
+  // keys move the events of the agenda as those of the timeline
+  const agendaStep = view === "agenda" ? (views.day?.timeStep ?? views.week?.timeStep) : undefined;
   return {
-    timeStep: options.timeStep ?? 15,
+    timeStep: options.timeStep ?? agendaStep ?? 15,
     hourHeight: options.hourHeight ?? HOUR_HEIGHTS[size],
     hideMinMaxTime: options.hideMinMaxTime ?? false,
   };
@@ -325,11 +327,20 @@ export function normalizeViewValue<TDate>(
     case "week":
       return period.shown.count === undefined
         ? dateUtils.getStartOfWeek(value, startWeek)
-        : addShownDays(dateUtils, dateUtils.getStartOfDay(value), 0, shown);
+        : getFirstDay(dateUtils, value, shown);
     case "day":
     default:
       return value;
   }
+}
+
+/**
+ * The first day the week view shows from `value`: of some days in a row, the next one shown for a
+ * hidden day, which a view value the page controls may be.
+ */
+function getFirstDay<TDate>(dateUtils: DateAdapter<TDate>, value: TDate, shown: ShownDays): TDate {
+  const day = dateUtils.getStartOfDay(value);
+  return shown.count === undefined ? day : addShownDays(dateUtils, day, 0, shown);
 }
 
 /** The midnight after the period the week view shows from `start`. */
@@ -350,7 +361,7 @@ export function isInViewPeriod<TDate>(
   if (period.view === "day") return dateUtils.isSameDay(date, viewValue);
   if (period.view === "month") return dateUtils.isSameMonth(date, viewValue);
   if (period.view === "year") return dateUtils.isSameYear(date, viewValue);
-  const start = dateUtils.getStartOfDay(viewValue);
+  const start = getFirstDay(dateUtils, viewValue, period.shown);
   return !dateUtils.isBefore(date, start) && dateUtils.isBefore(date, getWeekEnd(dateUtils, start, period.shown));
 }
 
@@ -401,7 +412,7 @@ export function shiftByView<TDate>(
   const period = getViewPeriod(view, shown);
   if (period.view === "day") return direction === 0 ? date : addShownDays(dateUtils, date, direction, shown);
   if (period.view === "week" && period.shown.count !== undefined) {
-    return addShownDays(dateUtils, date, direction * period.shown.count, shown);
+    return addShownDays(dateUtils, getFirstDay(dateUtils, date, shown), direction * period.shown.count, shown);
   }
   if (period.view === "week") return dateUtils.addDays(date, 7 * direction);
   if (period.view === "year") return dateUtils.addYears(date, direction);
@@ -1593,10 +1604,13 @@ export function resizeEventDays<TDate>(
   target: TDate
 ): { date: TDate; info: EventChangeInfo } | null {
   const origin = dateUtils.getStartOfDay(event.date);
+  // both by the clock, as the bar is drawn: a day is 1440 minutes, one of 25 hours too
   const start = toDayMinutes(dateUtils, origin, event.date);
-  const end = start + event.duration;
-  const lastDay = end > start ? Math.ceil(end / DAY_MINUTES) - 1 : 0;
+  const end = toDayMinutes(dateUtils, origin, addMinutesFromStart(dateUtils, event.date, event.duration));
+  const lastDay = getEventDataDayCount(dateUtils, event) - 1;
   const targetDay = Math.round(toDayMinutes(dateUtils, origin, dateUtils.getStartOfDay(target)) / DAY_MINUTES);
+  const isSameDay = edge === "start" ? Math.min(targetDay, lastDay) === 0 : Math.max(targetDay, 0) === lastDay;
+  if (isSameDay) return null;
   const MIN = 60;
 
   let [nextStart, nextEnd] = [start, end];
@@ -1608,12 +1622,13 @@ export function resizeEventDays<TDate>(
     nextEnd = Math.max(targetDay, 0) * DAY_MINUTES + endInDay;
     if (nextEnd <= start) nextEnd = start + Math.min(MIN, DAY_MINUTES - start);
   }
-  if (nextStart === start && nextEnd === end) return null;
 
   const dayIndex = Math.floor(nextStart / DAY_MINUTES);
+  // a duration is elapsed time
+  const [from, to] = [nextStart, nextEnd].map((minutes) => fromDayMinutes(dateUtils, origin, minutes));
   return {
     date: fromDayMinutes(dateUtils, origin, dayIndex * DAY_MINUTES),
-    info: { from: nextStart - dayIndex * DAY_MINUTES, duration: nextEnd - nextStart },
+    info: { from: nextStart - dayIndex * DAY_MINUTES, duration: dateUtils.getDifferenceInMinutes(to, from) },
   };
 }
 

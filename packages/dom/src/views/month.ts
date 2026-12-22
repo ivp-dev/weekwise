@@ -167,7 +167,6 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     drawn = { eventMap, resizingKey };
     root.classList.toggle("ww-month--resizing", resizingKey !== undefined);
     root.style.setProperty("--ww-month-lanes", String(lanes));
-    root.style.setProperty("--_ww-week-length", String(weekLength));
     weeks.forEach((week, weekIndex) => {
       week.querySelectorAll<HTMLElement>(":scope > .ww-month__event, :scope > .ww-month__more").forEach((element) => {
         if (element !== held) {
@@ -283,7 +282,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const body = h("div", { class: "ww-month__body" }, weeks);
   const root = h(
     "div",
-    { class: "ww-month", "data-ww-scroll": "month" },
+    { class: "ww-month", "data-ww-scroll": "month", style: { "--_ww-week-length": weekLength } },
     h(
       "div",
       { class: "ww-month__head" },

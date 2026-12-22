@@ -1,11 +1,11 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import Calendar from "../src/Calendar";
 import type { CalendarView } from "../src/Calendar.types";
 
-import { renderWithLocalization } from "./test-utils";
+import { LocalizationWrapper, renderWithLocalization } from "./test-utils";
 
 type Item = { id: string; title: string; start: Date; end: Date; allDay?: boolean };
 
@@ -134,6 +134,83 @@ describe("editing events by the keyboard", () => {
     press("ArrowDown");
     expect(onEventChange).toHaveBeenCalledTimes(1);
     expect(announced()).toBe("");
+  });
+
+  it("does not take a later change for the one the page refused", () => {
+    const onChangeViewValue = vi.fn();
+    const calendar = (items: Item[]) => (
+      <LocalizationWrapper>
+        <Calendar
+          defaultViewValue={at(15)}
+          items={items}
+          eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+          eventKeyResolver={(item) => item.id}
+          eventAllDayResolver={(item) => item.allDay ?? false}
+          onChangeViewValue={onChangeViewValue}
+        />
+      </LocalizationWrapper>
+    );
+    const { container, rerender } = render(calendar([STANDUP, OFFSITE]));
+    const focusCard = (key: string) => {
+      const root = container.querySelector<HTMLElement>(`[data-key="${key}"]`);
+      const card = root?.matches('[role="button"]') ? root : root?.querySelector<HTMLElement>('[role="button"]');
+      card?.focus();
+    };
+    const press = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "ArrowRight", altKey: true });
+    const announced = () => container.querySelector('[class*="announcer"]')?.textContent;
+    const later = { ...STANDUP, start: at(16, 9), end: at(16, 9, 30) };
+
+    focusCard("standup");
+    press();
+    // the focus went on to another event
+    focusCard("offsite");
+    const offsite = document.activeElement;
+    rerender(calendar([later, OFFSITE]));
+    expect(document.activeElement).toBe(offsite);
+    expect(announced()).toBe("");
+
+    focusCard("standup");
+    press();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    onChangeViewValue.mockClear();
+    rerender(calendar([STANDUP, OFFSITE]));
+    expect(onChangeViewValue).not.toHaveBeenCalled();
+    expect(announced()).toBe("");
+  });
+
+  it("follows an occurrence out of the dates shown", () => {
+    const call: Item = { id: "call", title: "Call", start: at(15, 12), end: at(15, 13) };
+    function Page() {
+      const [items, setItems] = useState([{ ...STANDUP, start: at(8, 9), end: at(8, 9, 30) }, call]);
+      return (
+        <Calendar
+          view="day"
+          defaultViewValue={at(15)}
+          items={items}
+          eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+          eventKeyResolver={(item) => item.id}
+          eventRecurrenceResolver={(item) => (item.id === "standup" ? "FREQ=WEEKLY" : null)}
+          onEventChange={(item, start, _end, { occurrence }) => {
+            // the whole series
+            const by = start.getTime() - (occurrence?.start ?? item.start).getTime();
+            const move = (date: Date) => new Date(date.getTime() + by);
+            setItems((prev) =>
+              prev.map((it) => (it.id === item.id ? { ...it, start: move(it.start), end: move(it.end) } : it))
+            );
+          }}
+        />
+      );
+    }
+    const { container } = renderWithLocalization(<Page />);
+    const focusedKey = () => document.activeElement?.closest<HTMLElement>("[data-key]")?.dataset.key;
+    const root = container.querySelector<HTMLElement>('[data-key="standup:1"]');
+    (root?.matches('[role="button"]') ? root : root?.querySelector<HTMLElement>('[role="button"]'))?.focus();
+    expect(focusedKey()).toBe("standup:1");
+    for (const time of ["16/05/2024, 09:00 - 09:30", "17/05/2024, 09:00 - 09:30"]) {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "ArrowRight", altKey: true });
+      expect(focusedKey()).toBe("standup:1");
+      expect(container.querySelector('[class*="announcer"]')?.textContent).toBe(time);
+    }
   });
 
   it("changes nothing in a disabled calendar", () => {

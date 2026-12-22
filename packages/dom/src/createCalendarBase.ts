@@ -4,6 +4,7 @@ import {
   createEventDragType,
   EVENT_CARD_CLASS,
   EventNavigator,
+  followChange,
   formatEventRange,
   formatEventResources,
   getEventColumnResources,
@@ -15,7 +16,7 @@ import {
   getVisibleDays,
   getViewRange,
   isEventInRange,
-  isSameEventRange,
+  isFocusElsewhere,
   getViewList,
   getViewTimeOptions,
   formatTimelineRange,
@@ -42,6 +43,7 @@ import {
   type EventData,
   type EventKey,
   type EventMap,
+  type PendingChange,
   type PinnedLanes,
 } from "@weekwise/core";
 
@@ -60,8 +62,8 @@ const namesOf = (views: Partial<Record<CalendarView, unknown>>) => getViewList((
 
 /** The card of an event: the page's element, or the calendar's own card around text. */
 function toCard(content: EventContent): Node {
-  // a text node or a fragment has no box to be the card
-  if (typeof content !== "string" && content.nodeType === Node.ELEMENT_NODE) return content;
+  // a text node or a fragment has no box to be the card, nor has nothing, which plain JavaScript may give
+  if (content && typeof content !== "string" && content.nodeType === Node.ELEMENT_NODE) return content;
   return h("div", { class: EVENT_CARD_CLASS }, content);
 }
 
@@ -100,8 +102,8 @@ export function createCalendarBase<TValue, TDate = Date>(
   let heldKey: EventKey | undefined;
   // the lanes it had when its edge was grabbed, in the view it was in
   let pinned: { view: CalendarView; lanes: PinnedLanes } | null = null;
-  // that event as it was when the key was pressed, until `items` have the change
-  let pending: EventData<TValue, CalendarDate> | null = null;
+  // the change of an event by a key, until `items` have it
+  let pending: PendingChange<CalendarDate> | null = null;
   // the resource its focus goes to: an event of several has a card in the column of each
   let pendingResource: ColumnResource;
   let destroyed = false;
@@ -288,22 +290,20 @@ export function createCalendarBase<TValue, TDate = Date>(
 
     const shown = shownDays();
     // the occurrences of recurring events in the dates shown
-    const buildEvents = () =>
-      buildEventMap(
-        options.items,
-        options,
-        dateUtils,
-        bounds,
-        getViewRange(dateUtils, view, viewValue, startWeek(), shown)
-      );
+    const buildEvents = (range = getViewRange(dateUtils, view, viewValue, startWeek(), shown)) =>
+      buildEventMap(options.items, options, dateUtils, bounds, range);
     eventMap = buildEvents();
     // an event moved by the keyboard: once `items` have the change, the calendar shows its new dates
-    let moved = pending ? eventMap.get(pending.key) : undefined;
-    if (pending && moved && isSameEventRange(dateUtils, pending, moved)) moved = undefined;
+    const before = pending?.event;
+    const followed =
+      pending && !isFocusElsewhere(root, pending.event.key)
+        ? followChange(dateUtils, pending, { view, viewValue, eventMap }, buildEvents)
+        : null;
+    if (followed !== "pending") pending = null;
+    const moved = followed === "pending" ? null : followed;
     let isPeriodChanged = false;
-    const isResourceMoved = moved && pending && !shallowEqual(moved.resources, pending.resources);
+    const isResourceMoved = moved && !shallowEqual(moved.resources, before?.resources);
     if (moved) {
-      pending = null;
       if (!isEventInRange(dateUtils, moved, getViewRange(dateUtils, view, viewValue, startWeek(), shown))) {
         selectedDate = moved.date;
         viewValue = normalize(view, moved.date);
@@ -400,7 +400,11 @@ export function createCalendarBase<TValue, TDate = Date>(
         const [from, to] = getTimelineRange(dateUtils, date, top, height, bounds);
         return formatTime(from, to);
       },
-      changeEvent,
+      changeEvent: (key, date, info) => {
+        // by the pointer: a change by a key before it is over
+        pending = null;
+        changeEvent(key, date, info);
+      },
       createEvent: (date, info) => {
         const { start, end, allDay } = resolveEventChange(dateUtils, date, info);
         options.onEventCreate?.(start, end, { allDay, ...withResources(info.resources) });
@@ -428,7 +432,8 @@ export function createCalendarBase<TValue, TDate = Date>(
         // browsers take Alt with an arrow for no use of the keyboard, and show no ring
         showEventFocus(body, String(key));
         if (event && change) {
-          pending = event;
+          const target = resolveEventChange(dateUtils, change.date, change.info, event.allDay);
+          pending = { event, target, view, viewValue };
           const { resources: moved } = change.info;
           const before = getEventColumnResources(event.resources, columns);
           pendingResource = moved
@@ -497,7 +502,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       // moved to another resource: its card there
       const own = moved ? parts.filter((el) => el.dataset.resource === getResourceAttribute(pendingResource)) : parts;
       const card = own.find((el) => el.tabIndex === 0) ?? own[0] ?? parts[0];
-      card?.focus({ preventScroll: moved !== undefined });
+      card?.focus({ preventScroll: moved !== null });
       if (card && (moved || isRingShown)) showEventFocus(body, focusedKey);
       // jsdom has none
       if (moved) card?.scrollIntoView?.({ block: "nearest", inline: "nearest" });

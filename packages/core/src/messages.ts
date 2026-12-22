@@ -536,6 +536,11 @@ export function getViewName(
   { count }: ShownDays
 ): string {
   if (view !== "week" || count === undefined || messages.week !== resolveMessages(locale).week) return messages[view];
-  const tag = locale.replace(/_/g, "-");
-  return new Intl.NumberFormat(tag, { style: "unit", unit: "day", unitDisplay: "long" }).format(count);
+  const options = { style: "unit", unit: "day", unitDisplay: "long" } as const;
+  try {
+    return new Intl.NumberFormat(locale.replace(/_/g, "-"), options).format(count);
+  } catch {
+    // a locale of the page's own, as "x-pseudo": the other words are English then too
+    return new Intl.NumberFormat("en", options).format(count);
+  }
 }

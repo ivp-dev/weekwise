@@ -214,6 +214,26 @@ describe("the row of all-day events", () => {
     expect(isStretched()).toEqual([false, false]);
   });
 
+  it("stays where Tab stops after its bar is dragged", async () => {
+    mockLayout();
+    let items = [meeting, offsite, holiday];
+    mount(items, {
+      onEventChange: (item, start, end) => {
+        items = items.map((it) => (it.id === item.id ? { ...it, start, end } : it));
+        calendar?.update({ items });
+      },
+    });
+    bar("holiday").focus();
+    pointer("pointerdown", bar("holiday"), 650, -50);
+    pointer("pointermove", document, 600, -50);
+    pointer("pointermove", document, 550, -50);
+    // the bars are read anew while it is dragged
+    await Promise.resolve();
+    pointer("pointerup", document, 550, -50);
+    await Promise.resolve();
+    expect($$('[data-ww-slot][tabindex="0"]').map((element) => element.dataset.key)).toEqual(["holiday"]);
+  });
+
   it("stretches an event under way by its end with a time frame, its start not into the past", async () => {
     mockLayout();
     const onEventChange = vi.fn();

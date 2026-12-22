@@ -166,6 +166,13 @@ describe("rendering", () => {
     expect(cards).toEqual(["text", "Re<b></b>", "all day"]);
   });
 
+  it("draws the others when renderEvent gives nothing for one", () => {
+    const titles: Record<string, string | undefined> = { [ITEMS[1].id]: "Review" };
+    // a page in plain JavaScript
+    mount({ renderEvent: (item) => titles[item.id] as string });
+    expect($$(".ww-event").map((el) => el.textContent)).toEqual(["", "Review"]);
+  });
+
   it("does not interpret event text as HTML", () => {
     mount({ renderEvent: () => "<img src=x onerror=alert(1)>" });
     expect($(".ww-event img")).toBeNull();

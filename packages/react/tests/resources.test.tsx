@@ -1,10 +1,10 @@
-import { act, cleanup, fireEvent } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Calendar from "../src/Calendar";
 import { createDragAndDropApi, type CalendarResource, type ResourceKey } from "../src";
 
-import { firePointer, renderWithLocalization } from "./test-utils";
+import { firePointer, LocalizationWrapper, renderWithLocalization } from "./test-utils";
 
 type Item = { id: string; title: string; start: Date; end: Date; of?: ResourceKey[] };
 
@@ -136,6 +136,31 @@ describe("resources", () => {
     expect(onEventChange).not.toHaveBeenCalled();
     fireEvent.keyDown(card, { key: "ArrowRight", altKey: true });
     expect(onEventChange).toHaveBeenCalledWith(PLANNING, at(11), at(12), { allDay: false, resources: ["anna", 3] });
+  });
+
+  it("scrolls the row of all-day events with the timeline, shown later too", () => {
+    const calendar = (props: Partial<Parameters<typeof Calendar<Item>>[0]> = {}) => (
+      <LocalizationWrapper>
+        <Calendar<Item>
+          view="day"
+          defaultViewValue={at(0)}
+          items={[PLANNING]}
+          resources={RESOURCES}
+          eventResourceResolver={(item) => item.of}
+          views={{ day: { resources: true } }}
+          eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+          {...props}
+        />
+      </LocalizationWrapper>
+    );
+    const { container, rerender } = render(calendar());
+    rerender(calendar({ eventAllDayResolver: () => false }));
+    const timeline = container.querySelector("[data-ww-scroll]");
+    const row = container.querySelector('[class*="allDay"]');
+    if (!timeline || !row) throw new Error("No timeline or row");
+    timeline.scrollLeft = 120;
+    fireEvent.scroll(timeline);
+    expect(row.scrollLeft).toBe(120);
   });
 
   it("says nothing of resources in a calendar without them", () => {

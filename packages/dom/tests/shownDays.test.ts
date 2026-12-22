@@ -51,6 +51,12 @@ describe("the days shown", () => {
     expect(container.querySelectorAll(".ww-month__weekday")).toHaveLength(5);
   });
 
+  it("has as many columns in the month with the page's own days", () => {
+    mount({ hiddenDays: [0, 6], view: "month", views: { month: { renderDay: (date) => String(date.getDate()) } } });
+    const month = container.querySelector<HTMLElement>(".ww-month");
+    expect(month?.style.getPropertyValue("--_ww-week-length")).toBe("5");
+  });
+
   it("shows some days in a row, and tells the page of the first when it goes on", () => {
     const onChangeViewValue = vi.fn();
     mount({ views: { week: { days: 3 } }, onChangeViewValue });
