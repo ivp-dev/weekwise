@@ -9,7 +9,7 @@
     "test": "pnpm -r test",
     "test:ui": "pnpm --filter @weekwise/mcp build:view && vitest --ui",
     "test:e2e": "pnpm -r test:e2e",
-    "dev": "pnpm --filter @weekwise/react-stories dev",
+    "dev:react": "pnpm --filter @weekwise/react-stories dev",
     "dev:dom": "pnpm --filter @weekwise/dom-demo dev",
     "dev:docs": "pnpm --filter \"@weekwise/docs^...\" build && pnpm --filter @weekwise/docs dev",
     "release": "pnpm build && pnpm typecheck && pnpm test && pnpm -r publish --access public",

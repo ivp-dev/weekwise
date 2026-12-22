@@ -240,7 +240,7 @@ This is a [pnpm](https://pnpm.io) workspace.
 
 ```bash
 pnpm install
-pnpm dev          # React component playground (Ladle)
+pnpm dev:react    # React component playground (Ladle)
 pnpm dev:dom      # DOM demo page
 pnpm dev:docs     # the weekwise.dev site (builds the packages first)
 pnpm test         # unit tests in every package (Vitest)
