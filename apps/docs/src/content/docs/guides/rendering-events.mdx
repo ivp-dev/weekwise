@@ -43,6 +43,24 @@ What `renderEvent` returns decides how much of the card is yours, the same way i
 />
 ```
 
+The calendar calls `renderEvent` as a plain function, so hooks do not work in it. Return a component,
+declared outside `renderEvent`, and use them there:
+
+```tsx
+function EventCard({ event, part }: { event: Event; part: EventPart }) {
+  const [hasPhoto, setHasPhoto] = useState(true);
+
+  return (
+    <div className="ww-event-card">
+      {hasPhoto && !part.allDay && <img src={event.photo} alt="" onError={() => setHasPhoto(false)} />}
+      {event.title}
+    </div>
+  );
+}
+
+<Calendar {...props} renderEvent={(event, view, part) => <EventCard event={event} part={part} />} />;
+```
+
 ### DOM
 
 A string is inserted as text, never as HTML. An element is the card:
