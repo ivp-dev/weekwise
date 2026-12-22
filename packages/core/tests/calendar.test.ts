@@ -278,6 +278,22 @@ describe("timeline", () => {
     expect(fits(15, 0, 24 * 60, true)).toBe(true);
   });
 
+  it("checks only the edges a change moves, as on the timeline (fitsTimeFrameDates)", () => {
+    const frame = { hourMin: 8, hourMax: 19, hideMinMaxTime: false };
+    // under way at 09:05: Wednesday 15, 08:30 to 10:00
+    const original = { date: new Date(2024, 4, 15, 8, 30), duration: 90 };
+    const fits = (from: number, end: number, was?: typeof original) =>
+      fitsTimeFrameDates(dateUtils, new Date(2024, 4, 15), { from, duration: end - from }, frame, false, was);
+    // stretched to Thursday 12:00: its start, before now, stays where it was
+    expect(fits(8 * 60 + 30, 36 * 60, original)).toBe(true);
+    expect(fits(8 * 60 + 30, 36 * 60)).toBe(false);
+    // its end still keeps to the frame: not before now, nor past 19:00
+    expect(fits(8 * 60 + 30, 9 * 60, original)).toBe(false);
+    expect(fits(8 * 60 + 30, 44 * 60, original)).toBe(false);
+    // moved, its start is checked again
+    expect(fits(9 * 60, 10 * 60 + 30, original)).toBe(false);
+  });
+
   it("lets an event be resized where some of it lies in the time frame (canResizeInTimeFrame)", () => {
     const frame = { hourMin: 8, hourMax: 19, hideMinMaxTime: false };
     const canResize = (day: number, hour: number, hours: number, bounds = frame) =>

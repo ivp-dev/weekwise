@@ -14,7 +14,8 @@ export interface MonthPlacement {
   canStartOn: (date: CalendarDate) => boolean;
   /**
    * Whether an event at `date` changed by `info` may be there: every day it covers can be edited,
-   * with a time frame it keeps to it as on the timeline (see `fitsTimeFrameDates`), and without
+   * with a time frame it keeps to it as on the timeline (see `fitsTimeFrameDates`; an edge left where
+   * it was in `original` is not checked), and without
    * `allowAcrossMidnight` it reaches no more days than `original` did (one for a new event or a
    * drop from elsewhere).
    */
@@ -37,7 +38,7 @@ export default function useMonthPlacement(): MonthPlacement {
         const days = original && !original.allDay ? getEventDataDayCount(dateUtils, original) : 1;
         return (
           canCoverDates(dateUtils, date, info, canEditDay) &&
-          (!preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, bounds, wasAllDay)) &&
+          (!preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, bounds, wasAllDay, original)) &&
           (allowAcrossMidnight || keepsToDays(dateUtils, date, info, days, wasAllDay))
         );
       },

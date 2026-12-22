@@ -831,6 +831,20 @@ describe("a time frame and events across midnight", () => {
     expect(onEventChange).toHaveBeenCalledWith(shift, new Date(2024, 4, 21, 18), new Date(2024, 4, 22, 9), TIMED);
   });
 
+  it("stretches an event under way by its end edge in the month view, as on the timeline", () => {
+    const onEventChange = vi.fn();
+    // Wednesday 09:00-11:00, under way at 10:00: its start is before now, its end edge moves
+    const meeting: Item = {
+      id: "m",
+      title: "Meeting",
+      start: new Date(2024, 4, 15, 9),
+      end: new Date(2024, 4, 15, 11),
+    };
+    mount({ view: "month", items: [meeting], onEventChange, timeFrame: frame });
+    drag($(".ww-month__event[data-key='m'] .ww-month__resize--end"), monthPoint("15"), monthPoint("16"));
+    expect(onEventChange).toHaveBeenCalledWith(meeting, new Date(2024, 4, 15, 9), THU(11), TIMED);
+  });
+
   it("marks the month's past days as taking no event, only with a time frame", () => {
     const pastMark = () => {
       const cell = $$(".ww-month__day").find((el) => el.textContent?.startsWith("14") && !el.dataset.outside);

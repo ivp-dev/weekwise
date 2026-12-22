@@ -953,13 +953,16 @@ export function canCoverDays(
  * timeline (see {@link fitsFrameEdges}): it does not start on a past day, and an event that is not
  * all-day starts in the frame of its first day (today's from now) and ends in the frame of its
  * last day, an end at midnight being the day before's 24:00. The hours between are not checked.
+ * Given the event as it was (`original`), an edge the change leaves where it was is not checked
+ * either, as on the timeline: an event under way, its start before now, may be stretched by its end.
  */
 export function fitsTimeFrameDates<TDate>(
   dateUtils: DateAdapter<TDate>,
   date: TDate,
   info: EventChangeInfo,
   bounds: TimeBounds,
-  wasAllDay = false
+  wasAllDay = false,
+  original?: Pick<EventData<unknown, TDate>, "date" | "duration">
 ): boolean {
   const { start, end, allDay } = resolveEventChange(dateUtils, date, info, wasAllDay);
   if (isPastDay(dateUtils, start)) return false;
@@ -972,7 +975,13 @@ export function fitsTimeFrameDates<TDate>(
   };
   const endsAtMidnight = minuteOf(end) === 0 && dateUtils.isBefore(start, end);
   const endDay = endsAtMidnight ? dateUtils.addDays(dateUtils.getStartOfDay(end), -1) : end;
-  return inFrame(start, minuteOf(start)) && inFrame(endDay, endsAtMidnight ? DAY_MINUTES : minuteOf(end));
+  const stays = (at: TDate, was: TDate | undefined) =>
+    was !== undefined && dateUtils.toMillis(at) === dateUtils.toMillis(was);
+  const wasEnd = original && dateUtils.addMinutes(original.date, original.duration);
+  return (
+    (stays(start, original?.date) || inFrame(start, minuteOf(start))) &&
+    (stays(end, wasEnd) || inFrame(endDay, endsAtMidnight ? DAY_MINUTES : minuteOf(end)))
+  );
 }
 
 /**
