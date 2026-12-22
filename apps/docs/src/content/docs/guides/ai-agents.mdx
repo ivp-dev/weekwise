@@ -129,7 +129,7 @@ client.
 | `proposals` | Times the assistant proposes, or days (`allDay: true`); the first starts selected. |
 | `pick` | `"time"`, `"days"` for whole days, or `"none"` to only show the events; defaults to what the proposals are. |
 | `title` | Heading above the calendar. |
-| `view`, `date` | `"week"` or `"day"`, `"month"` when no time is picked, and `"agenda"` with `pick: "none"`, around a `"YYYY-MM-DD"` day. Defaults to the day with several people, else the week. |
+| `view`, `date` | `"week"` or `"day"`, `"month"` when no time is picked, and `"agenda"` with `pick: "none"`, around a `"YYYY-MM-DD"` day. Defaults to the day with 2 to 12 people, unless days are picked, else the week. |
 | `days` | Days in a row from `date` in place of the week, 2 to 14. |
 | `hideDaysOff` | Leaves the days that are not in `workingDays` out, Monday–Friday by default. |
 | `hours` | Visible hours, `{ from: 7, to: 21 }` by default: times stay within them. With `pick: "none"` the day opens at them. |

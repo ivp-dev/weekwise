@@ -151,7 +151,7 @@ const showCalendarInput = z.strictObject({
     .optional()
     .describe(
       'View shown first: "month" only with `pick: "days"` or "none", "agenda", a list of the events of a week, only ' +
-        'with "none". Defaults to "day" with the events of several people, else "week".'
+        'with "none". Defaults to "day" with the events of 2 to 12 people, unless days are picked, else "week".'
     ),
   days: z
     .number()
@@ -226,16 +226,25 @@ function getPick({ pick: asked, proposals, view }: ShowCalendarOptions): Calenda
 
 /** The people of the columns: those asked for, or everyone the events name. */
 function getPeople({ people, events }: ShowCalendarOptions): string[] {
-  const named = [...new Set(events.flatMap((event) => event.who ?? []))];
-  if (!people?.length) {
-    if (named.length > MAX_PEOPLE) {
-      throw new AgentToolError(
-        `events name ${named.length} people in \`who\`: name at most ${MAX_PEOPLE} in \`people\`.`
-      );
-    }
-    return named;
+  return [...new Set(people?.length ? people : events.flatMap((event) => event.who ?? []))];
+}
+
+/**
+ * The view shown first: a day of several people, a column each, or the week, where there are too many
+ * of them, some days in a row were asked for, or days are picked, more than one at a time.
+ */
+function getView({ view, days }: ShowCalendarOptions, pick: CalendarViewData["pick"], people: number) {
+  const isDay = people > 1 && people <= MAX_PEOPLE && days === undefined && pick !== "days";
+  const shown = view ?? (isDay ? "day" : "week");
+  if (days !== undefined && shown !== "week") {
+    throw new AgentToolError(`days are shown in the view "week": leave out \`view\`, or \`days\` for the "${shown}".`);
   }
-  return [...new Set(people)];
+  if (shown === "day" && people > MAX_PEOPLE) {
+    throw new AgentToolError(
+      `events name ${people} people in \`who\`, a column each in the "day": name at most ${MAX_PEOPLE} in \`people\`, or show the "week".`
+    );
+  }
+  return shown;
 }
 
 /** Validates the input and puts every time into ISO 8601 with the zone's offset. */
@@ -260,11 +269,7 @@ export function buildCalendarViewData(input: ShowCalendarInput, defaults: ZoneSe
 
   const pick = getPick(options);
   const people = getPeople(options);
-  // the day has the columns of the people, but the days asked for are the week's
-  const view = options.view ?? (people.length > 1 && options.days === undefined ? "day" : "week");
-  if (options.days !== undefined && view !== "week") {
-    throw new AgentToolError(`days are shown in the view "week": leave out \`view\`, or \`days\` for the "${view}".`);
-  }
+  const view = getView(options, pick, people.length);
   const workingDays = [
     ...new Set(options.workingDays ?? (options.hideDaysOff ? MONDAY_TO_FRIDAY : EVERY_DAY)),
   ].toSorted((a, b) => a - b);
