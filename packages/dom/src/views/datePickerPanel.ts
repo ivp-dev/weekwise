@@ -16,7 +16,7 @@ export interface DatePickerPanel {
 export function createDatePickerPanel({ compact = false, onPick }: DatePickerOptions = {}): DatePickerPanel {
   let ctx: ViewContext | null = null;
   // what it was last opened on: it is opened again only when the calendar moves
-  let shown: { key: string; dateUtils: DateAdapter<CalendarDate> } | null = null;
+  let shown: { key: string; dateUtils: DateAdapter<CalendarDate>; today: number } | null = null;
 
   const picker = createDatePicker({
     onCommit: (date) => {
@@ -45,8 +45,14 @@ export function createDatePickerPanel({ compact = false, onPick }: DatePickerOpt
         next.startWeek,
         messages.previousMonth,
       ].join();
-      if (shown?.key === key && shown.dateUtils === dateUtils) return;
-      shown = { key, dateUtils };
+      const today = dateUtils.toMillis(dateUtils.getToday());
+      if (shown?.key === key && shown.dateUtils === dateUtils) {
+        // past midnight: the mark of today moves
+        if (shown.today !== today) picker.refresh();
+        shown.today = today;
+        return;
+      }
+      shown = { key, dateUtils, today };
       // a day picked from the keyboard: the focus stays on the grid, on the day now shown
       const active = document.activeElement;
       const focus = active !== null && picker.element.contains(active);

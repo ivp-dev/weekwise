@@ -1001,6 +1001,42 @@ describe("touch", () => {
     );
   });
 
+  it("keeps the bar a month drag started on in the page until it ends", () => {
+    const onEventChange = vi.fn();
+    mount({ view: "month", onEventChange });
+    const bar = $(".ww-month__event[data-key='a']");
+
+    touch("pointerdown", bar, ...monthPoint("16"));
+    vi.advanceTimersByTime(HOLD);
+    touch("pointermove", document, ...monthPoint("17"));
+    touch("pointermove", document, ...monthPoint("22"));
+    // the touch still sends its moves to it, and they must not scroll the page
+    expect(bar.isConnected).toBe(true);
+    expect(touchMoveScrolls(bar)).toBe(false);
+    expect($$(".ww-month__event[data-key='a']")).toHaveLength(1);
+
+    touch("pointerup", document, ...monthPoint("22"));
+    expect(onEventChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the month's bar back after a drag that ends where it started", () => {
+    mount({ view: "month" });
+    const bar = $(".ww-month__event[data-key='a']");
+    touch("pointerdown", bar, ...monthPoint("16"));
+    vi.advanceTimersByTime(HOLD);
+    touch("pointermove", document, ...monthPoint("22"));
+    touch("pointercancel", document, ...monthPoint("22"));
+    expect(bar.isConnected).toBe(false);
+    expect($$(".ww-month__event[data-key='a']")).toHaveLength(1);
+
+    // never drawn on another day, it is the event's bar still
+    const same = $(".ww-month__event[data-key='a']");
+    touch("pointerdown", same, ...monthPoint("16"));
+    vi.advanceTimersByTime(HOLD);
+    touch("pointercancel", document, ...monthPoint("16"));
+    expect($$(".ww-month__event[data-key='a']")).toHaveLength(1);
+  });
+
   it("resizes an event from its edge at once", () => {
     const onEventChange = vi.fn();
     mount({ onEventChange });

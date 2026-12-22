@@ -154,7 +154,7 @@ export function createCalendarBase<TValue, TDate = Date>(
         ? []
         : typeof result === "string"
           ? [document.createTextNode(result)]
-          : // a fragment's nodes, to put in each new toolbar
+          : // a fragment's nodes, to put in the toolbar
             result instanceof DocumentFragment
             ? [...result.childNodes]
             : [result];
@@ -359,8 +359,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       active && root.contains(active) ? active.closest<HTMLElement>("[data-key]")?.dataset.key : undefined;
 
     root.classList.toggle("ww-calendar--disabled", ctx.disabled);
-    const toolbar = renderToolbar(ctx, dateNavigator?.nodes);
-    head.replaceChildren(toolbar);
+    const toolbar = putToolbar(ctx);
     watchToolbar(toolbar);
     body.replaceChildren(renderView(ctx));
     for (const follow of followers) follow(ctx);
@@ -370,6 +369,24 @@ export function createCalendarBase<TValue, TDate = Date>(
     if (focusedKey !== undefined) {
       [...root.querySelectorAll<HTMLElement>("[data-key]")].find((el) => el.dataset.key === focusedKey)?.focus();
     }
+  }
+
+  /**
+   * Draws the toolbar in `head`. The page's date navigator stays where it is while the rest is made
+   * anew around it: taken out of the page, it would lose its focus and close its open dialogs.
+   */
+  function putToolbar(ctx: ViewContext): HTMLElement {
+    const nodes = dateNavigator?.nodes ?? [];
+    const current = head.querySelector<HTMLElement>(":scope > .ww-toolbar");
+    if (current && nodes.length > 0 && nodes.every((node) => node.parentNode === current)) {
+      const rest = [...current.childNodes].filter((child) => !nodes.includes(child));
+      for (const child of rest) child.remove();
+      current.append(...renderToolbar(ctx, []).childNodes);
+      return current;
+    }
+    const toolbar = renderToolbar(ctx, dateNavigator?.nodes);
+    head.replaceChildren(toolbar);
+    return toolbar;
   }
 
   mountDateNavigator(options.renderDateNavigator);

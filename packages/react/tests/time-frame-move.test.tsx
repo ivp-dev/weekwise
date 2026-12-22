@@ -96,4 +96,34 @@ describe("an event within a day moved in a time frame", () => {
     // what the cursor told is what happens
     expect(outcome).toBe(allowed ? "moved in the frame" : "kept");
   });
+
+  it("lands on the frame's end where its pixels do not add up to a whole number", async () => {
+    const onEventChange = vi.fn();
+    const { container } = renderWithLocalization(
+      <Calendar<Item>
+        view="week"
+        defaultViewValue={NOW}
+        items={[REVIEW]}
+        timeFrame={{ hourMin: 8, hourMax: 19 }}
+        dragAndDrop={createDragAndDropApi({ input: "pointer" })}
+        eventKeyResolver={(item) => item.id}
+        eventTimeFrameResolver={(item) => ({ start: item.start, end: item.end })}
+        onEventChange={onEventChange}
+        renderEvent={(item) => <span>{item.title}</span>}
+      />
+    );
+    // to 18:00-19:00: at 44px an hour, 792px + 44px is a hair past the frame's end, by the floats
+    await act(async () => {
+      firePointer(getDragSource(container, "Review"), "pointerdown", 450, y(10 * 60 + 10));
+      firePointer(dayColumn(container, 4), "pointermove", 450, y(13 * 60));
+      firePointer(dayColumn(container, 4), "pointermove", 450, y(18 * 60 + 10));
+      await settle();
+    });
+    expect(document.documentElement.classList.contains("ww-cursor-not-allowed")).toBe(false);
+    await act(async () => {
+      firePointer(dayColumn(container, 4), "pointerup", 450, y(18 * 60 + 10));
+      await settle();
+    });
+    expect(onEventChange.mock.lastCall?.slice(1, 3)).toEqual([new Date(2024, 4, 16, 18), new Date(2024, 4, 16, 19)]);
+  });
 });

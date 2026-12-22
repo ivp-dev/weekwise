@@ -136,4 +136,45 @@ describe("renderDateNavigator", () => {
     calendar?.setView("month");
     expect(pressed()).toEqual(["May"]);
   });
+
+  it("leaves the page's content in its place, focused, as the calendar renders", () => {
+    const menu = document.createElement("button");
+    mount({
+      renderDateNavigator: ({ dateNavigator, datePicker }) => {
+        const content = document.createDocumentFragment();
+        content.append(menu, dateNavigator({ picker: false }), datePicker());
+        return content;
+      },
+    });
+    menu.focus();
+    calendar?.update({ items: [] });
+    calendar?.setView("month");
+    expect(document.activeElement).toBe(menu);
+    // the rest of the toolbar is made anew after it, once
+    expect(container.querySelectorAll(".ww-toolbar__nav")).toHaveLength(1);
+    expect(container.querySelector(".ww-toolbar")?.firstElementChild).toBe(menu);
+    expect(container.querySelector(".ww-toolbar__view--active")?.textContent).toBe("Month");
+
+    // no longer given: the default navigator takes its place
+    calendar?.update({ renderDateNavigator: undefined });
+    expect(menu.isConnected).toBe(false);
+    expect(container.querySelectorAll(".ww-toolbar > *").length).toBeGreaterThan(2);
+  });
+
+  it("marks the new day past midnight, on the month it was paged to", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2024, 4, 31, 23, 59));
+      const { picker } = mount({
+        renderDateNavigator: sidebarNavigator(container.appendChild(document.createElement("div"))),
+      });
+      picker()?.querySelectorAll<HTMLElement>(".ww-popover__nav")[1]?.click();
+      vi.setSystemTime(new Date(2024, 5, 1, 0, 1));
+      calendar?.update({});
+      expect(picker()?.querySelector(".ww-popover__title")?.textContent).toContain("June");
+      expect(picker()?.querySelector('[aria-current="date"]')?.textContent).toBe("1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

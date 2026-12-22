@@ -178,6 +178,20 @@ describe("the row of all-day events", () => {
     expect(onEventChange).toHaveBeenCalledWith(offsite, day(15), day(19), { allDay: true });
   });
 
+  it("stretches an event under way by its end with a time frame, its start not into the past", async () => {
+    mockLayout();
+    const onEventChange = vi.fn();
+    // Tuesday and Wednesday, today
+    const trip: Item = { id: "trip", title: "Trip", start: day(14), end: day(16), allDay: true };
+    mount([trip], { onEventChange, timeFrame: { hourMin: 8, hourMax: 19 } });
+    drag($('.ww-allday__event[data-key="trip"] .ww-allday__resize--start'), [110, -50], [50, -50]);
+    expect(onEventChange).not.toHaveBeenCalled();
+    // drawn anew
+    await Promise.resolve();
+    drag($('.ww-allday__event[data-key="trip"] .ww-allday__resize--end'), [290, -50], [350, -50]);
+    expect(onEventChange).toHaveBeenCalledWith(trip, day(14), day(17), { allDay: true });
+  });
+
   it("makes an all-day event dropped on the timeline an hour there", () => {
     mockLayout();
     const onEventChange = vi.fn();

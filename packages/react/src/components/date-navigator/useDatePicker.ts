@@ -12,7 +12,7 @@ import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { useCalendarDateUtils } from "../../date-localization";
-import { useEventCallback, useIsomorphicLayoutEffect } from "../../hooks";
+import { useEventCallback, useIsomorphicLayoutEffect, useToday } from "../../hooks";
 import { useCalendarContext } from "../../contexts/CalendarContext";
 
 export type UseDatePickerParams = {
@@ -37,13 +37,25 @@ export default function useDatePicker({ autoFocus, onCommit, onClose, follow = f
   const { view, viewValue, selectedDate, startWeek } = useCalendarContext();
   const dateUtils = useCalendarDateUtils();
 
+  // by their time: the page may give the same date as a new object on each render, and the picker
+  // must not go back to the calendar's period then
+  const viewTime = dateUtils.toMillis(viewValue);
+  const selectedTime = dateUtils.toMillis(selectedDate);
   const pickerCtx = useMemo<DatePickerContext<CalendarDate>>(
-    () => ({ dateUtils, view, viewValue, selectedDate, startWeek }),
-    [dateUtils, selectedDate, startWeek, view, viewValue]
+    () => ({
+      dateUtils,
+      view,
+      viewValue: dateUtils.fromMillis(viewTime),
+      selectedDate: dateUtils.fromMillis(selectedTime),
+      startWeek,
+    }),
+    [dateUtils, selectedTime, startWeek, view, viewTime]
   );
+  useToday();
 
   const [state, setState] = useState(() => openDatePicker(pickerCtx));
-  const model = useMemo(() => getDatePickerModel(pickerCtx, state), [pickerCtx, state]);
+  // it marks today: made on each render, and rendered past midnight
+  const model = getDatePickerModel(pickerCtx, state);
   /** The cell with the one tab stop of the grid: the only cell with a ref. */
   const focusedCellRef = useRef<HTMLButtonElement | null>(null);
   // set with a state that must move the focus to its focused cell (keyboard, or the cell replaced)

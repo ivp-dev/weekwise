@@ -32,6 +32,8 @@ export interface DatePicker {
    * cell takes the focus.
    */
   open(pickerCtx: DatePickerContext<CalendarDate>, messages: CalendarMessages, focus: boolean): void;
+  /** Draws it again as it is, on another day: the period it was paged to and its focus stay. */
+  refresh(): void;
 }
 
 /**
@@ -179,6 +181,9 @@ export function createDatePicker({ onCommit, onClose }: DatePickerOptions): Date
       pickerCtx = nextCtx;
       messages = nextMessages;
       show(openDatePicker(nextCtx), focus);
+    },
+    refresh() {
+      if (state) show(state, body.contains(document.activeElement));
     },
   };
 }

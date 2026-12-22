@@ -1671,6 +1671,12 @@
     opacity: 0.5;
   }
 
+  /* a drag reaches the days under the bars, and under what is drawn where it would land */
+  .ww-month--drag .ww-month__event,
+  .ww-month--drag .ww-month__more {
+    pointer-events: none;
+  }
+
   .ww-month__more {
     position: relative;
     z-index: 1;

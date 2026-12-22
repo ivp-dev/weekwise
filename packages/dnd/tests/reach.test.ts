@@ -135,6 +135,18 @@ describe.each<DragAndDropOptions["input"]>(["native", "pointer"])("a drag from e
     expect(api.getState().canDrop()).toBe(false);
   });
 
+  it("tells a target that refused the drag when it leaves, as it may show it refused", () => {
+    const { onDropEnter, onDropExit } = registerTaskTarget(api, target);
+    const dt = createDataTransfer({ "text/plain": "hello" });
+
+    fire(target, "dragenter", dt);
+    fire(target, "dragover", dt);
+    expect(onDropExit).not.toHaveBeenCalled();
+    fire(target, "dragleave", dt);
+    expect(onDropEnter).not.toHaveBeenCalled();
+    expect(onDropExit).toHaveBeenCalledTimes(1);
+  });
+
   it("ends the drag when it leaves every target", () => {
     const { onDropExit } = registerTaskTarget(api, target);
     const dt = createDataTransfer({ [TASK]: "task-1" });

@@ -302,6 +302,36 @@ describe("drops from elsewhere", () => {
     expect(await item.getFile()).toBe(ics);
   });
 
+  it("lets a drag from another app through the month's bars to the days while it is over them", async () => {
+    const { container } = renderCalendar({
+      view: "month",
+      acceptExternalDrop: (types) => types.has("text/plain"),
+      onExternalDrop: () => {},
+      renderExternalDrop: () => "Call Bob",
+      getIsDayDisabled: (day) => day.getDate() === 14,
+    });
+    const fire = (day: number, ...types: string[]) =>
+      act(async () => {
+        for (const type of types) {
+          const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+          Object.defineProperty(event, "dataTransfer", { value: dataTransfer({ "text/plain": "Call Bob" }) });
+          getDayCell(container, day).dispatchEvent(event);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    const letsThrough = () => container.querySelector('[class*="root_isDragging"]') !== null;
+
+    // the 16th takes it, the 14th refuses it: both draw it, and the bar must not take the pointer
+    for (const day of [16, 14]) {
+      await fire(day, "dragenter", "dragover");
+      expect(container.textContent).toContain("Call Bob");
+      expect(letsThrough()).toBe(true);
+      await fire(day, "dragleave");
+      expect(container.textContent).not.toContain("Call Bob");
+      expect(letsThrough()).toBe(false);
+    }
+  });
+
   it("leaves a drag it does not accept to the page", async () => {
     const onExternalDrop = vi.fn();
     const { container } = renderCalendar({

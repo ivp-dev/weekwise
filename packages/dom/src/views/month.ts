@@ -2,10 +2,7 @@ import {
   EXTERNAL_DROP_KEY,
   MOVE_DROP_KEY,
   arrangeMonthWeek,
-  canCoverDates,
   externalDropEvent,
-  fitsTimeFrameDates,
-  getEventDataDayCount,
   getEventPreview,
   getChangedEventPreview,
   getExternalDayDrop,
@@ -18,12 +15,10 @@ import {
   getWeekdayNames,
   groupEventsByDay,
   isPastDay,
-  keepsToDays,
   monthMoveDrop,
   moveToDay,
   resizeEventDays,
   type CalendarDate,
-  type EventChangeInfo,
   type EventData as CoreEventData,
   type EventKey,
   type EventMap,
@@ -46,6 +41,7 @@ import {
   parseKey,
   type ViewContext,
 } from "./context";
+import { createMonthPlacement } from "./placement";
 
 /** Lanes of events under the day numbers; more events collapse into "+N more". */
 const MAX_LANES = 3;
@@ -73,28 +69,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   const days = getMonthGrid(dateUtils, ctx.viewValue, ctx.startWeek);
   const weekDays = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
 
-  const canEditDay = (date: CalendarDate) => !ctx.disabled && !ctx.isDayDisabled(date);
   // with a time frame, as on the timeline: no past day, and an event's start and end in the frame
-  const canStartOn = (date: CalendarDate) =>
-    canEditDay(date) && !(ctx.preventOutBoundsChanges && isPastDay(dateUtils, date));
-  /**
-   * Whether an event at `date` changed by `info` may be there: every day it covers, the frame, and
-   * without `allowAcrossMidnight` no more days than `original` reached (one for a new event or a
-   * drop from elsewhere).
-   */
-  const fits = (
-    date: CalendarDate,
-    info: EventChangeInfo,
-    original?: Pick<CoreEventData<unknown, CalendarDate>, "date" | "duration" | "allDay">
-  ) => {
-    const wasAllDay = original?.allDay ?? false;
-    const days = original && !original.allDay ? getEventDataDayCount(dateUtils, original) : 1;
-    return (
-      canCoverDates(dateUtils, date, info, canEditDay) &&
-      (!ctx.preventOutBoundsChanges || fitsTimeFrameDates(dateUtils, date, info, ctx.bounds, wasAllDay, original)) &&
-      (ctx.allowAcrossMidnight || keepsToDays(dateUtils, date, info, days, wasAllDay))
-    );
-  };
+  const { canStartOn, fits } = createMonthPlacement(ctx);
   // a day's number opens the day, else its week; in a cell that is a button itself
   // (onDayClick) it is plain text
   const dayTarget = ctx.dayClick ? undefined : getDayTarget(ctx.views, "month");
@@ -165,6 +141,16 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   /** The calendar's own event dragged, and the day it was grabbed by: it stays, dimmed. */
   let moving: { event: EventData; sourceIndex: number } | null = null;
 
+  // The bar a gesture started on. A touch sends all its events to the element it started on, and
+  // they reach the page only while that element is in it: the bars drawn during the gesture leave
+  // this one in place, hidden, until the gesture ends.
+  let held: HTMLElement | null = null;
+  const release = () => {
+    // not redrawn meanwhile, it is still the event's bar
+    if (held && !held.hasAttribute("data-key")) held.remove();
+    held = null;
+  };
+
   /** (Re)draws the bars and "+N more" labels of every week from `eventMap`. */
   const drawEvents = (eventMap: EventMap<unknown, CalendarDate>, resizingKey?: EventKey) => {
     // the user's day content takes the place of the bars
@@ -172,7 +158,14 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     drawn = { eventMap, resizingKey };
     root.style.setProperty("--ww-month-lanes", String(lanes));
     weeks.forEach((week, weekIndex) => {
-      week.querySelectorAll(":scope > .ww-month__event, :scope > .ww-month__more").forEach((el) => el.remove());
+      week.querySelectorAll<HTMLElement>(":scope > .ww-month__event, :scope > .ww-month__more").forEach((element) => {
+        if (element !== held) {
+          element.remove();
+          return;
+        }
+        element.style.display = "none";
+        element.removeAttribute("data-key");
+      });
       // a drag where it would land comes first: never among "+N more"; then the moved event
       // where it was, not counted there either
       const source = shown?.data.key === MOVE_DROP_KEY ? moving?.event.key : undefined;
@@ -328,7 +321,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   ctx.onCleanup(() => session?.abort());
 
   // Stretch an event into other days by the left or right edge of its bar.
-  const startResize = (down: PointerEvent, key: EventKey, edge: "start" | "end") => {
+  const startResize = (down: PointerEvent, element: HTMLElement, key: EventKey, edge: "start" | "end") => {
     const event = ctx.eventMap.get(key);
     if (!event) return;
     let result: ReturnType<typeof resizeEventDays<CalendarDate>> = null;
@@ -336,11 +329,13 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     const cleanup = () => {
       document.documentElement.classList.remove("ww-cursor-ew-resize");
       setDragCursor(null);
+      release();
       session = null;
     };
 
     session = trackPointer(down, 2, {
       onStart: () => {
+        held = element;
         document.documentElement.classList.add("ww-cursor-ew-resize");
       },
       onMove: (e) => {
@@ -384,7 +379,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     // the store gives up a press that is prevented: the bar is not dragged
     down.preventDefault();
     down.stopPropagation();
-    startResize(down, event.key, handle.dataset.edge === "start" ? "start" : "end");
+    startResize(down, element, event.key, handle.dataset.edge === "start" ? "start" : "end");
   });
 
   // Drag an event to another day, keeping its time; a multi-day event moves by as many days as it
@@ -392,6 +387,15 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   // store, each day a drop target.
   const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
   let over: HTMLElement | null = null;
+
+  /**
+   * Something is dragged: the bars let it through to the days under them. The store tells of its own
+   * drags; one from elsewhere is known by the day it is over.
+   */
+  const markDrag = () => {
+    const isOver = over !== null || shown !== null;
+    root.classList.toggle("ww-month--drag", isOver || ctx.dnd.getState().draggable.isDragging);
+  };
 
   /** Draws `next` among the events, or none; redraws only when it changes. */
   const showDrop = (next: typeof shown) => {
@@ -407,6 +411,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     shown = next;
     // the dragged event is drawn on another day: its own bar dims
     root.classList.toggle("ww-month--moving", next?.kind === "move");
+    markDrag();
     drawEvents(next ? new Map(ctx.eventMap).set(next.data.key, next.data) : ctx.eventMap);
   };
   /** The drag left the day `index`, or ended: what it showed goes. */
@@ -445,7 +450,11 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     over?.classList.remove("ww-month__day--over");
     over = cell;
     over?.classList.add("ww-month__day--over");
+    markDrag();
   };
+
+  ctx.onCleanup(ctx.dnd.subscribe(markDrag));
+  markDrag();
 
   if (!ctx.disabled) {
     ctx.onCleanup(
@@ -461,11 +470,13 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
             if (bar.dataset.key === element.dataset.key) bar.classList.add("ww-month__event--dragging");
           });
           moving = { event, sourceIndex: cellIndexAt(x, y) };
+          held = element;
           setDragCursor("grabbing");
         },
         onDragMove: () => setDragCursor(dragCursorOf(ctx)),
         onDragEnd: ({ dropOperation }) => {
           moving = null;
+          release();
           hideDrop();
           root
             .querySelectorAll(".ww-month__event--dragging")

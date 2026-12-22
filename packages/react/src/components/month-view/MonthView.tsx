@@ -213,8 +213,9 @@ export default function MonthView(props: MonthViewProps) {
           [styles.root_isResizing]: resize.resizingKey !== undefined,
           // the dragged event is drawn on another day: its own bar dims
           [styles.root_isMoving]: moved !== undefined,
-          // a drag is over the page: the bars let it through to the days under them
-          [styles.root_isDragging]: isAnyDragging,
+          // something is dragged: the bars let it through to the days under them. The store tells of
+          // its own drags; one from elsewhere is known by the day it is over
+          [styles.root_isDragging]: isAnyDragging || dropState !== null,
         })}
         style={cssVariables({ "--ww-month-lanes": lanes }, style)}
       >
