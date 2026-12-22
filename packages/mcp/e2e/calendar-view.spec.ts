@@ -36,12 +36,12 @@ test("shows busy time and proposals, with the first proposal selected", async ({
   await page.goto("/");
   const view = page.frameLocator("iframe");
   await expect(view.getByRole("heading", { name: "Design review with Anna" })).toBeVisible();
-  await expect(view.locator(".ww-event.wwa-busy", { hasText: "Planning" })).toHaveCount(1);
-  await expect(view.locator(".ww-event.wwa-candidate")).toHaveCount(2);
-  await expect(view.locator(".ww-event.wwa-selected")).toHaveCount(1);
+  await expect(view.locator(".ww-event .wwa-busy", { hasText: "Planning" })).toHaveCount(1);
+  await expect(view.locator(".ww-event .wwa-candidate")).toHaveCount(2);
+  await expect(view.locator(".ww-event .wwa-selected")).toHaveCount(1);
   await expect(view.locator(".wwa-choice")).toHaveText("Tue 8 December · 14:00–15:00 · 1 hr");
   // busy time shows its time first, then what it is
-  await expect(view.locator(".ww-event.wwa-busy", { hasText: "Planning" })).toContainText(
+  await expect(view.locator(".ww-event .wwa-busy", { hasText: "Planning" })).toContainText(
     /\d{2}:\d{2}–\d{2}:\d{2}Planning/
   );
 });
@@ -49,7 +49,7 @@ test("shows busy time and proposals, with the first proposal selected", async ({
 test("sends the moved proposal to the chat in the calendar's zone", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");
-  await drag(page, view.locator(".ww-event.wwa-selected"), await hourHeight(page));
+  await drag(page, view.locator(".ww-event .wwa-selected"), await hourHeight(page));
   await expect(view.locator(".wwa-choice")).toHaveText("Tue 8 December · 15:00–16:00 · 1 hr");
 
   await view.getByRole("button", { name: "Confirm" }).click();
@@ -63,7 +63,7 @@ test("sends the moved proposal to the chat in the calendar's zone", async ({ pag
 test("keeps busy time in place and warns when the choice overlaps it", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");
-  const planning = view.locator(".ww-event.wwa-busy", { hasText: "Planning" });
+  const planning = view.locator(".ww-event .wwa-busy", { hasText: "Planning" });
   const hour = await hourHeight(page);
   // its place in the day column, which scrolling does not change
   const top = () => planning.evaluate((element) => (element as HTMLElement).offsetTop);
@@ -72,7 +72,7 @@ test("keeps busy time in place and warns when the choice overlaps it", async ({ 
   expect(await top()).toBe(before);
 
   // 14:00 → 11:00, over the planning meeting
-  await drag(page, view.locator(".ww-event.wwa-selected"), -3 * hour);
+  await drag(page, view.locator(".ww-event .wwa-selected"), -3 * hour);
   await expect(view.locator(".wwa-choice")).toContainText("11:00–12:00");
   await expect(view.locator(".wwa-warning")).toHaveText(" · overlaps Planning");
 });
@@ -81,11 +81,11 @@ test("speaks the language the model asked for and follows the host's theme", asy
   await page.goto("/?theme=dark&locale=ru");
   const view = page.frameLocator("iframe");
   await expect(view.getByRole("button", { name: "Подтвердить" })).toBeVisible();
-  await expect(view.locator(".ww-event.wwa-selected")).toContainText("14:00–15:00");
+  await expect(view.locator(".ww-event .wwa-selected")).toContainText("14:00–15:00");
   await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");
   // a busy whole day is in the row above the hours, labelled in the language asked for
   await expect(view.locator(".ww-allday__label")).toHaveText("Весь день");
-  await expect(view.locator(".ww-allday__event.wwa-busy")).toHaveText("Offsite");
+  await expect(view.locator(".ww-allday__event .wwa-busy")).toHaveText("Offsite");
   await view.getByRole("button", { name: "Подтвердить" }).click();
   await expect(view.getByRole("button", { name: "Выбрано" })).toBeDisabled();
   expect(await messages(page)).toEqual([
@@ -96,7 +96,7 @@ test("speaks the language the model asked for and follows the host's theme", asy
 test("shows a busy whole day above the hours and keeps it there", async ({ page }) => {
   await page.goto("/");
   const view = page.frameLocator("iframe");
-  const offsite = view.locator(".ww-allday__event.wwa-busy", { hasText: "Offsite" });
+  const offsite = view.locator(".ww-allday__event:has(.wwa-busy)", { hasText: "Offsite" });
   await expect(offsite).toBeVisible();
   await expect(view.locator(".ww-dayweek__drawer .ww-event", { hasText: "Offsite" })).toHaveCount(0);
 
@@ -138,7 +138,7 @@ test("sums up each month day and opens a clicked day in the week", async ({ page
   await day(17).click();
   await expect(view.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
   await expect(view.locator(".ww-toolbar")).toContainText("14");
-  await expect(view.locator(".ww-event.wwa-candidate")).toHaveCount(0);
+  await expect(view.locator(".ww-event .wwa-candidate")).toHaveCount(0);
   await expect(view.locator(".wwa-hint")).toContainText("Drag, resize");
 });
 
@@ -146,7 +146,7 @@ test("lays a proposal starting later on the chosen time, opaque in the dark them
   await page.goto("/?theme=dark");
   const view = page.frameLocator("iframe");
   const hour = await hourHeight(page);
-  const wednesday = view.locator(".ww-event.wwa-candidate", { hasText: "15:00–16:00" });
+  const wednesday = view.locator(".ww-event .wwa-candidate", { hasText: "15:00–16:00" });
   await wednesday.scrollIntoViewIfNeeded();
   const box = await wednesday.boundingBox();
   if (!box) throw new Error("The Wednesday proposal is not visible.");
@@ -163,7 +163,7 @@ test("lays a proposal starting later on the chosen time, opaque in the dark them
 
   // both stay: the proposal, starting half an hour later, lies on the chosen time, moved right
   await expect(wednesday).toHaveCount(1);
-  const chosen = await view.locator(".ww-event.wwa-selected").boundingBox();
+  const chosen = await view.locator(".ww-event .wwa-selected").boundingBox();
   const proposal = await wednesday.boundingBox();
   expect(proposal && chosen && proposal.x).toBeGreaterThan(chosen?.x ?? 0);
   // no see-through background: the chosen time's text does not show through it
@@ -188,7 +188,7 @@ test("marks the days with proposals in the year and opens a clicked day in the w
 
   await day(9).click();
   await expect(view.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
-  await expect(view.locator(".ww-event.wwa-candidate")).toHaveCount(2);
+  await expect(view.locator(".ww-event .wwa-candidate")).toHaveCount(2);
 });
 
 test("locks the calendar once the time is sent", async ({ page }) => {
@@ -203,7 +203,7 @@ test("brings Temporal where the browser has none", async ({ page }) => {
   const view = page.frameLocator("iframe");
   // the built-in Temporal was removed before the view ran, and the view set the polyfill
   await expect(view.locator("html")).toHaveJSProperty("ownerDocument.defaultView.__noTemporal", true);
-  await drag(page, view.locator(".ww-event.wwa-selected"), await hourHeight(page));
+  await drag(page, view.locator(".ww-event .wwa-selected"), await hourHeight(page));
   await view.getByRole("button", { name: "Confirm" }).click();
   // the message reaches the host by postMessage: after the click, not with it
   await expect(page.locator(".bubble--user")).toHaveCount(1);
@@ -227,18 +227,18 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
 test("shows recurring busy time in every week, with its own times, and warns over an occurrence", async ({ page }) => {
   await page.goto("/?recurring");
   const view = page.frameLocator("iframe");
-  const focus = view.locator(".ww-event.wwa-busy", { hasText: "Focus" });
+  const focus = view.locator(".ww-event .wwa-busy", { hasText: "Focus" });
   // every weekday but the cancelled Wednesday; its real time, though the hours start at 08:00
   await expect(focus).toHaveCount(4);
   await expect(focus.first()).toContainText("07:30–08:30Focus");
-  await expect(view.locator(".ww-event.wwa-busy", { hasText: "1:1" })).toHaveCount(1);
+  await expect(view.locator(".ww-event .wwa-busy", { hasText: "1:1" })).toHaveCount(1);
   await expect(view.locator(".wwa-choice")).toContainText("Thu 17 December · 15:30–16:30 · 1 hr");
   await expect(view.locator(".wwa-warning")).toHaveText(" · overlaps 1:1");
 
   // the week after: the Wednesday is back
   await view.getByRole("button", { name: "Next" }).click();
   await expect(focus).toHaveCount(5);
-  await expect(view.locator(".ww-event.wwa-busy", { hasText: "1:1" })).toHaveCount(1);
+  await expect(view.locator(".ww-event .wwa-busy", { hasText: "1:1" })).toHaveCount(1);
 });
 
 test("sums up the occurrences on each month day", async ({ page }) => {
@@ -258,13 +258,13 @@ test.describe("picking days", () => {
   test("shows the proposed days above the hours and sends the moved days", async ({ page }) => {
     await page.goto("/?pick=days");
     const view = page.frameLocator("iframe");
-    const proposals = view.locator(".ww-allday__event.wwa-candidate");
+    const proposals = view.locator(".ww-allday__event .wwa-candidate");
     await expect(proposals).toHaveCount(2);
     await expect(view.locator(".ww-dayweek__drawer .wwa-candidate")).toHaveCount(0);
     await expect(view.locator(".wwa-choice")).toContainText("Tue 8 December – Wed 9 December · 2 days");
 
     // the two days, grabbed by their Tuesday, dropped on Wednesday
-    const chosen = view.locator(".ww-allday__event.wwa-selected");
+    const chosen = view.locator(".ww-allday__event .wwa-selected");
     const wednesday = view.locator('.ww-allday__cell[data-index="2"]');
     const box = await chosen.boundingBox();
     const target = await wednesday.boundingBox();
@@ -286,7 +286,7 @@ test.describe("picking days", () => {
   test("keeps proposed days off the hours", async ({ page }) => {
     await page.goto("/?pick=days");
     const view = page.frameLocator("iframe");
-    const chosen = view.locator(".ww-allday__event.wwa-selected");
+    const chosen = view.locator(".ww-allday__event .wwa-selected");
     await dragTo(page, chosen, view.locator('.ww-dayweek__drawer[data-index="1"]'));
     await expect(view.locator(".ww-dayweek__drawer .wwa-candidate")).toHaveCount(0);
     await expect(view.locator(".wwa-choice")).toContainText("Tue 8 December – Wed 9 December · 2 days");
@@ -295,8 +295,8 @@ test.describe("picking days", () => {
   test("picks days in the month: a double-clicked day is a day of one's own", async ({ page }) => {
     await page.goto("/?pick=days&view=month");
     const view = page.frameLocator("iframe");
-    await expect(view.locator(".ww-month__event.wwa-candidate")).toHaveCount(2);
-    await expect(view.locator(".ww-month__event.wwa-busy", { hasText: "Offsite" })).toBeVisible();
+    await expect(view.locator(".ww-month__event .wwa-candidate")).toHaveCount(2);
+    await expect(view.locator(".ww-month__event .wwa-busy", { hasText: "Offsite" })).toBeVisible();
 
     const day = view.locator(".ww-month__day", { has: view.locator(".ww-month__day-number", { hasText: /^17$/ }) });
     await day.dblclick({ position: { x: 20, y: 60 } });

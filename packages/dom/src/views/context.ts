@@ -45,7 +45,7 @@ export interface ViewContext {
   disabled: boolean;
   eventMap: EventMap<unknown, CalendarDate>;
   isDayDisabled(date: CalendarDate): boolean;
-  /** Content of an event, or of a part of it, as returned by the user's `renderEvent`. */
+  /** The card of an event, or of a part of it: the user's `renderEvent`, its text in the calendar's card. */
   renderEventContent(event: EventData<unknown, CalendarDate>, part: Omit<EventPart<CalendarDate>, "occurrence">): Node;
   /** True with `eventAllDayResolver`: the day and week views show the row of all-day events. */
   allDayRow: boolean;
@@ -61,8 +61,6 @@ export interface ViewContext {
   renderYearDay?: (date: CalendarDate, events: EventData<unknown, CalendarDate>[]) => Node | null;
   /** Reports a click on a year day; undefined without the year view's `onDayClick`. */
   yearDayClick?: (date: CalendarDate) => void;
-  /** Classes for an event element: `base` plus the user's `eventClassName`. */
-  eventClass(base: string, event: EventData<unknown, CalendarDate>): string;
   /** Label for the pointer preview of a timeline range. */
   previewText(date: CalendarDate, top: number, height: number): string;
   changeEvent(key: EventKey, date: CalendarDate, info: EventChangeInfo): void;
@@ -98,7 +96,7 @@ export interface ViewContext {
   acceptsExternalDrop(types: IDragTypes): boolean;
   /** Minutes a drop from elsewhere lasts on the timeline. */
   externalDropDuration: number;
-  /** Content of a drag from elsewhere on the timeline or a day of the month (`renderExternalDrop`), or null for none. */
+  /** The card of a drag from elsewhere on the timeline or a day of the month (`renderExternalDrop`), or null for none. */
   renderExternalDrop(drag: ExternalDrag, part: EventPart<CalendarDate>): Node | null;
   /** Reports a drop from elsewhere, at a day and minutes into it (`onExternalDrop`). */
   dropExternal(date: CalendarDate, info: EventChangeInfo, items: DropItem[]): void;

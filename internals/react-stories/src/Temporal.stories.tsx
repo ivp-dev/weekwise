@@ -70,13 +70,6 @@ function cardEdges({ isStart, isEnd }: Pick<EventPart, "isStart" | "isEnd">, rad
   };
 }
 
-const monthEventStyle: CSSProperties = {
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-  fontSize: 12,
-};
-
 const logStyle: CSSProperties = { fontSize: 12, color: "#555", fontFamily: "ui-monospace, monospace" };
 
 /** A labelled `<select>` over a list of options. */
@@ -154,9 +147,7 @@ function TemporalCalendar({
         onEventDelete={(item) => setItems((prev) => prev.filter((e) => e.id !== item.id))}
         renderEvent={(item, view, part) =>
           view === "month" ? (
-            <div style={monthEventStyle}>
-              {adapter.format(item.start, "timeShort")} {item.title}
-            </div>
+            `${adapter.format(item.start, "timeShort")} ${item.title}`
           ) : (
             <div style={{ ...eventStyle, ...cardEdges(part) }}>
               <b>{item.title}</b>

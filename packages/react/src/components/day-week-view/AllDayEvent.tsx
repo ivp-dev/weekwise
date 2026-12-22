@@ -201,7 +201,7 @@ export default function AllDayEvent(props: AllDayEventProps) {
         ? { onDoubleClick: (e: MouseEvent) => e.stopPropagation() }
         : { role: "button", tabIndex: 0, [EVENT_SLOT_ATTRIBUTE]: getAllDaySlot(bar), ...shortcuts })}
     >
-      <span className={styles.root__allDayEventContent}>{children}</span>
+      {children}
       {resizable && bar.isStart && (
         <div
           {...resizeStartListeners}

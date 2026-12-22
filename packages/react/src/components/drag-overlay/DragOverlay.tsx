@@ -71,7 +71,7 @@ export default function DragOverlay<TTarget = unknown>({
   getPreview,
   ...props
 }: DragOverlayProps<TTarget>) {
-  const { eventMap, eventRenderer, eventClassName, pointerPreviewRenderer, view, eventDragType } = useCalendarContext();
+  const { eventMap, eventRenderer, pointerPreviewRenderer, view, eventDragType } = useCalendarContext();
   const { viewportRef } = useCalendarViewportContext();
   const rootRef = useContext(ThemeSourceContext);
   const dateUtils = useCalendarDateUtils();
@@ -203,14 +203,12 @@ export default function DragOverlay<TTarget = unknown>({
   // The page shows the drag's cursor: grabbing, or "not allowed" where the event cannot go.
   useDocumentCursor(isDragging ? (canDrop ? "grabbing" : "not-allowed") : null);
 
-  const classOf = (value: unknown) => (value === null ? undefined : eventClassName.current?.(value));
-
   if (!isDragging) {
     return returning ? (
       <Portal container={returning.container}>
         <div
           {...props}
-          className={cx(props.className, classOf(returning.eventValue), styles.root, styles.root_isReturning)}
+          className={cx(props.className, styles.root, styles.root_isReturning)}
           style={returning.style}
           onAnimationEnd={() => setReturning(null)}
         >
@@ -238,7 +236,7 @@ export default function DragOverlay<TTarget = unknown>({
     <Portal container={viewportRef.current}>
       <div
         {...props}
-        className={cx(props.className, classOf(eventValue), styles.root, {
+        className={cx(props.className, styles.root, {
           [styles.root_isDragging]: isDragging,
           [styles.root_isBlocked]: isBlocked,
         })}

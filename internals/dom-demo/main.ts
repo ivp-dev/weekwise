@@ -109,12 +109,19 @@ const options: CalendarOptions<DemoEvent> = {
   eventTimeFrameResolver: (event) => ({ start: event.start, end: event.end }),
   eventAllDayResolver: params.has("allDay") ? (event) => event.allDay ?? false : undefined,
   eventRecurrenceResolver: (event) => event.rule,
-  eventClassName: (event) => (event.kind === "meeting" ? "event--meeting" : undefined),
-  // while an event is moved or resized, its time there too
-  renderEvent: (event, _view, { preview }) =>
-    preview && !preview.allDay
-      ? `${event.title} · ${preview.start.toTimeString().slice(0, 5)}–${preview.end.toTimeString().slice(0, 5)}`
-      : event.title,
+  renderEvent: (event, _view, { preview }) => {
+    // while an event is moved or resized, its time there too
+    const text =
+      preview && !preview.allDay
+        ? `${event.title} · ${preview.start.toTimeString().slice(0, 5)}–${preview.end.toTimeString().slice(0, 5)}`
+        : event.title;
+    if (event.kind !== "meeting") return text;
+    // the calendar's card in the colors of a meeting
+    const card = document.createElement("div");
+    card.className = "ww-event-card event--meeting";
+    card.textContent = text;
+    return card;
+  },
   onEventChange(event, start, end, { allDay, occurrence }) {
     log.push({
       type: "change",

@@ -48,12 +48,7 @@ const events = [
   {...props}
   items={events}
   eventRecurrenceResolver={(event) => event.rule}
-  renderEvent={(event, view, part) => (
-    <span>
-      {part.occurrence && "↻ "}
-      {event.title}
-    </span>
-  )}
+  renderEvent={(event, view, part) => `${part.occurrence ? "↻ " : ""}${event.title}`}
 />
 ```
 

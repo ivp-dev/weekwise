@@ -78,17 +78,29 @@ export const Week = () => (
 );
 
 /**
- * Without `renderEvent` an event shows its key, as in @weekwise/dom; `eventClassName` colors every
- * other one by the theme variables, and `rowHeight` makes the hours lower.
+ * What `renderEvent` may return: text, shown in the calendar's card (blue); an element with the class
+ * `ww-event-card`, the calendar's card with attributes and colors of its own (green); or any other
+ * element, which is the whole card (dark). `rowHeight` makes the hours lower.
  */
-export const EventClassName = () => (
+export const EventCards = () => (
   <Demo>
     <Calendar
       defaultViewValue={new Date(2024, 4, 15)}
       items={events}
       eventKeyResolver={(event) => event.id}
       eventTimeFrameResolver={({ start, end }) => ({ start, end })}
-      eventClassName={(event) => (events.indexOf(event) % 2 ? storyStyles.eventMeeting : undefined)}
+      renderEvent={(event) => {
+        const kind = events.indexOf(event) % 3;
+        if (kind === 0) return event.title;
+        return (
+          <div
+            className={kind === 1 ? `ww-event-card ${storyStyles.eventMeeting}` : storyStyles.ownCard}
+            title={event.title}
+          >
+            {event.title}
+          </div>
+        );
+      }}
       rowHeight={36}
     />
   </Demo>
@@ -713,7 +725,7 @@ export const CustomMessages = () => (
 /** Event content that follows the theme's `--ww-event-*` variables. */
 function renderThemedEvent(item: Event, view: CalendarView, part: EventPart) {
   if (view === "month") {
-    return <div style={ellipsisStyle}>{item.title}</div>;
+    return item.title;
   }
 
   return (

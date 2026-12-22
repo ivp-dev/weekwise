@@ -181,7 +181,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
         h(
           "div",
           {
-            class: ctx.eventClass(barClass(bar, next), bar),
+            class: barClass(bar, next),
             style: { "--ww-column": bar.column + 2, "--ww-span": bar.span, "--ww-row": bar.lane + 1 },
             // where an event of the timeline would go: not the event itself
             ...(preview
@@ -193,17 +193,13 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
                   [EVENT_SLOT_ATTRIBUTE]: getAllDaySlot(bar),
                 }),
           },
-          h(
-            "span",
-            { class: "ww-allday__content" },
-            ctx.renderEventContent(bar, {
-              isStart: bar.isStart,
-              isEnd: bar.isEnd,
-              allDay: true,
-              // moved or resized: where it would be
-              preview: getChangedEventPreview(dateUtils, next.eventMap.get(bar.key), ctx.eventMap.get(bar.key)),
-            })
-          ),
+          ctx.renderEventContent(bar, {
+            isStart: bar.isStart,
+            isEnd: bar.isEnd,
+            allDay: true,
+            // moved or resized: where it would be
+            preview: getChangedEventPreview(dateUtils, next.eventMap.get(bar.key), ctx.eventMap.get(bar.key)),
+          }),
           resizable &&
             bar.isStart &&
             h("div", { class: "ww-allday__resize ww-allday__resize--start", "data-edge": "start" }),

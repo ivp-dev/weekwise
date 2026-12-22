@@ -8,17 +8,39 @@
   line-height: 16px;
 }
 
+/* the title and the button in one line */
+.card__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .card__head {
   display: flex;
   align-items: flex-start;
   gap: 4px;
 }
 
-/* `eventClassName`: a class sets the theme variables of its events */
+/* the calendar's card in other colors, by the theme variables */
 .eventMeeting {
+  --ww-all-day-bg: light-dark(#0f766e, #115e59);
   --ww-event-bg: light-dark(#e3f5f1, #123b35);
   --ww-event-border: light-dark(#c9eae2, #1d5a50);
   --ww-event-text: light-dark(#115e59, #99f6e4);
+}
+
+/* a card with nothing of the calendar's */
+.ownCard {
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #18181b;
+  color: #fde68a;
+  font:
+    600 12px / 16px ui-monospace,
+    monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* the card's delete button: its focus ring inside it, as the event clips anything outside */

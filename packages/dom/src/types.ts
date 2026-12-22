@@ -170,7 +170,12 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * event of its own, and the callbacks get the occurrence the user acted on.
    */
   eventRecurrenceResolver?: (item: TValue) => Recurrence<TDate> | string | null | undefined;
-  /** Renders an event's content, or a part of it (see {@link EventPart}). Defaults to the event key. */
+  /**
+   * Renders an event's card, or a part's of it (see {@link EventPart}): an element is the whole
+   * card, with a look of its own, or the calendar's with the class `ww-event-card`; text is shown in
+   * the calendar's card. The place, the focus and the edges stay the calendar's. Defaults to the
+   * event key.
+   */
   renderEvent?: (item: TValue, view: CalendarView, part: EventPart<TDate>) => EventContent;
   /**
    * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
@@ -185,8 +190,6 @@ export interface CalendarBaseOptions<TValue, TDate = Date> {
    * the calendar is made: the parts follow the calendar, and your content stays across its renders.
    */
   renderDateNavigator?: (props: DateNavigatorRenderProps) => DateNavigatorContent;
-  /** Extra CSS class(es) for an event element, e.g. to color events by category. */
-  eventClassName?: (item: TValue) => string | undefined;
   /**
    * Current view. Defaults to `"week"`; a view not offered by `views` shows as week, or as
    * the first view offered without week.

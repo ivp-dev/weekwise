@@ -33,3 +33,9 @@ export const THEME_PROPERTIES = [
   "font-family",
   "color-scheme",
 ] as const;
+
+/**
+ * The class of the calendar's own event card: a row, a bar or a block by where the event is. An
+ * element of the page's from `renderEvent` takes its look with it.
+ */
+export const EVENT_CARD_CLASS = "ww-event-card";

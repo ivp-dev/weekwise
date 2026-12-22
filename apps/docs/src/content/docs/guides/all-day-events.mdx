@@ -91,8 +91,8 @@ renderEvent={(event, view, part) =>
 The bars take their colours from `--ww-all-day-bg` and `--ww-all-day-text`: see
 [CSS variables](/reference/css-variables/). In the DOM package the row is `.ww-allday` and its bars
 are `.ww-allday__event`, while all-day bars in the month view have
-`.ww-month__event--all-day`. `eventClassName` applies to the bars too, so a class can recolour a
-single event:
+`.ww-month__event--all-day`. To recolour a single event, set the variables on its card, e.g. by a
+class next to `ww-event-card` (see [Rendering events](/guides/rendering-events/#colors-by-event)):
 
 ```css
 .event--holiday {

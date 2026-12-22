@@ -86,16 +86,8 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
   } = props;
   const weekRef = useRef<HTMLDivElement>(null);
 
-  const {
-    viewValue,
-    eventRenderer,
-    eventClassName,
-    view,
-    disabled,
-    eventMap,
-    getIsDayDisabled,
-    preventOutBoundsChanges,
-  } = useCalendarContext();
+  const { viewValue, eventRenderer, view, disabled, eventMap, getIsDayDisabled, preventOutBoundsChanges } =
+    useCalendarContext();
   const dateUtils = useCalendarDateUtils();
   const { format, getMonthDay, isSameMonth, isToday, toMillis } = dateUtils;
   // a day's number opens the day, else its week
@@ -129,7 +121,6 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
       isResizeSource={isResizeSource}
       isAnyResizing={isResizing}
       isDragging={bar.key === draggingKey}
-      className={eventClassName.current?.(bar.value)}
     >
       {renderEvent(bar)}
     </MonthViewEvent>
@@ -180,20 +171,11 @@ export default function MonthViewWeek(props: MonthViewWeekProps) {
             </MonthViewEventPreview>
           ) : bar.key === MOVE_DROP_KEY ? (
             // the calendar's own event where it would move, with the time it would have there
-            <MonthViewEventPreview
-              key="move"
-              bar={bar}
-              blocked={dropBlocked}
-              className={eventClassName.current?.(bar.value)}
-            >
+            <MonthViewEventPreview key="move" bar={bar} blocked={dropBlocked}>
               {renderEvent(bar, getEventPreview(dateUtils, bar))}
             </MonthViewEventPreview>
           ) : bar.key === resizingKey ? (
-            <MonthViewEventPreview
-              key={barKey(`preview-${bar.key}`, bar.column)}
-              bar={bar}
-              className={eventClassName.current?.(bar.value)}
-            >
+            <MonthViewEventPreview key={barKey(`preview-${bar.key}`, bar.column)} bar={bar}>
               {renderEvent(bar)}
             </MonthViewEventPreview>
           ) : (

@@ -28,11 +28,20 @@ function renderCalendar(props: Partial<CalendarProps<Item>> = {}) {
 }
 
 describe.each(["week", "month"] as const)("events in the %s view", (view) => {
-  it("have the classes of eventClassName", () => {
-    const event = renderCalendar({ view, eventClassName: (item) => `event event--${item.kind}` });
-    expect(event("standup")?.classList.contains("event--meeting")).toBe(true);
-    expect(event("standup")?.classList.contains("event")).toBe(true);
-    expect(event("offsite")?.classList.contains("event--trip")).toBe(true);
+  it.each(["standup", "offsite"])("take text or a whole card from renderEvent: %s", (key) => {
+    const cardOf = (renderEvent: CalendarProps<Item>["renderEvent"]) =>
+      renderCalendar({ view, renderEvent })(key)?.querySelector(".ww-event-card")?.innerHTML;
+    expect(cardOf((item) => item.kind)).toBe(key === "standup" ? "meeting" : "trip");
+    expect(
+      cardOf(() => (
+        <>
+          a<b>b</b>
+        </>
+      ))
+    ).toBe("a<b>b</b>");
+    expect(cardOf(() => null)).toBe("");
+    // an element is the card, as it is: none of the calendar's around it
+    expect(cardOf(() => <article title="Mine">own</article>)).toBeUndefined();
   });
 
   it("show their key without renderEvent", () => {

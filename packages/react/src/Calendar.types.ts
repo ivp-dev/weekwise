@@ -197,13 +197,12 @@ export type CalendarBaseProps<TValue, TDate = Date> = Omit<HTMLAttributes<HTMLDi
      * is the one opened. Not in a `disabled` calendar.
      */
     onEventEdit?: (item: TValue, occurrence?: EventOccurrence<TDate>) => void;
-    /** Renders an event's card, in every view. Defaults to the event key. */
-    renderEvent?: EventRenderer<TValue, TDate>;
     /**
-     * Extra CSS class(es) for an event element, e.g. to color events by category: the theme
-     * variables a class sets reach the event's content.
+     * Renders an event's card, in every view: an element is the whole card, with a look of its own,
+     * or the calendar's with the class `ww-event-card`; text is shown in the calendar's card. The
+     * place, the focus and the edges stay the calendar's. Defaults to the event key.
      */
-    eventClassName?: (item: TValue) => string | undefined;
+    renderEvent?: EventRenderer<TValue, TDate>;
     /**
      * The views the user can switch between, made by `dayView()`, `weekView()`, `monthView()`,
      * `yearView()`: only those given are offered, and only their code is in your bundle. With one
@@ -272,8 +271,6 @@ export type CalendarState<TValue> = {
   /** The event focused by the keyboard, as in `data-key`: all its parts show the focus ring. */
   focusedEventKey: string | undefined;
   eventRenderer: RefObject<EventRenderer<TValue, CalendarDate>>;
-  /** The page's classes for an event element (`eventClassName`). */
-  eventClassName: RefObject<((item: TValue) => string | undefined) | undefined>;
   /** Height of one hour row in pixels. */
   rowHeight: number;
   getIsDayDisabled?: (date: CalendarDate) => boolean;
@@ -355,7 +352,6 @@ export type CalendarContextValue<TValue = unknown> = Pick<
   | "heldEventKey"
   | "focusedEventKey"
   | "eventRenderer"
-  | "eventClassName"
   | "rowHeight"
   | "hideMinMaxTime"
   | "preventOutBoundsChanges"

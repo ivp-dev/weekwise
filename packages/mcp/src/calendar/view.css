@@ -224,39 +224,32 @@ body {
 }
 
 /* the user's real calendar: muted, it cannot be moved or resized */
-.wwa-busy .ww-event__resize {
+.wwa-calendar :is(.ww-event, .ww-allday__event):has(.wwa-busy) :is(.ww-event__resize, .ww-allday__resize) {
   display: none;
 }
 
 /* hatched like the days off: time the user cannot take */
-.wwa-calendar .ww-event.wwa-busy {
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
-}
-
-/* busy all day, in the row above the hours: the user's calendar, not to be moved */
-.wwa-calendar .ww-allday__event.wwa-busy,
-.wwa-calendar .ww-month__event--all-day.wwa-busy {
-  color: var(--wwa-busy-text);
-  background-color: var(--wwa-busy-bg);
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
-  box-shadow: inset 0 0 0 1px var(--wwa-busy-border);
-  cursor: default;
-}
-
-.wwa-busy .ww-allday__resize {
-  display: none;
-}
-
 .wwa-busy {
   --ww-event-bg: var(--wwa-busy-bg);
   --ww-event-border: var(--wwa-busy-border);
   --ww-event-text: var(--wwa-busy-text);
+  --ww-all-day-bg: var(--wwa-busy-bg);
+  --ww-all-day-text: var(--wwa-busy-text);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wwa-blocked-stripe) 6px 7px);
+}
+
+/* busy all day, in the row above the hours: the user's calendar, not to be moved */
+.wwa-calendar :is(.ww-allday__event, .ww-month__event--all-day) .wwa-busy {
+  box-shadow: inset 0 0 0 1px var(--wwa-busy-border);
+  cursor: default;
 }
 
 .wwa-candidate {
   --ww-event-bg: var(--wwa-candidate-bg);
   --ww-event-border: var(--wwa-candidate-border);
   --ww-event-text: var(--wwa-candidate-text);
+  --ww-all-day-bg: var(--wwa-candidate-bg);
+  --ww-all-day-text: var(--wwa-candidate-text);
   border-style: dashed;
 }
 
@@ -264,24 +257,20 @@ body {
   --ww-event-bg: var(--wwa-accent);
   --ww-event-border: var(--wwa-accent-strong);
   --ww-event-text: var(--wwa-accent-text);
+  --ww-all-day-bg: var(--wwa-accent);
+  --ww-all-day-text: var(--wwa-accent-text);
   border-style: solid;
 }
 
 /* proposed days: bars in the row above the hours and in the month, dashed until chosen */
-.wwa-calendar .ww-allday__event.wwa-candidate,
-.wwa-calendar .ww-month__event.wwa-candidate {
-  color: var(--wwa-candidate-text);
-  background-color: var(--wwa-candidate-bg);
-  border: 1px dashed var(--wwa-candidate-border);
+.wwa-calendar :is(.ww-allday__event, .ww-month__event) .wwa-candidate {
+  padding-block: 0;
+  border: 1px dashed var(--ww-event-border);
+  background-color: var(--ww-event-bg);
+  color: var(--ww-event-text);
+  line-height: 18px;
 }
 
-.wwa-calendar .ww-allday__event.wwa-selected,
-.wwa-calendar .ww-month__event.wwa-selected {
-  color: var(--wwa-accent-text);
-  background-color: var(--wwa-accent);
-  border: 1px solid var(--wwa-accent-strong);
-}
-
-.wwa-calendar .ww-month__event.wwa-candidate::before {
-  display: none;
+.wwa-calendar :is(.ww-allday__event, .ww-month__event) .wwa-selected {
+  border-style: solid;
 }

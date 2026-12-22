@@ -22,7 +22,7 @@ number opens the day in the day view, else the week view.
 <Calendar
   defaultView="month"
   {...props}
-  renderEvent={(event, view) => (view === "month" ? <span>{event.title}</span> : <Card event={event} />)}
+  renderEvent={(event, view) => (view === "month" ? event.title : <Card event={event} />)}
 />
 ```
 

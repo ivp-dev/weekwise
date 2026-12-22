@@ -95,7 +95,6 @@ export default function DayWeekView(props: DayWeekViewProps) {
     preventOutBoundsChanges,
     allowAcrossMidnight,
     eventRenderer,
-    eventClassName,
     rowHeight,
     timeStep,
     scrollable,
@@ -300,13 +299,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
 
   const renderEvent = (eventData: MeasuredEventData, idx: number, dayIndex: number) => {
     return (
-      <DayWeekEvent
-        key={eventData.key}
-        data-idx={idx}
-        eventData={eventData}
-        dayIndex={dayIndex}
-        className={eventClassName.current?.(eventData.value)}
-      >
+      <DayWeekEvent key={eventData.key} data-idx={idx} eventData={eventData} dayIndex={dayIndex}>
         {eventRenderer.current?.(eventData.value, view, {
           isStart: eventData.isStart,
           isEnd: eventData.isEnd,
@@ -428,12 +421,7 @@ export default function DayWeekView(props: DayWeekViewProps) {
                         {resizeParts
                           .filter((part) => part.dayIndex === dayIndex)
                           .map((part) => (
-                            <DayWeekEventPreview
-                              key="resize"
-                              part={part}
-                              timelineMinutes={timeRows.length * 60}
-                              className={resizingEvent && eventClassName.current?.(resizingEvent.value)}
-                            >
+                            <DayWeekEventPreview key="resize" part={part} timelineMinutes={timeRows.length * 60}>
                               {resizingValue !== undefined
                                 ? eventRenderer.current?.(resizingValue, view, {
                                     isStart: part.isStart,
@@ -454,7 +442,6 @@ export default function DayWeekView(props: DayWeekViewProps) {
                                 part={part}
                                 timelineMinutes={timeRows.length * 60}
                                 blocked={!dropping?.valid}
-                                className={movingEvent && eventClassName.current?.(movingEvent.value)}
                               >
                                 {movingEvent
                                   ? eventRenderer.current?.(movingEvent.value, view, {

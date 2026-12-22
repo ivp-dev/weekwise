@@ -1,6 +1,7 @@
 import {
   buildEventMap,
   createEventDragType,
+  EVENT_CARD_CLASS,
   EventNavigator,
   formatEventRange,
   getEventKeyChange,
@@ -38,7 +39,7 @@ import {
 import { createDragAndDropApi } from "@weekwise/dnd";
 
 import { h } from "./dom";
-import type { CalendarBaseInstance, CalendarBaseOptions, MonthDayContent } from "./types";
+import type { CalendarBaseInstance, CalendarBaseOptions, EventContent, MonthDayContent } from "./types";
 import { showEventFocus, type ViewContext } from "./views/context";
 import { createDatePickerPanel } from "./views/datePickerPanel";
 import { getEventLimits } from "./views/placement";
@@ -47,6 +48,13 @@ import { renderDateHeading, renderDateNavigator, renderToolbar } from "./views/t
 
 /** The views given, by name in the order of the tabs. */
 const namesOf = (views: Partial<Record<CalendarView, unknown>>) => getViewList((name) => views[name] !== undefined);
+
+/** The card of an event: the page's element, or the calendar's own card around text. */
+function toCard(content: EventContent): Node {
+  // a text node or a fragment has no box to be the card
+  if (typeof content !== "string" && content.nodeType === Node.ELEMENT_NODE) return content;
+  return h("div", { class: EVENT_CARD_CLASS }, content);
+}
 
 /**
  * Renders a calendar with the views you import into `container`: only the views given are
@@ -305,7 +313,7 @@ export function createCalendarBase<TValue, TDate = Date>(
               event.occurrence ? { ...part, occurrence: event.occurrence } : part
             )
           : String(event.key);
-        return typeof content === "string" ? document.createTextNode(content) : content;
+        return toCard(content);
       },
       allDayRow: options.eventAllDayResolver !== undefined,
       allDayExpanded,
@@ -333,10 +341,6 @@ export function createCalendarBase<TValue, TDate = Date>(
             )
         : undefined,
       yearDayClick: yearOptions.onDayClick,
-      eventClass: (base, event) => {
-        const extra = options.eventClassName?.(event.value as TValue)?.trim();
-        return extra ? `${base} ${extra}` : base;
-      },
       previewText: (date, top, height) => {
         const [from, to] = getTimelineRange(dateUtils, date, top, height, bounds);
         return formatTime(from, to);
@@ -397,7 +401,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       renderExternalDrop: (drag, part) => {
         const content = options.renderExternalDrop?.(drag, view, part);
         if (content === null || content === undefined || content === "") return null;
-        return typeof content === "string" ? document.createTextNode(content) : content;
+        return toCard(content);
       },
       dropExternal: (date, info, items) => {
         const { start, end, allDay } = resolveEventChange(dateUtils, date, info);

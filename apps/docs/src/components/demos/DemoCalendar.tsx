@@ -10,17 +10,6 @@ const COLOR_NAMES = Object.keys(COLORS) as EventColor[];
 
 const ellipsis: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-/** Rounded where the event starts and ends, flat and dashed where it continues into another day. */
-function cardEdges({ isStart, isEnd }: EventPart): CSSProperties {
-  const top = isStart ? 8 : 0;
-  const bottom = isEnd ? 8 : 0;
-  return {
-    borderRadius: `${top}px ${top}px ${bottom}px ${bottom}px`,
-    borderTopStyle: isStart ? "solid" : "dashed",
-    borderBottomStyle: isEnd ? "solid" : "dashed",
-  };
-}
-
 export function EventCard({ item, view, part }: { item: DemoEvent; view: string; part: EventPart }): ReactNode {
   const color = COLORS[item.color];
   // the adapter's zone and locale, as the grid: a browser-zone format is off in the time zone demo
@@ -41,37 +30,25 @@ export function EventCard({ item, view, part }: { item: DemoEvent; view: string;
     </>
   );
 
-  // a bar in the row of all-day events, or in the month: its colour is the calendar's
-  if (part.allDay) {
-    return <span style={{ ...ellipsis, display: "block" }}>{title}</span>;
-  }
-
-  if (view === "month") {
+  // the calendar's card in the event's colors: a bar, a line of the month or a block of the timeline
+  const colors = {
+    "--ww-event-bg": color.background,
+    "--ww-event-border": color.border,
+    "--ww-event-text": color.text,
+    "--ww-event-dot": color.dot,
+  } as CSSProperties;
+  if (part.allDay || view === "month") {
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: 6, color: "light-dark(#18181b, #f4f4f5)" }}>
-        <span style={{ flex: "none", width: 8, height: 8, borderRadius: "50%", background: color.dot }} />
-        <span style={{ ...ellipsis, fontWeight: 600 }}>{title}</span>
+      <div className="ww-event-card" style={colors}>
+        {title}
       </div>
     );
   }
 
   return (
-    <div
-      style={{
-        boxSizing: "border-box",
-        height: "100%",
-        padding: "4px 8px",
-        border: `1px solid ${color.border}`,
-        ...cardEdges(part),
-        background: color.background,
-        color: color.text,
-        fontSize: 12,
-        lineHeight: "16px",
-        overflow: "hidden",
-      }}
-    >
-      <div style={{ ...ellipsis, fontWeight: 600 }}>{title}</div>
-      <div style={{ ...ellipsis, opacity: 0.8 }}>
+    <div className="ww-event-card" style={colors}>
+      <div style={ellipsis}>{title}</div>
+      <div style={{ ...ellipsis, fontWeight: 400, opacity: 0.8 }}>
         {format(start, "timeShort")} – {format(end, "timeShort")}
       </div>
     </div>

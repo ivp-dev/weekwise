@@ -1,6 +1,6 @@
 ---
 title: Rendering events
-description: The calendar positions events; their content is yours.
+description: The calendar positions events; their cards are yours.
 sidebar:
   order: 7
 ---
@@ -10,18 +10,91 @@ sidebar:
 - `eventKeyResolver(item)` returns a unique, stable key;
 - `eventTimeFrameResolver(item)` returns `{ start, end }` in the adapter's date type.
 
-You render the content of each event yourself; the calendar positions it.
+The calendar places an event, sizes it, moves it and gives it the focus. The card inside is yours:
+`renderEvent(item, view, part)` returns it, in every view.
 
-## React
+## Text or a whole card
 
-`renderEvent` is a function of the item, the view and the part of the event being drawn:
+What `renderEvent` returns decides how much of the card is yours, the same way in both packages:
+
+- **Text**, or a fragment, is shown in the calendar's own card, styled for each view.
+- **An element is the whole card.** It fills the event's place, and the calendar gives it no
+  background, border or padding.
+- **An element with the class `ww-event-card`** has the look of the calendar's card, and is still
+  yours to add classes, colors and attributes to.
+
+### React
+
+```tsx
+// the calendar's card
+<Calendar {...props} renderEvent={(event) => event.title} />
+
+// your own
+<Calendar {...props} renderEvent={(event) => <EventCard event={event} />} />
+
+// yours, with the calendar's look
+<Calendar
+  {...props}
+  renderEvent={(event) => (
+    <div className={`ww-event-card event--${event.category}`} data-id={event.id}>
+      {event.title}
+    </div>
+  )}
+/>
+```
+
+### DOM
+
+A string is inserted as text, never as HTML. An element is the card:
+
+```ts
+createCalendar(element, {
+  // …
+  renderEvent(event) {
+    const card = document.createElement("div");
+    card.className = `ww-event-card event--${event.category}`;
+    card.dataset.id = event.id;
+    card.textContent = event.title;
+    return card;
+  },
+});
+```
+
+`renderExternalDrop`, the preview of something dragged in from outside, follows the same rule.
+
+## Colors by event
+
+The calendar's card takes its colors from [theme variables](/reference/css-variables/). Set them on
+the card, by a class or in its `style`, to recolor one event:
+
+```css
+.event--meeting {
+  --ww-event-bg: #e3f5f1;
+  --ww-event-border: #c9eae2;
+  --ww-event-text: #115e59;
+}
+```
+
+All-day events take `--ww-all-day-bg` and `--ww-all-day-text`, and the dot of an event in the month
+view takes `--ww-event-dot`.
+
+## Attributes
+
+`data-*`, `title`, `style` and `aria-label` go on your card. The element around it is the
+calendar's: it has the role, the focus and its ring, and the edges to resize by. A screen reader
+names the event by what the card says, including its `aria-label`.
+
+## Parts of an event
+
+An event across midnight is drawn in every day it covers. `part.isStart` is `false` on the parts
+that continue from the previous day, `part.isEnd` on those that continue into the next one:
 
 ```tsx
 <Calendar
   {...props}
   renderEvent={(event, view, part) =>
     view === "month" ? (
-      <span>{event.title}</span>
+      event.title
     ) : (
       <div
         className="card"
@@ -40,16 +113,18 @@ You render the content of each event yourself; the calendar positions it.
 />
 ```
 
-An event across midnight is drawn in every day it covers. `part.isStart` is `false` on the parts
-that continue from the previous day, `part.isEnd` on those that continue into the next one. The
-same parts carry `data-continues-before` / `data-continues-after` attributes, for CSS.
+For CSS, the element around the card says the same: `data-continues-before` /
+`data-continues-after` in React, `.ww-event--continued-before` / `.ww-event--continued-after` in
+the DOM package.
+
 `part.allDay` is `true` for an all-day event, which has no time to show: see
 [All-day events](/guides/all-day-events/).
 
-### Short events
+## Short events
 
-An event of 15 minutes is 15px high, and 11px in a compact calendar. A day/week event is a size
-container named `ww-event`: fit its content to the height with a container query.
+An event of 15 minutes is 15px high, and 11px in a compact calendar. The calendar's card drops its
+padding there and centres its line. A day/week event is a size container named `ww-event`: fit a
+card of your own to the height with a container query.
 
 ```css
 @container ww-event (max-height: 25px) {
@@ -58,37 +133,30 @@ container named `ww-event`: fit its content to the height with a container query
 }
 ```
 
-## DOM
+## Moving from `eventClassName`
 
-`renderEvent(item, view, part)` gets the same `part` as in React and returns a string (inserted as text, never as HTML) or any DOM node.
-
-Parts that continue into another day get `.ww-event--continued-before` /
-`.ww-event--continued-after`.
-
-An event is a size container named `ww-event` too. A short one drops the padding around its
-content and centres it; your own content can follow its height with `@container ww-event (...)`.
-
-## Classes by event
-
-`eventClassName(item)` adds classes to an event, in both packages. Theme variables cascade, so a
-class can recolor a single event:
+The `eventClassName` option is gone: put the class on the card that `renderEvent` returns.
 
 ```tsx
-<Calendar {...props} eventClassName={(event) => `event--${event.category}`} />
+// before
+<Calendar
+  {...props}
+  eventClassName={(event) => `event--${event.category}`}
+  renderEvent={(event) => event.title}
+/>
+
+// after
+<Calendar
+  {...props}
+  renderEvent={(event) => (
+    <div className={`ww-event-card event--${event.category}`}>{event.title}</div>
+  )}
+/>
 ```
 
-```ts
-createCalendar(element, { /* … */ eventClassName: (event) => `event--${event.category}` });
-```
+An element without the class `ww-event-card` used to be drawn inside the calendar's card, in the DOM
+package and in the month view and all-day row of the React one. Now it replaces the card: add the
+class, or return text, to keep the look.
 
-```css
-.event--meeting {
-  --ww-event-bg: #e3f5f1;
-  --ww-event-border: #c9eae2;
-  --ww-event-text: #115e59;
-}
-```
-
-In React the card of an event on the timeline is what `renderEvent` returns: it takes these colors
-when it uses the variables, e.g. `background: var(--ww-event-bg)`. Bars of the month
-take them as they are, and all-day events take `--ww-all-day-bg` and `--ww-all-day-text`.
+Text on the timeline of the React package had no styles before; it is shown in the calendar's card
+now.

@@ -79,8 +79,7 @@ event snaps back.
 | `eventKeyResolver` | `(item) => string \| number` | Resolves an item to a unique key. |
 | `eventAllDayResolver` | `(item) => boolean` | Tells an all-day event: it shows in a row above the timeline. Without it there is no row. |
 | `eventRecurrenceResolver` | `(item) => Recurrence \| string \| null \| undefined` | How an item repeats: a rule or RRULE text (see Recurring events). Each occurrence on screen is an event of its own. |
-| `renderEvent` | `(item, view, part) => string \| Node` | Event content. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
-| `eventClassName` | `(item) => string \| undefined` | Extra classes for an event element. |
+| `renderEvent` | `(item, view, part) => string \| Node` | An event's card; defaults to its key. An element is the whole card, with the calendar's look if it has the class `ww-event-card`; text is shown in the calendar's card. Strings are inserted as text, never as HTML. `part` (`{ isStart, isEnd, allDay, occurrence?, preview? }`) says which part of the event is drawn, which occurrence of a recurring event, and, while the event is moved or resized, where it would be (`preview`: `{ start, end, allDay }`), to show its new time. |
 | `views` | `{ day?, week?, month? }` | Options of the views (see Views). |
 | `renderDateNavigator` | `({ dateNavigator, datePicker }) => Node \| string \| null` | Your content in place of the toolbar's date navigator, e.g. a sidebar (see Date navigator). |
 | `view` | `"day" \| "week" \| "month"` | Current view (defaults to `"week"`, or the first view offered without week). |
@@ -311,11 +310,19 @@ All variables: `--ww-accent`, `--ww-accent-soft`, `--ww-focus`, `--ww-now`, `--w
 `--ww-preview-bg`, `--ww-preview-text`, `--ww-time-column`, `--ww-sidebar-width`, `--ww-radius`.
 The date picker popover and drag previews, which render in `document.body`, pick them up from the calendar automatically.
 
-**2. Per-event styling.** `eventClassName` adds classes to an event, and since
-theme variables cascade, a class can recolor a single event:
+**2. Per-event styling.** An element returned by `renderEvent` is the whole card. With the class
+`ww-event-card` it has the calendar's look, and theme variables set on it recolor that event:
 
 ```ts
-createCalendar(el, { /* … */ eventClassName: (event) => `event--${event.category}` });
+createCalendar(el, {
+  // …
+  renderEvent(event) {
+    const card = document.createElement("div");
+    card.className = `ww-event-card event--${event.category}`;
+    card.textContent = event.title;
+    return card;
+  },
+});
 ```
 
 ```css
@@ -326,7 +333,7 @@ createCalendar(el, { /* … */ eventClassName: (event) => `event--${event.catego
 }
 ```
 
-`renderEvent` can also return any DOM node for full control of the content.
+Without that class the card has no styles but yours.
 
 **3. Overriding rules.** Every element has a stable `ww-` class (for example
 `.ww-event`, `.ww-month__day`, `.ww-toolbar__view--active`) and state attributes
@@ -337,7 +344,7 @@ styles live in the `weekwise` [cascade layer](https://developer.mozilla.org/docs
 so any of your own CSS overrides them regardless of specificity:
 
 ```css
-.ww-event {
+.ww-event-card {
   border-radius: 8px;
   font-weight: 600;
 }

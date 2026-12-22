@@ -201,23 +201,19 @@ button.root__dayNumber:focus-visible {
   font-weight: 700;
 }
 
-/* one line: coloured dot, then the event's content */
 .root__event {
   position: relative;
   z-index: 1;
   grid-column: var(--ww-column) / span var(--ww-span, 1);
   grid-row: var(--ww-row);
+  /* the card fills it */
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   margin: 0 6px;
   min-width: 0;
+  box-sizing: border-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
   cursor: grab;
   /* a long press drags the event: no text selection or callout under the finger */
   -webkit-touch-callout: none;
@@ -230,34 +226,73 @@ button.root__dayNumber:focus-visible {
   cursor: default;
 }
 
-.root__event:hover {
-  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
-}
-
-/* every bar of an event across weeks, though one has the focus */
-.root__event[data-focused],
 .root__event:focus-visible {
   outline: none;
+}
+
+/* The focus ring, also while the event is dragged or stretched: over the card, whatever it is. On
+   every bar of an event across weeks, though one has the focus. */
+.root__event[data-focused]::after,
+.root__event:focus-visible::after,
+.root__event_isDragging::after,
+.root__event_isResizing:not(.root__event_isBlocked)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
   box-shadow:
     inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
     inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
+  pointer-events: none;
+}
+
+/* one line: a coloured dot, then the text */
+:is(.root__event, .root__dragOverlay) :global(.ww-event-card) {
+  padding: 2px 8px 2px 21px;
+  border: 0;
+  border-radius: inherit;
+  background-color: transparent;
+  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
+  white-space: nowrap;
+}
+
+:is(.root__event, .root__dragOverlay) :global(.ww-event-card)::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 3.5px);
+  left: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ww-event-dot, var(--ww-event-text, light-dark(#3730a3, #c7d2fe)));
+}
+
+.root__event:hover :global(.ww-event-card) {
+  background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
 }
 
 /* an event across several days: one filled bar */
-.root__event_span {
+.root__event_span :global(.ww-event-card) {
+  padding-left: 8px;
   background-color: var(--ww-event-bg, light-dark(#eef0ff, #27284a));
   color: var(--ww-event-text, light-dark(#3730a3, #c7d2fe));
 }
 
 /* an all-day event: a solid bar, apart from the events at a time of day */
-.root__event_allDay,
-.root__event_allDay:hover {
+.root__event_allDay :global(.ww-event-card),
+.root__event_allDay:hover :global(.ww-event-card) {
+  padding-left: 8px;
   background-color: var(--ww-all-day-bg, light-dark(#4f46e5, #4338ca));
   color: var(--ww-all-day-text, #fff);
 }
 
-/* no weight, so a ring wins: the pointer is on a bar it stretches */
-:where(.root__event_allDay:hover) {
+.root__event_span :global(.ww-event-card)::before,
+.root__event_allDay :global(.ww-event-card)::before {
+  display: none;
+}
+
+.root__event_allDay:has(:global(.ww-event-card)):hover {
   box-shadow: 0 2px 8px rgba(24, 24, 27, 0.16);
 }
 
@@ -277,15 +312,11 @@ button.root__dayNumber:focus-visible {
 /* a drag or a resize where it would land: over the bars around, the moved event's dimmed one too */
 .root__event_isResizing {
   z-index: 2;
-  box-shadow:
-    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
 }
 
 /* where a drag cannot land: grey, its outline in the colour of the "now" line */
 .root__event_isBlocked {
   filter: grayscale(1);
-  box-shadow: none;
   outline: 1.5px dashed var(--ww-now, light-dark(#d93d42, #f0575c));
   outline-offset: -1.5px;
 }
@@ -323,13 +354,7 @@ button.root__dayNumber:focus-visible {
   cursor: ew-resize !important;
 }
 
-/* the dragged event: its ring is active; dimmed once it is drawn on another day */
-.root__event_isDragging {
-  box-shadow:
-    inset 0 0 0 2px var(--ww-focus, var(--ww-text, light-dark(#18181b, #f4f4f5))),
-    inset 0 0 0 3.5px var(--ww-bg, light-dark(#fff, #18181b));
-}
-
+/* the dragged event, once it is drawn on another day */
 .root_isMoving .root__event_isDragging {
   opacity: 0.5;
 }
@@ -338,16 +363,9 @@ button.root__dayNumber:focus-visible {
 .root__dragOverlay {
   box-sizing: border-box;
   overflow: hidden;
-  padding: 2px 8px;
   border-radius: 6px;
   background-color: var(--ww-bg, light-dark(#fff, #18181b));
   box-shadow: 0 6px 16px rgba(24, 24, 27, 0.14);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--ww-text, light-dark(#18181b, #f4f4f5));
 }
 
 /* tinted like an event, over the opaque background */
