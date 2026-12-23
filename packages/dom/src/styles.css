@@ -1851,8 +1851,10 @@
 
   /* a day's number that opens the day */
   button.ww-month__day-number {
-    margin: 2px 0 0 2px;
-    padding: 0 6px;
+    margin: 2px 0 0 4px;
+    padding: 0;
+    /* a circle, as in the year */
+    width: 26px;
     height: 26px;
     line-height: 26px;
     border: 0;
