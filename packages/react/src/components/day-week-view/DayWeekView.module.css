@@ -269,8 +269,8 @@
 
 .root__hiddenEvents {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  /* at the end of the column: a card begins with its time and title, which stay readable */
+  right: 4px;
   display: flex;
   align-items: center;
   gap: 3px;

@@ -738,7 +738,6 @@
     min-width: 0;
     /* through the row's padding, up to its borders */
     margin-block: calc(-1 * var(--_ww-all-day-padding));
-    border-right: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-allday__label {
@@ -757,6 +756,8 @@
 
   .ww-allday__cell {
     grid-column: var(--ww-column);
+    /* on the left, as in the headings and the timeline: the lines run on through the row */
+    border-left: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-allday__cell[data-today] {
@@ -1038,6 +1039,8 @@
     left: 0;
     z-index: 7;
     background-color: var(--ww-bg, light-dark(#fff, #18181b));
+    /* the line of the first column, which scrolls away under them */
+    box-shadow: 1px 0 0 var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-dayweek--resources .ww-dayweek__corner {
@@ -1047,10 +1050,6 @@
   /* what is behind the times has no lines there */
   .ww-dayweek--resources .ww-dayweek__time {
     border-bottom: 1px solid var(--ww-border, light-dark(#ededeb, #2a2a2f));
-  }
-
-  .ww-dayweek--resources .ww-dayweek__times {
-    box-shadow: 1px 0 0 var(--ww-border, light-dark(#ededeb, #2a2a2f));
   }
 
   .ww-dayweek--resources .ww-now-line {
@@ -1187,8 +1186,8 @@
 
   .ww-calendar .ww-hidden-events {
     position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
+    /* at the end of the column: a card begins with its time and title, which stay readable */
+    right: 4px;
     display: flex;
     align-items: center;
     gap: 3px;
