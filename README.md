@@ -6,7 +6,7 @@
 
 Day, week, month, year and agenda calendar with drag-and-drop event management, for React or plain DOM.
 
-![The weekwise icon opens into a week calendar, events are dragged and resized, the calendar comes apart into its named parts, turns into a month and folds back into the icon](.github/assets/weekwise.webp)
+![The weekwise icon opens into a week calendar, events are dragged and resized, the calendar comes apart into its named parts, shows three days, a column for each person and the agenda, turns into a month and folds back into the icon](.github/assets/weekwise.webp)
 
 - **Five views**: day and week on a timeline, month as a grid, the year as twelve months with a
   mark on each busy day, the agenda as a list; a toolbar to navigate and switch views, and a date picker popover.
