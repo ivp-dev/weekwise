@@ -107,6 +107,11 @@ export interface ViewContext {
   today(): void;
   /** Re-renders the calendar (e.g. to drop an un-applied drag result). */
   refresh(): void;
+  /**
+   * Runs once the view is in the page, before it is scrolled back to where it was: for what has to be
+   * measured, and changes how far it scrolls.
+   */
+  onMount(fn: () => void): void;
   /** Registers teardown for the current render (timers, document listeners). */
   onCleanup(fn: () => void): void;
   /**

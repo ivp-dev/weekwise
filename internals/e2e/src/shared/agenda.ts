@@ -21,6 +21,41 @@ async function boxOf(locator: Locator) {
 /** How far the heading of a day is below the top of the list. */
 const topOf = async (page: Page, date: string) => (await boxOf(day(page, date))).y - (await boxOf(list(page))).y;
 
+/** How many pixels of each column of a part of the page are red, as the line of the current time is. */
+async function redOf(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const picture = (await page.screenshot({ clip, scale: "css" })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No canvas to read the picture with");
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    return Array.from({ length: image.width }, (_, x) => {
+      let red = 0;
+      for (let y = 0; y < image.height; y++) {
+        const at = (y * image.width + x) * 4;
+        if (pixels[at] - Math.max(pixels[at + 1], pixels[at + 2]) > 60) red++;
+      }
+      return red;
+    });
+  }, picture);
+}
+
+/** The unbroken parts of a line: the columns of one thickness beside each other. */
+function runsOf(columns: number[]) {
+  const runs: { from: number; to: number; thickness: number }[] = [];
+  columns.forEach((thickness, x) => {
+    const last = runs.at(-1);
+    if (thickness === 0) return;
+    if (last && last.to === x && last.thickness === thickness) last.to = x + 1;
+    else runs.push({ from: x, to: x + 1, thickness });
+  });
+  return runs;
+}
+
 /** The same behaviour in both packages. */
 export function testAgenda({ open }: AgendaPage) {
   test.beforeEach(async ({ page }) => {
@@ -49,23 +84,55 @@ export function testAgenda({ open }: AgendaPage) {
     expect((now.y + now.height / 2 - event.y) / event.height).toBeCloseTo(0.75, 1);
   });
 
-  test("draws the line of the current time whole, behind the time and the title", async ({ page }) => {
-    for (const minute of [15, 30]) {
+  test("draws the line of the current time whole, but for the text it would strike out", async ({ page }) => {
+    /** The runs of the line across the row, in pixels from the start of its time. */
+    const runsAt = async (minute: number) => {
       await page.clock.setFixedTime(new Date(2024, 4, 15, 14, minute));
       await open(page);
       const row = rows(page, "Design review");
-      const { y, height } = await boxOf(row);
-      const time = await boxOf(row.getByText("14:00 – 15:00"));
-      const card = await boxOf(row.locator(".ww-event-card"));
-      const lineAt = (x: number) =>
-        page.screenshot({
-          clip: { x: Math.ceil(x), y: Math.round(y + (height * minute) / 60) - 3, width: 3, height: 6 },
-        });
-      const free = await lineAt(time.x + time.width + 2);
-      // the end of the box of the time, and between the dot and the title
-      expect((await lineAt(time.x + time.width - 6)).equals(free)).toBe(true);
-      expect((await lineAt(card.x + 19)).equals(free)).toBe(true);
-    }
+      const { x, y, width, height } = await boxOf(row);
+      const start = Math.ceil((await boxOf(row.getByText("14:00 – 15:00"))).x);
+      const clip = { x: start, y: Math.round(y + (height * minute) / 60) - 3, width: 0, height: 6 };
+      // up to the button of the story's card
+      clip.width = Math.floor(x + width - 60) - start;
+      const columns = await redOf(page, clip);
+      return { runs: runsOf(columns), width: clip.width };
+    };
+
+    // over the text: whole, and of the same thickness everywhere
+    const above = await runsAt(9);
+    expect(above.runs).toEqual([{ from: 0, to: above.width, thickness: 2 }]);
+
+    // through the middle of the text: broken by it, whole between the time and the title and after them
+    const { runs, width } = await runsAt(30);
+    expect(runs.length).toBeGreaterThan(1);
+    expect(runs.some(({ from, to }) => to - from > 10 && to < width / 2)).toBe(true);
+    const last = runs.at(-1);
+    expect(last?.to).toBe(width);
+    expect((last?.to ?? 0) - (last?.from ?? 0)).toBeGreaterThan(width / 2);
+  });
+
+  test("leaves the text of a badge in a card as it is under the line of the current time", async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2024, 4, 15, 14, 30));
+    await open(page);
+    /** How much of a badge in the card of the event is its background. */
+    const backgroundIn = async (title: string) => {
+      const card = rows(page, title).first().locator(".ww-event-card");
+      await card.evaluate((element) => {
+        const badge = document.createElement("span");
+        badge.className = "test-badge";
+        badge.style.cssText = "display: inline-block; padding: 0 6px; background: rgb(200, 0, 0); color: #fff";
+        badge.textContent = "Badge";
+        element.append(badge);
+      });
+      const { x, y, width, height } = await boxOf(card.locator(".test-badge"));
+      const clip = { x: Math.ceil(x) + 1, y: Math.ceil(y) + 1, width: Math.floor(width) - 3, height: height - 3 };
+      const columns = await redOf(page, clip);
+      return columns.reduce((sum, red) => sum + red, 0) / (clip.width * clip.height);
+    };
+    const usual = await backgroundIn("Client call");
+    expect(usual).toBeGreaterThan(0.5);
+    expect(await backgroundIn("Design review")).toBeCloseTo(usual, 1);
   });
 
   test("lines the events up across the days", async ({ page }) => {

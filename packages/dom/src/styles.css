@@ -1010,6 +1010,13 @@
     overflow-x: hidden;
   }
 
+  /* not a gutter: Chrome does not scroll by its width what has no scrollbar of its own, and the
+     last columns stay behind those of the timeline */
+  .ww-dayweek--resources.ww-dayweek--scrollable :is(.ww-dayweek__head, .ww-allday, .ww-dayweek__hidden) {
+    scrollbar-gutter: auto;
+    border-right: var(--_ww-scrollbar, 0) solid transparent;
+  }
+
   /* scrolled under the times, not over them */
   .ww-dayweek--resources .ww-dayweek__hidden {
     clip-path: inset(0 0 0 var(--ww-time-column, var(--_ww-time-column)));
@@ -2252,18 +2259,12 @@
     background-color: var(--_ww-row);
   }
 
-  /* the line of the current time goes on behind the text, but for a thin edge of the letters:
-   * it would strike them out */
-  .ww-agenda__day[data-today] :is(.ww-agenda__time, .ww-agenda__note, .ww-agenda__event .ww-event-card) {
-    text-shadow:
-      2px 0 var(--_ww-row),
-      -2px 0 var(--_ww-row),
-      0 2px var(--_ww-row),
-      0 -2px var(--_ww-row),
-      1.5px 1.5px var(--_ww-row),
-      1.5px -1.5px var(--_ww-row),
-      -1.5px 1.5px var(--_ww-row),
-      -1.5px -1.5px var(--_ww-row);
+  /* The line of the current time goes on behind the text, but for a thin edge around it: it would
+   * strike the letters out. A filter, as a shadow of the text would be inherited by what the card has
+   * on a background of its own, a badge. Each shadow is of all before it: 2px to every side. */
+  .ww-agenda__event:has(> .ww-agenda__now) :is(.ww-agenda__time, .ww-agenda__content) {
+    filter: drop-shadow(1px 0 var(--_ww-row)) drop-shadow(-2px 0 var(--_ww-row)) drop-shadow(1px 0 var(--_ww-row))
+      drop-shadow(0 1px var(--_ww-row)) drop-shadow(0 -2px var(--_ww-row)) drop-shadow(0 1px var(--_ww-row));
   }
 
   /* over the line of the current time */

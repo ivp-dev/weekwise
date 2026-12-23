@@ -355,6 +355,16 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
     ctx.onCleanup(
       linkHorizontalScroll([body, head, allDayRow?.element, hiddenEvents].filter((x): x is HTMLElement => Boolean(x)))
     );
+    // the room of the timeline's scrollbar, beside the others: they scroll as far as it does
+    const fitScrollbar = () => {
+      root.style.setProperty("--_ww-scrollbar", `${body.offsetWidth - body.clientWidth}px`);
+    };
+    ctx.onMount(fitScrollbar);
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(fitScrollbar);
+      observer.observe(body);
+      ctx.onCleanup(() => observer.disconnect());
+    }
   }
 
   // ------------------------------------------------------------ now line
@@ -392,11 +402,9 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
   onMidnight(ctx, ctx.refresh);
 
   // Labels stay on one line ("10:00 PM", larger fonts): widen the time column when the
-  // theme's `--ww-time-column` does not hold them. Measured once the view is in the page.
+  // theme's `--ww-time-column` does not hold them. Measured again once the fonts are there.
   const fitTimeColumn = () => {
     if (!root.isConnected) return;
-    root.style.removeProperty("--ww-time-column");
-    const base = parseFloat(getComputedStyle(root).getPropertyValue("--ww-time-column")) || TIME_COLUMN_WIDTH[ctx.size];
     const range = document.createRange();
     // no layout to measure (jsdom)
     if (typeof range.getBoundingClientRect !== "function") return;
@@ -408,8 +416,12 @@ export function renderDayWeekView(ctx: ViewContext): HTMLElement {
         range.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
       needed = Math.max(needed, width);
     }
+    // only now, with nothing left to measure: a timeline laid out narrower would lose the end of its scroll
+    root.style.removeProperty("--ww-time-column");
+    const base = parseFloat(getComputedStyle(root).getPropertyValue("--ww-time-column")) || TIME_COLUMN_WIDTH[ctx.size];
     if (needed > base) root.style.setProperty("--ww-time-column", `${Math.ceil(needed)}px`);
   };
+  ctx.onMount(fitTimeColumn);
   const fitFrame = requestAnimationFrame(fitTimeColumn);
   void document.fonts?.ready.then(fitTimeColumn);
   ctx.onCleanup(() => cancelAnimationFrame(fitFrame));

@@ -99,18 +99,12 @@
   background-color: var(--_ww-row);
 }
 
-/* the line of the current time goes on behind the text, but for a thin edge of the letters:
- * it would strike them out */
-.root__day[data-is-today] :is(.root__time, .root__note, .root__event :global(.ww-event-card)) {
-  text-shadow:
-    2px 0 var(--_ww-row),
-    -2px 0 var(--_ww-row),
-    0 2px var(--_ww-row),
-    0 -2px var(--_ww-row),
-    1.5px 1.5px var(--_ww-row),
-    1.5px -1.5px var(--_ww-row),
-    -1.5px 1.5px var(--_ww-row),
-    -1.5px -1.5px var(--_ww-row);
+/* The line of the current time goes on behind the text, but for a thin edge around it: it would
+ * strike the letters out. A filter, as a shadow of the text would be inherited by what the card has
+ * on a background of its own, a badge. Each shadow is of all before it: 2px to every side. */
+.root__event:has(> .root__now) :is(.root__time, .root__content) {
+  filter: drop-shadow(1px 0 var(--_ww-row)) drop-shadow(-2px 0 var(--_ww-row)) drop-shadow(1px 0 var(--_ww-row))
+    drop-shadow(0 1px var(--_ww-row)) drop-shadow(0 -2px var(--_ww-row)) drop-shadow(0 1px var(--_ww-row));
 }
 
 /* over the line of the current time */

@@ -22,6 +22,15 @@ const column = (page: Page, name: string) => page.getByRole("group", { name: new
 const resourcesOf = (page: Page, title: string) =>
   cards(page, title).evaluateAll((all) => all.map((element) => (element as HTMLElement).dataset.resource));
 
+/** How far it scrolls sideways: the widths tell more, where the browser of a test hides its scrollbars. */
+const endOf = (scroller: Locator) =>
+  scroller.evaluate((element) => {
+    const { scrollLeft } = element;
+    element.scrollLeft = element.scrollWidth;
+    const end = element.scrollLeft;
+    element.scrollLeft = scrollLeft;
+    return end;
+  });
 /** Takes a card by its middle and holds it over the column `name`, `down` pixels below. */
 async function dragTo(page: Page, from: Locator, name: string, down = 0) {
   const box = await boxOf(from);
@@ -169,12 +178,12 @@ export function testResources({ open, ghosts }: ResourcesPage) {
     await open(page);
     const scroller = page.locator("[data-ww-scroll]");
     const { x, width } = await boxOf(scroller);
+    const end = await endOf(scroller);
+    expect(end).toBeGreaterThan(20);
     const box = await boxOf(card(page, "Check-up", "anna"));
     await page.mouse.move(box.x + 20, box.y + 20);
     await page.mouse.down();
     await page.mouse.move(x + width - 4, box.y + 20, { steps: 12 });
-    const end = await scroller.evaluate((element) => element.scrollWidth - element.clientWidth);
-    expect(end).toBeGreaterThan(20);
     await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(end - 2);
     await page.mouse.up();
     await expect.poll(() => resourcesOf(page, "Check-up")).toEqual([""]);
