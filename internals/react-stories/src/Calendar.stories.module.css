@@ -88,7 +88,6 @@
   margin-inline-start: auto;
   /* over the line of the current time */
   position: relative;
-  background: var(--_ww-row);
   color: light-dark(#8e8e96, #8a8a93);
   opacity: 1;
 }
