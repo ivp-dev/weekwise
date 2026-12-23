@@ -337,6 +337,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       return typeof content === "string" ? document.createTextNode(content) : content;
     };
 
+    const mounts: (() => void)[] = [];
     const ctx: ViewContext = {
       dateUtils,
       view,
@@ -456,6 +457,7 @@ export function createCalendarBase<TValue, TDate = Date>(
       prev: () => navigate(-1),
       today: () => navigate(0),
       refresh: () => queueMicrotask(render),
+      onMount: (fn) => void mounts.push(fn),
       onCleanup: (fn) => void cleanups.push(fn),
       dnd,
       eventDragType,
@@ -485,6 +487,7 @@ export function createCalendarBase<TValue, TDate = Date>(
     watchToolbar(toolbar);
     [...body.children].filter((child) => child !== announcer).forEach((child) => child.remove());
     body.prepend(renderView(ctx));
+    for (const mount of mounts) mount();
     eventNavigator.update();
     for (const follow of followers) follow(ctx);
 
