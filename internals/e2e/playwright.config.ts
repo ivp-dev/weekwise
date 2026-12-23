@@ -10,8 +10,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: "html",
+  // the runners of GitHub have 4 cores: one is left to the servers of the pages
+  workers: process.env.CI ? 3 : undefined,
+  // the list has the time of each test in the log of CI
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "html",
   use: { trace: "on-first-retry" },
   projects: [
     { name: "react-chromium", testDir: "./src/react", use: { ...devices["Desktop Chrome"], baseURL: REACT } },
