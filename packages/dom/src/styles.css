@@ -2252,12 +2252,24 @@
     background-color: var(--_ww-row);
   }
 
+  /* the line of the current time goes on behind the text, but for a thin edge of the letters:
+   * it would strike them out */
+  .ww-agenda__day[data-today] :is(.ww-agenda__time, .ww-agenda__note, .ww-agenda__event .ww-event-card) {
+    text-shadow:
+      2px 0 var(--_ww-row),
+      -2px 0 var(--_ww-row),
+      0 2px var(--_ww-row),
+      0 -2px var(--_ww-row),
+      1.5px 1.5px var(--_ww-row),
+      1.5px -1.5px var(--_ww-row),
+      -1.5px 1.5px var(--_ww-row),
+      -1.5px -1.5px var(--_ww-row);
+  }
+
   /* over the line of the current time */
   .ww-agenda__event > * > .ww-agenda__note,
   .ww-agenda__time {
     position: relative;
-    background-color: var(--_ww-row);
-    box-shadow: 8px 0 0 var(--_ww-row);
   }
 
   .ww-agenda__time {
@@ -2269,7 +2281,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* positioned: a card of your own too is over the line of the current time and the background of the time */
+  /* positioned: a card of your own too is over the line of the current time */
   .ww-agenda__content {
     position: relative;
     display: flex;
@@ -2288,9 +2300,7 @@
   .ww-agenda__event .ww-event-card {
     padding: 2px 0 2px 24px;
     border: 0;
-    background-color: var(--_ww-row, transparent);
-    /* the line of the current time begins a little after the text */
-    box-shadow: 8px 0 0 var(--_ww-row, transparent);
+    background-color: transparent;
     color: var(--ww-text, light-dark(#18181b, #f4f4f5));
     font-size: 14px;
     line-height: 20px;
@@ -2339,7 +2349,7 @@
     text-align: center;
   }
 
-  /* over an event: under its text, whose background hides the line there */
+  /* over an event: behind its text */
   .ww-agenda__now {
     position: absolute;
     inset-inline: 0;

@@ -49,6 +49,25 @@ export function testAgenda({ open }: AgendaPage) {
     expect((now.y + now.height / 2 - event.y) / event.height).toBeCloseTo(0.75, 1);
   });
 
+  test("draws the line of the current time whole, behind the time and the title", async ({ page }) => {
+    for (const minute of [15, 30]) {
+      await page.clock.setFixedTime(new Date(2024, 4, 15, 14, minute));
+      await open(page);
+      const row = rows(page, "Design review");
+      const { y, height } = await boxOf(row);
+      const time = await boxOf(row.getByText("14:00 – 15:00"));
+      const card = await boxOf(row.locator(".ww-event-card"));
+      const lineAt = (x: number) =>
+        page.screenshot({
+          clip: { x: Math.ceil(x), y: Math.round(y + (height * minute) / 60) - 3, width: 3, height: 6 },
+        });
+      const free = await lineAt(time.x + time.width + 2);
+      // the end of the box of the time, and between the dot and the title
+      expect((await lineAt(time.x + time.width - 6)).equals(free)).toBe(true);
+      expect((await lineAt(card.x + 19)).equals(free)).toBe(true);
+    }
+  });
+
   test("lines the events up across the days", async ({ page }) => {
     await open(page);
     const boxes = await Promise.all(["Design review", "Night shift"].map((title) => boxOf(rows(page, title).first())));
@@ -56,9 +75,7 @@ export function testAgenda({ open }: AgendaPage) {
     expect(boxes[0].width).toBeCloseTo(boxes[1].width, 0);
   });
 
-  test("keeps a card of the user's own over the line of the current time and the background of the time", async ({
-    page,
-  }) => {
+  test("keeps a card of the user's own over the line of the current time", async ({ page }) => {
     await page.clock.setFixedTime(new Date(2024, 4, 17, 3, 0));
     await open(page);
     const row = rows(page, "Night shift").last();
