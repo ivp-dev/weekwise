@@ -25,7 +25,6 @@ test("stops scrolling the month once a drag held by its edge is cancelled", asyn
   await page.getByRole("button", { name: "Month", exact: true }).click();
   const month = page.locator(".ww-month");
   const event = page.locator(".ww-month__event").first();
-  await event.scrollIntoViewIfNeeded();
   // a press on an edge that never became a resize
   await event.locator(".ww-month__resize").first().click();
 
