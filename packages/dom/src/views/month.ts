@@ -4,6 +4,7 @@ import {
   EXTERNAL_DROP_KEY,
   MOVE_DROP_KEY,
   arrangeMonthWeek,
+  cx,
   getKeptEvent,
   externalDropEvent,
   getEventPreview,
@@ -23,45 +24,34 @@ import {
   moveToDay,
   resizeEventDays,
   type CalendarDate,
-  type EventData as CoreEventData,
   type EventKey,
   type EventMap,
   type EventPreview,
-  type MonthBar as CoreMonthBar,
 } from "@weekwise/core";
-
-type MonthBar = CoreMonthBar<unknown, CalendarDate>;
-type EventData = CoreEventData<unknown, CalendarDate>;
-
 import { pickDropOperation, type IDragTypes } from "@weekwise/dnd";
-import type { ExternalDrag } from "../types";
 
-import { blockTouchScroll, createAutoScroller, h, setDragCursor, trackPointer } from "../dom";
-import {
-  bindEventShortcuts,
-  dragCursorOf,
-  draggedFromElsewhere,
-  eventDragItems,
-  parseKey,
-  type ViewContext,
-} from "./context";
+import { blockTouchScroll, h, nearestIndex, setDragCursor } from "../dom";
+import { bindEventShortcuts, onResize, parseKey, type EventData, type MonthBar, type ViewContext } from "./context";
+import { bindEventDrags, createExternalCards, draggedFromElsewhere } from "./eventDrags";
 import { createMonthPlacement } from "./placement";
+import { createEdgeScroller, createGestureSession, createHeldBar } from "./pointer";
 
 /** Lanes of events under the day numbers; more events collapse into "+N more". */
 const MAX_LANES = 3;
 
-/** `base` plus the classes of a bar's shape: across several days, continued from / into another week. */
-function barClass(base: string, bar: MonthBar): string {
+/** An event of the view: the store's drag source. */
+const EVENT_SELECTOR = ".ww-month__event[data-key]";
+
+/** The classes of a bar's shape: across several days, continued from / into another week. */
+function barClass(bar: MonthBar): string {
   const multiDay = bar.span > 1 || !bar.isStart || !bar.isEnd;
-  return [
-    base,
+  return cx(
+    "ww-month__event",
     multiDay && "ww-month__event--span",
     bar.allDay && "ww-month__event--all-day",
     !bar.isStart && "ww-month__event--continued-before",
-    !bar.isEnd && "ww-month__event--continued-after",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    !bar.isEnd && "ww-month__event--continued-after"
+  );
 }
 
 /**
@@ -138,24 +128,14 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
         index: number;
         valid: boolean;
         data: EventData;
-        drag: ExternalDrag;
         preview: EventPreview<CalendarDate>;
-        /** What `renderExternalDrop` gave for the whole event, drawn first. */
-        first: Node | null;
+        renderCard: NonNullable<ReturnType<typeof createExternalCards>>;
       }
     | null = null;
   /** The calendar's own event dragged, and the day it was grabbed by: it stays, dimmed. */
   let moving: { event: EventData; sourceIndex: number } | null = null;
 
-  // The bar a gesture started on. A touch sends all its events to the element it started on, and
-  // they reach the page only while that element is in it: the bars drawn during the gesture leave
-  // this one in place, hidden, until the gesture ends.
-  let held: HTMLElement | null = null;
-  const release = () => {
-    // not redrawn meanwhile, it is still the event's bar
-    if (held && !held.hasAttribute("data-key")) held.remove();
-    held = null;
-  };
+  const held = createHeldBar();
 
   /** The lanes of the bars drawn, by event, in each week. */
   const drawnLanes: Map<EventKey, number>[] = [];
@@ -168,15 +148,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     root.classList.toggle("ww-month--resizing", resizingKey !== undefined);
     root.style.setProperty("--ww-month-lanes", String(lanes));
     weeks.forEach((week, weekIndex) => {
-      week.querySelectorAll<HTMLElement>(":scope > .ww-month__event, :scope > .ww-month__more").forEach((element) => {
-        if (element !== held) {
-          element.remove();
-          return;
-        }
-        element.style.display = "none";
-        element.removeAttribute("data-key");
-        element.removeAttribute(EVENT_SLOT_ATTRIBUTE);
-      });
+      held.clear(week.querySelectorAll<HTMLElement>(":scope > .ww-month__event, :scope > .ww-month__more"));
       // a drag where it would land comes first: never among "+N more"; then the moved event
       // where it was, not counted there either
       const source = shown?.data.key === MOVE_DROP_KEY ? moving?.event.key : undefined;
@@ -206,13 +178,11 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
           h(
             "div",
             {
-              class: [
-                barClass("ww-month__event", bar),
+              class: cx(
+                barClass(bar),
                 bar.key === resizingKey && "ww-month__event--resizing",
-                bar.key === moving?.event.key && "ww-month__event--dragging",
-              ]
-                .filter(Boolean)
-                .join(" "),
+                bar.key === moving?.event.key && "ww-month__event--dragging"
+              ),
               style: { "--ww-column": bar.column + 1, "--ww-span": bar.span, "--ww-row": bar.lane + 2 },
               role: "button",
               tabindex: 0,
@@ -253,25 +223,14 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
    */
   const dropBar = (bar: MonthBar, current: NonNullable<typeof shown>) => {
     const part = { isStart: bar.isStart, isEnd: bar.isEnd, allDay: bar.allDay };
-    let content: Node | string | null;
-    if (current.kind === "move") {
-      content = ctx.renderEventContent(bar, { ...part, preview: getEventPreview(dateUtils, bar) });
-    } else {
-      const { drag, preview, first } = current;
-      current.first = null;
-      const whole = first && bar.isStart && bar.isEnd ? first : null;
-      content = whole ?? ctx.renderExternalDrop(drag, { ...part, preview });
-    }
+    const content =
+      current.kind === "move"
+        ? ctx.renderEventContent(bar, { ...part, preview: getEventPreview(dateUtils, bar) })
+        : current.renderCard({ ...part, preview: current.preview });
     return h(
       "div",
       {
-        class: [
-          barClass("ww-month__event", bar),
-          "ww-month__event--resizing",
-          !current.valid && "ww-month__event--blocked",
-        ]
-          .filter(Boolean)
-          .join(" "),
+        class: cx(barClass(bar), "ww-month__event--resizing", !current.valid && "ww-month__event--blocked"),
         style: { "--ww-column": bar.column + 1, "--ww-span": bar.span, "--ww-row": bar.lane + 2 },
         "aria-hidden": "true",
         [current.kind === "move" ? "data-move" : "data-external"]: "",
@@ -295,8 +254,8 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   drawEvents(ctx.eventMap);
 
   const firstWeek = weeks[0];
-  if (firstWeek && typeof ResizeObserver !== "undefined") {
-    const observer = new ResizeObserver(() => {
+  if (firstWeek) {
+    onResize(ctx, firstWeek, () => {
       // 0 while the calendar is hidden: keep the lanes it had
       if (!firstWeek.clientHeight) return;
       const fits = getMonthLaneCount(firstWeek.clientHeight, MAX_LANES);
@@ -304,8 +263,6 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       lanes = fits;
       drawEvents(drawn.eventMap, drawn.resizingKey);
     });
-    observer.observe(firstWeek);
-    ctx.onCleanup(() => observer.disconnect());
   }
 
   const cellIndexAt = (x: number, y: number) =>
@@ -317,29 +274,12 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   /** The day cell under the pointer, or the nearest one in its row. */
   const nearestCellIndex = (x: number, y: number) => {
     const index = cellIndexAt(x, y);
-    if (index >= 0) return index;
-    let best = -1;
-    let bestDistance = Infinity;
-    cells.forEach((cell, idx) => {
-      const rect = cell.getBoundingClientRect();
-      const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
-      const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
-      const distance = Math.hypot(dx, dy);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = idx;
-      }
-    });
-    return best;
+    return index >= 0 ? index : nearestIndex(cells, x, y);
   };
 
-  let session: ReturnType<typeof trackPointer> | null = null;
+  const session = createGestureSession(ctx);
   // a month taller than the calendar scrolls while a gesture is held near its top or bottom
-  const autoScroll = createAutoScroller({ onScroll: () => session?.refresh() });
-  ctx.onCleanup(() => {
-    session?.abort();
-    autoScroll.stop();
-  });
+  const scroller = createEdgeScroller(ctx, root, session.refresh);
 
   // Stretch an event into other days by the left or right edge of its bar.
   const startResize = (down: PointerEvent, element: HTMLElement, key: EventKey, edge: "start" | "end") => {
@@ -349,21 +289,20 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
 
     const cleanup = () => {
       setDragCursor(null);
-      autoScroll.stop();
-      release();
-      session = null;
+      scroller.stop();
+      held.release();
     };
 
-    session = trackPointer(down, 2, {
+    session.start(down, 2, {
       onStart: () => {
-        held = element;
+        held.hold(element);
         const grabbed = weeks.findIndex((week) => week.contains(element));
         const lanes = drawnLanes.map((week) => week.get(key));
         ctx.pinLanes({ key, lane: lanes[grabbed] ?? 0, weeks: lanes });
         setDragCursor("ew-resize");
       },
       onMove: (e) => {
-        autoScroll.update({ pointer: { x: e.clientX, y: e.clientY }, containers: [root] });
+        scroller.update(e.clientX, e.clientY);
         const index = nearestCellIndex(e.clientX, e.clientY);
         const target = days[index];
         if (!target) return;
@@ -396,7 +335,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   // A touch on a bar resizes or drags after a long press: a swipe scrolls the page.
   blockTouchScroll(body);
   body.addEventListener("pointerdown", (down) => {
-    if (down.button !== 0 || ctx.disabled || session?.isTracking()) return;
+    if (!session.accepts(down)) return;
     const handle = (down.target as Element).closest<HTMLElement>(".ww-month__resize");
     const element = handle?.closest<HTMLElement>(".ww-month__event");
     const event = element && ctx.eventMap.get(parseKey(element, ctx));
@@ -410,7 +349,7 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
   // Drag an event to another day, keeping its time; a multi-day event moves by as many days as it
   // is dragged, by whichever of its days it was grabbed. A bar is a drag source of the calendar's
   // store, each day a drop target.
-  const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
+  const { registerDropTarget } = ctx.dnd.getState();
   let over: HTMLElement | null = null;
 
   /**
@@ -464,11 +403,10 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
     const valid = canStartOn(day) && fits(day, info);
     if (shown?.kind === "external" && shown.index === index && shown.valid === valid) return valid;
     const data = externalDropEvent(dateUtils, day, info);
-    const drag: ExternalDrag = { types, event };
     const preview = getEventPreview(dateUtils, data);
     // where it draws nothing, the highlighted day shows where it would land
-    const first = ctx.renderExternalDrop(drag, { isStart: true, isEnd: true, allDay: data.allDay, preview });
-    showDrop(first ? { kind: "external", index, valid, data, drag, preview, first } : null);
+    const renderCard = createExternalCards(ctx, { types, event }, { allDay: data.allDay, preview });
+    showDrop(renderCard && { kind: "external", index, valid, data, preview, renderCard });
     return valid;
   };
   const setOver = (cell: HTMLElement | null) => {
@@ -483,44 +421,32 @@ export function renderMonthView(ctx: ViewContext): HTMLElement {
       markDrag();
       // the calendar's own event wherever it is, a drag from elsewhere over the days
       if (draggable.isDragging && (moving || over || shown)) {
-        autoScroll.update({ pointer: { x: draggable.x, y: draggable.y }, containers: [root] });
-      } else if (!session) autoScroll.stop();
+        scroller.update(draggable.x, draggable.y);
+      } else if (!session.isTracking()) scroller.stop();
     })
   );
   markDrag();
 
-  if (!ctx.disabled) {
-    ctx.onCleanup(
-      registerDragSource(body, {
-        selector: ".ww-month__event[data-key]",
-        getItems: (source) => eventDragItems(ctx, source),
-        getAllowedDropOperations: () => ["move"],
-        onDragStart: ({ source: element, x, y }) => {
-          const event = ctx.eventMap.get(parseKey(element, ctx));
-          if (!event) return;
-          // the view draws it where it would move (see showMove): its bars stay, their ring active
-          body.querySelectorAll<HTMLElement>(".ww-month__event[data-key]").forEach((bar) => {
-            if (bar.dataset.key === element.dataset.key) bar.classList.add("ww-month__event--dragging");
-          });
-          moving = { event, sourceIndex: cellIndexAt(x, y) };
-          held = element;
-          setDragCursor("grabbing");
-        },
-        onDragMove: () => setDragCursor(dragCursorOf(ctx)),
-        onDragEnd: ({ dropOperation }) => {
-          moving = null;
-          release();
-          hideDrop();
-          root
-            .querySelectorAll(".ww-month__event--dragging")
-            .forEach((bar) => bar.classList.remove("ww-month__event--dragging"));
-          setOver(null);
-          setDragCursor(null);
-          if (dropOperation !== "cancel") ctx.refresh();
-        },
-      })
-    );
+  bindEventDrags(ctx, body, {
+    selector: EVENT_SELECTOR,
+    onStart: ({ event, source, parts, x, y }) => {
+      // the view draws it where it would move (see showMove): its bars stay, their ring active
+      parts.forEach((bar) => bar.classList.add("ww-month__event--dragging"));
+      moving = { event, sourceIndex: cellIndexAt(x, y) };
+      held.hold(source);
+    },
+    onEnd: () => {
+      moving = null;
+      held.release();
+      hideDrop();
+      root
+        .querySelectorAll(".ww-month__event--dragging")
+        .forEach((bar) => bar.classList.remove("ww-month__event--dragging"));
+      setOver(null);
+    },
+  });
 
+  if (!ctx.disabled) {
     cells.forEach((cell, index) => {
       ctx.onCleanup(
         registerDropTarget(cell, {

@@ -4,6 +4,7 @@ import {
   getColumnEventResources,
   getColumnRuns,
   arrangeAllDayRow,
+  cx,
   getKeptEvent,
   canCoverDates,
   getExternalAllDayDrop,
@@ -18,35 +19,29 @@ import {
   type CalendarDate,
   type ColumnResource,
   type EventChangeInfo,
-  type EventData as CoreEventData,
   type EventKey,
   type EventMap,
-  type MonthBar as CoreMonthBar,
 } from "@weekwise/core";
 
 import { pickDropOperation, type DropItem } from "@weekwise/dnd";
 
-import { blockTouchScroll, chevron, h, setDragCursor, trackPointer } from "../dom";
+import { blockTouchScroll, chevron, h, nearestIndex, setDragCursor } from "../dom";
 import {
   bindEventShortcuts,
-  dragCursorOf,
-  draggedEvent,
-  draggedFromElsewhere,
-  eventDragItems,
+  DAY_MINUTES,
   parseKey,
   resourceAttributes,
-  resourceOf,
+  type EventData,
+  type MonthBar,
   type ViewContext,
 } from "./context";
+import { bindEventDrags, draggedEvent, draggedFromElsewhere } from "./eventDrags";
 import { createMonthPlacement } from "./placement";
-
-type EventData = CoreEventData<unknown, CalendarDate>;
-type MonthBar = CoreMonthBar<unknown, CalendarDate>;
+import { createGestureSession, createHeldBar } from "./pointer";
 
 /** Lanes the row shows until it is expanded; past them, each day counts the events it hides. */
 export const ALL_DAY_COLLAPSED_LANES = 2;
 
-const DAY_MINUTES = 24 * 60;
 /** A bar of an event in the row: the store's drag source, and what a press or a shortcut acts on. */
 const EVENT_SELECTOR = ".ww-allday__event[data-key]";
 
@@ -108,27 +103,18 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
 
   /** `base` plus the classes of a bar: continued from / into other days, and its gesture. */
   const barClass = (bar: MonthBar, shown: Shown) =>
-    [
+    cx(
       "ww-allday__event",
       !bar.isStart && "ww-allday__event--continued-before",
       !bar.isEnd && "ww-allday__event--continued-after",
       bar.key === shown.resizingKey && "ww-allday__event--resizing",
       bar.key === moving?.event.key && "ww-allday__event--moving",
       bar.key === shown.draggingKey && "ww-allday__event--dragging",
-      bar.key === shown.previewKey && "ww-allday__event--preview",
-    ]
-      .filter(Boolean)
-      .join(" ");
+      bar.key === shown.previewKey && "ww-allday__event--preview"
+    );
 
   let shown: Shown = { eventMap: ctx.eventMap };
-  // The bar a gesture started on. A touch sends all its events to the element it started on, and
-  // they reach the document only while that element is in it: the bars drawn during the gesture
-  // leave this one in place, hidden, until the gesture ends.
-  let held: HTMLElement | null = null;
-  const release = () => {
-    held?.remove();
-    held = null;
-  };
+  const held = createHeldBar();
   // what a dragged event was last drawn as, so a move within the same day draws nothing again
   let drawn = "";
 
@@ -138,19 +124,11 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   /** (Re)draws the label, the bars, "+N more" and the draft from `next`. */
   const draw = (next: Shown) => {
     shown = next;
-    row
-      .querySelectorAll<HTMLElement>(
+    held.clear(
+      row.querySelectorAll<HTMLElement>(
         ":scope > .ww-allday__event, :scope > .ww-allday__more, :scope > .ww-allday__draft"
       )
-      .forEach((element) => {
-        if (element !== held) {
-          element.remove();
-          return;
-        }
-        element.style.display = "none";
-        element.removeAttribute("data-key");
-        element.removeAttribute(EVENT_SLOT_ATTRIBUTE);
-      });
+    );
 
     const full = arrangeAllDayRow(next.eventMap, dateUtils, days, Number.POSITIVE_INFINITY, undefined, columns);
     const laneCount = countLanes(full.bars);
@@ -262,35 +240,21 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   };
 
   /** The column under the pointer, or the nearest one. */
-  const columnAt = (x: number) => {
-    let best = 0;
-    let bestDistance = Infinity;
-    cells.forEach((cell, idx) => {
-      const rect = cell.getBoundingClientRect();
-      const distance = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
-      if (distance < bestDistance) {
-        best = idx;
-        bestDistance = distance;
-      }
-    });
-    return columns[best];
-  };
+  const columnAt = (x: number) => columns[nearestIndex(cells, x)];
 
-  let session: ReturnType<typeof trackPointer> | null = null;
-  ctx.onCleanup(() => session?.abort());
+  const session = createGestureSession(ctx);
 
   // Stretch an event into other days by the left or right edge of its bar.
   const startResize = (down: PointerEvent, element: HTMLElement, event: EventData, edge: "start" | "end") => {
     let change: DayChange | null = null;
     const cleanup = () => {
       setDragCursor(null);
-      release();
-      session = null;
+      held.release();
     };
 
-    session = trackPointer(down, 2, {
+    session.start(down, 2, {
       onStart: () => {
-        held = element;
+        held.hold(element);
         const lane = bars.find((bar) => bar.key === event.key)?.lane;
         if (lane !== undefined) ctx.pinLanes({ key: event.key, lane, weeks: [] });
         setDragCursor("ew-resize");
@@ -320,7 +284,6 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   // Drag an event along the row by days, by whichever of its days it was grabbed, or onto the
   // timeline, where it becomes an hour: a bar is a drag source of the calendar's store, the row
   // one of its drop targets.
-  const { registerDragSource, registerDropTarget } = ctx.dnd.getState();
   // what a drop on the row does
   let drop: ((items: DropItem[]) => void) | null = null;
 
@@ -369,37 +332,24 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     return drop !== null;
   };
 
+  bindEventDrags(ctx, row, {
+    selector: EVENT_SELECTOR,
+    onStart: ({ event, source, parts, x }) => {
+      moving = { event, grabbed: columnAt(x).date };
+      held.hold(source);
+      parts.forEach((bar) => bar.classList.add("ww-allday__event--moving"));
+    },
+    onEnd: (isDropped) => {
+      moving = null;
+      drawn = "";
+      held.release();
+      if (!isDropped) draw({ eventMap: ctx.eventMap });
+    },
+  });
+
   if (!ctx.disabled) {
     ctx.onCleanup(
-      registerDragSource(row, {
-        selector: EVENT_SELECTOR,
-        getItems: (source) => eventDragItems(ctx, source),
-        getAllowedDropOperations: () => ["move"],
-        onDragStart: ({ source, x }) => {
-          const event = ctx.eventMap.get(parseKey(source, ctx));
-          if (!event) return;
-          moving = { event, grabbed: columnAt(x).date };
-          ctx.grabbedResource = resourceOf(source, ctx);
-          held = source;
-          row.querySelectorAll<HTMLElement>(EVENT_SELECTOR).forEach((bar) => {
-            if (bar.dataset.key === source.dataset.key) bar.classList.add("ww-allday__event--moving");
-          });
-          setDragCursor("grabbing");
-        },
-        onDragMove: () => setDragCursor(dragCursorOf(ctx)),
-        onDragEnd: ({ dropOperation }) => {
-          moving = null;
-          drawn = "";
-          setDragCursor(null);
-          release();
-          if (dropOperation === "cancel") draw({ eventMap: ctx.eventMap });
-          else ctx.refresh();
-        },
-      })
-    );
-
-    ctx.onCleanup(
-      registerDropTarget(row, {
+      ctx.dnd.getState().registerDropTarget(row, {
         data: { allDayRow: true },
         getDropOperationForPoint: (types, allowed, { x }) => {
           if (ctx.acceptsExternalDrop(types)) return showExternal(x) ? pickDropOperation(allowed, "copy") : "cancel";
@@ -426,7 +376,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
     const resources = getColumnEventResources(resource);
     let to = from;
 
-    session = trackPointer(
+    session.start(
       down,
       4,
       {
@@ -437,16 +387,12 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
           draw({ eventMap: ctx.eventMap, draft: { days: [from, to], resource } });
         },
         onEnd: () => {
-          session = null;
           draw({ eventMap: ctx.eventMap });
           const day = days[Math.min(from, to)];
           const duration = (Math.abs(to - from) + 1) * DAY_MINUTES;
           if (day) ctx.createEvent(day, { from: 0, duration, allDay: true, ...(resources && { resources }) });
         },
-        onCancel: () => {
-          session = null;
-          draw({ eventMap: ctx.eventMap });
-        },
+        onCancel: () => draw({ eventMap: ctx.eventMap }),
       },
       TOUCH_HOLD_DELAY
     );
@@ -455,7 +401,7 @@ export function renderAllDayRow(ctx: ViewContext, days: CalendarDate[]): AllDayR
   // a swipe scrolls the page; a long press moves an event or draws one
   blockTouchScroll(row);
   row.addEventListener("pointerdown", (down) => {
-    if (down.button !== 0 || ctx.disabled || session?.isTracking()) return;
+    if (!session.accepts(down)) return;
     const target = down.target as Element;
     if (target.closest(".ww-allday__label, .ww-allday__more")) return;
 
