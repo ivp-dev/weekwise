@@ -297,7 +297,8 @@ test("lets a read-only calendar's cards be clicked in every view, but not dragge
   const box = (await lunch.boundingBox())!;
   await page.mouse.move(box.x + 10, box.y + 5);
   await page.mouse.down();
-  await page.mouse.move(box.x + 110, box.y + 60, { steps: 10 });
+  // up: below the window's edge the browser scrolls the page to select its text
+  await page.mouse.move(box.x + 110, box.y - 60, { steps: 10 });
   // no drag overlay: the event is not drawn twice
   await expect(lunch).toHaveCount(1);
   await page.mouse.up();
