@@ -1,13 +1,7 @@
-import type { DragAndDropApi, DragAndDropState, DropItem, IDragTypes } from "@weekwise/dnd";
+import type { DragAndDropApi, DropItem, IDragTypes } from "@weekwise/dnd";
 
 import type { EventPart, ExternalDrag } from "../types";
-import {
-  getEventDragData,
-  getResourceAttribute,
-  parseResourceAttribute,
-  readEventDragData,
-  WEEKWISE_EVENT_TYPE,
-} from "@weekwise/core";
+import { getResourceAttribute, parseResourceAttribute } from "@weekwise/core";
 import type {
   CalendarDate,
   CalendarMessages,
@@ -17,9 +11,10 @@ import type {
   ColumnResource,
   DateAdapter,
   EventChangeInfo,
-  EventData,
+  EventData as CoreEventData,
   EventKey,
   EventMap,
+  MonthBar as CoreMonthBar,
   PinnedLanes,
   ResourceOrder,
   ShownDays,
@@ -27,6 +22,12 @@ import type {
   TimelineColumn,
   WeekDay,
 } from "@weekwise/core";
+
+/** An event, and a bar of one, as the views have them: of the adapter's dates and an unknown value. */
+export type EventData = CoreEventData<unknown, CalendarDate>;
+export type MonthBar = CoreMonthBar<unknown, CalendarDate>;
+
+export const DAY_MINUTES = 24 * 60;
 
 /**
  * Everything a view needs to render and to report user actions. Dates are the adapter's,
@@ -67,7 +68,7 @@ export interface ViewContext {
   /** The resource of the column the dragged event was taken from; set as a drag starts. */
   grabbedResource: ColumnResource;
   /** The card of an event, or of a part of it: the user's `renderEvent`, its text in the calendar's card. */
-  renderEventContent(event: EventData<unknown, CalendarDate>, part: Omit<EventPart<CalendarDate>, "occurrence">): Node;
+  renderEventContent(event: EventData, part: Omit<EventPart<CalendarDate>, "occurrence">): Node;
   /** True with `eventAllDayResolver`: the day and week views show the row of all-day events. */
   allDayRow: boolean;
   /** The row of all-day events shows all its lanes; it stays so across views and re-renders. */
@@ -75,11 +76,11 @@ export interface ViewContext {
   /** Expands or collapses the row of all-day events. */
   setAllDayExpanded(expanded: boolean): void;
   /** Content of a month day from the month view's `renderDay`; undefined without it. */
-  renderMonthDay?: (date: CalendarDate, events: EventData<unknown, CalendarDate>[]) => Node | null;
+  renderMonthDay?: (date: CalendarDate, events: EventData[]) => Node | null;
   /** Reports a click on a month day; undefined without the month view's `onDayClick`. */
   dayClick?: (date: CalendarDate) => void;
   /** The mark of a year day from the year view's `renderDay`; undefined without it. */
-  renderYearDay?: (date: CalendarDate, events: EventData<unknown, CalendarDate>[]) => Node | null;
+  renderYearDay?: (date: CalendarDate, events: EventData[]) => Node | null;
   /** Reports a click on a year day; undefined without the year view's `onDayClick`. */
   yearDayClick?: (date: CalendarDate) => void;
   /** Label for the pointer preview of a timeline range. */
@@ -131,48 +132,6 @@ export interface ViewContext {
   dropExternal(date: CalendarDate, info: EventChangeInfo, items: DropItem[]): void;
 }
 
-/**
- * The items of a dragged event element: its key, under the calendar's own type, and the event as
- * `WEEKWISE_EVENT_TYPE` for the drop targets of the page, grabbed `grab` minutes after its start
- * on a timeline.
- */
-export function eventDragItems(
-  ctx: ViewContext,
-  element: HTMLElement,
-  grab?: (event: EventData<unknown, CalendarDate>) => number
-) {
-  const key = element.dataset.key ?? "";
-  const event = ctx.eventMap.get(parseKeyString(key, ctx));
-  return [
-    {
-      [ctx.eventDragType]: key,
-      ...(event && { [WEEKWISE_EVENT_TYPE]: getEventDragData(ctx.dateUtils, event, grab?.(event)) }),
-    },
-  ];
-}
-
-/** The event of this calendar its store's drag carries, if any. */
-export function draggedEvent(ctx: ViewContext, state: DragAndDropState = ctx.dnd.getState()) {
-  for (const items of state.draggable.dragTargets.values()) {
-    const raw = items[0]?.[ctx.eventDragType];
-    if (raw !== undefined) return ctx.eventMap.get(parseKeyString(raw, ctx));
-  }
-  return undefined;
-}
-
-/**
- * The event of another calendar on the store that its drag carries, if any: a drop of it keeps its
- * length, and its time of day on a day of the month.
- */
-export function draggedFromElsewhere(ctx: ViewContext) {
-  const [items] = ctx.dnd.getState().draggable.dragTargets.values();
-  return readEventDragData(items);
-}
-
-/** The cursor of a drag: grabbing where it can drop, not allowed elsewhere. */
-export const dragCursorOf = (ctx: ViewContext) =>
-  ctx.dnd.getState().droppable.dropOperation === "cancel" ? "not-allowed" : "grabbing";
-
 export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /** Calls `update` as each minute begins, while the current render is shown. */
@@ -206,6 +165,19 @@ export function onMidnight({ dateUtils, onCleanup }: ViewContext, update: () => 
   const rollover = setTimeout(update, midnight - Date.now() + 1000);
   onCleanup(() => clearTimeout(rollover));
 }
+
+/** Calls `update` when `element` changes its size, and at first, while the current render is shown. */
+export function onResize({ onCleanup }: ViewContext, element: HTMLElement, update: () => void) {
+  // none in jsdom
+  if (typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(update);
+  observer.observe(element);
+  onCleanup(() => observer.disconnect());
+}
+
+/** The elements in `root` of the event of this `data-key`: it may be drawn in several parts. */
+export const partsOf = (root: HTMLElement, selector: string, key: string | undefined) =>
+  [...root.querySelectorAll<HTMLElement>(selector)].filter((element) => element.dataset.key === key);
 
 /** Shows the focus ring on every part of the event of this `data-key`, and on no other event. */
 export function showEventFocus(root: HTMLElement, key: string | undefined) {
@@ -268,7 +240,7 @@ export const resourceOf = (element: HTMLElement, ctx: ViewContext): ColumnResour
   parseResourceAttribute(element.dataset.resource, ctx.columns);
 
 /** An event key from its string form, as `data-key` and the drag items hold it. */
-function parseKeyString(raw: string, ctx: ViewContext): EventKey {
+export function parseKeyString(raw: string, ctx: ViewContext): EventKey {
   if (ctx.eventMap.has(raw)) return raw;
   const numeric = Number(raw);
   return ctx.eventMap.has(numeric) ? numeric : raw;

@@ -1,13 +1,6 @@
-import {
-  fitsEventLimits,
-  isPastDay,
-  type CalendarDate,
-  type EventChangeInfo,
-  type EventData,
-  type EventLimits,
-} from "@weekwise/core";
+import { fitsEventLimits, isPastDay, type CalendarDate, type EventChangeInfo, type EventLimits } from "@weekwise/core";
 
-import type { ViewContext } from "./context";
+import type { EventData, ViewContext } from "./context";
 
 /** Where an event may go in the month view and the row of all-day events. */
 export interface MonthPlacement {
@@ -19,7 +12,7 @@ export interface MonthPlacement {
   fits: (
     date: CalendarDate,
     info: EventChangeInfo,
-    original?: Pick<EventData<unknown, CalendarDate>, "date" | "duration" | "allDay">
+    original?: Pick<EventData, "date" | "duration" | "allDay">
   ) => boolean;
 }
 

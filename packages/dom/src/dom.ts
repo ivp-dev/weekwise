@@ -59,6 +59,26 @@ export function chevron(className: string): SVGSVGElement {
 }
 
 /**
+ * Index of the element under a point, or of the nearest one; -1 without elements. Without `y` only
+ * the horizontal distance counts: the columns of a timeline.
+ */
+export function nearestIndex(elements: readonly Element[], x: number, y?: number): number {
+  let best = -1;
+  let bestDistance = Infinity;
+  elements.forEach((element, idx) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const dx = Math.max(left - x, x - right, 0);
+    const dy = y === undefined ? 0 : Math.max(top - y, y - bottom, 0);
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance) {
+      best = idx;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+/**
  * Places `popover`, in `document.body`, under `anchor` (above it when there is no room
  * below), centered on it or aligned with its end, and kept inside the window.
  */
